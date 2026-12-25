@@ -1,0 +1,257 @@
+# OpenH2 coding standards
+
+Read [AGENTS.md](AGENTS.md) first. Apply these standards to the work at
+hand. Leave unrelated code alone.
+
+## Scope and implementation boundaries
+
+Use the [ownership rules](AGENTS.md#engine-preservation-and-module-ownership)
+to decide where a change belongs. Trace the input through the code and
+check the actual data, bounds, lifetime and host or client responsibilities.
+Compare the result expected by the Xbox game with what the native target
+provides. Find the first difference before changing a downstream caller.
+
+For example, if a resource loads on one target and fails on another,
+compare the bytes read, the decoded offsets and the lifetime of the loaded
+resource. A failure in the renderer may originate in the loader. Check
+which operation first produced the wrong value.
+
+### Native data and interfaces
+
+- Distinguish a file offset, an Xbox address, an engine index and a native
+  pointer. Preserve the original representation in stored data. Translate
+  it at the boundary that knows the base address, valid extent and lifetime.
+- Check the size and offsets of structures that cross a binary boundary
+  against the matching build or format. Use compile-time checks where
+  practical. Verify alignment, signedness, enum widths and calling
+  conventions on each affected target.
+- Keep platform handles and any extra storage with the service that owns
+  them. Account for partial initialisation, failure, shutdown and restart.
+  Do not change a shared engine structure to fit a host handle.
+- Trace units and rounding through time and maths code. Check simulation
+  ticks independently of rendered frames. Measure any difference before
+  changing tolerances or compiler options.
+
+## Evidence and unsupported data
+
+- Record the public format reference, inspected map structure or observed
+  behaviour supporting a compatibility decision. Put durable evidence in
+  the relevant guide, test or concise comment where necessary.
+  Do not present an inferred layout or behaviour as confirmed.
+- Implement compatibility logic independently. Follow the
+  [SDK and provenance rules](AGENTS.md#xbox-sdk-game-data-and-dependencies).
+- Treat map files, save data and network input as untrusted. Check
+  lengths, arithmetic, indices and ownership before reading or allocating.
+  Validate each referenced range against the resource it belongs to.
+- Refuse unsupported or unsafe data with an actionable diagnostic. Include
+  the map, tag or script context and the reason where available. Do not
+  silently discard scripts, substitute resources or change gameplay merely
+  to make a map load. An intentional compatibility fallback needs a defined
+  rationale, evidence, diagnostics and verification within authorised scope.
+
+## Investigating systemic fixes
+
+Apply the [map compatibility rules](AGENTS.md#systemic-fixes-and-map-compatibility)
+to behaviour changes. Scale the investigation to the defect. Keep durable
+findings in the relevant guide, test or concise code comment.
+
+### Establish the behaviour
+
+- Describe the observed failure and expected result. Ground the expected
+  result in the engine contract, documented format semantics or behaviour
+  observed on a specific build and configuration. Distinguish stock
+  behaviour from fixes introduced by extensions.
+- Trace the relevant input through loading, conversion and runtime use.
+  Inspect authored values, flags, units, ownership and lifetime. Check for
+  omitted interpretation, repeated conversion and interactions with existing
+  exceptions before adding another correction.
+- Separate independent causes even when one map exposes them together.
+  For example, check HUD glyph size and digit spacing independently.
+  A single screenshot can hide a spacing error that appears with longer
+  numbers.
+- State why the proposed selector identifies the affected class of inputs.
+  Map format alone may not identify an author's historical workaround.
+  Texture resolution alone does not establish intended display size.
+  If the evidence is insufficient, report the uncertainty.
+
+### Verify the general rule
+
+- Prefer a minimal synthetic reproduction exercising the real implementation.
+  For a defect, demonstrate failure before the fix where feasible. Retain
+  the reported map as a local runtime regression case when available.
+- Verify that equivalent data receives the same correction under unrelated
+  map names and checksums. Use valid synthetic fixtures and vary only
+  identity fields that do not affect the intended behaviour.
+- Include counterexamples that must remain unchanged, boundary and malformed
+  inputs where relevant, and interactions with existing conversion rules.
+  Check the observable result as well as the selected flags or table entries.
+- For a retained exception, test both the intended match and near misses.
+  Tests proving that an exception activates do not establish that its
+  behaviour is correct or that a general replacement is impossible.
+- Verify relevant loads, failed loads, unloads and transitions between maps.
+  Renderer changes require actual visual checks alongside automated coverage.
+  The platform, networking and regression requirements in AGENTS.md still apply.
+
+### Make remaining exceptions explainable
+
+- Keep exception selection and rationale discoverable in the owning module.
+  Expose the selected behaviour and reason through appropriate load or debug
+  diagnostics without logging repeatedly in draw or simulation loops.
+- Record unresolved root-cause work in an existing project document or issue,
+  including the evidence needed to resolve it. Do not describe an exception
+  as temporary without recording what remains to be established.
+- When replacing an exception, remove obsolete selection logic and update
+  its tests and documentation in the same change. Preserve behavioural
+  coverage, attribution and useful evidence.
+
+## Readability
+
+### Original engine vocabulary
+
+- Keep original names for functions, macros, constants, types, fields and
+  variables. Use the same engine term for the same thing at every call site.
+  Rename only to correct a misleading name, resolve a real conflict or
+  reflect a necessary change in meaning. Explain any non-obvious rename.
+- Reuse original constants where the meaning matches. Keep compile-time
+  limits intact. If a port feature needs more storage, manage it in that
+  feature without changing the engine's limits.
+
+### References and source provenance
+
+When a name, type or behaviour is uncertain, check nearby callers and
+consult the relevant references.
+
+- Use matching program database (PDB) symbols to check original names and
+  types where the build records them.
+- Publicly available human-authored source code can show how a subsystem
+  groups state and how callers use it.
+- Publicly available human-authored documentation, such as a format
+  specification, can explain what a field represents and which units it uses.
+
+Identify the build, source revision or document section you relied on.
+State what remains uncertain. Follow the project's licensing, source
+provenance and Xbox SDK rules in `AGENTS.md`.
+
+### Plain language and simple code
+
+- Write names, comments and diagnostics in the words a programmer working
+  on this subsystem would use. Say what the function does or the value
+  holds. Distinguish an index from a count and ticks from seconds.
+- Name an operation for what its caller asks it to do. Avoid vague labels like
+  `context`, `payload` or `manager` when the engine already has a precise
+  name. Keep technical terms that carry a specific meaning.
+- Keep decisions close to the state they change. Prefer direct conditions,
+  early returns and short call paths. Extract a helper for a meaningful
+  operation. Avoid chains of wrappers, deep nesting and abstractions for
+  hypothetical future uses.
+- Keep related fields with the same lifetime together. Use the narrowest
+  scope that works. Make it clear who sets, reads and clears shared state.
+- Explain constraints in ordinary English. For example, “Saving the
+  profile ends the edit.” Skip filler and invented jargon. If a simple
+  operation needs a long explanation, simplify the code first.
+
+## Code and comments
+
+- Match the surrounding language, naming, layout and comment density.
+  Check the actual compiler settings for each affected target.
+- Comments should explain hidden constraints, invariants, workarounds or
+  important API contracts. Avoid narrating obvious statements, repeating
+  agent instructions or recording a chronological account of edits.
+- Keep enough explanation to prevent a future change from reintroducing a
+  bug. Use as much space as the reasoning needs.
+- For new project C comments, use ordinary `/* ... */` comments and the
+  surrounding plain style, without Doxygen tags or decorative doc blocks.
+  Follow the local header and `/* ---------- name */` section conventions
+  when applicable. Other languages retain their own conventions.
+- Follow the [source rules](AGENTS.md#the-games-sources). Preserve Xbox
+  source formatting. For example, a change in decompiled code might need
+  `/* port: the native handle outlives the map */`. Explain the actual
+  constraint. Leave generated files and vendored dependencies alone when
+  making style changes. Change a generator at its source and verify its
+  output when generated behaviour needs to change.
+
+## Working and review method
+
+- Resolve routine implementation choices within the user's authorised
+  scope. Ask about missing requirements or consequential tradeoffs that
+  cannot be resolved from the instructions and evidence. Explain why the
+  answer matters. Do not repeatedly request approval already given.
+- For reproducible bugs and new logic, prefer a regression test that fails
+  before the fix and exercises the real implementation. Documentation-only
+  edits, investigations and upstream merges do not require artificial
+  failing tests. Scale verification to the change without waiving required
+  platform or networking checks.
+- Use relevant available skills through the tools the environment actually
+  provides, reading their instructions when applying them. Do not require
+  a particular tool or plugin installation when an equivalent check works.
+- Mutation tests can establish that a regression test catches the intended
+  fault. Use them selectively in isolated temporary copies. Never leave
+  intentional faults in a shared working tree or run them concurrently with
+  another person's build or review of that checkout.
+- Communicate concise findings, decisions and remaining uncertainty. Use
+  lists where helpful, without imposing a checklist on every response.
+
+## Design, maintainability and final implementation review
+
+### During implementation
+
+Check the design against existing interfaces, state ownership, failure
+handling and platform constraints as each part takes shape. Test each
+part before building on it. Record decisions and unresolved issues in
+proportion to the change. Follow the [final review](AGENTS.md#final-review)
+for the complete assignment.
+
+### Final pass
+
+- Read the combined diff from its callers, including declarations, settings,
+  build changes, tests and docs. Keep unrelated renames and formatting out.
+- Remove dead code, redundant checks, conversions, aliases, temporary
+  variables, wrappers and unused includes. Reuse existing functions and
+  constants where their meaning matches. Remove temporary instrumentation,
+  abandoned approaches and stale comments.
+- Check for repeated work, allocations and retained resources, especially
+  in rendering, simulation and networking. Justify changes with concrete
+  evidence and measure any claimed speedup. Preserve deterministic results.
+- Check all supported configurations before dropping a stub or dependency.
+  Keep bounds checks, diagnostics, compatibility paths, source credits and
+  evidence. Keep separate implementations where isolation requires them.
+- Share test setup and duplicate controls where practical. Keep distinct
+  failure, boundary, lifecycle, platform and map cases. Never weaken a test
+  to make it pass.
+- Simplify only within scope. A smaller diff is useful when it is still
+  correct and easy to read. A sound implementation needs no cosmetic rewrite.
+
+## Verification and reporting
+
+Follow the [build and test rules](AGENTS.md#building-and-testing).
+Choose checks that exercise the affected operations and their callers.
+
+| Change | What to verify |
+| --- | --- |
+| Feature or setting | Stock defaults, enabling, disabling, save and reload, cleanup and session transitions |
+| Map or resource loading | Valid and malformed inputs, shared resources, failure recovery, unloading and loading a different map |
+| Scripts and campaign state | Representative execution, limits, checkpoints, restart, progression and return to the menu |
+| Network play | Authority, joining, peer agreement, synchronisation, disconnects and protocol compatibility for the affected modes |
+| Rendering and UI | Real output at relevant resolutions, aspect ratios and split-screen layouts. Check focus, navigation, prompts and hit areas with the affected input methods |
+| Platform services | Startup, failure, shutdown, resource recreation and the affected desktop or Android lifecycle events |
+| Performance | Comparable gameplay, settings and hardware. Report sustained and average frame rates, time below target and the longest stretch below it |
+| Upstream conflict resolution | The behaviour affected by each conflict, including the upstream change and the native port integration |
+
+Record the tested revision, target, build configuration, relevant settings,
+maps, modes and outcomes. Distinguish discovery, loading, entry into
+gameplay, tested transitions and full campaign completion. Report local
+and cross-platform runs separately. Identify skipped checks, failures,
+unavailable tools and CI results.
+
+Briefly report the review scope and outcome, improvements made or why none
+were necessary, and unresolved limitations. Distinguish self-review from
+independent review. Follow the [collaboration rules](AGENTS.md#git-and-collaboration)
+before involving another agent.
+
+## Git and upstream contributions
+
+Keep each change focused and independently verifiable. Review the whole
+branch against the intended base. Keep unrelated fork changes out of
+upstream contributions. Preserve useful local tests and documentation
+even when they are outside the scope of a particular contribution.
+Revalidate affected builds after resolving conflicts or changing the base.
