@@ -1,25 +1,52 @@
 # Notes for OpenH2 agents
 
-OpenH2 is the native port of the Halo 2 Xbox decompilation to Windows,
-Linux and Android. The Xbox game is the reference for engine behaviour.
-Keep the decompiled game recognisable and the platform work separate.
+OpenH2 targets Windows, Linux and Android using the matching Halo 2 Xbox
+decompilation. The Xbox game is the reference for engine behaviour.
+Preserve the matching builds as the native port develops.
 
 ## Before each assignment
 
-Read this file and [CODINGSTANDARDS.md](CODINGSTANDARDS.md). Briefly
-confirm which preservation and isolation rules apply to the task before
-implementation. Check the working tree, branch and relevant project
-instructions. Preserve unrelated work.
+Read this file and [CODINGSTANDARDS.md](CODINGSTANDARDS.md). Check the
+working tree, branch and relevant project instructions. Identify the
+affected builds and subsystem before editing. Preserve unrelated work.
 
 Use the actual OpenH2 checkout to establish the source revision, layout,
 build options and available checks. As each target comes online, document
 its verified commands and prerequisites. Do not assume another port's
 toolchain, file structure, supported data formats or network protocol.
 
-Handle routine integration within the agreed scope directly. Ask only
-when the evidence and instructions leave a consequential decision open.
-Explain why it matters and continue any independent work. Do not request
-approval twice for the same work.
+## Decompilation preservation
+
+Identify the Xbox revision and configuration that establish the expected
+behaviour. The [project layout](docs/project.md) describes how source
+files map to original objects and what the comparison covers.
+
+| Xbox revision | Matching targets | Source tree |
+| --- | --- | --- |
+| `02.09.15.09656` | `symbols` and `profile` | `versions/02.09.15.09656/source` |
+| `02.09.27.09809` | `sep27` | `versions/02.09.27.09809/source` |
+
+- Check both September 15 configurations when changing their shared
+  source. Check September 27 separately when affected. Preserve differences
+  between revisions. Evidence from another build can explain a discrepancy
+  but does not justify importing its behaviour.
+- Keep native implementations outside the matching source trees. When a
+  port hook is necessary, keep it out of the Xbox compilation path and
+  verify that the affected objects still match. Preserve compiler flags,
+  object lists and symbol mappings. Never mask a regression by excluding
+  a function or weakening a comparison.
+- Follow the [matching guide](docs/matching.md) for the affected units.
+  Compare `ninja progress` before and after the change. Verify which
+  configurations and objects were included and report any gaps.
+
+For example, after setup, these commands check the same source file
+under both September 15 configurations. Use `-v sep27` to check the
+corresponding file in the September 27 tree.
+
+```sh
+python tools/match.py -v symbols math/integer_math.cpp
+python tools/match.py -v profile math/integer_math.cpp
+```
 
 ## Engine preservation and module ownership
 
@@ -50,9 +77,11 @@ differs from what the game expects.
   gameplay changes with the user before implementing them. Fix port
   regressions against the Xbox reference. Verify that a visual correction
   leaves gameplay unchanged.
-- Identify the reference build and distinguish original hardware results
-  from emulator observations, decompilation gaps and port regressions.
-  Report uncertainty where the evidence does not settle the difference.
+- Before calling a defect an original Xbox bug, record the build, input,
+  reproduction steps and hardware or emulator used. Seek a reproduction
+  on original hardware or corroborating evidence from the matching build.
+  If the only evidence comes from an emulator, say so and leave the cause
+  open.
 
 ### Feature isolation and settings
 
@@ -88,6 +117,17 @@ how to check it.
 
 ## Systemic fixes and map compatibility
 
+- **Tag injection requires explicit approval from the development team.**
+  Before implementing it, explain why the normal loading and resource
+  paths cannot handle the case and what the change would affect.
+- Check whether the engine is interpreting authored data correctly.
+  If a shader has the wrong authored flag and the engine honours it,
+  report the content issue. If the port misreads the flag, fix the reader
+  for every affected shader. Keep authoring decisions out of engine code.
+- Before describing an asset as unmodified, compare its checksum with a
+  trusted reference for the same build, region and language. Record
+  missing references or differences. A mismatch alone does not establish
+  corruption. Use checksums for verification only.
 - Fix the cause for every input that meets the same conditions. Establish
   whether the problem comes from the engine, a conversion, malformed or
   unsupported data, or reliance on historical behaviour. Follow the
@@ -102,6 +142,7 @@ how to check it.
   cleanup, regression coverage and conditions for removal. Verify the
   purpose of existing exceptions before replacing them.
 - Preserve original maps, shared resources and authoring workflows.
+  Do not rewrite a player's files or splice assets to repurpose them.
   Correct interpretation of supported data must not depend on enabling
   an accessibility or cosmetic setting. Do not silently alter content or
   expand format support to make a test pass.
@@ -125,18 +166,28 @@ Check the actual build definitions before adding platform guards.
 
 ### Networking
 
-Trace how the game assigns authority and synchronises state before
-changing either side. Validate message sizes, indices, rates and sender
-authority before acting on network input. Review changes to wire data
-and simulation agreements for version compatibility. Update the protocol
-version for incompatible changes and explain why. Test both peers,
-including rejection of incompatible data where applicable.
+- Trace how each side assigns authority, handles commands and synchronises
+  state. Validate message sizes, indices, rates and sender authority before
+  acting on network input.
+- Compare both readers and writers before changing a field or reusing a
+  bit. A packet can keep its size and still change meaning. For optional
+  additions, verify that older peers can ignore them or negotiate support
+  first, and that newer peers handle their absence.
+- If peers can no longer interpret each other's messages or must agree on
+  a new simulation rule, update the protocol version and admission checks.
+  Explain the compatibility decision and any fallback.
+- Test an older host with a newer client and the reverse. For compatible
+  pairs, verify joining and playing. For incompatible pairs, verify a
+  clear rejection before play. Record builds, modes and untested cases.
 
 ## Xbox SDK, game data and dependencies
 
-- Never read or copy proprietary Xbox SDK headers or material derived
-  from them. Implement the required interfaces independently using
-  permitted evidence. Record the [source of names and layouts](CODINGSTANDARDS.md#references-and-source-provenance).
+- The Xbox matching workflow uses locally supplied Xbox, Havok and Rockall
+  dependencies as described in [SDK setup](docs/setup.md). Keep those
+  files local. Never commit or redistribute SDK headers, libraries or tools.
+- Implement native interfaces independently. Do not use proprietary SDK
+  headers or their derivatives as references for native implementations.
+  Record the [source of names and layouts](CODINGSTANDARDS.md#references-and-source-provenance).
 - Keep retail game files, extracted assets, symbols and local test data
   out of version control and release packages. Do not embed them in code
   or test fixtures. Record the origin, permissions and credits for any
@@ -148,11 +199,15 @@ including rejection of incompatible data where applicable.
 
 ## Building and testing
 
+Report three results separately. Xbox matching compares individual
+functions in compiled objects. A native build checks that the target
+compiles and links. Runtime checks establish which behaviours were
+observed on that target.
+
 Use the build definitions, tests and CI workflows present in the checkout.
 Restore local build options after experiments. Build and test each
-affected target. Shared engine and platform changes concern Windows,
-Linux and Android. Report unavailable targets and missing prerequisites
-explicitly. A successful build establishes compilation only.
+affected target. For code shared by all three platforms, check Windows,
+Linux and Android. Report unavailable targets and missing prerequisites.
 
 Exercise the real implementation. Follow the
 [verification guidance](CODINGSTANDARDS.md#verification-and-reporting)
@@ -161,9 +216,9 @@ Keep runs that require the user's game data local.
 
 ### Test isolation and cleanup
 
-- Run at most two game instances concurrently during automated tests.
-  Use isolated data and save folders, hidden windows or a virtual display.
-  Stop only processes you started.
+- Give each automated instance isolated data and save folders. Use hidden
+  windows or a virtual display for unattended runs. Stop only processes
+  you started.
 - Keep fixtures bounded. After each run, including failures, retain useful
   evidence and remove your own disposable caches, test builds, duplicate
   packages and fixtures. Check disk usage and report large retained outputs.
@@ -182,22 +237,26 @@ port changes, inference and observed results. Check links, symbols and
 commands against the checkout. Documentation-only changes need document
 checks without game builds.
 
-## Git and collaboration
+## Contributions and review
 
-- Use descriptive branch names without a `codex/` prefix. Work directly
-  unless the user requests a separate worktree. Obtain explicit approval
-  before delegating, stating how many agents would help and why.
 - Keep commits focused. Use a short sentence for the subject and explain
   why the change was needed and what was checked in the body. Preserve
   authorship and use `git cherry-pick -x` when taking a commit from a fork.
-- The user handles pull requests. Write or update a PR description only
-  when explicitly requested. Lead with the effect, explain the cause and
-  include results, risks and skipped checks. Include before and after
-  captures for visual changes.
-- For requested upstream merges, preserve upstream history and OpenH2
-  integration, including these two project guides unless explicitly
-  asked to change them. Verify each conflict resolution. Do not rewrite
-  published history without authorisation.
+- Give each pull request one purpose. Split substantial work into changes
+  that reviewers can test independently. Use a sentence for the title.
+  Open with the effect, explain the cause and include results, risks and
+  skipped checks. Include before and after captures for visual changes.
+- For a large or unfamiliar change, provide a short reviewer's guide.
+  Give a reading order, identify changes to decompiled source and why
+  they were needed, list what must remain true and explain how to run
+  the tests and reproduce the result. Verify file and function names.
+- Write release notes for players. Describe what changed and when they
+  will notice it. Start fixes with “Fixed” and name the symptom. Use
+  measured comparisons for performance claims. Keep implementation
+  details in review notes and label experimental features in guides.
+- During upstream merges, preserve upstream history and OpenH2 integration.
+  Verify each conflict resolution. Do not rewrite published history
+  without authorisation.
 
 ## Final review
 

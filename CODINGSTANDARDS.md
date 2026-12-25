@@ -18,6 +18,10 @@ which operation first produced the wrong value.
 
 ### Native data and interfaces
 
+- Preserve the original C and C++ interfaces. Check base classes, member
+  order, virtual function signatures and dispatch, construction and
+  destruction, and calling conventions across each boundary. A class can
+  keep its size while a virtual call reaches the wrong implementation.
 - Distinguish a file offset, an Xbox address, an engine index and a native
   pointer. Preserve the original representation in stored data. Translate
   it at the boundary that knows the base address, valid extent and lifetime.
@@ -38,8 +42,6 @@ which operation first produced the wrong value.
   behaviour supporting a compatibility decision. Put durable evidence in
   the relevant guide, test or concise comment where necessary.
   Do not present an inferred layout or behaviour as confirmed.
-- Implement compatibility logic independently. Follow the
-  [SDK and provenance rules](AGENTS.md#xbox-sdk-game-data-and-dependencies).
 - Treat map files, save data and network input as untrusted. Check
   lengths, arithmetic, indices and ownership before reading or allocating.
   Validate each referenced range against the resource it belongs to.
@@ -51,9 +53,8 @@ which operation first produced the wrong value.
 
 ## Investigating systemic fixes
 
-Apply the [map compatibility rules](AGENTS.md#systemic-fixes-and-map-compatibility)
-to behaviour changes. Scale the investigation to the defect. Keep durable
-findings in the relevant guide, test or concise code comment.
+Scale the investigation to the defect. Keep durable findings in the
+relevant guide, test or concise code comment.
 
 ### Establish the behaviour
 
@@ -129,8 +130,8 @@ consult the relevant references.
   specification, can explain what a field represents and which units it uses.
 
 Identify the build, source revision or document section you relied on.
-State what remains uncertain. Follow the project's licensing, source
-provenance and Xbox SDK rules in `AGENTS.md`.
+State what remains uncertain. Follow the
+[SDK and provenance rules](AGENTS.md#xbox-sdk-game-data-and-dependencies).
 
 ### Plain language and simple code
 
@@ -152,23 +153,22 @@ provenance and Xbox SDK rules in `AGENTS.md`.
 
 ## Code and comments
 
-- Match the surrounding language, naming, layout and comment density.
-  Check the actual compiler settings for each affected target.
-- Comments should explain hidden constraints, invariants, workarounds or
-  important API contracts. Avoid narrating obvious statements, repeating
-  agent instructions or recording a chronological account of edits.
-- Keep enough explanation to prevent a future change from reintroducing a
-  bug. Use as much space as the reasoning needs.
-- For new project C comments, use ordinary `/* ... */` comments and the
-  surrounding plain style, without Doxygen tags or decorative doc blocks.
-  Follow the local header and `/* ---------- name */` section conventions
-  when applicable. Other languages retain their own conventions.
-- Follow the [source rules](AGENTS.md#the-games-sources). Preserve Xbox
-  source formatting. For example, a change in decompiled code might need
-  `/* port: the native handle outlives the map */`. Explain the actual
-  constraint. Leave generated files and vendored dependencies alone when
-  making style changes. Change a generator at its source and verify its
-  output when generated behaviour needs to change.
+- Match the surrounding C or C++ conventions, layout and comment density.
+  Check the actual compiler settings for each affected target. Keep plain
+  `/* ... */` comments and `/* ---------- name */` sections where used.
+  Avoid decorative blocks and Doxygen tags in engine code.
+- Explain why a constraint matters. Ask what a future maintainer might
+  reasonably change if the comment were removed. If that change would
+  break matching, ownership, ordering or gameplay, explain the risk and
+  the condition that makes it necessary. Use as much space as it takes.
+- Avoid narrating statements, repeating agent instructions or recording
+  edit history. Follow the [source rules](AGENTS.md#the-games-sources)
+  for `port:` markers. For example, a comment such as
+  `/* port: the audio thread reads this buffer until shutdown */`
+  explains why freeing it earlier would be unsafe.
+- Leave generated files and vendored dependencies alone when making style
+  changes. Change the generator and verify its output when generated
+  behaviour needs to change.
 
 ## Working and review method
 
@@ -177,10 +177,14 @@ provenance and Xbox SDK rules in `AGENTS.md`.
   cannot be resolved from the instructions and evidence. Explain why the
   answer matters. Do not repeatedly request approval already given.
 - For reproducible bugs and new logic, prefer a regression test that fails
-  before the fix and exercises the real implementation. Documentation-only
-  edits, investigations and upstream merges do not require artificial
-  failing tests. Scale verification to the change without waiving required
-  platform or networking checks.
+  before the fix and exercises the real implementation. If automation is
+  impractical, explain why and record a repeatable alternative check.
+  Use document checks for documentation-only edits.
+- Choose tests by the failures they catch. A regression that takes several
+  map changes or a reconnect to reproduce needs that sequence even when
+  the fix is one line. Keep distinct cases for boundaries, lifetimes,
+  platforms, wire formats, untrusted input and authority. Share setup and
+  document local prerequisites. Keep retail data out of fixtures.
 - Use relevant available skills through the tools the environment actually
   provides, reading their instructions when applying them. Do not require
   a particular tool or plugin installation when an equivalent check works.
@@ -197,27 +201,28 @@ provenance and Xbox SDK rules in `AGENTS.md`.
 
 Check the design against existing interfaces, state ownership, failure
 handling and platform constraints as each part takes shape. Test each
-part before building on it. Record decisions and unresolved issues in
-proportion to the change. Follow the [final review](AGENTS.md#final-review)
-for the complete assignment.
+part before building on it. For changes where a mistake could corrupt
+saves, compromise input validation or break simulation agreement, seek
+independent review where available. Obtain approval before delegating
+work. Record any unresolved risk and run the relevant checks regardless
+of who reviewed the change.
 
 ### Final pass
 
 - Read the combined diff from its callers, including declarations, settings,
   build changes, tests and docs. Keep unrelated renames and formatting out.
-- Remove dead code, redundant checks, conversions, aliases, temporary
-  variables, wrappers and unused includes. Reuse existing functions and
-  constants where their meaning matches. Remove temporary instrumentation,
-  abandoned approaches and stale comments.
+- Remove redundant code and temporary instrumentation introduced by the
+  change. Reuse existing functions and constants where their meaning
+  matches. Preserve apparently redundant constructs in matching code.
+  Even an unused local can affect the Xbox compiler's stack layout.
 - Check for repeated work, allocations and retained resources, especially
   in rendering, simulation and networking. Justify changes with concrete
   evidence and measure any claimed speedup. Preserve deterministic results.
 - Check all supported configurations before dropping a stub or dependency.
   Keep bounds checks, diagnostics, compatibility paths, source credits and
   evidence. Keep separate implementations where isolation requires them.
-- Share test setup and duplicate controls where practical. Keep distinct
-  failure, boundary, lifecycle, platform and map cases. Never weaken a test
-  to make it pass.
+- Remove duplicate tests only after verifying that the remaining cases
+  catch the same failures. Never weaken a test to make it pass.
 - Simplify only within scope. A smaller diff is useful when it is still
   correct and easy to read. A sound implementation needs no cosmetic rewrite.
 
@@ -243,10 +248,8 @@ gameplay, tested transitions and full campaign completion. Report local
 and cross-platform runs separately. Identify skipped checks, failures,
 unavailable tools and CI results.
 
-Briefly report the review scope and outcome, improvements made or why none
-were necessary, and unresolved limitations. Distinguish self-review from
-independent review. Follow the [collaboration rules](AGENTS.md#git-and-collaboration)
-before involving another agent.
+Briefly report the review scope, outcome and unresolved limitations.
+Distinguish self-review from independent review.
 
 ## Git and upstream contributions
 
