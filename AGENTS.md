@@ -1,24 +1,42 @@
 # Notes for OpenH2 agents
 
-OpenH2 targets Windows, Linux and Android using the matching Halo 2 Xbox
-decompilation. The Xbox game is the reference for engine behaviour.
-Preserve the matching builds as the native port develops.
+OpenH2 uses the matching Halo 2 Xbox decompilation. Phase 1 targets
+32-bit x86 Windows and Linux. Preserve all Xbox matching builds.
+Android, other architectures and gameplay enhancements come later.
 
 ## Before each assignment
 
-Read this file and [CODINGSTANDARDS.md](CODINGSTANDARDS.md). Check the
-working tree, branch and relevant project instructions. Identify the
-affected builds and subsystem before editing. Preserve unrelated work.
+Read this file, then [CODINGSTANDARDS.md](CODINGSTANDARDS.md). For every
+Phase 1 assignment, also read the [implementation plan](docs/phase-1.md).
+Identify the [milestone](docs/phase-1.md#implementation-order), affected
+builds and subsystem, dependencies and required checks. Check the working
+tree, branch and relevant project instructions before editing. Preserve
+unrelated work.
 
 Use the actual OpenH2 checkout to establish the source revision, layout,
 build options and available checks. As each target comes online, document
 its verified commands and prerequisites. Do not assume another port's
 toolchain, file structure, supported data formats or network protocol.
 
+## Phase 1 scope and references
+
+- Use `sep27` as the sole game source for both desktops. Reserve the
+  September 15 `symbols` and `profile` builds for code verification.
+  Keep native implementations under [`port/`](docs/phase-1.md#native-port-layout),
+  outside the matching source trees.
+- The [original Xbox retail ISO](docs/phase-1.md#establish-the-reference)
+  defines native behaviour. Use its unpatched `default.xbe` and game data
+  together. Where Shipping differs from sep27 Profile, follow the
+  [parity audit](docs/phase-1.md#m0-profile-vs-shipping-parity-audit).
+  Reproduce confirmed retail behaviour in the owning native module and
+  preserve the matching Xbox code for each configuration.
+- Preserve the [full launch feature set](docs/phase-1.md#day-one-player-experience).
+  Support native mouse and keyboard alongside controllers.
+
 ## Decompilation preservation
 
-Identify the Xbox revision and configuration that establish the expected
-behaviour. The [project layout](docs/project.md) describes how source
+For object matching, use the Xbox revision and configuration of the
+object under test. The [project layout](docs/project.md) describes how source
 files map to original objects and what the comparison covers.
 
 | Xbox revision | Matching targets | Source tree |
@@ -30,8 +48,7 @@ files map to original objects and what the comparison covers.
   source. Check September 27 separately when affected. Preserve differences
   between revisions. Evidence from another build can explain a discrepancy
   but does not justify importing its behaviour.
-- Keep native implementations outside the matching source trees. When a
-  port hook is necessary, keep it out of the Xbox compilation path and
+- When a port hook is necessary, keep it out of the Xbox compilation path and
   verify that the affected objects still match. Preserve compiler flags,
   object lists and symbol mappings. Never mask a regression by excluding
   a function or weakening a comparison.
@@ -206,8 +223,10 @@ observed on that target.
 
 Use the build definitions, tests and CI workflows present in the checkout.
 Restore local build options after experiments. Build and test each
-affected target. For code shared by all three platforms, check Windows,
-Linux and Android. Report unavailable targets and missing prerequisites.
+affected target. For Phase 1, run asset-free checks on Windows x86 and
+Linux x86 in [CI from day one](docs/phase-1.md#branches-and-continuous-integration).
+Keep retail files, proprietary SDKs, private captures and credentials
+out of CI. Report unavailable targets and missing prerequisites.
 
 Exercise the real implementation. Follow the
 [verification guidance](CODINGSTANDARDS.md#verification-and-reporting)
@@ -239,6 +258,10 @@ checks without game builds.
 
 ## Contributions and review
 
+- Once the plan merges into `main`, use `phase1` as the base for Phase 1
+  feature branches and the target for their pull requests. Require code
+  review and passing Windows and Linux CI on the latest revision before
+  merging into `phase1`.
 - Keep commits focused. Use a short sentence for the subject and explain
   why the change was needed and what was checked in the body. Preserve
   authorship and use `git cherry-pick -x` when taking a commit from a fork.
@@ -260,12 +283,18 @@ checks without game builds.
 
 ## Final review
 
-Review the design before substantial work and each meaningful phase as
-it lands. Read the combined diff, including tests and documentation,
-against the intended base. Complete the
-[simplification pass](CODINGSTANDARDS.md#final-pass).
+Review the design before substantial work and each change as it lands.
+Read the combined diff, including tests and documentation, against the
+intended base. Complete the [simplification pass](CODINGSTANDARDS.md#final-pass).
+Repeat this review at [each milestone from M0 through M6](docs/phase-1.md#code-review-at-every-milestone).
 
 Check that every change belongs in its module, that the original names,
 limits and unrelated behaviour remain intact, and that regression tests
 exercise the fault. Run the affected checks on the final result. Recheck
 paths changed after validation. Report results, gaps and cleanup honestly.
+
+Record blocked dependencies and unverified [parity cases](docs/phase-1.md#parity-review)
+with an owner and next test. Continue independent work. Keep playable builds
+internal and defer the port's merge into `main` until the
+[public release checks](docs/phase-1.md#public-release-decision) pass on
+both desktops.

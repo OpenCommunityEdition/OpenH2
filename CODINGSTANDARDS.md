@@ -1,7 +1,8 @@
 # OpenH2 coding standards
 
-Read [AGENTS.md](AGENTS.md) first. Apply these standards to the work at
-hand. Leave unrelated code alone.
+Read [AGENTS.md](AGENTS.md) first. For Phase 1, use the
+[implementation plan](docs/phase-1.md) for scope, milestones and acceptance
+checks. Apply these standards to the work at hand. Leave unrelated code alone.
 
 ## Scope and implementation boundaries
 
@@ -18,6 +19,10 @@ which operation first produced the wrong value.
 
 ### Native data and interfaces
 
+- For [Phase 1 x86 builds](docs/phase-1.md#branches-and-continuous-integration),
+  verify four-byte pointers and the executable format (PE32 on Windows,
+  ELF32 on Linux). Check the ABI on both targets. Trace argument passing,
+  return values and stack cleanup across adapters and callbacks.
 - Preserve the original C and C++ interfaces. Check base classes, member
   order, virtual function signatures and dispatch, construction and
   destruction, and calling conventions across each boundary. A class can
@@ -38,6 +43,12 @@ which operation first produced the wrong value.
 
 ## Evidence and unsupported data
 
+- For the [Profile vs Shipping audit](docs/phase-1.md#m0-profile-vs-shipping-parity-audit),
+  record the sep27 caller, retail executable identity, input and first
+  divergent operation. Distinguish compiler and layout differences from
+  changes in results. Use confirmed Shipping behaviour for native tests.
+  Keep sep27 object comparisons tied to Profile. Label emulator results
+  and record any question the retail evidence leaves open.
 - Record the public format reference, inspected map structure or observed
   behaviour supporting a compatibility decision. Put durable evidence in
   the relevant guide, test or concise comment where necessary.
@@ -50,6 +61,9 @@ which operation first produced the wrong value.
   silently discard scripts, substitute resources or change gameplay merely
   to make a map load. An intentional compatibility fallback needs a defined
   rationale, evidence, diagnostics and verification within authorised scope.
+- Track each temporary stub with its caller, missing behaviour, limitations
+  and the test that will allow its removal. Report unsupported operations
+  explicitly. A stub that returns success cannot satisfy a parity check.
 
 ## Investigating systemic fixes
 
@@ -109,6 +123,11 @@ relevant guide, test or concise code comment.
 
 ### Original engine vocabulary
 
+- When writing C or C++ for the port, read a nearby sep27 implementation and
+  trace a caller. Match its declaration order, indentation, braces, section
+  headings and comment style. Use the original names and units at the
+  game interface. For example, keep [`pitch_in_cents`](versions/02.09.27.09809/source/sound/sound_manager.cpp#L2294-L2303)
+  in cents until the audio service converts it to a playback rate.
 - Keep original names for functions, macros, constants, types, fields and
   variables. Use the same engine term for the same thing at every call site.
   Rename only to correct a misleading name, resolve a real conflict or
@@ -209,15 +228,20 @@ of who reviewed the change.
 
 ### Final pass
 
+Complete this pass for each change and the combined
+[milestone review](docs/phase-1.md#code-review-at-every-milestone).
+
 - Read the combined diff from its callers, including declarations, settings,
   build changes, tests and docs. Keep unrelated renames and formatting out.
-- Remove redundant code and temporary instrumentation introduced by the
-  change. Reuse existing functions and constants where their meaning
-  matches. Preserve apparently redundant constructs in matching code.
-  Even an unused local can affect the Xbox compiler's stack layout.
+- Trace callers, callbacks and build configurations before removing dead
+  code. Remove redundant wrappers and temporary instrumentation introduced
+  by the change. Condense repeated logic and reuse existing functions and
+  constants where meaning and ownership agree. Preserve apparently redundant
+  constructs in matching code. Even an unused local can affect the Xbox
+  compiler's stack layout.
 - Check for repeated work, allocations and retained resources, especially
-  in rendering, simulation and networking. Justify changes with concrete
-  evidence and measure any claimed speedup. Preserve deterministic results.
+  in rendering, simulation and networking. Measure the same workload before
+  and after optimisation. Recheck output, timing and deterministic results.
 - Check all supported configurations before dropping a stub or dependency.
   Keep bounds checks, diagnostics, compatibility paths, source credits and
   evidence. Keep separate implementations where isolation requires them.
@@ -231,13 +255,23 @@ of who reviewed the change.
 Follow the [build and test rules](AGENTS.md#building-and-testing).
 Choose checks that exercise the affected operations and their callers.
 
+For Phase 1 behaviour changes, add or extend a regression case and run the
+relevant [automated comparisons](docs/phase-1.md#m0-automated-comparison-tools)
+on both desktops. Replay the same inputs and report the first difference.
+If a tool or reference is unavailable, record the blocked check and a
+repeatable test. Keep fixture results separate from retail verification.
+
 | Change | What to verify |
 | --- | --- |
 | Feature or setting | Stock defaults, enabling, disabling, save and reload, cleanup and session transitions |
 | Map or resource loading | Valid and malformed inputs, shared resources, failure recovery, unloading and loading a different map |
 | Scripts and campaign state | Representative execution, limits, checkpoints, restart, progression and return to the menu |
+| [Physics and simulation](docs/phase-1.md#native-havok-adapter) | Preserve Havok units, body activation, contacts and callback order. Compare state at the same tick with fixed inputs and seeds, including after checkpoint restore. |
 | Network play | Authority, joining, peer agreement, synchronisation, disconnects and protocol compatibility for the affected modes |
+| [Ranking and matchmaking](docs/phase-1.md#ranking-and-matchmaking-parity) | Compare retail client decisions and Blam-Network results with identical rules, parties, candidate order and standings. Distinguish local service fixtures from live matches. |
 | Rendering and UI | Real output at relevant resolutions, aspect ratios and split-screen layouts. Check focus, navigation, prompts and hit areas with the affected input methods |
+| [NV2A to Vulkan](docs/phase-1.md#nv2a-graphics-through-vulkan) | Preserve ordered device state across Direct3D calls and direct push-buffer writes. Compare the first divergent draw, intermediate targets and presented frame. |
+| [MCPX audio](docs/phase-1.md#mcpx-audio-through-sdl3) | Verify 3D positioning, light four-channel HRTF, Doppler applied once, effect routing and reverb. Compare channel output before SDL3 conversion and at playback. Flag any missing effect. |
 | Platform services | Startup, failure, shutdown, resource recreation and the affected desktop or Android lifecycle events |
 | Performance | Comparable gameplay, settings and hardware. Report sustained and average frame rates, time below target and the longest stretch below it |
 | Upstream conflict resolution | The behaviour affected by each conflict, including the upstream change and the native port integration |
