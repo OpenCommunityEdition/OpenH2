@@ -3,6 +3,10 @@
 **[60-day target](#implementation-order)** · Main menu by Day 25 · First
 gameplay by Day 30 · [Public release review](#public-release-decision) by Day 60
 
+**M0–M6 establish retail parity and prepare the release.**
+[M7](#m7-essential-desktop-enhancements) adds and verifies the essential
+desktop options as the final work before publication.
+
 **Status — planning.** Compile sep27 for 32-bit x86 Windows and Linux.
 **sep27 is the source baseline. The original Xbox retail ISO defines
 correct behaviour throughout Phase 1.** Start the
@@ -15,8 +19,8 @@ Step 8's physics implementation. Use
 [Kirklandsig's Havok](#m0-havok-review) once it passes M0. Preserve the full
 [Xbox MCPX audio requirements](#mcpx-audio-through-sdl3) on both desktops.
 Players must be able to start, play and quit with either mouse and keyboard
-or a controller. Android is deferred. Other architectures, enhancements and
-gameplay changes are outside Phase 1.
+or a controller. Defer Android, other architectures, gameplay changes and
+enhancements beyond the M7 scope.
 
 The goal is 1:1 behaviour across the whole game. A playable level is an
 intermediate milestone. Track every difference from Xbox, including missing
@@ -40,6 +44,7 @@ access or a running API. Keep builds internal until all release checks pass.
 | Play across machines | Play over System Link without internet access. Play online through Blam-Network, including mixed Windows/Linux groups and [16-player sessions](../versions/02.09.27.09809/source/game/game.h) where allowed. |
 | Find friends and stay together | Use the original menus for sign-in, guests, friends, recent players, presence, invitations, parties, clans, messages, voice, privacy and feedback. Keep the party together between games where Xbox does. |
 | Compete and track results | Use Quickmatch, Optimatch, custom lobbies, ranked, unranked and clan playlists. See correct results, ranks, leaderboards and service notices after restarting. |
+| Configure desktop play | Use the [M7 options](#m7-essential-desktop-enhancements) or retain the verified Xbox presentation and default controls. |
 
 In M0, compare the retail Xbox menus and content with sep27 callers and
 data requirements. Record each feature, expected result, evidence,
@@ -82,7 +87,7 @@ and mixed Windows/Linux sessions on suitable systems before release.
 [CODINGSTANDARDS.md](../CODINGSTANDARDS.md).** Read both before each
 assignment. Review the design before substantial work, review each change
 as it lands and check the combined diff before closing any milestone from
-M0 through M6. Include Step 8 code we adopt, new code, tests, build files
+M0 through M7. Include Step 8 code we adopt, new code, tests, build files
 and documentation.
 
 | Required review | What to check |
@@ -217,6 +222,11 @@ Start [Windows and Linux CI](#branches-and-continuous-integration) on Day 1.
 Record unavailable checks as blocked. Keep the allocator decision open
 until comparable benchmarks run on both platforms.
 
+Through M6, preserve stock presentation and controller layouts. Keep
+per-player input handling in the port from the start. Defer user-facing
+rebinding, desktop sensitivity controls, the settings file and any launcher
+to M7. If M6 needs the full review window, extend the release forecast.
+
 | Days | Milestone | Evidence needed to close the milestone | Required code review focus |
 | --- | --- | --- | --- |
 | 1–2 | **M0** · Reference and dependencies | Pass both [x86 CI jobs](#branches-and-continuous-integration) on `phase1`. Inventory [retail data](#establish-the-reference), record the [Profile vs Shipping audit](#m0-profile-vs-shipping-parity-audit) and deliver [five automated comparison tools](#m0-automated-comparison-tools). [Review Step 8](#first-changes-to-review) and record MCPX gaps. Complete the [allocator comparison](#m0-network-allocator-comparison), [Havok review](#m0-havok-review) and [local networking baseline](#m0-networking-and-social-baseline). | Trace sep27 edits and dependencies. Verify each tool catches a known difference. |
@@ -226,6 +236,7 @@ until comparable benchmarks run on both platforms.
 | 26–32 | **M4** · First playable mission | Aim for player control by **Day 30**. By Day 32, compare a full mission using the same retail data on both desktops and in emulation where supported. Cover combat, driving, scripts, a BSP transition, death, checkpoint restore and return to the menu. | Profile gameplay and check tick order after optimisation. |
 | 33–48 | **M5** · Full coverage | Complete campaign and local co-op. Exercise every stock map, game type and supported player layout. Verify System Link, voice and online services separately. | Review shared paths, resource lifetime and distinct regression cases. |
 | 49–60 | **M6** · Parity review | Repeat on clean installs. Compare captures and timing. Record results by platform and mode against the [parity matrix](#parity-review). | Review the full Phase 1 diff against both guides and recheck fixes. |
+| Only after M6 | **M7** · [Essential desktop enhancements](#m7-essential-desktop-enhancements) | Add desktop options, verify them on both packaged clients and repeat stock checks against M6. Publish once the [release conditions](#public-release-decision) pass. | Review the changes since M6 and confirm the stock behaviour remains reproducible. |
 
 Start physics, graphics, audio, input, LAN and local online service tests
 together in M0. Run M0–M3 with local test accounts and scripted responses
@@ -243,6 +254,7 @@ testing. Revisit the release forecast at each review.
 | M4 | Repeat M1–M3 online tests against the authorised service. Finish mixed Windows/Linux matches over LAN and the internet. Matchmake as a party and use voice. | Compare API scoring with the audited retail cases. Complete ranked head-to-head. Retry submission and sign back in. Verify one update per player and the correct rank. |
 | M5 | Pass every service case, including split-screen guests, full 16-player games, host loss, reconnects and service outages. | Cover all playlists, clans, ties, quitters, conflicting reports and host migration. Confirm custom and unranked games leave ranked standings intact. |
 | M6 | Rehearse the [public release](#public-release-decision) with both packaged clients and the release API. Repeat after rollback and recovery. | Repeat the reference cases and live matches. Verify persistent standings and close every discrepancy against the pinned rules. |
+| M7 | Repeat mixed-platform play with different display, frame rate and input settings on each peer. | Confirm identical game inputs still produce the same simulation, match results and persistent standings as M6. |
 
 Continue independent work while a dependency blocks another path. If any
 case remains blocked, unverified or different on Day 60, report the gap
@@ -820,6 +832,12 @@ open until explained and resolved.
 pass. If a feature is missing, unverified or dependent on a simulated
 service, keep the build internal and revise the forecast.
 
+### M6 release rehearsal
+
+Complete the following work on the stock builds before starting M7.
+Finish packaging, installation and recovery tests, documentation, licensing,
+service operations and the release procedure. Keep both builds internal.
+
 Original Xbox hardware, development builds, matching SDKs and historical
 playlist files are optional references. Document what the available evidence
 establishes for each feature. Disclose hardware-only
@@ -828,7 +846,7 @@ interoperability. Never claim hardware verification from emulator results.
 Missing functionality, insufficient evidence of required behaviour and
 unexplained differences remain release blockers.
 
-1. **Complete the inventory.** Trace every launch feature to a passing
+1. **Complete the inventory.** Trace every retail launch feature to a passing
    [parity case](#parity-review) on both desktops. Close every Profile vs
    Shipping finding with evidence of retail parity or an explanation of
    why the difference cannot affect behaviour. Require 1:1 ranking and
@@ -851,7 +869,42 @@ unexplained differences remain release blockers.
    support contacts and recovery steps. Exclude game assets, SDKs, service
    credentials and private test data.
 
+**M6 sign-off.** Require evidence for every M0–M6 milestone on both desktops.
+Any blocked, unverified or differing retail case keeps M7 closed, including
+live services tested only with simulated responses. Record the approved
+revision, settings, comparison inputs and results for regression testing.
+Keep the original retail ISO as the behavioural authority.
+
+### M7 essential desktop enhancements
+
+**This is the final work before publication.** Start only after
+[M6 sign-off](#m6-release-rehearsal). Leave the original Xbox menus and
+retail assets intact. Do not inject tags into the main menu.
+
+| Area | Implement and verify on Windows and Linux x86 |
+| --- | --- |
+| Frame presentation | Add frame interpolation, configurable FPS caps and uncapped rendering. Keep simulation ticks, physics, audio and network timing unchanged. Check camera cuts, respawns, teleports and checkpoint restores. |
+| Display | Support native widescreen and ultrawide beyond the original display modes. Check projection, culling, HUD, scopes, cinematics, split-screen views and menu hitboxes. |
+| Controls | Add per-player controller, keyboard and mouse rebinding and mouse settings. Verify dual wielding, zoom, device changes, persistence and restoring defaults. Keep desktop settings separate from Xbox profiles. |
+| Configuration | Expose the options through `config.toml`. If a launcher is included, use the same settings and validation and allow direct game startup. Verify missing and invalid settings recover safely. |
+
+Test each option enabled and disabled, then in combination. Include the
+settings documentation and any packaging changes in the same work.
+Rebuild both packages and repeat the M6 rehearsal on the exact release
+candidates. Continue the Profile vs Shipping audit and run all five
+automated comparisons on both packages. With enhancements off, rerun the
+full parity matrix against the recorded M6 results and retail reference.
+With enhancements on, verify the intended differences and unchanged
+gameplay for identical inputs.
+If a retail regression appears, pause enhancement work, restore parity
+and repeat the affected checks before continuing.
+
+### Publication
+
+Publish the verified M7 packages unchanged once all checks pass. Any
+further changes require fresh verification of the affected packages.
+
 Report Xbox object matching, native compilation and linking, and observed
 runtime behaviour separately. Full Phase 1 sign-off requires a completed
-[code review](#code-review-at-every-milestone) for M0 through M6, evidence
+[code review](#code-review-at-every-milestone) for M0 through M7, evidence
 for every area on both desktops and no unresolved parity gaps.

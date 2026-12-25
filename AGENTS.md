@@ -32,6 +32,10 @@ toolchain, file structure, supported data formats or network protocol.
   preserve the matching Xbox code for each configuration.
 - Preserve the [full launch feature set](docs/phase-1.md#day-one-player-experience).
   Support native mouse and keyboard alongside controllers.
+- Finish every M0–M6 parity check and the [release rehearsal](docs/phase-1.md#m6-release-rehearsal)
+  on both desktops before starting [desktop enhancements](docs/phase-1.md#m7-essential-desktop-enhancements).
+  Implement and verify them in M7 as the final work before publication.
+  Keep desktop settings outside the original menus. Do not inject menu tags.
 
 ## Decompilation preservation
 
@@ -286,7 +290,7 @@ checks without game builds.
 Review the design before substantial work and each change as it lands.
 Read the combined diff, including tests and documentation, against the
 intended base. Complete the [simplification pass](CODINGSTANDARDS.md#final-pass).
-Repeat this review at [each milestone from M0 through M6](docs/phase-1.md#code-review-at-every-milestone).
+Repeat this review at [each milestone from M0 through M7](docs/phase-1.md#code-review-at-every-milestone).
 
 Check that every change belongs in its module, that the original names,
 limits and unrelated behaviour remain intact, and that regression tests
