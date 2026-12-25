@@ -247,6 +247,7 @@ Questions are welcome on [Discord](https://discord.gg/opence).
 | [Matching guide](docs/matching.md) | the tools, and how this compiler behaves |
 | [Setup](docs/setup.md) | the SDKs, and naming an IDA database |
 | [About the project](docs/project.md) | folder layout, third-party code and known limits |
+| [OpenH2 Phase 1](docs/phase-1.md) | Xbox parity plan for Windows and Linux (x86, 32-bit) |
 
 ## License
 
