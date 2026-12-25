@@ -1,0 +1,255 @@
+#ifndef __USER_INTERFACE_MULTIPLAYER_GAME_SETTINGS_GROUP_H__
+#define __USER_INTERFACE_MULTIPLAYER_GAME_SETTINGS_GROUP_H__
+#pragma once
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "memory/static_arrays.h"
+#include "saved_games/game_variant.h"
+#include "tag_files/tag_groups.h"
+
+/* ---------- constants */
+
+enum e_game_engine_setting
+{
+	_game_engine_setting_none = NONE,
+	_game_engine_setting_match_ctf,
+	_game_engine_setting_match_slayer,
+	_game_engine_setting_match_oddball,
+	_game_engine_setting_match_king,
+	_game_engine_setting_match_race,
+	_game_engine_setting_match_headhunter,
+	_game_engine_setting_match_juggernaut,
+	_game_engine_setting_match_territories,
+	_game_engine_setting_match_assault,
+	_game_engine_setting_players,
+	_game_engine_setting_obsolete,
+	_game_engine_setting_vehicles,
+	_game_engine_setting_equipment,
+	_game_engine_setting_game_ctf,
+	_game_engine_setting_game_slayer,
+	_game_engine_setting_game_oddball,
+	_game_engine_setting_game_king,
+	_game_engine_setting_game_race,
+	_game_engine_setting_game_headhunter,
+	_game_engine_setting_game_juggernaut,
+	_game_engine_setting_game_territories,
+	_game_engine_setting_game_assault,
+	_game_engine_setting_quick_options_ctf,
+	_game_engine_setting_quick_options_slayer,
+	_game_engine_setting_quick_options_oddball,
+	_game_engine_setting_quick_options_king,
+	_game_engine_setting_quick_options_race,
+	_game_engine_setting_quick_options_headhunter,
+	_game_engine_setting_quick_options_juggernaut,
+	_game_engine_setting_quick_options_territories,
+	_game_engine_setting_quick_options_assault,
+	_game_engine_setting_team_ctf,
+	_game_engine_setting_team_slayer,
+	_game_engine_setting_team_oddball,
+	_game_engine_setting_team_king,
+	_game_engine_setting_team_race,
+	_game_engine_setting_team_headhunter,
+	_game_engine_setting_team_juggernaut,
+	_game_engine_setting_team_territories,
+	_game_engine_setting_team_assault,
+	k_number_of_game_engine_settings
+};
+
+enum e_game_variant_parameter
+{
+	_game_variant_parameter_none = NONE,
+	_game_variant_parameter_match_round_setting,
+	_game_variant_parameter_match_ctf_score_to_win,
+	_game_variant_parameter_match_slayer_score_to_win_round,
+	_game_variant_parameter_match_oddball_score_to_win_round,
+	_game_variant_parameter_match_king_score_to_win_round,
+	_game_variant_parameter_match_race_score_to_win_round,
+	_game_variant_parameter_match_headhunter_score_to_win_round,
+	_game_variant_parameter_match_juggernaut_score_to_win_round,
+	_game_variant_parameter_match_territories_score_to_win_round,
+	_game_variant_parameter_match_assault_score_to_win_round,
+	_game_variant_parameter_match_round_time_limit,
+	_game_variant_parameter_match_rounds_reset_map,
+	_game_variant_parameter_match_tie_resolution,
+	_game_variant_parameter_match_observers,
+	_game_variant_parameter_match_join_in_progress,
+	_game_variant_parameter_match_maximum_players,
+	_game_variant_parameter_match_lives_per_round,
+	_game_variant_parameter_match_respawn_time,
+	_game_variant_parameter_match_suicide_penalty,
+	_game_variant_parameter_match_shields,
+	_game_variant_parameter_match_motion_sensor,
+	_game_variant_parameter_match_invisibility,
+	_game_variant_parameter_match_team_changing,
+	_game_variant_parameter_match_team_scoring,
+	_game_variant_parameter_match_friendly_fire,
+	_game_variant_parameter_match_team_respawn_setting,
+	_game_variant_parameter_match_betrayal_respawn_penalty,
+	_game_variant_parameter_match_team_killer_management,
+	_game_variant_parameter_slayer_bonus_points,
+	_game_variant_parameter_slayer_suicide_point_loss,
+	_game_variant_parameter_slayer_death_point_loss,
+	_game_variant_parameter_headhunter_moving_head_bin,
+	_game_variant_parameter_headhunter_point_multiplier,
+	_game_variant_parameter_headhunter_suicide_point_loss,
+	_game_variant_parameter_headhunter_death_point_loss,
+	_game_variant_parameter_headhunter_uncontested_bin,
+	_game_variant_parameter_headhunter_speed_with_heads,
+	_game_variant_parameter_headhunter_maximum_heads_carried,
+	_game_variant_parameter_king_uncontested_hill,
+	_game_variant_parameter_king_team_time_multiplier,
+	_game_variant_parameter_king_moving_hill,
+	_game_variant_parameter_king_extra_damage_on_hill,
+	_game_variant_parameter_king_damage_resistance_on_hill,
+	_game_variant_parameter_oddball_ball_spawn_count,
+	_game_variant_parameter_oddball_ball_hit_damage,
+	_game_variant_parameter_oddball_speed_with_ball,
+	_game_variant_parameter_oddball_driving_gunning_with_ball,
+	_game_variant_parameter_oddball_waypoint_to_ball,
+	_game_variant_parameter_race_random_track,
+	_game_variant_parameter_race_uncontested_flag,
+	_game_variant_parameter_ctf_game_type,
+	_game_variant_parameter_ctf_sudden_death,
+	_game_variant_parameter_ctf_flag_may_be_returned,
+	_game_variant_parameter_ctf_flag_at_home_to_score,
+	_game_variant_parameter_ctf_flag_reset_time,
+	_game_variant_parameter_ctf_speed_with_flag,
+	_game_variant_parameter_ctf_flag_hit_damage,
+	_game_variant_parameter_ctf_driving_gunning_with_flag,
+	_game_variant_parameter_ctf_waypoint_to_own_flag,
+	_game_variant_parameter_assault_game_type,
+	_game_variant_parameter_assault_sudden_death,
+	_game_variant_parameter_assault_bomb_reset_time,
+	_game_variant_parameter_assault_bomb_at_home_to_score,
+	_game_variant_parameter_assault_arming_time,
+	_game_variant_parameter_assault_speed_with_bomb,
+	_game_variant_parameter_assault_bomb_hit_damage,
+	_game_variant_parameter_assault_driving_gunning_with_bomb,
+	_game_variant_parameter_assault_waypoint_to_own_bomb,
+	_game_variant_parameter_juggernaut_betrayal_point_loss,
+	_game_variant_parameter_juggernaut_extra_damage,
+	_game_variant_parameter_juggernaut_infinite_ammo,
+	_game_variant_parameter_juggernaut_overshields,
+	_game_variant_parameter_juggernaut_active_camo,
+	_game_variant_parameter_juggernaut_motion_sensor,
+	_game_variant_parameter_territories_territory_count,
+	_game_variant_parameter_vehicles_respawn,
+	_game_variant_parameter_vehicles_primary_light_land,
+	_game_variant_parameter_vehicles_secondary_light_land,
+	_game_variant_parameter_vehicles_primary_heavy_land,
+	_game_variant_parameter_vehicles_primary_flying,
+	_game_variant_parameter_vehicles_secondary_heavy_land,
+	_game_variant_parameter_vehicles_primary_turret,
+	_game_variant_parameter_vehicles_secondary_turret,
+	_game_variant_parameter_equipment_weapons_on_map,
+	_game_variant_parameter_equipment_overshields_on_map,
+	_game_variant_parameter_equipment_active_camo_on_map,
+	_game_variant_parameter_equipment_grenades_on_map,
+	_game_variant_parameter_equipment_weapon_respawn_times,
+	_game_variant_parameter_equipment_starting_grenades,
+	_game_variant_parameter_equipment_primary_starting_equipment,
+	_game_variant_parameter_match_maximum_living_players,
+	_game_variant_parameter_match_teams_enabled,
+	_game_variant_parameter_assault_bomb_may_be_returned,
+	_game_variant_parameter_match_maximum_teams,
+	_game_variant_parameter_equipment_secondary_starting_equipment,
+	_game_variant_parameter_assault_fuse_time,
+	_game_variant_parameter_juggernaut_movement,
+	_game_variant_parameter_assault_sticky_arming,
+	_game_variant_parameter_territories_contest_time,
+	_game_variant_parameter_territories_control_time,
+	_game_variant_parameter_oddball_carrier_invisible,
+	_game_variant_parameter_king_invisible_in_hill,
+	_game_variant_parameter_oddball_carrier_damage_resistance,
+	_game_variant_parameter_king_damage_resistance_in_hill,
+	_game_variant_parameter_match_players_extra_damage,
+	_game_variant_parameter_match_players_damage_resistance,
+	_game_variant_parameter_ctf_carrier_damage_resistance,
+	_game_variant_parameter_ctf_carrier_invisible,
+	_game_variant_parameter_juggernaut_damage_resistance,
+	_game_variant_parameter_assault_carrier_damage_resistance,
+	_game_variant_parameter_assault_carrier_invisible,
+	_game_variant_parameter_match_force_even_teams,
+	k_number_of_game_variant_parameters
+};
+
+enum
+{
+	k_maximum_default_variants = 16
+};
+
+enum e_text_value_pair_flags
+{
+	_default_setting_bit = 0,
+	k_number_of_text_value_pair_flags
+};
+
+/* ---------- forward declarations */
+
+enum string_id;
+
+/* ---------- types */
+
+struct s_text_value_pair_reference_new
+{
+	unsigned long flags;
+	long value;
+	string_id text;
+};
+
+struct s_text_value_pair_definition
+{
+	e_game_variant_parameter parameter;
+	byte unused4[0x4];
+	tag_reference string_list;
+	string_id title_text;
+	string_id header_text;
+	string_id description_text;
+	tag_block text_value_pairs;
+};
+
+struct s_variant_setting_edit_reference
+{
+	e_game_engine_setting setting;
+	byte unused4[0x4];
+	tag_block editing_options;
+	byte unused10[0x8];
+};
+
+struct s_default_variant_parameter_override
+{
+	e_game_variant_parameter parameter;
+	long value;
+};
+
+struct s_default_variant_definition
+{
+	string_id name;
+	c_enum<e_game_variant_type, long, _game_variant_type_slayer, k_game_variant_type_count> variant_type;
+	tag_block parameter_overrides;
+	char description_index;
+};
+
+struct s_multiplayer_variant_settings_interface_definition
+{
+	byte unused0[0x18];
+	tag_block game_engine_settings;
+	tag_reference default_variant_strings;
+	tag_block default_variants;
+	c_static_array<s_default_variant_definition, k_maximum_default_variants> variant_defaults;
+};
+
+/* ---------- prototypes */
+
+s_multiplayer_variant_settings_interface_definition const *get_multiplayer_variant_settings_interface_definition(void);
+s_text_value_pair_definition const *get_text_value_pair_definition(e_game_variant_parameter parameter);
+s_variant_setting_edit_reference const *get_variant_setting_edit_reference(e_game_engine_setting setting);
+s_text_value_pair_reference_new const *get_text_value_pair_by_index(s_text_value_pair_definition const *definition, short index);
+s_text_value_pair_reference_new const *get_text_value_pair_by_value(s_text_value_pair_definition const *definition, long value);
+s_text_value_pair_reference_new const *get_default_text_value_pair(s_text_value_pair_definition const *definition);
+void set_variant_parameter_value_from_text_value_pair_value(s_game_variant *variant, e_game_variant_parameter parameter, long text_value_pair_value);
+long get_text_value_pair_value_from_variant_parameter_value(s_game_variant const *variant, e_game_variant_parameter parameter);
+
+#endif // __USER_INTERFACE_MULTIPLAYER_GAME_SETTINGS_GROUP_H__

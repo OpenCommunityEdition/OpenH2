@@ -1,0 +1,36 @@
+# Original game files
+/orig/
+
+# Third-party SDKs everyone supplies themselves (see docs/setup.md)
+/external_libraries/*
+!/external_libraries/README.md
+
+# Generated
+/build/
+/versions/*/build/
+/versions/*/external_libraries
+/build.ninja
+/.ninja_*
+/objdiff.json
+/compile_commands.json
+__pycache__/
+*.pyc
+
+# IDA databases
+*.i64
+*.idb
+*.id[0-2]
+*.nam
+*.til
+
+# Never commit binaries or SDK files
+*.xbe
+*.map
+*.exe
+*.dll
+*.lib
+*.obj
+*.pdb
+
+.vscode/
+.cache/

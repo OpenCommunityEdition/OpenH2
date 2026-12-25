@@ -1,0 +1,110 @@
+{
+    // Halo 2 Xbox 02.09.15.09656 (Sep 15 2004), "symbols" configuration.
+    // Compiler: cl 13.10.3077 (Visual C++ 7.1) from the December 2003 Xbox SDK (5849).
+    //
+    // Known from the binary:
+    //   /Od        no inlining, every local on the stack; helpers like datum_get are real calls
+    //   /Gs100     every game function with a frame of 100 bytes or more calls __chkstk, and none with
+    //              96 or less does. libtiff and zlib were built without it.
+    //   /GS        about 1300 game functions call __security_check_cookie, but nothing in libtiff and zlib does
+    //   /GF        string literals are pooled ??_C@ symbols
+    //   /arch:SSE  scalar floats use movss and friends
+    //   /GX        C++ exception handlers (__ehhandler$...) are present
+    //   /Zc:wchar_t wchar_t is a type of its own: it is mangled as _W, not as unsigned short
+    //   /DHK_DEBUG the Havok inline functions in game objects match with it and differ without it
+    // COMPILING_ROCKALL_LIBRARY makes the Rockall headers declare a static library instead of a DLL.
+    // Paths are relative to build/cl, where tools/cl.py runs the compiler.
+    // Not proven yet: /Gy and the structure packing.
+    "name": "symbols",
+    "title": "02.09.15.09656, Sep 15 2004, \"symbols\" configuration (unoptimized, with asserts)",
+    "executable": "halo2symbols",
+    "sha256": {
+        "xbe": "22fb8ae7c59bd4ae944c588fedc0ccb685d4d0df6deb3f306082d93489132a8c",
+        "map": "62b7aa49a9c89416028b3d6bf3dcce29cfa006e5619b6313c7ffb14ca5db6189"
+    },
+    // `executable` stands for the objects that are linked without a library: main and the startup.
+    "libraries": [
+        "executable",
+        "blamlibXboxCache_Symbols",
+        "graphicslibXboxCache_Symbols",
+        "libtiffXboxCache_Symbols",
+        "networkinglibXboxCache_Symbols",
+        "objectslibXboxCache_Symbols",
+        "zlibXboxCache_Symbols"
+    ],
+    "progress_categories": {
+        "blamlib": "blamlib",
+        "executable": "executable",
+        "graphicslib": "graphicslib",
+        "libtiff": "libtiff",
+        "networkinglib": "networkinglib",
+        "objectslib": "objectslib",
+        "zlib": "zlib"
+    },
+    // Data of the game that sources include as "generated/<name>". bootstrap.py takes it from the executable.
+    "extracted_data": {
+        "damaged_media_english.inl": {"symbol": "_k_damaged_media_bitmap_english", "size": "0x53D"},
+        "damaged_media_japanese.inl": {"symbol": "_k_damaged_media_bitmap_japanese", "size": "0xA94"},
+        "damaged_media_german.inl": {"symbol": "_k_damaged_media_bitmap_german", "size": "0x4EE"},
+        "damaged_media_french.inl": {"symbol": "_k_damaged_media_bitmap_french", "size": "0x59F"},
+        "damaged_media_spanish.inl": {"symbol": "_k_damaged_media_bitmap_spanish", "size": "0x4A5"},
+        "damaged_media_italian.inl": {"symbol": "_k_damaged_media_bitmap_italian", "size": "0x455"},
+        "damaged_media_korean.inl": {"symbol": "_k_damaged_media_bitmap_korean", "size": "0x787"},
+        "damaged_media_traditional_chinese.inl": {"symbol": "_k_damaged_media_bitmap_traditional_chinese", "size": "0x951"},
+        "fallback_font_data.inl": {"symbol": "?k_fallback_font_data@@3QBEB", "size": "0x4393A"},
+        "saved_game_image.inl": {"symbol": "_k_game_variant_metadata_image", "size": "0x1000"},
+        "screen_vertex_shader_code.inl": {"symbol": "_k_screen_vertex_shader_code", "size": "0x154", "type": "long"},
+        "ui_progress_samples.inl": {"symbol": "_rasterizer_ui_progress_samples", "size": "0x530", "type": "word"}
+    },
+    // Flags of the sources under a path, instead of those objects.json gives their library. The longest path counts.
+    "source_cflags": {
+        "versions/02.09.15.09656/source/interface/": "game_size",
+        "versions/02.09.15.09656/source/interface/debug_menu/": "game"
+    },
+    "cflags": {
+        "common": {
+            "flags": [
+                "/nologo",
+                "/Od",
+                "/Gy",
+                "/GF",
+                "/arch:SSE",
+                "/D_XBOX",
+                "/DDEBUG",
+                "/DASSERTS_ENABLED",
+                "/I..\\..\\source"
+            ]
+        },
+        // /Z7: with debug information, functions with an aligned local copy their return address to the new frame.
+        // /D_DEBUG: the inline functions of d3d8.h then check their parameters, as they do in the original.
+        // This is for the objects of the executable itself: they have large character arrays, but no security cookies.
+        "game_executable": {
+            "base": "common",
+            "flags": ["/Z7", "/D_DEBUG", "/TP", "/GX", "/Gs100", "/Zc:wchar_t", "/DHK_DEBUG", "/DCOMPILING_ROCKALL_LIBRARY"]
+        },
+        "game": {
+            "base": "game_executable",
+            "flags": ["/GS"]
+        },
+        // The user interface was built for size: its calls end in `pop ecx` instead of `add esp, 4`.
+        "game_size": {
+            "base": "game",
+            "flags": ["/Os"]
+        },
+        // Third-party C code. It is not built with the game's own defines: zlib has its own meaning for DEBUG.
+        "library": {
+            "flags": ["/nologo", "/TC", "/Od", "/Gy", "/GF", "/arch:SSE", "/D_XBOX"]
+        },
+        // libtiff knows this platform as MSDOS. The original calls the runtime's functions by their _ names.
+        "libtiff": {
+            "base": "library",
+            "flags": ["/DMSDOS", "/Dopen=_open", "/Dclose=_close", "/Dread=_read", "/Dwrite=_write", "/Dlseek=_lseek",
+                      "/Dfstat=_fstat"]
+        },
+        // Z_PREFIX is zlib's own option: deflate becomes z_deflate. It misses two functions, which Bungie renamed.
+        "zlib": {
+            "base": "library",
+            "flags": ["/DZ_PREFIX", "/DzlibVersion=blam_zlibVersion", "/DzError=blam_zError", "/DDEF_MEM_LEVEL=8"]
+        }
+    }
+}

@@ -1,0 +1,89 @@
+{
+    // Built twelve days later, with its own source in versions/02.09.27.09809. Same configuration as the profile version of Sep 15.
+    //
+    // Known from the binary:
+    //   /O2        code is optimized for speed and small functions are inlined
+    //   /Gs...     no function has a stack probe, not even with a frame of 0x18508 bytes: the limit is not known
+    //   /Gz        functions are mangled as __stdcall (@@YG), except those that are declared __cdecl
+    //   d3d8i      the instrumented Direct3D library, which goes with PROFILE
+    "name": "sep27",
+    "title": "02.09.27.09809, Sep 27 2004, \"profile\" configuration (optimized)",
+    "executable": "halo2profile",
+    "sha256": {
+        "xbe": "dea681b75e2e0e1efa957cbe22a5e67ea3fa72e607ce06c8dd794362f2305739",
+        "map": "af22ef5a74ec7aaf3b4a6dc5091594caf61076b225e38936c03c71b4381a7137"
+    },
+    // Linked with /OPT:ICF: functions with the same code share an address.
+    "folded": true,
+    // The map lists folded static functions under the wrong object. This version has the right ones.
+    "homes": "halo2_xbox_02.09.15.09656_Sep_15_2004_symbols",
+    "libraries": [
+        "executable",
+        "blamlibXboxCache_Profile",
+        "graphicslibXboxCache_Profile",
+        "libtiffXboxCache_Profile",
+        "networkinglibXboxCache_Profile",
+        "objectslibXboxCache_Profile",
+        "zlibXboxCache_Profile"
+    ],
+    "progress_categories": {
+        "blamlib": "blamlib",
+        "executable": "executable",
+        "graphicslib": "graphicslib",
+        "libtiff": "libtiff",
+        "networkinglib": "networkinglib",
+        "objectslib": "objectslib",
+        "zlib": "zlib"
+    },
+    // See the symbols version.
+    "extracted_data": {
+        "damaged_media_english.inl": {"symbol": "_k_damaged_media_bitmap_english", "size": "0x53D"},
+        "damaged_media_japanese.inl": {"symbol": "_k_damaged_media_bitmap_japanese", "size": "0xA94"},
+        "damaged_media_german.inl": {"symbol": "_k_damaged_media_bitmap_german", "size": "0x4EE"},
+        "damaged_media_french.inl": {"symbol": "_k_damaged_media_bitmap_french", "size": "0x59F"},
+        "damaged_media_spanish.inl": {"symbol": "_k_damaged_media_bitmap_spanish", "size": "0x4A5"},
+        "damaged_media_italian.inl": {"symbol": "_k_damaged_media_bitmap_italian", "size": "0x455"},
+        "damaged_media_korean.inl": {"symbol": "_k_damaged_media_bitmap_korean", "size": "0x787"},
+        "damaged_media_traditional_chinese.inl": {"symbol": "_k_damaged_media_bitmap_traditional_chinese", "size": "0x951"},
+        "fallback_font_data.inl": {"symbol": "?k_fallback_font_data@@3QBEB", "size": "0x4393A"},
+        "saved_game_image.inl": {"symbol": "_k_game_variant_metadata_image", "size": "0x1000"},
+        "screen_vertex_shader_code.inl": {"symbol": "_k_screen_vertex_shader_code", "size": "0x154", "type": "long"},
+        "ui_progress_samples.inl": {"symbol": "_rasterizer_ui_progress_samples", "size": "0x530", "type": "word"}
+    },
+
+    // Flags of the sources under a path, instead of those objects.json gives their library. The longest path counts.
+    "source_cflags": {
+        "versions/02.09.27.09809/source/interface/": "game_size",
+        "versions/02.09.27.09809/source/interface/debug_menu/": "game"
+    },
+    "cflags": {
+        "common": {
+            "flags": ["/nologo", "/Gz", "/Gs1000000", "/Gy", "/GF", "/arch:SSE", "/D_XBOX", "/DPROFILE", "/I..\\..\\source"]
+        },
+        "game_executable": {
+            "base": "common",
+            "flags": ["/Z7", "/TP", "/GX", "/Zc:wchar_t", "/DCOMPILING_ROCKALL_LIBRARY"]
+        },
+        "game": {
+            "base": "game_executable",
+            "flags": ["/O2"]
+        },
+        // The user interface was built for size.
+        "game_size": {
+            "base": "game_executable",
+            "flags": ["/O2", "/Os"]
+        },
+        "library": {
+            "flags": ["/nologo", "/TC", "/O2", "/Gz", "/Gy", "/GF", "/arch:SSE", "/D_XBOX"]
+        },
+        "libtiff": {
+            "base": "library",
+            "flags": ["/DNDEBUG", "/DMSDOS", "/Dopen=_open", "/Dclose=_close", "/Dread=_read", "/Dwrite=_write", "/Dlseek=_lseek",
+                      "/Dfstat=_fstat"]
+        },
+        "zlib": {
+            "base": "library",
+            "flags": ["/DZ_PREFIX", "/DzlibVersion=blam_zlibVersion", "/DzError=blam_zError", "/DDEF_MEM_LEVEL=8"]
+        }
+    }
+}

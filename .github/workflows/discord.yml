@@ -1,0 +1,35 @@
+# Keeps the member count on the Discord card in the README current.
+name: Discord card
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/discord.yml
+      - tools/discord_card.py
+
+permissions:
+  contents: write
+
+concurrency: discord-card
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python3 tools/discord_card.py
+      - name: Commit the new count
+        run: |
+          git diff --quiet -- docs/discord.svg && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update the Discord member count" -- docs/discord.svg
+          git pull --rebase origin main
+          git push origin HEAD:main
