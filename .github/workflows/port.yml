@@ -1,0 +1,38 @@
+name: Native port
+
+on:
+  pull_request:
+    branches: [phase1, main]
+  push:
+    branches: [phase1]
+
+permissions:
+  contents: read
+
+jobs:
+  x86:
+    name: ${{ matrix.platform }} x86
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows
+            runner: windows-2025
+            python: python
+          - platform: Linux
+            runner: ubuntu-24.04
+            python: python3
+
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Install Linux x86 build and runtime dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld g++-multilib
+      - name: Compile, link, inspect and run the x86 probe
+        run: ${{ matrix.python }} port/tools/check_x86.py
