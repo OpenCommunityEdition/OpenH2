@@ -1,7 +1,7 @@
 /* ---------- headers */
 
 /* GuvenHuso's unchanged Step 8 allocator, compiled only in this benchmark. */
-#include "step8/rockall_heap.cpp"
+#include <step8/rockall_heap.cpp>
 
 static_assert(sizeof(ROCKALL_FRONT_END) == 32);
 static_assert(sizeof(s_heap_block) == 16);

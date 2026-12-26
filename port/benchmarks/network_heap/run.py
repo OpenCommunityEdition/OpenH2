@@ -60,7 +60,7 @@ def run(repo):
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         prepare(repo, root)
-        flags = [*compiler(), "-O2", "-msse2", "-fms-extensions", "-I", HERE, "-I", root, "-I", SOURCE]
+        flags = [*compiler(), "-O2", "-msse2", "-fms-extensions", "-I", root, "-I", HERE, "-I", SOURCE]
         print(platform.platform(), platform.processor(), flush=True)
         subprocess.run([*compiler(), "--version"], check=True)
         page_object = root / "pages.o"
@@ -68,7 +68,7 @@ def run(repo):
                         "-o", page_object], cwd=root, check=True)
         programs = []
         for name in ("kirk", "step8"):
-            exe = root / (name + ".exe" if sys.platform == "win32" else name)
+            exe = root / ("benchmark_" + name + (".exe" if sys.platform == "win32" else ""))
             objects = [page_object] if name == "kirk" else []
             subprocess.run([*flags, "-std=c++17", "-fuse-ld=lld", HERE / "benchmark.cpp",
                             HERE / (name + ".cpp"), *objects, "-o", exe], cwd=root, check=True)
