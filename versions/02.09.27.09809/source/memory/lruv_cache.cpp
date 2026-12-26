@@ -119,6 +119,11 @@ s_lruv_cache *lruv_new(char const *name, long page_count, long page_size_bits, l
 	long buffer_size = lruv_allocation_size(maximum_block_count);
 	s_lruv_cache *cache = (s_lruv_cache *)allocation->ALLOCATE(buffer_size, file, line, "lruv_cache", NULL, name);
 
+#ifdef OPENH2_NATIVE
+	/* port: lruv_initialize writes the block array immediately after the cache. */
+	if (!cache)
+		return NULL;
+#endif
 	lruv_initialize(cache, name, page_count, page_size_bits, maximum_block_count, delete_block_proc, locked_block_proc, usage_block_proc, allocation);
 
 	return cache;

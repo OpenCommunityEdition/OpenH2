@@ -2,6 +2,11 @@
 #define __LRUV_CACHE_H__
 #pragma once
 
+#ifdef OPENH2_NATIVE
+/* port: use the host C library's stream declaration. */
+#include <stdio.h>
+#endif
+
 /* ---------- constants */
 
 enum e_hole_algorithm
@@ -51,7 +56,12 @@ struct s_lruv_cache;
 typedef void (*lruv_delete_block_proc)(long block_index);
 typedef bool (*lruv_locked_block_proc)(long block_index);
 typedef unsigned char (*lruv_usage_block_proc)(long block_index);
+#ifdef OPENH2_NATIVE
+/* port: the diagnostic writer passes the FILE returned by fopen. */
+typedef void (*lruv_header_proc)(FILE *file);
+#else
 typedef void (*lruv_header_proc)(_iobuf *file);
+#endif
 typedef char const *(*lruv_name_block_proc)(char *buffer, long buffer_size, long block_index);
 typedef real_rgb_color const *(*lruv_page_usage_color_proc)(long row, unsigned char page_usage);
 typedef void (*lruv_page_list_get_string_proc)(char *buffer, long buffer_size, long block_index);

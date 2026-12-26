@@ -86,7 +86,8 @@ existing `window_globals` data difference predates the native hooks.
 - While the [cseries](../versions/02.09.27.09809/source/cseries/cseries.cpp#L144-L161)
   and [thread](../versions/02.09.27.09809/source/cseries/threads_windows.cpp#L163-L169)
   units remain blocked, the driver compiles their initialisers and disposers
-  with the string, formatting and language suffix functions listed in
+  with the original allocators, string helpers, formatting and language
+  suffix functions listed in
   [CSERIES_FUNCTIONS](../port/tools/native_game.py) in a temporary `generated/cseries_partial.cpp`.
   The driver retains each failure diagnostic and stops generating that
   unit's definitions once it compiles. The thread pair is empty in sep27.
@@ -254,7 +255,7 @@ checks that the provider clears it and requests one byte then 16 bytes
 aligned to 16. The original allocator charges 32 bytes including padding.
 The test checks that usage through `async_dispose`, observes the actual
 free and verifies cseries disposal exactly once, including on failure.
-Map locking, data arrays, pools and actual game allocations remain open.
+Map locking, runtime state data arrays and pools remain open.
 
 ### Real math and async startup
 
@@ -354,7 +355,7 @@ the utility lock.
 after preferences. Shipping at `0x121FC0` calls `cache_files_copy_fonts` at
 `0x121B00`, reads the cached table and loads distinct font headers before
 character and pixel allocation. The entry check runs the original font group
-through that handoff and calls `font_dispose` on normal shutdown.
+and both cache initialisers, then calls `font_dispose` on normal shutdown.
 
 1. The [primary SDL locale](../port/src/cseries/language.cpp) supplies the
    desktop language. sep27 selects the suffix and tests the DVD for a table.
@@ -393,9 +394,53 @@ and restart after failure. They flush
 preferences explicitly to simulate a later save. With `OPENH2_RETAIL_ISO`,
 the entry check also compares every copied file with the local reference
 disc for English, Japanese, Korean and Traditional Chinese. CI uses generated
-data only. The test observes `font_cache_new`, `font_cache_delete` and the
-damaged-media halt. Character allocation, glyph reads, text rendering,
-the executable's fallback font and the damaged-media display remain unverified.
+data only. Glyph reads, text rendering, the executable's fallback font and
+the damaged-media display remain unverified.
+
+### Font cache lifetime
+
+Shipping calls `character_data_initialize` at `0x122294` and
+`pixel_data_initialize` at `0x122299`. Native [font_cache_new](../versions/02.09.27.09809/source/text/font_cache.cpp)
+skips the Profile status lines and follows that order, including when the
+damaged-media handler returns. The six requests use the original sizes.
+
+| Owner | Storage in allocation order |
+| --- | --- |
+| Character cache | 512 characters, 256 predictions and a 1,024-bucket hash table for 512 keys |
+| Pixel cache | 1,920 pages of 16 bytes, 512 pixel records and an LRU cache with 512 embedded blocks and the blend hole algorithm |
+
+The original `g_normal_allocation` routes the arrays, hash table and LRU
+cache to [system_malloc](../port/src/cseries/system_memory.cpp). The pixel
+buffer calls it directly. The port rounds requests to 4 KiB pages, asks SDL
+for aligned storage outside the fixed arena and clears the full allocation.
+Only `system_malloc` and `system_free` are connected here.
+The embedded block array uses `g_no_allocation` and has no separate free.
+The [LRU writer](../versions/02.09.27.09809/source/memory/lruv_cache.h)
+uses the host `FILE` for its diagnostic callback on Linux and Windows.
+
+The shell calls `font_dispose` before `async_dispose`. A text read can
+still target the pixel buffer or a completion flag inside a cache record.
+Native `font_cache_delete` waits for the [worker](../port/src/cseries/async_io.cpp)
+to retire the text category before releasing either cache. Shipping's
+pixel teardown at `0x141190` frees the LRU cache and pixel records but
+leaves the backing buffer allocated. Desktop teardown also frees that
+buffer and resets the cache age for the next startup.
+
+If allocation fails, `lruv_new` returns null before writing the embedded
+blocks. An incomplete cache raises `std::bad_alloc`. On a halt or a false startup result the
+[shell boundary](../port/src/xbox/shell.cpp) stops the worker, deletes
+any partial caches and then releases the mount.
+
+The [entry check](../port/tests/entry.cpp) links complete data and hash
+units with [selected sep27 definitions](../port/tools/native_game.py) for
+cache lifetime. The game compiles the full font and LRU units. The
+[cache checks](../port/tests/font_cache.cpp) verify request sizes, alignment,
+zeroing of prefilled pages, hash collisions, block ownership, callbacks
+and reverse release at SDL. They fail each allocation separately and retry
+both caches in the same process. On normal shutdown with a valid table,
+the test holds a four-byte read from the terminal font until teardown waits.
+The worker must complete that read before the first free. This checks buffer
+lifetime only. Glyph decoding and eviction with active reads remain open.
 
 ### Remaining checks
 
@@ -408,8 +453,8 @@ and stop at the first missing behaviour. Report the caller and input.
 1. Exercise launch data, code protection and kernel services. Preserve
    rasterizer preinitialisation, presentation and device release **before**
    physical memory allocation. Check the stage push and startup failure.
-2. Continue from the character and pixel caches through tags, animation cache,
-   game state and rasterizer.
+2. Connect [tag_files_open and tag_files_close](../versions/02.09.27.09809/source/cache/cache_files.cpp#L527-L537),
+   then continue through the animation cache, game state and rasterizer.
    Verify input and sound initialisation after the rasterizer is ready.
 3. Run cold and warm starts using actual preferences, isolated saves and
    utility slots. Repeat cancellation, damaged input, short reads, worker

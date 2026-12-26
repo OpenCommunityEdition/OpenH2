@@ -26,6 +26,7 @@ class NativeGame(unittest.TestCase):
                           "memory/secure_signature.cpp": "src/xbox/secure_signature.cpp",
                           "cseries/runtime_state_windows.cpp": "src/cseries/runtime_state.cpp"})
         self.assertEqual(files.count(ASYNC), 1)
+        self.assertEqual(files.count("src/cseries/system_memory.cpp"), 1)
         self.assertTrue(set(MANIFEST["files"]) <= set(files))
         self.assertTrue(all(p.startswith("src/") for p in files))
         with self.assertRaises(ValueError):
@@ -39,6 +40,7 @@ class NativeGame(unittest.TestCase):
         for compiled in ((), (cseries,), (threads,), (cseries, threads)):
             with self.subTest(compiled=compiled):
                 source = "\n".join(cseries_definitions(compiled))
+                self.assertEqual(source.count("g_normal_allocation = &normal_allocation"), int(cseries not in compiled))
                 for name in ("cseries_initialize", "cseries_dispose"):
                     self.assertEqual(source.count(f"void {name}(void)"), int(cseries not in compiled))
                 for name in ("threads_initialize", "threads_dispose"):

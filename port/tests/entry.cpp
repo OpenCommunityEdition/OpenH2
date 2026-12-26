@@ -47,6 +47,7 @@ static bool device_created;
 static bool halted;
 static bool damaged_media;
 static bool short_font_read;
+static SDL_Semaphore *resume_font_read;
 static bool cseries_disposed;
 static void *runtime_buffer;
 static SDL_ThreadID main_thread;
@@ -74,6 +75,10 @@ decltype(async_dispose) host_async_dispose;
 decltype(global_preferences_initialize) host_global_preferences_initialize;
 decltype(font_initialize) host_font_initialize;
 decltype(font_dispose) host_font_dispose;
+decltype(font_cache_new) host_font_cache_new;
+decltype(font_cache_delete) host_font_cache_delete;
+void check_font_cache(bool live);
+void queue_font_read(void);
 decltype(periodic_functions_initialize) host_periodic_functions_initialize;
 decltype(periodic_functions_dispose) host_periodic_functions_dispose;
 
@@ -154,7 +159,7 @@ static char const *const calls[] =
 
 static unsigned int next_call;
 
-static void record_call(char const *name)
+static void record_call(char const *name, bool inject_fault = true)
 {
 	CHECK(!halted && next_call < NUMBEROF(calls) && !strcmp(calls[next_call], name));
 	if (next_call)
@@ -163,7 +168,7 @@ static void record_call(char const *name)
 		CHECK(runtime_state_get_buffer_address(&used) && used == 32);
 	}
 	next_call++;
-	if (fault && !strcmp(name, fault) && strcmp(name, "async_initialize"))
+	if (inject_fault && fault && !strcmp(name, fault))
 		throw name;
 }
 
@@ -279,7 +284,7 @@ extern "C" SDL_Semaphore *SDLCALL host_SDL_CreateSemaphore(Uint32 initial_value)
 
 void async_initialize(void)
 {
-	record_call(__func__);
+	record_call(__func__, false);
 	if (fault && !strcmp(fault, __func__) && !SDL_getenv("OPENH2_TEST_SEMAPHORE_FAILURE"))
 		dvd_close();
 	host_async_initialize();
@@ -358,6 +363,14 @@ void global_preferences_initialize(void)
 	}
 }
 
+/* Hold the final text read until cache teardown waits on the worker. */
+extern "C" void SDLCALL host_SDL_WaitCondition(SDL_Condition *condition, SDL_Mutex *mutex)
+{
+	if (resume_font_read)
+		SDL_SignalSemaphore(resume_font_read);
+	SDL_WaitCondition(condition, mutex);
+}
+
 /* Fail a worker read after the cache has passed its startup checks. */
 namespace xbox
 {
@@ -365,6 +378,8 @@ decltype(ReadFile) host_ReadFile;
 
 BOOL ReadFile(HANDLE handle, void *buffer, unsigned long count, unsigned long *bytes_read, void *overlapped)
 {
+	if (resume_font_read)
+		CHECK(SDL_WaitSemaphoreTimeout(resume_font_read, 5000));
 	char const *failure = SDL_getenv("OPENH2_TEST_FONT_READ");
 	if (failure && count && ((!strcmp(failure, "table") && count == utility_fonts[0].capacity) ||
 		(!strcmp(failure, "header") && count == sizeof(s_font_header))))
@@ -391,10 +406,8 @@ void font_dispose(void)
 	host_font_dispose();
 }
 
-/* Observe the handoff to the character and pixel caches. */
-void font_cache_new(void)
+static void check_font_headers(void)
 {
-	record_call(__func__);
 	CHECK(!async_tasks_in_queue());
 	CHECK(short_font_read == (SDL_getenv("OPENH2_TEST_FONT_READ") != NULL));
 	CHECK(damaged_media == (SDL_getenv("OPENH2_TEST_DAMAGED_MEDIA") != NULL));
@@ -430,6 +443,36 @@ void font_cache_new(void)
 	}
 }
 
+void font_cache_new(void)
+{
+	record_call(__func__, !SDL_getenv("OPENH2_TEST_CACHE_FAILURE"));
+	check_font_headers();
+	host_font_cache_new();
+	check_font_cache(true);
+}
+
+void font_cache_delete(void)
+{
+	if (!halted && !SDL_getenv("OPENH2_TEST_SHELL_FAILURE"))
+	{
+		record_call(__func__);
+		check_font_cache(true);
+		if (!damaged_media)
+		{
+			resume_font_read = SDL_CreateSemaphore(0);
+			CHECK(resume_font_read);
+			queue_font_read();
+		}
+	}
+	host_font_cache_delete();
+	if (resume_font_read)
+	{
+		SDL_DestroySemaphore(resume_font_read);
+		resume_font_read = NULL;
+	}
+	check_font_cache(false);
+}
+
 void damaged_media_halt_and_display_error(void)
 {
 	CHECK(!damaged_media && SDL_GetCurrentThreadID() == main_thread);
@@ -440,6 +483,7 @@ void damaged_media_halt_and_display_error(void)
 s_font_header const *k_fallback_font_header;
 void font_cache_flush(void) { abort(); }
 void font_cache_idle(void) { abort(); }
+void async_idle(void) { abort(); }
 
 #define SHELL_SERVICE(name) void name(void) { record_call(#name); }
 SHELL_SERVICE(tag_files_open)
@@ -453,7 +497,6 @@ SHELL_SERVICE(input_dispose)
 SHELL_SERVICE(rasterizer_dispose)
 SHELL_SERVICE(animation_cache_delete)
 SHELL_SERVICE(tag_files_close)
-SHELL_SERVICE(font_cache_delete)
 #undef SHELL_SERVICE
 
 static void check_launch_restart(void)
@@ -511,18 +554,6 @@ bool game_variant_get_by_name(wchar_t const *, s_game_variant *, long *) { abort
 s_game_variant *build_default_game_variant(s_game_variant *, e_game_variant_type) { abort(); }
 wchar_t *ustrnzcpy(wchar_t *, wchar_t const *, long) { abort(); }
 
-c_no_allocation *g_no_allocation;
-
-long data_allocation_size(long, long, long)
-{
-	abort();
-}
-
-void data_initialize(s_data_array *, char const *, long, long, long, c_allocation_base *)
-{
-	abort();
-}
-
 long memory_pool_allocation_size(long)
 {
 	abort();
@@ -555,6 +586,15 @@ float screenshot_mipmap_lod_bias(void)
 
 void system_exit(int code)
 {
+	check_font_cache(false);
+	if (SDL_getenv("OPENH2_TEST_CACHE_FAILURE"))
+	{
+		CHECK(halted);
+		host_font_cache_new();
+		check_font_cache(true);
+		host_font_cache_delete();
+		check_font_cache(false);
+	}
 	CHECK(code == EXIT_SUCCESS && !physical_memory_get_remaining());
 	CHECK(cseries_disposed && !runtime_buffer && !*shell_get_command_line());
 	CHECK(!dvd_file_count() && !XMountSecondaryUtilityDrive());
