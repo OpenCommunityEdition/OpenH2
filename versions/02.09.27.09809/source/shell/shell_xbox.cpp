@@ -91,7 +91,8 @@ int main(void)
 bool shell_platform_initialize(void)
 {
 #ifdef OPENH2_NATIVE
-	/* port: the host reads title launch data. */
+	/* port: a new native launch can follow a failed shell in the same process. */
+	csmemset(faked_xbox_command_line, 0, sizeof(faked_xbox_command_line));
 	char const *title = shell_platform_launch_title();
 	if (title && strcmp(title, "XDEMOS") == 0)
 	{
@@ -126,6 +127,10 @@ void shell_platform_verify(void)
 
 void shell_platform_dispose(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: release the previous title's command line on shell shutdown. */
+	csmemset(faked_xbox_command_line, 0, sizeof(faked_xbox_command_line));
+#endif
 }
 
 void shell_screen_pause(bool paused)
