@@ -7,9 +7,9 @@ The [entry check](m2-integration.md#startup-and-shutdown) runs sep27 `main`,
 The full game link remains blocked.
 
 **[In progress · M2.7](#m2-work-packages)** — the original shell now reaches
-[font table selection, copying and header reads](m2-integration.md#font-startup)
-after DVD verification and preferences. Next connect the character and pixel
-cache lifecycle at `font_cache_new` and `font_cache_delete` before `tag_files_open`.
+[font table selection, copying and header reads](m2-integration.md#font-startup),
+then [character and pixel cache allocation and disposal](m2-integration.md#font-cache-lifetime).
+Next connect `tag_files_open` and `tag_files_close` through the original shell.
 
 | Target | Evidence |
 | --- | --- |

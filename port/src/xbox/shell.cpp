@@ -6,6 +6,7 @@
 #include "cache/retail.h"
 #include "files/dvd.h"
 #include "shell/shell.h"
+#include "text/font_cache.h"
 #include "xbox/shell.h"
 #include "xbox/preferences.h"
 #include "xbox/font_files.h"
@@ -88,6 +89,7 @@ void shell_platform_run(void (*run)(void), void (*halt)(void))
 	if (halted || runtime_state_get_buffer_address(&size))
 	{
 		async_dispose();
+		font_cache_delete();
 		shell_platform_dispose();
 		runtime_state_shell_dispose();
 		cseries_dispose();

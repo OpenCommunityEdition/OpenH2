@@ -17,6 +17,11 @@
 #include "text/font_fallback.h"
 #include "text/font_group.h"
 
+#ifdef OPENH2_NATIVE
+/* port: report cache allocation failure to the native shell. */
+#include <new>
+#endif
+
 /* ---------- constants */
 
 #define THIS_FILE "\\halo2\\source\\text\\font_cache.cpp"
@@ -153,7 +158,10 @@ inline s_character_datum *character_get(e_character_data_index character_index)
 
 void font_cache_new(void)
 {
+#ifndef OPENH2_NATIVE
+	/* port: Shipping starts with character data, without Profile status lines. */
 	status_lines_initialize(font_cache_globals.status_lines, &g_font_cache_status, k_font_cache_status_line_count);
+#endif
 	character_data_initialize();
 	pixel_data_initialize();
 }
@@ -390,6 +398,12 @@ static void character_data_initialize(void)
 	match_assert(THIS_FILE, 466, font_cache_globals.predicted_data);
 
 	font_cache_globals.character_hash_table.create("font character hash table", k_font_cache_hash_table_number_of_buckets, k_font_cache_maximum_character_count, font_character_hash_function, font_character_compare_function, THIS_FILE, 469, g_normal_allocation);
+#ifdef OPENH2_NATIVE
+	/* port: stop before making an incomplete cache valid. */
+	if (!font_cache_globals.character_data || !font_cache_globals.predicted_data ||
+		!font_cache_globals.character_hash_table.created())
+		throw std::bad_alloc();
+#endif
 	data_make_valid(font_cache_globals.character_data);
 	data_make_valid(font_cache_globals.predicted_data);
 }
@@ -709,6 +723,11 @@ static void pixel_data_initialize(void)
 	font_cache_globals.pixel_base_address = system_malloc(k_font_pixel_cache_size);
 	font_cache_globals.pixel_data = data_new("font pixel data", k_font_cache_maximum_character_count, sizeof(s_font_pixel_datum), 0, THIS_FILE, 879, g_normal_allocation);
 	font_cache_globals.pixel_cache = lruv_new("font pixel data", k_font_pixel_cache_page_count, k_font_pixel_cache_page_size_bits, k_font_cache_maximum_character_count, font_pixel_cache_delete_block_proc, font_pixel_cache_locked_block_proc, NULL, THIS_FILE, 881, g_normal_allocation);
+#ifdef OPENH2_NATIVE
+	/* port: the shell disposes partial allocations on failure. */
+	if (!font_cache_globals.pixel_base_address || !font_cache_globals.pixel_data || !font_cache_globals.pixel_cache)
+		throw std::bad_alloc();
+#endif
 	lruv_debug_register(font_cache_globals.pixel_cache);
 	lruv_set_hole_algorithm(font_cache_globals.pixel_cache, _lruv_hole_algorithm_blend);
 	data_make_valid(font_cache_globals.pixel_data);
@@ -728,6 +747,15 @@ static void pixel_data_terminate(void)
 		data_dispose(font_cache_globals.pixel_data, THIS_FILE, 901);
 		font_cache_globals.pixel_data = NULL;
 	}
+
+#ifdef OPENH2_NATIVE
+	/* port: release the pixel pages before another shell startup. */
+	if (font_cache_globals.pixel_base_address)
+	{
+		system_free(font_cache_globals.pixel_base_address);
+		font_cache_globals.pixel_base_address = NULL;
+	}
+#endif
 }
 
 static void font_pixel_cache_delete_block_proc(long block_index)

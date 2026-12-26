@@ -16,7 +16,7 @@ from boot_symbols import (ENTRY, ROOT, TARGET, WINDOWS, check_machine, diagnosti
                           function_name, inputs, read_symbols, source_index)
 from check_x86 import check_image, compiler, sep27_cpp_flags
 from libraries import BUILD, make
-from native_sources import ASYNC, ASYNC_HELPERS, MANIFEST, PORT, SOURCE, file_paths, functions, queue
+from native_sources import ASYNC, ASYNC_HELPERS, MANIFEST, PORT, SOURCE, file_paths, functions, queue, section
 
 
 ENUMS = [
@@ -36,10 +36,11 @@ CODE_PAGES = f"src/{TARGET}/code_pages.cpp"
 SHELL = "src/xbox/shell.cpp"
 PRECISION = "src/math/real_math.cpp"
 FONT_GROUP = "text/font_group.cpp"
+SYSTEM_MEMORY = "src/cseries/system_memory.cpp"
 FILE_REFERENCES = "src/files/file_references.cpp"
 FONT_FILES = "src/files/font_files.cpp"
 LANGUAGE = "src/cseries/language.cpp"
-STARTUP = [CODE_PAGES, SHELL, PREINITIALIZE, PRECISION, FILE_REFERENCES, FONT_FILES, LANGUAGE]
+STARTUP = [CODE_PAGES, SHELL, PREINITIALIZE, PRECISION, FILE_REFERENCES, FONT_FILES, LANGUAGE, SYSTEM_MEMORY]
 CSERIES = "cseries/cseries.cpp"
 RUNTIME_STATE = GAME["replacements"]["cseries/runtime_state_windows.cpp"]
 CSERIES_PARTIAL = "generated/cseries_partial.cpp"
@@ -48,7 +49,10 @@ PREFERENCES = "main/game_preferences.cpp"
 CSERIES_FUNCTIONS = {
     "cseries/threads_windows.cpp": "threads_initialize threads_dispose",
     CSERIES: ("cseries_initialize cseries_dispose csstrnzcat csstrnlen csstrnzcpy csstrtok csstrnlwr "
-              "csnzprintf cvsnzprintf get_language_suffix get_current_language_suffix"),
+              "csnzprintf cvsnzprintf get_language_suffix get_current_language_suffix "
+              "c_system_allocation::ALLOCATE c_system_allocation::DEALLOCATE "
+              "c_normal_allocation::ALLOCATE c_normal_allocation::DEALLOCATE "
+              "c_no_allocation::ALLOCATE c_no_allocation::DEALLOCATE"),
 }
 
 # Unresolved entry references from the first native x86 links. Use the
@@ -97,6 +101,9 @@ def check_abi(directory, flags):
 
 def cseries_definitions(compiled=()):
     definitions = []
+    if CSERIES not in compiled:
+        definitions.append(section(CSERIES, "static c_system_allocation system_allocation;",
+                                   "c_no_allocation *g_no_allocation = &no_allocation;"))
     for path, names in CSERIES_FUNCTIONS.items():
         if path not in compiled:
             definitions.extend(functions(path, names))
@@ -126,6 +133,7 @@ def compile_cseries(directory, cpp, definitions, name=CSERIES_PARTIAL):
     return compile_partial(directory, cpp, name, [
         '#include <stdarg.h>', '#include <stdio.h>', '#ifndef _WIN32', '#define _vsnprintf vsnprintf', '#endif',
         '#include "cseries/cseries.h"', '#include "cseries/debug_memory.h"',
+        '#include "cseries/allocation.h"', '#include "cseries/cseries_system_memory.h"',
         '#include "cseries/profile.h"', '#include "cseries/threads.h"', '#include "files/utility_drive.h"',
         *definitions,
     ])
@@ -191,12 +199,30 @@ def link_command():
     return [*compiler(), "-fuse-ld=lld", *options, "-lbcrypt" if WINDOWS else "-lcrypto"]
 
 
+def entry_cache():
+    # Only the entry test isolates cache lifetime from glyph I/O and debug drawing.
+    font = "text/font_cache.cpp"
+    lruv = "memory/lruv_cache.cpp"
+    return "\n".join([
+        section(lruv, "/* ---------- headers */", "bool lruv_lirp_enabled = true;"),
+        *functions(lruv, "lruv_new lruv_allocation_size lruv_initialize lruv_reset_failed_pages "
+                   "lruv_set_hole_algorithm lruv_delete"),
+        "#undef THIS_FILE",
+        section(font, "/* ---------- headers */", "s_font_cache_globals font_cache_globals;"),
+        *functions(font, "character_get font_cache_new font_cache_delete character_data_initialize "
+                   "character_data_terminate font_character_hash_function font_character_compare_function "
+                   "pixel_data_initialize pixel_data_terminate font_pixel_cache_delete_block_proc "
+                   "font_pixel_cache_locked_block_proc"),
+    ])
+
+
 def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     compiled = {path: obj for obj, path in objects.items()}
     paths = [ENTRY, "shell/shell.cpp", CSERIES_PARTIAL, "cseries/runtime_state.cpp", RUNTIME_STATE,
              PREFERENCES, GAME["replacements"]["memory/secure_signature.cpp"],
              "math/real_math.cpp", PERIODIC, "math/matrix_math.cpp",
              ASYNC, "cseries/async_task_buffer.cpp", ASYNC_HELPERS, FONT_GROUP, "tag_files/files.cpp",
+             "memory/data.cpp", "memory/hashtable.cpp",
              "memory/crc.cpp", *MANIFEST["files"], *STARTUP, "src/gpu/gpu_vulkan.cpp",
              "rasterizer/rasterizer_globals.cpp", "cache/physical_memory_map.cpp",
              "src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp"]
@@ -214,6 +240,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     for path, kind, names in [(CODE_PAGES, "native", ["code_page_is_protected"]),
                               (PREFERENCES, "cpp", ["global_preferences_initialize"]),
                               (FONT_GROUP, "cpp", ["font_initialize", "font_dispose"]),
+                              (SYSTEM_MEMORY, "native", ["system_malloc", "system_free"]),
                               ("src/xbox/files.cpp", "native", ["utility_preferences_open", "ReadFile"]),
                               ("src/gpu/gpu_vulkan.cpp", "native", ["vulkan_preinitialize"]),
                               (RUNTIME_STATE, "native", ["SDL_aligned_alloc", "SDL_aligned_free"]),
@@ -228,9 +255,14 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     (directory / "startup.inc").write_text("\n".join([
         *functions(CSERIES, "csstricmp"), *functions("main/main.cpp", "main_startup_sequence"),
     ]), encoding="utf-8")
-    subprocess.run([*flags["cpp"], "-I", PORT / "src", "-I", sdl / "include", "-I", directory, "-c",
-                    PORT / "tests/entry.cpp", "-o", "entry.o"], cwd=directory, check=True)
-    subprocess.run([*link_command(), *(compiled[path] for path in paths), "entry.o", library, "-o", exe],
+    (directory / "entry_cache.inc").write_text(entry_cache(), encoding="utf-8")
+    test = [*flags["cpp"], "-I", PORT / "src", "-I", sdl / "include", "-I", directory]
+    subprocess.run([*test, "-c", PORT / "tests/entry.cpp", "-o", "entry.o"], cwd=directory, check=True)
+    subprocess.run([*test, "-Dfont_cache_new=host_font_cache_new",
+                    "-Dfont_cache_delete=host_font_cache_delete", "-c", PORT / "tests/font_cache.cpp",
+                    "-o", "entry_cache.o"], cwd=directory, check=True)
+    subprocess.run([*link_command(), *(compiled[path] for path in paths),
+                    "entry.o", "entry_cache.o", library, "-o", exe],
                    cwd=directory, check=True)
     check_image(exe, sys.platform)
     shutil.copyfile(runtime, directory / runtime.name)
@@ -271,7 +303,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                  "OPENH2_TEST_SEMAPHORE_FAILURE", "OPENH2_TEST_WARM", "OPENH2_TEST_SAVE", "OPENH2_TEST_READ_FAILURE",
                  "OPENH2_TEST_SHELL_FAULT", "OPENH2_TEST_SHELL_FAILURE", "OPENH2_TEST_FONT_WARM",
                  "OPENH2_TEST_FONT_SAVE", "OPENH2_TEST_FONT_FIXTURE", "OPENH2_TEST_FONT_READ",
-                 "OPENH2_TEST_DAMAGED_MEDIA"):
+                 "OPENH2_TEST_DAMAGED_MEDIA", "OPENH2_TEST_CACHE_FAILURE"):
         env.pop(name, None)
     rejected = subprocess.run([exe], cwd=directory, timeout=15, capture_output=True, text=True,
                               env=dict(env, OPENH2_TEST_REJECT_CODE="1", SDL_VIDEO_DRIVER="dummy"))
@@ -351,6 +383,9 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     for service in ("runtime_state_allocate_buffer", "periodic_functions_initialize",
                     "global_preferences_initialize", "font_cache_new", "main_loop", "game_state_dispose"):
         run(demo, command="xdemo ", fault=service)
+    for index in range(1, 7):
+        run(dict(dummy, OPENH2_TEST_CACHE_FAILURE=str(index)), fault="font_cache_new")
+    print("Verified font cache allocation, disposal and recovery from all six allocation failures")
     print("Verified secondary mount, runtime state, x87 precision, async I/O, host fault handling and title restart")
     if test_vulkan:
         run(env, vulkan=True)
