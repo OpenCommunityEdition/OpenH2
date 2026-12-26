@@ -90,6 +90,48 @@ def check(image):
         raise ValueError("Shipping retained the rasterizer device after release")
     print("Verified Shipping rasterizer bounds, presentation parameters, readiness and device clearing")
 
+    # Stop before XInitDevices, then resume after it with dirty input globals.
+    run(0x1206B, 0x1248E4, 3)
+    devices = words(cpu.reg_read(x86.UC_X86_REG_ESP) + 4, 1)[0]
+    if words(devices, 6)[1::2] != (4, 4, 4):
+        raise ValueError("Unexpected Shipping input device counts")
+    cpu.mem_write(0x4E61B8, b"\xA5" * 0x1B0)
+    run(0x1248E9, 0x12495A)
+    if words(0x4E61B8, 108) != (1, 0, 1) + (0,) * 105:
+        raise ValueError("Shipping input startup flags or clear differ")
+    cpu.reg_write(x86.UC_X86_REG_EAX, 101)
+    run(0x12495F, 0x124987)
+    elapsed = cpu.reg_read(x86.UC_X86_REG_ESI)
+    if elapsed != 100:
+        raise ValueError("Shipping did not clamp the first input interval")
+
+    # Supply the same four samples as entry_input.cpp after XInputGetState.
+    for index, x in enumerate((0, 1378, 2757, 4136)):
+        pad = 0x4E61DC + 72 * index
+        cpu.reg_write(x86.UC_X86_REG_EDI, pad + 32)
+        cpu.mem_write(stack + 0x14, struct.pack("<I", pad + 32))
+        cpu.mem_write(stack + 0x24, struct.pack("<H8B4h", 16, 255, 0, 0, 0, 0, 0, 0, 255,
+                                               9000 + index * 1000, 32767, 0, 0))
+        cpu.mem_write(stack + 0x3C, struct.pack("<I", elapsed))
+        run(0x124C41, 0x124EAD, limit=1200)
+        expected = bytearray(72)
+        expected[0] = expected[7] = 255
+        expected[16 + 12] = 1
+        struct.pack_into("<H", expected, 32 + 12 * 2, elapsed)
+        struct.pack_into("<hh", expected, 64, x, 32767)
+        if cpu.mem_read(pad, 72) != expected:
+            raise ValueError(f"Shipping first gamepad sample differs in slot {index}")
+
+    # Check each handle passed to XInputClose and resume after that call.
+    cpu.mem_write(0x4E61CC, struct.pack("<4I", 1, 2, 3, 4))
+    run(0x120A9, 0x124937, 1)
+    for handle in (2, 3, 4):
+        run(0x12493C, 0x124937, handle)
+    run(0x12493C, 0x124948)
+    if any(words(0x4E61CC, 4)):
+        raise ValueError("Shipping retained a gamepad handle")
+    print("Verified Shipping input globals, first four gamepad samples and close order")
+
     # Push map and level bounds, allocate 4,097 bytes of tags from the
     # low end, unload the level and switch map configurations.
     run(0x18EF41, 0x18EF70)

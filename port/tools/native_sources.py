@@ -53,6 +53,19 @@ def cache_startup():
     ]
 
 
+def input_startup():
+    source = "input/input_xbox.cpp"
+    # Shipping ends the globals before Profile's debug keyboard fields.
+    return "\n".join([
+        section(source, "enum\n{\n\tNUMBER_OF_VIRTUAL_CODES", "\n};"),
+        section(source, "struct rumble_state", "long memory_units_last_change_time;") + "\n};",
+        "static s_input_globals input_globals;",
+        *functions(source, "input_has_gamepad input_get_gamepad_state input_get_gamepad_type "
+                   "input_gamepad_has_memory_unit input_get_memory_units_last_change_time "
+                   "input_suppress update_threshold"),
+    ])
+
+
 def queue():
     source = "cseries/async.cpp"
     return "\n".join([

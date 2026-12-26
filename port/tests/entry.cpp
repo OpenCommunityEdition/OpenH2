@@ -77,6 +77,8 @@ decltype(vulkan_window_new) host_vulkan_window_new;
 decltype(rasterizer_initialize) host_rasterizer_initialize;
 decltype(rasterizer_is_initialized) host_rasterizer_is_initialized;
 decltype(rasterizer_dispose) host_rasterizer_dispose;
+void check_input_initialize(SDL_Window *window, bool fail);
+void check_input_dispose(void);
 decltype(cseries_dispose) host_cseries_dispose;
 decltype(async_initialize) host_async_initialize;
 decltype(async_dispose) host_async_dispose;
@@ -406,14 +408,24 @@ void rasterizer_dispose(void)
 {
 	if (!halted && !SDL_getenv("OPENH2_TEST_SHELL_FAILURE"))
 		record_call(__func__);
+	CHECK(!SDL_WasInit(SDL_INIT_GAMEPAD));
 	check_rasterizer_dispose();
 }
 
 bool input_initialize(void)
 {
 	CHECK(host_rasterizer_is_initialized());
-	record_call(__func__);
+	record_call(__func__, false);
+	check_input_initialize(device_window, fault && !strcmp(fault, __func__));
 	return true;
+}
+
+void input_dispose(void)
+{
+	if (!halted && !SDL_getenv("OPENH2_TEST_SHELL_FAILURE"))
+		record_call(__func__);
+	CHECK(host_rasterizer_is_initialized() == (device_window != NULL));
+	check_input_dispose();
 }
 
 void main_loop(void)
@@ -683,7 +695,6 @@ void game_state_dispose(void)
 #define SHELL_SERVICE(name) void name(void) { record_call(#name); }
 SHELL_SERVICE(sound_initialize)
 SHELL_SERVICE(sound_dispose)
-SHELL_SERVICE(input_dispose)
 #undef SHELL_SERVICE
 
 static void check_launch_restart(void)
@@ -773,6 +784,7 @@ float screenshot_mipmap_lod_bias(void)
 
 void system_exit(int code)
 {
+	CHECK(!SDL_WasInit(SDL_INIT_GAMEPAD));
 	CHECK(!device_window && !host_rasterizer_is_initialized() && !SDL_WasInit(SDL_INIT_VIDEO));
 	check_game_state(false);
 	check_map_slots(false);

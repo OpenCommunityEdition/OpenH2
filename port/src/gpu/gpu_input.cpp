@@ -39,7 +39,49 @@ static void input_clear(void)
 	}
 }
 
+static void input_focus(void)
+{
+	input.focused = true;
+	for (s_input_pad &pad : input.pads)
+		if (pad.handle)
+			input_read_pad(pad);
+}
+
+static void input_open_pad(SDL_JoystickID identifier)
+{
+	s_input_pad *pad = input_pad(0);
+	if (!pad || input_pad(identifier))
+		return;
+
+	pad->handle = SDL_OpenGamepad(identifier);
+	if (pad->handle)
+	{
+		pad->identifier = identifier;
+		if (input.focused)
+			input_read_pad(*pad);
+	}
+	else
+		SDL_Log("SDL_OpenGamepad failed: %s", SDL_GetError());
+}
+
 /* ---------- public code */
+
+s_input_pad const *gpu_input_open_gamepads(void)
+{
+	/* Sample connected pads without consuming queued window, keyboard or mouse events. */
+	int count;
+	SDL_JoystickID *identifiers = SDL_GetGamepads(&count);
+	if (!identifiers)
+		return NULL;
+	for (int i = 0; i < count; i++)
+		input_open_pad(identifiers[i]);
+	SDL_free(identifiers);
+	/* Opening a gamepad sets its trigger zero points. Poll after all opens. */
+	SDL_UpdateGamepads();
+	if (SDL_GetKeyboardFocus())
+		input_focus();
+	return input.pads;
+}
 
 void input_event(SDL_Event const &event)
 {
@@ -52,26 +94,11 @@ void input_event(SDL_Event const &event)
 		return;
 
 	case SDL_EVENT_WINDOW_FOCUS_GAINED:
-		input.focused = true;
-		for (s_input_pad &connected : input.pads)
-			if (connected.handle)
-				input_read_pad(connected);
+		input_focus();
 		return;
 
 	case SDL_EVENT_GAMEPAD_ADDED:
-		pad = input_pad(0);
-		if (pad && !input_pad(event.gdevice.which))
-		{
-			pad->handle = SDL_OpenGamepad(event.gdevice.which);
-			if (pad->handle)
-			{
-				pad->identifier = event.gdevice.which;
-				if (input.focused)
-					input_read_pad(*pad);
-			}
-			else
-				SDL_Log("SDL_OpenGamepad failed: %s", SDL_GetError());
-		}
+		input_open_pad(event.gdevice.which);
 		return;
 
 	case SDL_EVENT_GAMEPAD_REMOVED:

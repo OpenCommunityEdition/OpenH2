@@ -34,6 +34,7 @@ void window_close(void);
 bool window_update(void);
 SDL_Window *window_handle(void);
 
+s_input_pad const *gpu_input_open_gamepads(void);
 void input_event(SDL_Event const &event);
 void gpu_input_dispose(void);
 void input_update(s_input_state *state);

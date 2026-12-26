@@ -163,6 +163,13 @@ In `rasterizer_primary_targets_dispose`, the comparison against
 in the rebuilt object. The [two adjacent arrays](../config/halo2_xbox_02.09.27.09809_Sep_27_2004_profile/symbols.txt#L4201-L4202)
 place both expressions at `0x006E0B58`. Preserve the relocation difference.
 
+For [input startup](m2-integration.md#input-startup-and-disposal), the
+unchanged sep27 `input/input_xbox.cpp` and `input/input.cpp` match 23/23
+and 1/1 standalone. The downstream `input/input_abstraction.cpp` counts
+11/11 in the project report and 10/11 standalone. A load in
+`input_abstraction_update` references the local [one_over_short_max](../versions/02.09.27.09809/source/input/input_abstraction.cpp#L89)
+instead of `__real@38000100`. The local constant has bits `0x38000100`.
+
 ### Reproduce the complete check
 
 Follow the [Phase 1 requirements](phase-1.md#matching-dependencies-and-native-builds).
