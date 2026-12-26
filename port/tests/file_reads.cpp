@@ -10,6 +10,7 @@
 #include "cseries/cseries_errors.h"
 #include "cseries/profile.h"
 
+#include <stddef.h>
 #include <stdio.h>
 
 using namespace xbox;
