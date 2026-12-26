@@ -7,9 +7,10 @@ gameplay by Day 30 · [Public release review](#public-release-decision) by Day 6
 [M7](#m7-essential-desktop-enhancements) adds and verifies the essential
 desktop options as the final work before publication.
 
-**Status — [M2 physical memory and stages](m2-physical-memory.md).** Run
-the sep27 memory check separately from the [standalone host](m1-review.md)
-and [boot symbol inventory](m2-boot-symbols.md) on Windows and Linux x86.
+**Status — [M2 native file reads](m2-file-reads.md).** Run the sep27
+[memory](m2-physical-memory.md) and file checks separately from the
+[standalone host](m1-review.md) and [boot symbol inventory](m2-boot-symbols.md)
+on Windows and Linux x86.
 **sep27 is the source baseline. The original Xbox retail ISO defines
 correct behaviour throughout Phase 1.** Start the
 [Profile vs Shipping parity audit](#m0-profile-vs-shipping-parity-audit)
@@ -605,7 +606,7 @@ each boundary before changing a caller.
   [RockAll heap](../versions/02.09.27.09809/source/memory/rockall_heap.cpp)
   contract under pressure. Measure address space used by game, driver and
   port allocations. Keep host handles outside stored game structures.
-- **Storage.** Map original paths to read-only game data and isolated writable
+- **Storage.** Map original paths to [read-only game data](m2-file-reads.md) and isolated writable
   caches, profiles and saves. Check case handling, async completion, short
   reads, invalid offsets, shared resources and cancellation across map loads.
   Preserve [cache_file_header_verify](../versions/02.09.27.09809/source/cache/cache_files.cpp).
