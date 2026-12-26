@@ -28,8 +28,13 @@ static_assert(__builtin_offsetof(s_dsound_effect_high_level_definition, paramete
 
 void sound_dispose_after_fault(void)
 {
-	if (g_sound_manager_reference_count)
+	if (g_sound_manager_reference_count || g_sound_data)
+	{
+		/* The shell is releasing all owners. A platform fault can leave
+		   the sound arrays live before the first reference is counted. */
+		g_sound_manager_reference_count = 1;
 		sound_dispose();
+	}
 	else if (g_sound_manager_globals)
 	{
 		/* Cache allocation can fail before sound_initialize adds its reference. */

@@ -391,7 +391,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                  "OPENH2_TEST_MAP_SAVE", "OPENH2_TEST_MAP_WARM", "OPENH2_TEST_ANIMATION_EVICTION",
                  "OPENH2_TEST_STATE_MEMORY", "OPENH2_TEST_STATE_REJECT", "OPENH2_TEST_STATE_WARM",
                  "OPENH2_TEST_STATE_WRITE", "OPENH2_TEST_STATE_RESIZE", "OPENH2_TEST_GAMEPADS",
-                 "OPENH2_TEST_SOUND_MEMORY"):
+                 "OPENH2_TEST_SOUND_MEMORY", "OPENH2_TEST_SOUND_PLATFORM_FAULT", "OPENH2_TEST_SOUND_SHARED_FAULT"):
         env.pop(name, None)
     rejected = subprocess.run([exe], cwd=directory, timeout=15, capture_output=True, text=True,
                               env=dict(env, OPENH2_TEST_REJECT_CODE="1", SDL_VIDEO_DRIVER="dummy"))
@@ -476,6 +476,10 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     run(pads, fault="sound_initialize")
     run(pads, fault="sound_dispose")
     run(dict(pads, OPENH2_TEST_SOUND_MEMORY="1"), fault="sound_initialize")
+    run(dict(pads, OPENH2_TEST_SOUND_PLATFORM_FAULT="1"), fault="sound_initialize",
+        diagnostic="Test fault after opening sound output")
+    run(dict(pads, OPENH2_TEST_SOUND_SHARED_FAULT="1"), fault="sound_initialize",
+        diagnostic="Test fault with two sound references")
     run(dict(pads, SDL_AUDIO_DRIVER="invalid"), diagnostic="Sound output unavailable")
     print("Verified sound cache, playback controllers, channels, voices, output failure and disposal")
     run(pads, fault="input_dispose")

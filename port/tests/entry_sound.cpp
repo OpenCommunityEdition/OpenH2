@@ -4,6 +4,8 @@
 #include "audio/audio_output.h"
 #include "audio/sound_startup.h"
 
+#include <stdexcept>
+
 /* ---------- constants */
 
 #define CHECK(test) do { if (!(test)) { fprintf(stderr, "sound line %d failed: %s\n", __LINE__, #test); exit(1); } } while (0)
@@ -45,6 +47,8 @@ bool platform_sound_initialize(s_sound_preferences const *preferences)
 		return false;
 	}
 	CHECK(audio_output_start() && audio_output_device());
+	if (SDL_getenv("OPENH2_TEST_SOUND_PLATFORM_FAULT"))
+		throw std::runtime_error("Test fault after opening sound output");
 	return true;
 }
 
@@ -86,6 +90,8 @@ void check_sound_initialize(void)
 	SDL_AudioDeviceID device = audio_output_device();
 	CHECK((device != 0) == !strcmp(SDL_getenv("SDL_AUDIO_DRIVER"), "dummy"));
 	host_sound_initialize();
+	if (SDL_getenv("OPENH2_TEST_SOUND_SHARED_FAULT"))
+		throw std::runtime_error("Test fault with two sound references");
 	host_sound_dispose();
 	CHECK(globals == g_sound_manager_globals && audio_output_device() == device);
 	CHECK(globals->fully_initialized == (device != 0));

@@ -675,15 +675,20 @@ DirectSound types. The production link checks the owner of each shell call.
 3. On platform success the manager sets up 36 mono, 36 stereo and one
    codec channel. Failure leaves the manager incomplete with zero active
    channels. Both paths take a reference. A second reference preserves
-   the arrays and device until the last release. A [shell fault](../port/src/xbox/shell.cpp)
-   during cache allocation instead releases the partial cache before
-   the first reference exists.
+   the arrays and device until the last release.
+
+On a [shell fault](../port/src/xbox/shell.cpp) during cache allocation,
+only the partial cache and manager need cleanup. Once the sound arrays
+exist, a platform exception can leave a device open before the first
+reference is counted. The shell takes the final reference on behalf of
+all owners and calls `sound_dispose` before input shuts down.
 
 Run `python port/build.py game --report-only`. The [entry check](../port/tests/entry_sound.cpp)
 supplies **test-only** platform callbacks, using SDL dummy output for
 success and an unavailable driver for failure. It checks all channel
 records, both cache metadata failures, a physical allocation one page
-short, nested references and shutdown faults. The local
+short, faults just after opening the device and with two references,
+and shutdown faults. The local
 [Shipping replay](../port/tests/check_retail_memory.py) starts at `0x12070`
 and checks disposal at `0x120A4`. It supplies the heap, clock and random
 inputs and both platform results. It does not execute DirectSound.
