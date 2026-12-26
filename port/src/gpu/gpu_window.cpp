@@ -74,6 +74,11 @@ bool window_update(void)
 			vulkan_resize();
 			break;
 
+		case SDL_EVENT_AUDIO_DEVICE_ADDED:
+		case SDL_EVENT_AUDIO_DEVICE_REMOVED:
+			audio_output_event(event.adevice);
+			break;
+
 		default:
 			input_event(event);
 			break;

@@ -76,7 +76,11 @@ identity, profile UI, online sign-in or automatic player creation.
 
 ## Coverage
 
-- [Synthetic images](../port/tests/check_offline.py) exercise both desktop
+- [The offline checks](../port/tests/check_offline.py) compile the local
+  user module with an isolated sep27 identifier routine. Keep the build
+  compiler and the pinned SDL headers available. The optional local
+  [Shipping comparison](m1-review.md#reproduce-the-review) uses Unicorn.
+- Synthetic images exercise both desktop
   builds without retail data. They include Unicode host paths, missing and
   truncated images, invalid directories, malformed headers, failure after
   disc validation, restart and byte preservation. Linux also moves a cache

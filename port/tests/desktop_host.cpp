@@ -10,27 +10,38 @@
 #include <SDL3/SDL_main.h>
 #include <stdio.h>
 
+/* ---------- constants */
+
+enum
+{
+	k_postmix_frames = 64
+};
+
 /* ---------- globals */
 
-static SDL_AtomicInt captured;
+static SDL_AtomicInt captured_frames;
+static float postmix[k_postmix_frames][k_output_channels];
 
 /* ---------- private code */
 
 static void SDLCALL capture(void *, SDL_AudioSpec const *format, float *samples, int bytes)
 {
-	if (format->channels < 2)
+	if (format->channels < k_output_channels)
 		return;
-	for (int i = 0; i + 1 < bytes / (int)sizeof(float); i += format->channels)
+	int count = SDL_GetAtomicInt(&captured_frames);
+	int length = bytes / sizeof(float);
+	for (int i = 0; count < k_postmix_frames && i + 1 < length; i += format->channels)
 	{
-		if (samples[i] > 0.001f && SDL_fabsf(samples[i] + 2.0f * samples[i + 1]) < 0.0001f)
-		{
-			SDL_SetAtomicInt(&captured, 1);
-			return;
-		}
+		if (!count && samples[i] == 0 && samples[i + 1] == 0)
+			continue;
+		postmix[count][0] = samples[i];
+		postmix[count][1] = samples[i + 1];
+		count++;
 	}
+	SDL_SetAtomicInt(&captured_frames, count);
 }
 
-static bool test_audio(void)
+static bool test_postmix(void)
 {
 	float samples[k_output_channels * k_output_frames] = {};
 	for (int i = 120; i < 180; i++)
@@ -38,28 +49,85 @@ static bool test_audio(void)
 		samples[i * 2] = 0.02f;
 		samples[i * 2 + 1] = -0.01f;
 	}
-	SDL_SetAtomicInt(&captured, 0);
+	SDL_SetAtomicInt(&captured_frames, 0);
 	if (!SDL_SetAudioPostmixCallback(audio_output_device(), capture, NULL))
 		return false;
 
-	if (!audio_output_play(samples, k_output_frames))
-		return false;
+	bool queued = audio_output_play(samples, k_output_frames);
 	Uint64 start = SDL_GetTicks();
-	while (!SDL_GetAtomicInt(&captured) && SDL_GetTicks() - start < 3000)
+	while (queued && SDL_GetAtomicInt(&captured_frames) < k_postmix_frames && SDL_GetTicks() - start < 3000)
 		SDL_Delay(5);
 
-	if (!SDL_SetAudioPostmixCallback(audio_output_device(), NULL, NULL))
+	if (!SDL_SetAudioPostmixCallback(audio_output_device(), NULL, NULL) || !queued)
 		return false;
-	if (!SDL_GetAtomicInt(&captured))
-		return SDL_SetError("Stereo marker missing from SDL postmix");
+	if (SDL_GetAtomicInt(&captured_frames) != k_postmix_frames)
+		return SDL_SetError("Incomplete SDL postmix capture");
+	if (SDL_getenv("OPENH2_TEST_POSTMIX") && !SDL_strcmp(SDL_GetCurrentAudioDriver(), "dummy"))
+	{
+		SDL_AudioSpec format;
+		if (!SDL_GetAudioDeviceFormat(audio_output_device(), &format, NULL) ||
+			format.freq != k_output_rate || format.channels != k_output_channels)
+			return SDL_SetError("Expected stereo dummy output at 48 kHz");
+		printf("Postmix PCM");
+		for (auto const &frame : postmix)
+			printf(" %d %d", int(SDL_roundf(frame[0] * 32768)), int(SDL_roundf(frame[1] * 32768)));
+		putchar('\n');
+	}
+	for (auto const &frame : postmix)
+		if (frame[0] > 0.001f && SDL_fabsf(frame[0] + 2.0f * frame[1]) < 0.0001f)
+			return true;
+	return SDL_SetError("Stereo marker missing from SDL postmix");
+}
 
+static bool test_audio(void)
+{
+	if (!test_postmix())
+		return false;
 	audio_output_stop();
-	if (audio_output_play(samples, k_output_frames))
-		return SDL_SetError("Closed audio device accepted a block");
-	SDL_ClearError();
 	if (!audio_output_start())
 		return false;
-	printf("Captured stereo postmix and reopened audio output (%s)\n", SDL_GetCurrentAudioDriver());
+	SDL_AudioDeviceID device = audio_output_device();
+	if (!SDL_PauseAudioDevice(device))
+		return false;
+
+	float samples[k_output_channels * k_output_frames] = {};
+	for (long i = 0; i < 4; i++)
+		if (!audio_output_play(samples, k_output_frames))
+			return false;
+	if (audio_output_play(samples, 1))
+		return SDL_SetError("Paused audio device accepted more than four blocks");
+	SDL_ClearError();
+
+	SDL_Event event = {};
+	event.type = SDL_EVENT_AUDIO_DEVICE_REMOVED;
+	event.adevice.which = device;
+	event.adevice.recording = true;
+	if (!SDL_PushEvent(&event) || !window_update() || audio_output_device() != device)
+		return SDL_SetError("Recording event interrupted playback");
+	event.adevice.recording = false;
+	if (!SDL_PushEvent(&event) || !window_update())
+		return false;
+	if (audio_output_device() || audio_output_play(samples, k_output_frames))
+		return SDL_SetError("Removed audio device retained a playback stream");
+	SDL_ClearError();
+
+	event.type = SDL_EVENT_AUDIO_DEVICE_ADDED;
+	int count;
+	SDL_AudioDeviceID *devices = SDL_GetAudioPlaybackDevices(&count);
+	if (!devices || !count)
+	{
+		SDL_free(devices);
+		return SDL_SetError("No playback device to reopen");
+	}
+	event.adevice.which = devices[0];
+	SDL_free(devices);
+	if (!SDL_PushEvent(&event) || !window_update() || !audio_output_device())
+		return SDL_SetError("Playback device did not reopen");
+	event.type = SDL_EVENT_AUDIO_DEVICE_REMOVED;
+	event.adevice.which = device;
+	if (!SDL_PushEvent(&event) || !window_update() || !test_postmix())
+		return false;
+	printf("Captured stereo postmix before and after playback device events (%s)\n", SDL_GetCurrentAudioDriver());
 	return true;
 }
 
@@ -120,14 +188,40 @@ static bool test_input(void)
 	if (!push_event(SDL_EVENT_WINDOW_FOCUS_LOST) || !SDL_PushEvent(&mouse) || !window_update())
 		return false;
 	input_update(&state);
-	if (state.keys[SDL_SCANCODE_W] || state.mouse_x || state.pads[port].buttons[SDL_GAMEPAD_BUTTON_SOUTH])
+	if (state.focused || state.keys[SDL_SCANCODE_W] || state.mouse_x ||
+		state.pads[port].buttons[SDL_GAMEPAD_BUTTON_SOUTH] || state.pads[port].axes[SDL_GAMEPAD_AXIS_LEFTX])
 		return SDL_SetError("Stale input after focus loss");
+	if (!SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTX, -15000))
+		return false;
+	SDL_UpdateJoysticks();
+	if (!window_update() || !push_event(SDL_EVENT_WINDOW_FOCUS_GAINED) || !window_update())
+		return false;
+	input_update(&state);
+	if (!state.focused || !state.pads[port].buttons[SDL_GAMEPAD_BUTTON_SOUTH] ||
+		state.pads[port].axes[SDL_GAMEPAD_AXIS_LEFTX] != -15000 || state.mouse_x)
+		return SDL_SetError("Gamepad state lost across focus change");
 	if (!SDL_DetachVirtualJoystick(id) || !window_update())
 		return false;
 	input_update(&state);
 	if (state.pads[port].handle)
 		return SDL_SetError("Virtual gamepad did not disconnect");
-	puts("Verified keyboard, mouse, virtual gamepad and focus loss");
+	SDL_JoystickID replacement = SDL_AttachVirtualJoystick(&desc);
+	if (!replacement || !window_update())
+		return false;
+	SDL_Event stale = {};
+	stale.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+	stale.gbutton.which = id;
+	stale.gbutton.button = SDL_GAMEPAD_BUTTON_SOUTH;
+	stale.gbutton.down = true;
+	if (!SDL_PushEvent(&stale) || !window_update())
+		return false;
+	input_update(&state);
+	if (state.pads[port].identifier != replacement || state.pads[port].buttons[SDL_GAMEPAD_BUTTON_SOUTH] ||
+		state.pads[port].axes[SDL_GAMEPAD_AXIS_LEFTX])
+		return SDL_SetError("Reconnected gamepad inherited stale input");
+	if (!SDL_DetachVirtualJoystick(replacement) || !window_update())
+		return false;
+	puts("Verified keyboard, mouse, gamepad focus recovery and reconnect");
 	return true;
 }
 

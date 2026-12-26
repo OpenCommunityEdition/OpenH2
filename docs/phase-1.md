@@ -7,9 +7,10 @@ gameplay by Day 30 · [Public release review](#public-release-decision) by Day 6
 [M7](#m7-essential-desktop-enhancements) adds and verifies the essential
 desktop options as the final work before publication.
 
-**Status — [M1 standalone desktop host](m1-desktop-host.md).** Check
+**Status — [M1 desktop host review](m1-review.md).** The
+[standalone host](m1-desktop-host.md) checks
 [read-only retail access and offline identity](m1-offline-startup.md).
-Compile sep27 for 32-bit x86 Windows and Linux.
+M2 starts with real sep27 callers on 32-bit x86 Windows and Linux.
 **sep27 is the source baseline. The original Xbox retail ISO defines
 correct behaviour throughout Phase 1.** Start the
 [Profile vs Shipping parity audit](#m0-profile-vs-shipping-parity-audit)
