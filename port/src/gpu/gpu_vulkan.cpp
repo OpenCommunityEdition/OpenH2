@@ -76,6 +76,7 @@ static struct
 	VkCommandBuffer commands;
 	VkSemaphore acquired;
 	VkFence submitted;
+	bool immediate;
 } gpu;
 
 static s_swapchain swapchain;
@@ -214,7 +215,7 @@ static void swapchain_dispose(void)
 	swapchain = {};
 }
 
-static bool swapchain_new(SDL_Window *window, bool immediate)
+static bool swapchain_new(SDL_Window *window)
 {
 	int width, height;
 	if (!SDL_GetWindowSizeInPixels(window, &width, &height))
@@ -259,7 +260,7 @@ static bool swapchain_new(SDL_Window *window, bool immediate)
 	info.preTransform = caps.currentTransform;
 	info.compositeAlpha = (VkCompositeAlphaFlagBitsKHR)(caps.supportedCompositeAlpha & -caps.supportedCompositeAlpha);
 	info.presentMode = VK_PRESENT_MODE_FIFO_KHR;
-	if (immediate)
+	if (gpu.immediate)
 	{
 		uint32_t mode_count = 0;
 		CHECK(vkGetPhysicalDeviceSurfacePresentModesKHR(gpu.physical_device, gpu.surface, &mode_count, NULL));
@@ -320,7 +321,8 @@ SDL_Window *vulkan_window_new(int width, int height, bool immediate, bool hidden
 	if (hidden)
 		flags |= SDL_WINDOW_HIDDEN;
 	SDL_Window *window = SDL_CreateWindow("OpenH2", width, height, flags);
-	bool success = window && vulkan_initialize(window) && swapchain_new(window, immediate);
+	gpu.immediate = immediate;
+	bool success = window && vulkan_initialize(window) && swapchain_new(window);
 	if (success && (!swapchain.handle || swapchain.extent.width != (uint32_t)width ||
 		swapchain.extent.height != (uint32_t)height))
 		success = SDL_SetError("Expected a %d x %d startup surface", width, height);
@@ -424,7 +426,7 @@ bool vulkan_present(SDL_Window *window, float red, float green, float blue, bool
 	*presented = false;
 	if (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED)
 		return true;
-	if (swapchain.resize && !swapchain_new(window, false))
+	if (swapchain.resize && !swapchain_new(window))
 		return false;
 	if (swapchain.resize)
 		return true;

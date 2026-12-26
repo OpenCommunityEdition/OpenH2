@@ -574,7 +574,9 @@ preinitialisation window is already gone.
    The 640×480 screen has margins of 48 and 36 pixels, or 32 and 24 when
    both HDTV and progressive flags are set.
 2. [Vulkan](../port/src/gpu/gpu_vulkan.cpp) opens SDL video, the window,
-   device and swapchain. Stock interval one uses FIFO. A failed acquisition
+   device and swapchain. Stock interval one uses FIFO. Interval zero requests
+   immediate presentation when available. The device keeps that request
+   across swapchain recreation. A failed device open
    releases partial state. As in [sep27](../versions/02.09.27.09809/source/rasterizer/xbox/rasterizer_xbox_main.cpp#L252-L255),
    `rasterizer_is_initialized` tests device availability. Keep the separate
    `rasterizer_globals.initialized` flag clear until the full renderer works.
@@ -587,7 +589,12 @@ Run `python port/build.py game --report-only` for a failed Vulkan open
 with dummy video. The shell must skip input, sound and the main loop.
 Other headless cases use a hidden SDL window as a test stand-in. Add
 `--test-vulkan` for a real hidden swapchain, clear and present, fault
-cleanup and restart at both safe frame sizes. The [local Shipping check](../port/tests/check_retail_memory.py)
+cleanup and restart at both safe frame sizes. To check both presentation
+modes, inspect `info.presentMode` at `vkCreateSwapchainKHR` before and
+after the forced resize. On a surface supporting immediate presentation,
+expect immediate twice for interval zero and FIFO twice for interval one.
+Relative `OPENH2_RETAIL_ISO` paths start at the directory running the driver.
+The [local Shipping check](../port/tests/check_retail_memory.py)
 (`python port/tests/check_retail_memory.py --image <ISO>`) stops before
 CreateDevice and checks both readiness branches with supplied device values.
 It resumes after release to check the pointer clear.

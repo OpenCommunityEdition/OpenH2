@@ -338,6 +338,9 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
 
     env = dict(os.environ, SDL_PREFERRED_LOCALES="en")
     retail_image = env.pop("OPENH2_RETAIL_ISO", None)
+    if retail_image:
+        # Each entry runs in a different temporary directory.
+        retail_image = Path(retail_image).resolve()
     env.pop("OPENH2_UTILITY_ROOT", None)
     for name in ("OPENH2_TEST_REJECT_CODE", "OPENH2_LAUNCH_TITLE", "OPENH2_TEST_NO_UTILITY",
                  "OPENH2_TEST_SEMAPHORE_FAILURE", "OPENH2_TEST_WARM", "OPENH2_TEST_SAVE", "OPENH2_TEST_READ_FAILURE",

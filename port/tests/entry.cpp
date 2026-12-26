@@ -46,6 +46,7 @@
 static bool checked_code;
 static int attempts;
 static bool device_created;
+static int device_attempts;
 static SDL_Window *device_window;
 static bool halted;
 static bool damaged_media;
@@ -327,8 +328,10 @@ void async_dispose(void)
 
 SDL_Window *vulkan_window_new(int width, int height, bool immediate, bool hidden)
 {
-	CHECK(!device_window && !hidden && !immediate);
+	CHECK(!device_window && !hidden);
+	CHECK(immediate == (rasterizer_debug_options.vblank_interval == 0));
 	CHECK(width == 640 && height == 480);
+	device_attempts++;
 	if (device_created || SDL_getenv("OPENH2_TEST_SHELL_FAILURE"))
 		device_window = host_vulkan_window_new(width, height, immediate, true);
 	else
@@ -342,7 +345,7 @@ SDL_Window *vulkan_window_new(int width, int height, bool immediate, bool hidden
 
 static void check_rasterizer(short x, short y, short rate)
 {
-	CHECK(host_rasterizer_is_initialized() && device_window);
+	CHECK(host_rasterizer_is_initialized() && device_window && !rasterizer_globals.initialized);
 	CHECK(SDL_WasInit(SDL_INIT_VIDEO) && !SDL_WasInit(SDL_INIT_AUDIO | SDL_INIT_GAMEPAD));
 	CHECK(rasterizer_globals.frame_index == 1 && rasterizer_get_vblank_rate() == rate);
 	CHECK(rasterizer_globals.clip_planes.z_near == 0.015625f && rasterizer_globals.clip_planes.z_far == 1024.0f);
@@ -352,11 +355,14 @@ static void check_rasterizer(short x, short y, short rate)
 	CHECK(!screen.x0 && !screen.y0 && screen.x1 == 640 && screen.y1 == 480);
 	CHECK(frame.x0 == x && frame.y0 == y && frame.x1 == 640 - x && frame.y1 == 480 - y);
 	rasterizer_device_parameters const &parameters = rasterizer_globals.device_parameters;
-	CHECK(!parameters.floating_point_zbuffer && !parameters.allow_lazy_swap && parameters.vblank_interval == 1);
+	CHECK(!parameters.floating_point_zbuffer && !parameters.allow_lazy_swap);
+	CHECK(parameters.vblank_interval == rasterizer_debug_options.vblank_interval);
 	CHECK(parameters.flicker_filter == 3 && parameters.soft_display_filter);
 	if (device_created)
 	{
 		bool presented;
+		CHECK(vulkan_present(device_window, 0, 0, 0, &presented) && presented);
+		vulkan_resize();
 		CHECK(vulkan_present(device_window, 0, 0, 0, &presented) && presented);
 		int width, height;
 		vulkan_size(&width, &height);
@@ -367,8 +373,9 @@ static void check_rasterizer(short x, short y, short rate)
 void rasterizer_initialize(void)
 {
 	record_call(__func__);
-	CHECK(!host_rasterizer_is_initialized());
+	CHECK(!host_rasterizer_is_initialized() && rasterizer_debug_options.vblank_interval == 1);
 	host_rasterizer_initialize();
+	CHECK(device_attempts == 1);
 	if (!SDL_getenv("OPENH2_TEST_SHELL_FAILURE"))
 	{
 		host_rasterizer_initialize();
@@ -814,9 +821,13 @@ void system_exit(int code)
 	CHECK(rasterizer_globals.progressive && rasterizer_globals.hdtv);
 	if (device_created)
 	{
-		host_rasterizer_initialize();
-		check_rasterizer(32, 24, 60);
-		check_rasterizer_dispose();
+		for (short interval = 0; interval <= 1; interval++)
+		{
+			rasterizer_debug_options.vblank_interval = interval;
+			host_rasterizer_initialize();
+			check_rasterizer(32, 24, 60);
+			check_rasterizer_dispose();
+		}
 		check_rasterizer_dispose();
 	}
 
