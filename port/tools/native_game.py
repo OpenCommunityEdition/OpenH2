@@ -15,7 +15,7 @@ from boot_symbols import (ENTRY, ROOT, TARGET, WINDOWS, check_machine, diagnosti
                           function_name, inputs, read_symbols, source_index)
 from check_x86 import check_image, compiler, sep27_cpp_flags
 from libraries import BUILD, make
-from native_sources import ASYNC, MANIFEST, PORT, SOURCE, functions, queue
+from native_sources import ASYNC, ASYNC_HELPERS, MANIFEST, PORT, SOURCE, async_reads, functions, queue
 
 
 ENUMS = [
@@ -29,11 +29,15 @@ ENUMS = [
 GAME = MANIFEST["game"]
 OUTPUT = BUILD / TARGET
 PREINITIALIZE = "src/rasterizer/rasterizer_preinitialize.cpp"
+PERIODIC = "math/periodic_functions.cpp"
 CODE_PAGES = f"src/{TARGET}/code_pages.cpp"
-STARTUP = [CODE_PAGES, "src/xbox/shell.cpp", PREINITIALIZE]
+SHELL = "src/xbox/shell.cpp"
+PRECISION = "src/math/real_math.cpp"
+STARTUP = [CODE_PAGES, SHELL, PREINITIALIZE, PRECISION]
 CSERIES = "cseries/cseries.cpp"
 RUNTIME_STATE = GAME["replacements"]["cseries/runtime_state_windows.cpp"]
 CSERIES_PARTIAL = "generated/cseries_partial.cpp"
+ASYNC_PARTIAL = "generated/async_reads.cpp"
 CSERIES_FUNCTIONS = {
     "cseries/threads_windows.cpp": "threads_initialize threads_dispose",
     CSERIES: "cseries_initialize cseries_dispose csstrnzcat csstrnlen",
@@ -91,18 +95,22 @@ def cseries_definitions(compiled=()):
     return definitions
 
 
-def compile_cseries(directory, cpp, definitions, name=CSERIES_PARTIAL):
+def compile_partial(directory, cpp, name, definitions):
     source = directory / name
     source.parent.mkdir(exist_ok=True)
-    source.write_text("\n".join([
-        '#include "cseries/cseries.h"', '#include "cseries/debug_memory.h"',
-        '#include "cseries/profile.h"', '#include "cseries/threads.h"', '#include "files/utility_drive.h"',
-        *definitions,
-    ]), encoding="utf-8")
+    source.write_text("\n".join(definitions), encoding="utf-8")
     target = directory / (source.stem + ".o")
     subprocess.run([*cpp, "-I", PORT / "src", "-c", source, "-o", target], check=True)
     check_machine(target)
     return target.name
+
+
+def compile_cseries(directory, cpp, definitions, name=CSERIES_PARTIAL):
+    return compile_partial(directory, cpp, name, [
+        '#include "cseries/cseries.h"', '#include "cseries/debug_memory.h"',
+        '#include "cseries/profile.h"', '#include "cseries/threads.h"', '#include "files/utility_drive.h"',
+        *definitions,
+    ])
 
 
 def compile_game(directory, units, files, sdl, vulkan):
@@ -134,7 +142,7 @@ def compile_game(directory, units, files, sdl, vulkan):
             kind = "c" if path.endswith(".c") else "cpp"
         else:
             source = PORT / path
-            kind = {ASYNC: "queue", PREINITIALIZE: "cpp"}.get(path, "native")
+            kind = {ASYNC: "queue", SHELL: "queue", PREINITIALIZE: "cpp", PRECISION: "cpp"}.get(path, "native")
         result = subprocess.run([*flags[kind], "-c", source, "-o", target], capture_output=True,
                                 text=True, errors="replace")
         if result.returncode:
@@ -152,6 +160,11 @@ def compile_game(directory, units, files, sdl, vulkan):
     definitions = cseries_definitions(objects.values())
     if definitions:
         objects[compile_cseries(directory, cpp, definitions)] = CSERIES_PARTIAL
+    if ASYNC_HELPERS not in objects.values():
+        objects[compile_partial(directory, cpp, ASYNC_PARTIAL, [
+            '#include "cseries/async_helpers.h"', '#include "cseries/profile.h"',
+            '#include "xbox/files.h"', 'using namespace xbox;', async_reads(),
+        ])] = ASYNC_PARTIAL
     return objects, flags
 
 
@@ -162,20 +175,25 @@ def link_command():
 
 
 def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
+    compiled = {path: obj for obj, path in objects.items()}
     paths = [ENTRY, "shell/shell.cpp", CSERIES_PARTIAL, "cseries/runtime_state.cpp", RUNTIME_STATE,
+             "math/real_math.cpp", PERIODIC, "math/matrix_math.cpp",
+             ASYNC, "cseries/async_task_buffer.cpp", ASYNC_PARTIAL if ASYNC_PARTIAL in compiled else ASYNC_HELPERS,
              "memory/crc.cpp", *MANIFEST["files"], *STARTUP, "src/gpu/gpu_vulkan.cpp",
              "rasterizer/rasterizer_globals.cpp", "cache/physical_memory_map.cpp",
              "src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp"]
-    compiled = {path: obj for obj, path in objects.items()}
     # Observe shutdown and host calls without changing the game link.
     cpp = [*flags["cpp"], "-Dcseries_dispose=host_cseries_dispose"]
     compiled[CSERIES_PARTIAL] = compile_cseries(directory, cpp, cseries_definitions(), "entry_cseries.cpp")
-    for path, names in [(CODE_PAGES, ["code_page_is_protected"]),
-                        ("src/gpu/gpu_vulkan.cpp", ["vulkan_preinitialize"]),
-                        (RUNTIME_STATE, ["SDL_aligned_alloc", "SDL_aligned_free"])]:
+    for path, kind, names in [(CODE_PAGES, "native", ["code_page_is_protected"]),
+                              ("src/gpu/gpu_vulkan.cpp", "native", ["vulkan_preinitialize"]),
+                              (RUNTIME_STATE, "native", ["SDL_aligned_alloc", "SDL_aligned_free"]),
+                              (PERIODIC, "cpp", ["periodic_functions_initialize", "periodic_functions_dispose"]),
+                              (ASYNC, "queue", ["async_initialize", "async_dispose", "SDL_CreateSemaphore"])]:
         compiled[path] = names[0] + ".o"
         defines = [f"-D{name}=host_{name}" for name in names]
-        subprocess.run([*flags["native"], *defines, "-c", PORT / path, "-o", compiled[path]],
+        source = (SOURCE if kind == "cpp" else PORT) / path
+        subprocess.run([*flags[kind], *defines, "-c", source, "-o", compiled[path]],
                        cwd=directory, check=True)
     exe = directory / ("entry.exe" if WINDOWS else "entry")
     (directory / "startup.inc").write_text("\n".join([
@@ -191,7 +209,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     sys.path.insert(0, str(PORT / "tests"))
     from test_retail_inventory import fixture
 
-    def run(env, *, command="", last="async_dispose", fault=None, vulkan=False):
+    def run(env, *, command="", last="async_dispose", fault=None, diagnostic=None, vulkan=False):
         if fault:
             env = dict(env, OPENH2_TEST_SHELL_FAULT=fault)
         outcome = f"Halted in {fault}" if fault else f"Returned after {last}"
@@ -206,12 +224,15 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         if result.returncode or actual != expected:
             raise SystemExit(f"Entry check failed ({result.returncode}), expected {expected}\n"
                              f"{result.stdout}{result.stderr}")
+        if diagnostic and diagnostic not in result.stderr:
+            raise SystemExit(f"Missing shell diagnostic {diagnostic!r}\n{result.stderr}")
         if vulkan:
             print(result.stderr, end="")
         print(" | ".join(actual))
 
     env = os.environ.copy()
     for name in ("OPENH2_TEST_REJECT_CODE", "OPENH2_LAUNCH_TITLE", "OPENH2_TEST_NO_UTILITY",
+                 "OPENH2_TEST_SEMAPHORE_FAILURE",
                  "OPENH2_TEST_SHELL_FAULT", "OPENH2_TEST_SHELL_FAILURE"):
         env.pop(name, None)
     rejected = subprocess.run([exe], cwd=directory, timeout=15, capture_output=True, text=True,
@@ -225,9 +246,13 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     demo = dict(dummy, OPENH2_LAUNCH_TITLE="XDEMOS")
     run(demo, command="xdemo ")
     run(dict(demo, OPENH2_TEST_SHELL_FAILURE="1"), command="xdemo ", last="rasterizer_is_initialized")
-    for service in ("runtime_state_allocate_buffer", "errors_initialize", "main_loop", "game_state_dispose"):
+    run(demo, command="xdemo ", fault="async_initialize", diagnostic="Mount the DVD before starting file I/O")
+    run(dict(demo, OPENH2_TEST_SEMAPHORE_FAILURE="1"), command="xdemo ", fault="async_initialize",
+        diagnostic="Failed to create test semaphore")
+    for service in ("runtime_state_allocate_buffer", "periodic_functions_initialize",
+                    "global_preferences_initialize", "main_loop", "game_state_dispose"):
         run(demo, command="xdemo ", fault=service)
-    print("Verified secondary mount, runtime state, host fault handling and title restart")
+    print("Verified secondary mount, runtime state, x87 precision, async I/O, host fault handling and title restart")
     if test_vulkan:
         run(env, vulkan=True)
 

@@ -12,6 +12,7 @@ SOURCE = PORT.parent / "versions/02.09.27.09809/source"
 MANIFEST = json.loads((PORT / "port.json").read_text(encoding="utf-8"))
 HOST = MANIFEST["host"] + MANIFEST["files"]
 ASYNC = MANIFEST["game"]["replacements"]["cseries/async.cpp"]
+ASYNC_HELPERS = "cseries/async_helpers.cpp"
 
 
 def functions(path, names):
@@ -23,6 +24,16 @@ def functions(path, names):
         if len(matches) != 1:
             raise ValueError(f"Expected one definition of {name} in {path}")
         yield matches[0]
+
+
+def async_reads():
+    # The queue compares the actual read callback address when priorities tie.
+    return "\n".join([
+        section(ASYNC_HELPERS, "struct s_read_position_task\n{", "\n};"),
+        section(ASYNC_HELPERS, "unsigned long k_maximum_async_read_size =", ";"),
+        *functions(ASYNC_HELPERS, "set_file_position report_io_error async_read_position_callback "
+                   "verify_writeable_memory async_read_position async_compare_tasks_start async_compare_tasks"),
+    ])
 
 
 def queue():

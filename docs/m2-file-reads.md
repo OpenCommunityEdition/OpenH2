@@ -1,7 +1,9 @@
 # M2 native file reads and map copies
 
 Build the [desktop host](m1-desktop-host.md#build-and-run) first for its
-pinned SDL3 library. Run from the checkout root, using `python3` on Linux.
+pinned SDL3 library. Use the [game toolchain](m2-integration.md#build-boundaries)
+for the worker's C++ exceptions. Windows CI selects LLVM 23.1.4 before
+this check. Run from the checkout root, using `python3` on Linux.
 
 ```sh
 python port/build.py host
@@ -48,7 +50,8 @@ are required.
 ## Threaded map copies
 
 The [worker](../port/src/cseries/async_io.cpp) runs on an SDL thread.
-Start it after mounting the DVD. A single producer submits work through
+Start it with [async_initialize](m2-integration.md#real-math-and-async-startup)
+after mounting the DVD. A single producer submits work through
 [sep27's async_task_add](../versions/02.09.27.09809/source/cseries/async.cpp#L247-L290).
 The original 150 entries, free list, priority ordering, task IDs and
 [comparison rules](../versions/02.09.27.09809/source/cseries/async_helpers.cpp#L873-L939)
@@ -63,8 +66,10 @@ Only [mounted utility slots](#utility-drives-and-persistent-recovery)
 accept writes. No Xbox path selects an arbitrary writable host file.
 Wait for completion with `async_io_wait` before consuming results or advancing
 the copy state. A volatile flag alone cannot synchronise the two threads.
-Finish the copy state machine and join the worker with `async_io_stop` before
-releasing outstanding buffers or unmounting the DVD.
+Finish the copy state machine and join the worker with `async_dispose` before
+releasing outstanding buffers or unmounting the DVD. After the last callback,
+the worker's owner restores the default task buffer. This lets the caller free
+its temporary buffer even if another worker never starts.
 
 Follow [main_load_map](../versions/02.09.27.09809/source/main/loading.cpp#L240-L299)
 to the [request and stop logic](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L582-L691).

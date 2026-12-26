@@ -146,6 +146,15 @@ put both forms at `0x00C59A94` in `async_initialize` (99.93%) and
 in standalone results. The sample also reported data differences in both
 cache units, `files.cpp` and `async.cpp`.
 
+For M2.7 the [shell and math changes](m2-integration.md#real-math-and-async-startup)
+rebuilt 14 sep27 units including every consumer of `periodic_functions.h`.
+All 573 functions matched before and after. The isolated entry also links
+the unchanged `math/matrix_math.cpp`. Its project report counts 40/40.
+The standalone comparison counts 39/40 because three loads in
+`matrix4x3_from_orientation` reference the local `one` instead of
+`__real@3f800000`. Both constants in the compiled object contain the same
+`1.0f` bits. Keep that symbol difference visible.
+
 ### Reproduce the complete check
 
 Follow the [Phase 1 requirements](phase-1.md#matching-dependencies-and-native-builds).
@@ -227,7 +236,7 @@ is involved. Each JSON decision is 1 for accept or 0 for reject.
 | Type 3, 9810/9809 | Accept | Reject |
 | Type 4, 9810/9809 | Reject | Accept |
 
-The [build string check](../versions/02.09.27.09809/source/shell/shell.cpp#L175-L189)
+The [build string check](../versions/02.09.27.09809/source/shell/shell.cpp#L181-L195)
 corresponds to Shipping at `0x12130`. The
 [session status writer](../versions/02.09.27.09809/source/networking/logic/network_session_interface.cpp#L1401-L1404)
 gets the protocol from [network messages](../versions/02.09.27.09809/source/networking/messages/network_messages.h#L30-L35)
@@ -259,6 +268,7 @@ probes. No whole-system trace or physical Xbox measurement is available.
 | --- | --- | --- |
 | Build and data · cache and saved games | Both binaries agree on the [header and save checks](#map-and-save-evidence). The [native file tests](m2-file-reads.md#utility-drives-and-persistent-recovery) exercise utility slots separately. | Load the menu, save and restore a checkpoint. Check interruption and recovery. |
 | Shell · startup | [Cseries and runtime state](m2-integration.md#cseries-and-runtime-state) follow Shipping at `0x12000`. Shipping skips Profile counter calibration, mounts the secondary utility drive and allocates `0x23000` bytes before platform startup. | Verify the full start and shutdown sequence with the retail DVD mounted. |
+| Shell · diagnostics and worker | [Shipping at `0x1202e`](m2-integration.md#real-math-and-async-startup) skips Profile error reporting, sets x87 precision and starts the async worker before preferences. Shutdown at `0x12080` has no Profile error flush. | Compare worker scheduling, I/O and shutdown under game load. |
 | Memory · platform | [Physical allocation](m2-physical-memory.md) at Profile `0x1856A0` and retail `0x12B400` requests the same size, base and alignment. Profile requests read-only protection (2), Shipping read/write (4). The native hook follows Shipping. | Verify the complete shell and map lifecycle under real allocation pressure. |
 | Campaign and simulation · physics | Eleven `game_seconds_to_ticks_round` cases agreed at an injected 30 Hz. Both [game ticks](../versions/02.09.27.09809/source/game/game.cpp#L589-L606) call `havok_update` between object update and movement. Mapped `hkWorld::simulate` calls collision then integration with the same step argument (Profile `0x392F70`, retail `0x311100`). | Compare contact order, FPU state and body state after one tick and after checkpoint restore. |
 | Presentation · audio | Both binaries agree on [DirectSound initialisation](#directsound-initialisation). | Trace listener commits and compare PCM, pitch, levels and arrival times for a moving source. |

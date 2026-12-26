@@ -5,6 +5,12 @@
 #include "cseries/async_helpers.h"
 #include "cseries/profile.h"
 
+#include <stdexcept>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
+
 /* ---------- globals */
 
 static SDL_Thread *worker;
@@ -14,10 +20,12 @@ static bool stopping;
 
 /* ---------- private code */
 
+#ifndef _WIN32
 static void SwitchToThread(void)
 {
 	SDL_Delay(0);
 }
+#endif
 
 void mutex_take(s_mutex_handle mutex)
 {
@@ -49,6 +57,15 @@ void async_io_observe(e_async_completion result, long id);
 
 static int SDLCALL async_io_worker(void *)
 {
+#ifdef _WIN32
+	/* SDL's high priority selects THREAD_PRIORITY_HIGHEST on Windows.
+	   Shipping requests the step immediately above normal. */
+	if (!SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL))
+		SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Async thread priority: Windows error %lu", GetLastError());
+#else
+	if (!SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_HIGH))
+		SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Async thread priority: %s", SDL_GetError());
+#endif
 	for (;;)
 	{
 		SDL_WaitSemaphore((SDL_Semaphore *)async_globals.work_semaphore.handle);
@@ -95,19 +112,19 @@ static int SDLCALL async_io_worker(void *)
 
 /* ---------- public code */
 
-bool async_io_start(void)
+void async_initialize(void)
 {
 	if (worker)
-		return SDL_SetError("Async file worker already running");
+		throw std::logic_error("Async file worker already running");
 	if (!dvd_file_count())
-		return SDL_SetError("Mount the DVD before starting file I/O");
+		throw std::runtime_error("Mount the DVD before starting file I/O");
 
 	stopping = false;
 	queue_mutex = SDL_CreateMutex();
-	completed = SDL_CreateCondition();
+	completed = queue_mutex ? SDL_CreateCondition() : NULL;
 	async_globals.free_list_mutex.handle = queue_mutex;
 	async_globals.work_list_mutex.handle = queue_mutex;
-	async_globals.work_semaphore.handle = SDL_CreateSemaphore(0);
+	async_globals.work_semaphore.handle = completed ? SDL_CreateSemaphore(0) : NULL;
 	csmemset((void *)&g_async_statistics, 0, sizeof(g_async_statistics));
 	for (long i = 0; i < k_async_category_count; i++)
 		g_async_statistics_current_categories[i] = 0;
@@ -118,13 +135,16 @@ bool async_io_start(void)
 		element->next = async_globals.free_list;
 		async_globals.free_list = element;
 	}
-	if (queue_mutex && completed && async_globals.work_semaphore.handle)
+	async_task_buffer_initialize();
+	if (async_globals.work_semaphore.handle)
 		worker = SDL_CreateThread(async_io_worker, "async_io", NULL);
-	if (worker)
-		return true;
-
-	async_io_stop();
-	return false;
+	if (!worker)
+	{
+		/* Cleanup may replace SDL's thread-local error. */
+		std::runtime_error failure(SDL_GetError());
+		async_dispose();
+		throw failure;
+	}
 }
 
 void async_io_wait(bool volatile const *done)
@@ -135,7 +155,7 @@ void async_io_wait(bool volatile const *done)
 	SDL_UnlockMutex(queue_mutex);
 }
 
-void async_io_stop(void)
+void async_dispose(void)
 {
 	if (worker)
 	{
@@ -145,9 +165,16 @@ void async_io_stop(void)
 		SDL_SignalSemaphore((SDL_Semaphore *)async_globals.work_semaphore.handle);
 		SDL_WaitThread(worker, NULL);
 		worker = NULL;
+
+		/* The original disposer is empty. Detach the caller's buffer
+		   after the last callback and before its storage can be freed. */
+		async_release_buffer();
+		async_reset_buffer();
 	}
 
-	SDL_DestroySemaphore((SDL_Semaphore *)async_globals.work_semaphore.handle);
+	/* The shell can halt before SDL selects a semaphore implementation. */
+	if (async_globals.work_semaphore.handle)
+		SDL_DestroySemaphore((SDL_Semaphore *)async_globals.work_semaphore.handle);
 	/* Preserve the ID generation across restarts, never task pointers. */
 	long global_id = async_globals.global_id;
 	csmemset(&async_globals, 0, sizeof(async_globals));
@@ -156,4 +183,5 @@ void async_io_stop(void)
 	completed = NULL;
 	SDL_DestroyMutex(queue_mutex);
 	queue_mutex = NULL;
+	async_task_buffer_dispose();
 }

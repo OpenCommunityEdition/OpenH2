@@ -65,11 +65,9 @@ jobs:
         run: ${{ matrix.python }} port/benchmarks/network_heap/run.py build/allocator-reference
       - name: Build and inspect the standalone desktop host and SDL3
         run: ${{ matrix.python }} port/build.py host
-      - name: Exercise sep27 file reads, threaded copies and utility drive recovery
-        run: ${{ matrix.python }} port/tests/check_file_reads.py
       - name: Inventory sep27 compile blockers and x86 boot symbols
         run: ${{ matrix.python }} port/tools/boot_symbols.py
-      - name: Select LLVM 23 for the Windows game and MSVC standard library
+      - name: Select LLVM 23 for the Windows file checks and game with the MSVC standard library
         if: runner.os == 'Windows'
         shell: bash
         run: |
@@ -84,6 +82,8 @@ jobs:
           test -f "$compiler"
           "$compiler" --version
           cygpath -aw "$(dirname "$compiler")" >> "$GITHUB_PATH"
+      - name: Exercise sep27 file reads, threaded copies and utility drive recovery
+        run: ${{ matrix.python }} port/tests/check_file_reads.py
       - name: Check the Windows game link and entry after device failure
         if: runner.os == 'Windows'
         run: ${{ matrix.python }} port/build.py game --report-only

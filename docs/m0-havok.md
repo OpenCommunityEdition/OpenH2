@@ -1,17 +1,16 @@
-# M0 Havok candidate review
+# M0 Havok review
 
-**Keep Kirklandsig's retail reconstruction as the preferred candidate.
-Hold integration.** The retail disc supports the proposed world step and
-body activation order. Importing every Havok file would also take game
-code and other libraries. No subset has been approved for distribution.
-Keep [sep27](../versions/02.09.27.09809/source/physics) in charge of the game
-and keep [Step 8 physics excluded](m0-step8.md#remaining-physics-dependencies).
+**M2.12 · Selected — integration pending.** Use
+[Kirklandsig's Havok reconstruction](#reproduce-the-inventory).
+Keep [sep27](../versions/02.09.27.09809/source/physics) in charge of game physics
+and connect it to the reconstruction through the [shared native adapter](phase-1.md#native-havok-adapter).
+Keep [Step 8 physics excluded](m0-step8.md#remaining-physics-dependencies).
 
-| [M0 decision](phase-1.md#m0-havok-review) | Result | What would allow the next step |
+| [M2.12 decision](phase-1.md#m0-havok-review) | Status | Integration work |
 | --- | --- | --- |
-| Provenance | Open | Resolve mixed files, embedded implementations, previous names, indirect calls and generated build inputs for the proposed subset. |
-| Licensing | Conditional | Confirm rights and notices per contribution and dependency, including rights affecting the reconstructed middleware. The two version 3 licences permit a combination within their grants. |
-| sep27 compatibility | Partial evidence | Confirm the remaining field, callback and ownership mappings. After clearance, test the same adapter on Windows and Linux x86 against the retail cases below. |
+| Provenance | Inventory recorded, file checks pending | Trace [mixed files](#where-ownership-crosses-files), embedded implementations, prior names, indirect calls and generated inputs for the functions being imported. |
+| Licensing | Upstream GPL-3.0-or-later | Use the [repository licence](#history-and-licence-limits) for Kirk's contributions. Preserve attribution and notices. Check each dependency's terms and resolve any separate ownership questions before import. |
+| sep27 compatibility | Partial evidence | Map fields, virtual calls, callbacks and object ownership. Test the same adapter on Windows and Linux x86 against the retail cases below. |
 
 ## Integration order
 
@@ -31,12 +30,11 @@ Include that dependency in the same review before using it.
 | 6 | Characters and vehicles | Compare controller and vehicle actions tick by tick, including changing contacts. |
 | 7 | Callbacks, teardown and replay | Verify identity and ordering throughout, including disposal, repeated worlds and checkpoint restoration. |
 
-For every group check [history and rights](#history-and-licence-limits)
-and [interface coverage](#dispatch-and-object-lifetime) before adoption.
-Record the pinned revision, checksums, owners, notices and remaining
-blockers. Keep one authoritative state behind the [shared adapter](phase-1.md#native-havok-adapter).
-Run the same cases through actual sep27 callers on both desktops and
-compare with retail. No partial clearance authorises an unchecked dependency.
+For each group, check [history and rights](#history-and-licence-limits)
+and [interface coverage](#dispatch-and-object-lifetime) across its dependencies.
+Record the pinned revision, checksums, owners, notices and remaining gaps.
+Keep one authoritative simulation state. Run the same cases through actual
+sep27 callers on both desktops and compare with retail.
 
 ## Reproduce the inventory
 
@@ -242,8 +240,9 @@ The check establishes availability only. It grants no reuse rights.
    release, direct fields, adjusted callbacks, shape and constraint
    storage, vehicle actions, character controllers and query collectors.
    Record every unresolved mapping before enabling integration.
-3. After clearance, run isolated tests and the [physics comparison](m0-comparisons.md)
+3. As each group is integrated, run isolated tests and the [physics comparison](m0-comparisons.md)
    through actual sep27 callers on both desktops. Compare fixed, sleeping,
    detached and active bodies, contact and removal order, transforms,
-   impulses and checkpoint replay. No Xbox object matching, native Havok
-   build, full solver run or hardware comparison was performed here.
+   impulses and checkpoint replay. The [Xbox matching results](m0-retail.md#fresh-xbox-object-matching)
+   cover the game's Havok callers and wrappers. A native Havok build, full
+   solver run and hardware comparison remain unverified.
