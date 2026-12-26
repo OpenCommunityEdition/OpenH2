@@ -3,6 +3,7 @@
 #include "files/dvd.h"
 #include "cseries/async_helpers.h"
 #include "cseries/profile.h"
+#include "tag_files/string_ids.h"
 #include "sound/sound_manager.h"
 
 #include <stdexcept>
