@@ -266,7 +266,9 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                               (FONT_GROUP, "cpp", ["font_initialize", "font_dispose"]),
                               (SYSTEM_MEMORY, "native", ["system_malloc", "SDL_aligned_alloc", "SDL_aligned_free"]),
                               ("src/xbox/files.cpp", "native", ["utility_preferences_open", "utility_file_resize", "ReadFile"]),
-                              ("src/gpu/gpu_vulkan.cpp", "native", ["vulkan_preinitialize"]),
+                              (PREINITIALIZE, "cpp", ["rasterizer_initialize", "rasterizer_is_initialized",
+                                                      "rasterizer_dispose"]),
+                              ("src/gpu/gpu_vulkan.cpp", "native", ["vulkan_preinitialize", "vulkan_window_new"]),
                               (RUNTIME_STATE, "native", ["SDL_aligned_alloc", "SDL_aligned_free"]),
                               (PERIODIC, "cpp", ["periodic_functions_initialize", "periodic_functions_dispose"]),
                               (ASYNC, "queue", ["async_initialize", "async_dispose", "async_task_change_priority",
@@ -275,7 +277,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         # Runtime state and the caches have independent SDL allocation lifetimes.
         prefix = "cache" if path == SYSTEM_MEMORY else "host"
         defines = [f"-D{name}={prefix}_{name}" for name in names]
-        source = (SOURCE if kind == "cpp" else PORT) / path
+        source = (PORT if path.startswith("src/") else SOURCE) / path
         subprocess.run([*flags[kind], *defines, "-c", source, "-o", compiled[path]],
                        cwd=directory, check=True)
     exe = directory / ("entry.exe" if WINDOWS else "entry")
@@ -336,6 +338,9 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
 
     env = dict(os.environ, SDL_PREFERRED_LOCALES="en")
     retail_image = env.pop("OPENH2_RETAIL_ISO", None)
+    if retail_image:
+        # Each entry runs in a different temporary directory.
+        retail_image = Path(retail_image).resolve()
     env.pop("OPENH2_UTILITY_ROOT", None)
     for name in ("OPENH2_TEST_REJECT_CODE", "OPENH2_LAUNCH_TITLE", "OPENH2_TEST_NO_UTILITY",
                  "OPENH2_TEST_SEMAPHORE_FAILURE", "OPENH2_TEST_WARM", "OPENH2_TEST_SAVE", "OPENH2_TEST_READ_FAILURE",
@@ -421,13 +426,15 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     run(dict(dummy, OPENH2_TEST_NO_UTILITY="1"))
     demo = dict(dummy, OPENH2_LAUNCH_TITLE="XDEMOS")
     run(demo, command="xdemo ")
-    run(dict(demo, OPENH2_TEST_SHELL_FAILURE="1"), command="xdemo ", last="rasterizer_is_initialized")
+    run(dict(demo, OPENH2_TEST_SHELL_FAILURE="1"), command="xdemo ", last="rasterizer_is_initialized",
+        diagnostic="Could not create the startup surface")
     run(demo, command="xdemo ", fault="async_initialize", diagnostic="Mount the DVD before starting file I/O")
     run(dict(demo, OPENH2_TEST_SEMAPHORE_FAILURE="1"), command="xdemo ", fault="async_initialize",
         diagnostic="Failed to create test semaphore")
     for service in ("runtime_state_allocate_buffer", "periodic_functions_initialize",
                     "global_preferences_initialize", "font_cache_new", "tag_files_open", "animation_cache_new",
-                    "game_state_initialize", "rasterizer_initialize", "main_loop", "game_state_dispose",
+                    "game_state_initialize", "rasterizer_initialize", "rasterizer_is_initialized",
+                    "main_loop", "game_state_dispose", "rasterizer_dispose",
                     "animation_cache_delete", "tag_files_close"):
         run(demo, command="xdemo ", fault=service)
     for index in range(1, 10):
@@ -436,7 +443,9 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     print("Verified font and animation caches, pending reads at disposal and recovery from nine allocation failures")
     print("Verified secondary mount, runtime state, x87 precision, async I/O, host fault handling and title restart")
     if test_vulkan:
-        run(env, vulkan=True)
+        run(env, vulkan=True, image=retail_image)
+        run(env, vulkan=True, fault="main_loop")
+        print("Verified persistent Vulkan presentation and restart after shutdown and a shell fault")
 
 
 def link_game(directory, objects, library):

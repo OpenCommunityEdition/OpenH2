@@ -155,6 +155,14 @@ The standalone comparison counts 39/40 because three loads in
 `__real@3f800000`. Both constants in the compiled object contain the same
 `1.0f` bits. Keep that symbol difference visible.
 
+The sep27 project report counts 79/79 for the unchanged
+`rasterizer/xbox/rasterizer_xbox_main.cpp`. The standalone check counts
+78/79 before and after the [native device work](m2-integration.md#rasterizer-device-lifetime).
+In `rasterizer_primary_targets_dispose`, the comparison against
+`_global_d3d_surface_render_primary` uses `_global_d3d_texture_render_primary + 8`
+in the rebuilt object. The [two adjacent arrays](../config/halo2_xbox_02.09.27.09809_Sep_27_2004_profile/symbols.txt#L4201-L4202)
+place both expressions at `0x006E0B58`. Preserve the relocation difference.
+
 ### Reproduce the complete check
 
 Follow the [Phase 1 requirements](phase-1.md#matching-dependencies-and-native-builds).

@@ -65,6 +65,31 @@ def check(image):
     run(0x123B00, 0x123B10, state, 0x3BE000, 4)
     run(0x123B15, 0x123B26, state + 0x3BE000, 0x40000, 0x404)
 
+    # Follow the shell through global setup and stop before CreateDevice.
+    for rate, progressive, x, y in ((0, 0, 48, 36), (50, 0, 48, 36), (60, 1, 32, 24)):
+        cpu.mem_write(0x485AC0, struct.pack("<h", rate))
+        cpu.mem_write(0x485AC5, bytes([progressive, progressive]))
+        run(0x1205E, 0x129CD)
+        screen = struct.unpack("<8h", cpu.mem_read(0x485A8A, 16))
+        if screen != (0, 0, 480, 640, y, x, 480 - y, 640 - x):
+            raise ValueError(f"Unexpected Shipping screen and frame bounds {screen}")
+        if words(0x485AA0, 2) != (1, 0) or struct.unpack("<ff", cpu.mem_read(0x485AD4, 8)) != (0.015625, 1024.0):
+            raise ValueError("Shipping frame index or clip planes differ")
+        parameters = struct.unpack("<BBhiB", cpu.mem_read(0x485AC8, 9))
+        present = words(words(cpu.reg_read(x86.UC_X86_REG_ESP), 1)[0], 13)
+        if parameters != (0, 0, 1, 3, 1) or present[:2] != (640, 480) or present[11:] != (rate or 60, 1):
+            raise ValueError(f"Unexpected Shipping device settings {parameters}, {present}")
+
+    # The shell branches on the device even with the full rasterizer flag clear.
+    cpu.reg_write(x86.UC_X86_REG_EBX, 0)
+    run(0x12063, 0x12079)
+    cpu.mem_write(0x5093B0, struct.pack("<I", stack))
+    run(0x12063, 0x1206B)
+    run(0x14264, 0x14278)
+    if words(0x5093B0, 1)[0]:
+        raise ValueError("Shipping retained the rasterizer device after release")
+    print("Verified Shipping rasterizer bounds, presentation parameters, readiness and device clearing")
+
     # Push map and level bounds, allocate 4,097 bytes of tags from the
     # low end, unload the level and switch map configurations.
     run(0x18EF41, 0x18EF70)

@@ -17,6 +17,13 @@ enum
 	XC_VIDEO_FLAGS_PAL_60Hz = 0x40
 };
 
+/* ---------- globals */
+
+static_assert(sizeof(rasterizer_device_parameters) == 12);
+static_assert(__builtin_offsetof(s_rasterizer_globals, device_parameters) == 0x40);
+
+static SDL_Window *rasterizer_window;
+
 /* ---------- public code */
 
 void rasterizer_determine_display_parameters(unsigned long video_standard, unsigned long video_flags)
@@ -40,4 +47,42 @@ bool rasterizer_preinitialize(void)
 	   The shell has not initialised the game's error service yet. */
 	bool presented;
 	return vulkan_preinitialize(RASTERIZER_TARGET_WIDTH, RASTERIZER_TARGET_HEIGHT, &presented);
+}
+
+void rasterizer_initialize(void)
+{
+	if (rasterizer_window)
+		return;
+
+	rasterizer_globals_initialize();
+	if (rasterizer_globals.hdtv && rasterizer_globals.progressive)
+		rasterizer_globals_set_bounds(32, 24, 1.0f);
+	else
+		rasterizer_globals_set_bounds(48, 36, 1.0f);
+
+	/* Shipping copies the device parameters from the start of the debug options. */
+	rasterizer_device_parameters &parameters = rasterizer_globals.device_parameters;
+	csmemcpy(&parameters, &rasterizer_debug_options, sizeof(parameters));
+	if (parameters.vblank_interval < 0 || parameters.vblank_interval > 2)
+		parameters.vblank_interval = 1;
+
+	rectangle2d const &bounds = rasterizer_globals.screen_bounds;
+	rasterizer_window = vulkan_window_new(bounds.x1 - bounds.x0, bounds.y1 - bounds.y0,
+		parameters.vblank_interval == 0, false);
+}
+
+bool rasterizer_is_initialized(void)
+{
+	/* Shipping tests the device here. The separate initialized flag also
+	   requires the render targets, shaders and caches. */
+	return rasterizer_window != NULL;
+}
+
+void rasterizer_dispose(void)
+{
+	if (rasterizer_window)
+	{
+		vulkan_window_delete(rasterizer_window);
+		rasterizer_window = NULL;
+	}
 }
