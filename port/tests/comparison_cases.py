@@ -5,6 +5,13 @@ import json
 from pathlib import Path
 
 
+# SHA-256 of the selected sep27 configuration and seven hoppers, in probe order.
+MATCHMAKING_VERSIONS = (
+    "3ab3babfa14d534489c2792cc005229b23c03bac40b1898ed268ae662731f63e",
+    "f89e2ae24b771e2061d10cd0a2141f19b392b5eedc4a9672859fab7400c30013",
+)
+
+
 def trace(tool, records, **settings):
     return dict(schema=1, tool=tool, source_revision="d605e4a", configuration="synthetic",
                 seed=42, settings=settings, records=records)
@@ -56,7 +63,8 @@ def matchmaking(changed):
         cases.append(dict(tick=tick, inputs=inputs, admission=[True, False], search_bounds=[16, 24],
                           teams=[[1, 2], [3, 4]], game=dict(session=11, variant=2),
                           experience=xp, skill_level=rank))
-    return trace("matchmaking", cases, network_configuration="sep27", hopper_configuration="sep27")
+    network, hoppers = MATCHMAKING_VERSIONS
+    return trace("matchmaking", cases, network_configuration=network, hopper_configuration=hoppers)
 
 
 def simulation(changed):

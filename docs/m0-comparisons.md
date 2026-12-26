@@ -3,8 +3,9 @@
 [One runner](../port/tools/compare.py) compares two recorded traces. It aligns
 their inputs, then reports the first different output. The
 [synthetic cases](../port/tests/comparison_cases.py) test the comparisons.
-Only the [isolated x86 probe](../port/tests/check_sep27_replay.py) runs
-sep27 routines. Neither establishes native game parity.
+The [isolated x86 replay](../port/tests/check_sep27_replay.py) adds sep27
+scoring and random state. The [networking checks](m0-network-services.md)
+also run selected sep27 routines. Native game parity remains open.
 
 ## Run the checks
 
@@ -13,7 +14,7 @@ The first command needs only the standard library. The second needs Git and the
 [desktop x86 toolchain](phase-1.md#run-the-x86-check-locally).
 
 ```sh
-python -m unittest discover -s port/tests -v
+python -m unittest discover -s port/tests -p test_comparisons.py -v
 python port/tests/check_sep27_replay.py
 ```
 
@@ -65,6 +66,8 @@ Keep expected traces independent of the build being evaluated.
   capture environment in `configuration`. These may differ between runs.
 - Use the same unsigned 32-bit `seed` and `settings` object on both sides.
   Record explicit units, rule versions and relevant capture settings.
+- Use nonblank field names, stable IDs, camera, event and channel names
+  and configuration versions. Blank identifiers block even identical traces.
 - Supply a nonempty `records` array. Each record needs a nonnegative
   integer `tick` and a nonempty `inputs` object. Use one record per tick,
   or one per tick and `camera` for rendering. Replay the same inputs.
@@ -112,6 +115,8 @@ vectors then position), three-component `linear_velocity` and
 `ray_casts` and `callbacks` lists with stable IDs.
 
 **Matchmaking.** Pin `network_configuration` and `hopper_configuration`.
+The fixtures use the [two local version IDs](m0-network-services.md#rules-and-provenance)
+checked against the initialised x86 records. Changing either blocks comparison.
 Inputs include ordered `candidates`, `party`, `time_msec`, `random_inputs`
 and applicable scores and network observations. Compare one boolean
 `admission` per candidate, a pair of `search_bounds`, ordered `teams`,
@@ -133,9 +138,10 @@ can consume a different number of draws depending on player actions.
 
 ## Retail evidence still needed
 
-The [disc inventory and isolated admission check](m0-retail.md) are the
-last verified retail steps. The configured emulator, firmware and disk paths
-were unavailable locally. No whole-system capture was made.
+Local checks cover the [disc inventory and admission](m0-retail.md) and
+[selected matchmaking decisions](m0-network-services.md#client-cases).
+The configured emulator, firmware and disk paths were unavailable locally.
+No whole-system capture was made.
 
 | Blocked observation | Owner and next test |
 | --- | --- |

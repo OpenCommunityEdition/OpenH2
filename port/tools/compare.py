@@ -24,6 +24,8 @@ EXIT = {"pass": 0, "different": 1, "blocked": 2}
 def unique_fields(pairs):
     result = {}
     for name, value in pairs:
+        if not name.strip():
+            raise ValueError("blank field name or identifier")
         if name in result:
             raise ValueError(f"duplicate field {name}")
         result[name] = value
@@ -39,9 +41,7 @@ def read_trace(path):
     validate_numbers(trace)
     if type(trace["schema"]) is not int or trace["schema"] != 1 or trace["tool"] not in FIELDS:
         raise ValueError("unsupported trace schema or tool")
-    for name in ("source_revision", "configuration"):
-        if not isinstance(trace[name], str) or not trace[name].strip():
-            raise ValueError(f"missing {name}")
+    require(trace, source_revision=str, configuration=str)
     if (type(trace["seed"]) is not int or not 0 <= trace["seed"] <= 0xffffffff or
             not isinstance(trace["settings"], dict)):
         raise ValueError("invalid seed or settings")
@@ -94,7 +94,8 @@ def simulation_fields(value):
 
 def require(record, **types):
     for field, kind in types.items():
-        if type(record[field]) is not kind:
+        value = record[field]
+        if type(value) is not kind or (kind is str and not value.strip()):
             raise ValueError(f"invalid {field}")
 
 
@@ -103,16 +104,12 @@ def validate_record(tool, record, settings):
     if record["tick"] < 0 or not record["inputs"]:
         raise ValueError("invalid tick or empty replay input")
     if tool == "rendering":
-        if not record["camera"]:
-            raise ValueError("missing camera")
         if "draw_state" in record:
             require(record, draw_state=list)
         return dict(draw_state=record.get("draw_state"), presented=surface(record["presented"]),
                     targets={name: surface(image) for name, image in record["targets"].items()})
     elif tool == "audio":
         require(record["inputs"], event=str)
-        if not record["inputs"]["event"]:
-            raise ValueError("missing audio event")
         return aligned_pcm(record, settings)
     elif tool == "physics":
         if type(settings["step_seconds"]) not in (int, float) or settings["step_seconds"] <= 0:
@@ -120,7 +117,7 @@ def validate_record(tool, record, settings):
         for identity, body in record["bodies"].items():
             require(body, transform=list, linear_velocity=list, angular_velocity=list, active=bool)
             for name, size in (("transform", 12), ("linear_velocity", 3), ("angular_velocity", 3)):
-                if not identity or len(body[name]) != size or any(type(v) not in (int, float) for v in body[name]):
+                if len(body[name]) != size or any(type(v) not in (int, float) for v in body[name]):
                     raise ValueError(f"invalid body {identity} {name}")
     elif tool == "matchmaking":
         require(settings, network_configuration=str, hopper_configuration=str)

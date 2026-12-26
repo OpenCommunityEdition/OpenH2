@@ -56,6 +56,17 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(result["caches"]["maps/test.map"]["shared_creation_dates"],
                          {"maps/mainmenu.map": 1, "maps/shared.map": 2})
 
+    def test_file_cannot_overlap_volume_or_directory(self):
+        for sector in (32, 33, 34):
+            with self.subTest(sector=sector):
+                image = fixture()
+                # Add an otherwise valid file beside the Maps directory.
+                root = 33 * SECTOR
+                struct.pack_into("<H", image, root + 64 + 2, 128 // 4)
+                struct.pack_into("<HHIIBB4s", image, root + 128, 0, 0, sector, SECTOR, 0, 4, b"test")
+                with self.assertRaisesRegex(ValueError, "overlapping"):
+                    inventory(io.BytesIO(image))
+
     def test_invalid_image(self):
         for sector, offset, value, message in (
             (32, 0, b"!", "volume descriptor"),

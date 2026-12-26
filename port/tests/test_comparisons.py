@@ -8,7 +8,8 @@ import unittest
 import zlib
 from pathlib import Path
 
-from comparison_cases import CASES, audio, matchmaking, physics, rendering, simulation, write_cases
+from comparison_cases import (CASES, MATCHMAKING_VERSIONS, audio, matchmaking, physics,
+                              rendering, simulation, write_cases)
 
 TOOLS = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS))
@@ -83,6 +84,28 @@ class ComparisonTests(unittest.TestCase):
                 candidate["records"] = []
                 self.assertEqual(self.check(candidate, candidate)["status"], "blocked")
 
+    def test_blank_capture_identifiers_block_even_identical_traces(self):
+        for build, path in (
+            (rendering, ("records", 0, "camera")),
+            (audio, ("records", 0, "inputs", "event")),
+            (audio, ("settings", "channels", 0)),
+            (matchmaking, ("settings", "network_configuration")),
+            (matchmaking, ("settings", "hopper_configuration")),
+        ):
+            with self.subTest(path=path):
+                trace = build(False)
+                value = trace
+                for key in path[:-1]:
+                    value = value[key]
+                value[path[-1]] = " \t"
+                self.assertEqual(self.check(trace, trace)["status"], "blocked")
+        for build, field in ((rendering, "targets"), (physics, "bodies"), (simulation, "objects")):
+            with self.subTest(field=field):
+                trace = build(False)
+                entries = trace["records"][0][field]
+                entries[" "] = entries.pop(next(iter(entries)))
+                self.assertEqual(self.check(trace, trace)["status"], "blocked")
+
     def test_reports_are_isolated(self):
         trace = self.root / "trace.json"
         out = self.root / "report"
@@ -154,6 +177,14 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(self.check(left, right)["status"], "pass")
         b["ray_casts"][0]["hit"] = "second"
         self.assertEqual(self.check(left, right)["difference"]["field"], "ray_casts[0].hit")
+
+    def test_matchmaking_rule_versions(self):
+        left = matchmaking(False)
+        for key, version in zip(("network_configuration", "hopper_configuration"), MATCHMAKING_VERSIONS):
+            self.assertEqual(left["settings"][key], version)
+            other = matchmaking(False)
+            other["settings"][key] = "old"
+            self.assertEqual(self.check(left, other)["status"], "blocked")
 
     def test_candidate_order_and_team_assignment(self):
         left, right = matchmaking(False), matchmaking(False)
