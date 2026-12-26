@@ -64,10 +64,10 @@ review and GitHub Actions throughout Phase 1.
 | `phase1` | Integrate reviewed changes through pull requests. Require [code review](#code-review-at-every-milestone) and passing Windows and Linux checks on the latest revision before merging. |
 | Feature branches | Branch from `phase1` for one independently testable change, such as `native-build-system` or `retail-parity-audit`. Target `phase1` in the pull request and include results and outstanding checks. |
 
-**Day 1 of M0.** Add two GitHub Actions jobs in the first pull request
-to `phase1`, **Windows x86** and **Linux x86**. Run both on pull
-requests targeting `phase1` and pushes to `phase1`. Record both results
-for the first merged revision. Rerun both on the release PR to `main`.
+**Day 1 of M0.** The [native port workflow](../.github/workflows/port.yml)
+runs **Windows x86** and **Linux x86** on pull requests targeting `phase1`
+or `main` and on pushes to `phase1`. Record both results for the first
+merged revision.
 
 | When | Required work on each hosted runner |
 | --- | --- |
@@ -80,6 +80,22 @@ installation or WSL. Keep retail images, Xbox executables, proprietary SDKs,
 private captures and credentials out of CI. Publish check results without
 distributing playable builds. Verify gameplay, GPU output, audio, controllers
 and mixed Windows/Linux sessions on suitable systems before release.
+
+### Run the x86 check locally
+
+From the repository root, run the [probe driver](../port/tools/check_x86.py)
+with Python 3 and LLVM's `clang++` and LLD on the search path.
+
+| Host | Prerequisites | Command |
+| --- | --- | --- |
+| Windows | Visual Studio C++ x86 build tools and Windows SDK | `python port/tools/check_x86.py` |
+| Ubuntu 24.04 x86-64 | `clang`, `lld` and `g++-multilib` | `python3 port/tools/check_x86.py` |
+
+The driver compiles and links a [standalone program](../port/tools/check_x86.cpp)
+in a temporary directory, verifies the executable header and runs it.
+Expect `Verified PE32 (i386)` or `Verified ELF32 (i386)`, then
+`Pointer size: 4 bytes`. This checks the host toolchain and runtime.
+Xbox object matching, the game build and gameplay need separate checks.
 
 ## Code review at every milestone
 
