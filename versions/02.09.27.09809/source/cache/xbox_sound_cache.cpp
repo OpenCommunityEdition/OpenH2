@@ -460,6 +460,8 @@ static void sound_cache_start_loading_sound(long tag_index, s_sound_permutation_
 			_async_category_cache_file_sound,
 			_async_priority_sound);
 	}
+#ifndef OPENH2_NATIVE
+	/* port: Shipping returns on allocation failure without the Profile dump or upload. */
 	else
 	{
 		static unsigned long last_warning_milliseconds = 0;
@@ -488,6 +490,7 @@ static void sound_cache_start_loading_sound(long tag_index, s_sound_permutation_
 			}
 		}
 	}
+#endif
 }
 
 void sound_cache_debug_render(void)

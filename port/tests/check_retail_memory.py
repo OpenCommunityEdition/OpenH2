@@ -150,6 +150,9 @@ def check(image):
     run(0x218644, 0x21868E, high | 0x80000000, 0x300000, 4)
     stage(1, low, high)
     run(0x218693, 0x21869B)
+    # A failed lruv_block_new returns directly without Profile's diagnostic calls.
+    cpu.reg_write(x86.UC_X86_REG_EAX, 0xFFFFFFFF)
+    run(0x218A28, 0x218AB5, limit=4)
 
     # Run the data array allocations with fixed time, rand and tick results.
     run(0x12543D, 0x219BBA, limit=50000)

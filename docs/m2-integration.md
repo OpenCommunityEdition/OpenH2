@@ -662,7 +662,8 @@ DirectSound types. The production link checks the owner of each shell call.
 1. The manager takes 528 bytes of runtime state. The [sound cache](../versions/02.09.27.09809/source/cache/xbox_sound_cache.cpp)
    allocates 512 records, a least-recently-used cache and 192 physical
    pages of 16 KiB. Shipping requests writable pages and omits Profile's
-   subsequent read-only protection and status lines. Native shutdown
+   subsequent read-only protection and status lines. A failed block request
+   returns at `0x218AB5` without Profile's file dump and upload. Native shutdown
    retires the physical memory journal entry before the stage pops.
 2. The original routines allocate 384 sounds, 128 channels, 64 playback
    controllers and a default controller, 128 looping sounds, 16 effects
