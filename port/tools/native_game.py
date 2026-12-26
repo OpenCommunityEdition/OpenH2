@@ -34,6 +34,10 @@ STARTUP = [CODE_PAGES, "src/xbox/shell.cpp", PREINITIALIZE]
 CSERIES = "cseries/cseries.cpp"
 RUNTIME_STATE = GAME["replacements"]["cseries/runtime_state_windows.cpp"]
 CSERIES_PARTIAL = "generated/cseries_partial.cpp"
+CSERIES_FUNCTIONS = {
+    "cseries/threads_windows.cpp": "threads_initialize threads_dispose",
+    CSERIES: "cseries_initialize cseries_dispose csstrnzcat csstrnlen",
+}
 
 # Unresolved entry references from the first native x86 links. Use the
 # linker spelling so a different overload cannot inherit a known gap.
@@ -79,16 +83,23 @@ def check_abi(directory, flags):
     print("Verified x86 layout, callback dispatch, stack reuse and floating-point control")
 
 
-def compile_cseries(directory, cpp):
-    source = directory / CSERIES_PARTIAL
+def cseries_definitions(compiled=()):
+    definitions = []
+    for path, names in CSERIES_FUNCTIONS.items():
+        if path not in compiled:
+            definitions.extend(functions(path, names))
+    return definitions
+
+
+def compile_cseries(directory, cpp, definitions, name=CSERIES_PARTIAL):
+    source = directory / name
     source.parent.mkdir(exist_ok=True)
     source.write_text("\n".join([
         '#include "cseries/cseries.h"', '#include "cseries/debug_memory.h"',
         '#include "cseries/profile.h"', '#include "cseries/threads.h"', '#include "files/utility_drive.h"',
-        *functions("cseries/threads_windows.cpp", "threads_initialize threads_dispose"),
-        *functions(CSERIES, "cseries_initialize cseries_dispose csstrnzcat csstrnlen"),
+        *definitions,
     ]), encoding="utf-8")
-    target = directory / "cseries_partial.o"
+    target = directory / (source.stem + ".o")
     subprocess.run([*cpp, "-I", PORT / "src", "-c", source, "-o", target], check=True)
     check_machine(target)
     return target.name
@@ -137,10 +148,10 @@ def compile_game(directory, units, files, sdl, vulkan):
     originals = sorted(units.keys() - GAME["replacements"].keys())
     with ThreadPoolExecutor(max_workers=min(6, os.cpu_count() or 1)) as pool:
         objects = dict(item for item in pool.map(compile_one, enumerate(originals + files)) if item)
-    # Keep diagnostics for both full Xbox units while using their startup
-    # and string functions in the native link.
-    if "blocked" in units[CSERIES]:
-        objects[compile_cseries(directory, cpp)] = CSERIES_PARTIAL
+    # Each full unit supersedes only its own partial definitions.
+    definitions = cseries_definitions(objects.values())
+    if definitions:
+        objects[compile_cseries(directory, cpp, definitions)] = CSERIES_PARTIAL
     return objects, flags
 
 
@@ -156,14 +167,15 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
              "rasterizer/rasterizer_globals.cpp", "cache/physical_memory_map.cpp",
              "src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp"]
     compiled = {path: obj for obj, path in objects.items()}
-    # The isolated link still needs the subset when the full unit comes online.
-    if CSERIES in compiled:
-        compiled[CSERIES_PARTIAL] = compile_cseries(directory, flags["cpp"])
-    # Observe host calls and inject failures without changing the game link.
-    for path, name in [(CODE_PAGES, "code_page_is_protected"), ("src/gpu/gpu_vulkan.cpp", "vulkan_preinitialize"),
-                       (RUNTIME_STATE, "SDL_aligned_alloc")]:
-        compiled[path] = name + ".o"
-        subprocess.run([*flags["native"], f"-D{name}=host_{name}", "-c", PORT / path, "-o", compiled[path]],
+    # Observe shutdown and host calls without changing the game link.
+    cpp = [*flags["cpp"], "-Dcseries_dispose=host_cseries_dispose"]
+    compiled[CSERIES_PARTIAL] = compile_cseries(directory, cpp, cseries_definitions(), "entry_cseries.cpp")
+    for path, names in [(CODE_PAGES, ["code_page_is_protected"]),
+                        ("src/gpu/gpu_vulkan.cpp", ["vulkan_preinitialize"]),
+                        (RUNTIME_STATE, ["SDL_aligned_alloc", "SDL_aligned_free"])]:
+        compiled[path] = names[0] + ".o"
+        defines = [f"-D{name}=host_{name}" for name in names]
+        subprocess.run([*flags["native"], *defines, "-c", PORT / path, "-o", compiled[path]],
                        cwd=directory, check=True)
     exe = directory / ("entry.exe" if WINDOWS else "entry")
     (directory / "startup.inc").write_text("\n".join([
@@ -199,7 +211,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         print(" | ".join(actual))
 
     env = os.environ.copy()
-    for name in ("OPENH2_TEST_REJECT_CODE", "OPENH2_LAUNCH_TITLE",
+    for name in ("OPENH2_TEST_REJECT_CODE", "OPENH2_LAUNCH_TITLE", "OPENH2_TEST_NO_UTILITY",
                  "OPENH2_TEST_SHELL_FAULT", "OPENH2_TEST_SHELL_FAILURE"):
         env.pop(name, None)
     rejected = subprocess.run([exe], cwd=directory, timeout=15, capture_output=True, text=True,
@@ -209,6 +221,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     print("Verified early exit on rejected code mapping")
     dummy = dict(env, SDL_VIDEO_DRIVER="dummy")
     run(dummy)
+    run(dict(dummy, OPENH2_TEST_NO_UTILITY="1"))
     demo = dict(dummy, OPENH2_LAUNCH_TITLE="XDEMOS")
     run(demo, command="xdemo ")
     run(dict(demo, OPENH2_TEST_SHELL_FAILURE="1"), command="xdemo ", last="rasterizer_is_initialized")
@@ -336,7 +349,7 @@ def build_game(report_only, previous, test_vulkan=False):
         print(f"{TARGET} x86: {compiled} compiled, {len(GAME['replacements'])} replaced, "
               f"{len(blocked)} blocked, {len(files)} port units")
         if CSERIES_PARTIAL in objects.values():
-            print(f"Partial {CSERIES}: startup, shutdown and strings in {CSERIES_PARTIAL}")
+            print(f"Partial units in {CSERIES_PARTIAL}:", [p for p in CSERIES_FUNCTIONS if p in blocked])
         print("Link:", link["status"], len(link["unresolved"]), "unresolved", link["errors"][:4])
         extra = link_evidence(directory, objects, units, link)
         causes = Counter(b["header"] or b["reason"] for b in blocked.values())

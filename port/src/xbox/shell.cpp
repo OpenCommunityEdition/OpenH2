@@ -2,6 +2,7 @@
 
 #include "cseries/cseries.h"
 #include "cseries/runtime_state.h"
+#include "shell/shell.h"
 #include "xbox/shell.h"
 
 #include <SDL3/SDL_stdinc.h>
@@ -25,6 +26,7 @@ void shell_platform_run(void (*run)(void), void (*halt)(void))
 {
 	/* Shipping has no debug-monitor filter. Unwind native exceptions
 	   before entering the halt path. Leave hardware faults to the OS. */
+	bool halted = false;
 	try
 	{
 		run();
@@ -32,12 +34,15 @@ void shell_platform_run(void (*run)(void), void (*halt)(void))
 	catch (...)
 	{
 		halt();
+		halted = true;
 	}
 
-	/* A failed start or a returning halt can skip shell_dispose. */
+	/* A false return from shell_initialize leaves a live buffer. A halt
+	   can also return after cseries starts but before allocation succeeds. */
 	long size;
-	if (runtime_state_get_buffer_address(&size))
+	if (halted || runtime_state_get_buffer_address(&size))
 	{
+		shell_platform_dispose();
 		runtime_state_shell_dispose();
 		cseries_dispose();
 	}

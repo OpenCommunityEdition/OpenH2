@@ -37,6 +37,8 @@ static bool checked_code;
 static int attempts;
 static bool device_created;
 static bool halted;
+static bool cseries_disposed;
+static void *runtime_buffer;
 static bool masking;
 static bool timer_reset;
 static char const *fault;
@@ -52,6 +54,7 @@ static struct
 
 decltype(code_page_is_protected) host_code_page_is_protected;
 decltype(vulkan_preinitialize) host_vulkan_preinitialize;
+decltype(cseries_dispose) host_cseries_dispose;
 
 /* ---------- code */
 
@@ -84,7 +87,8 @@ bool vulkan_preinitialize(int width, int height, bool *presented)
 		device_created = created;
 		CHECK(!XMountSecondaryUtilityDrive() && dvd_open("entry.iso"));
 		s_utility_slot slots[k_utility_slot_count] = { { "n:\\cache004.map", 4096 } };
-		CHECK(utility_drives_mount(".", slots));
+		if (!SDL_getenv("OPENH2_TEST_NO_UTILITY"))
+			CHECK(utility_drives_mount(".", slots));
 		unsigned long capacity, size;
 		CHECK(!utility_file_open(slots[0].path, &capacity, &size));
 	}
@@ -153,15 +157,18 @@ void main_halt_and_catch_fire(void)
 	halted = true;
 }
 
-/* Only the runtime buffer provider sees this allocator. Return a real
-   allocation failure so the test exercises its native exception path. */
+/* Only the runtime provider sees these hooks. Dirty the pages so the
+   zeroing check is independent of the host allocator. */
 extern "C" void *SDLCALL host_SDL_aligned_alloc(size_t alignment, size_t size)
 {
 	CHECK(!profile_global_enable && attempts == 1 && !SDL_WasInit(0));
 	CHECK(alignment == k_physical_memory_page_size && size == k_runtime_state_size);
 	unsigned long capacity, length;
 	FILE *file = utility_file_open("n:\\cache004.map", &capacity, &length);
-	CHECK(file && capacity == 4096 && !length && !fclose(file));
+	if (SDL_getenv("OPENH2_TEST_NO_UTILITY"))
+		CHECK(!file);
+	else
+		CHECK(file && capacity == 4096 && !length && !fclose(file));
 	CHECK(!rasterizer_globals.pal && !rasterizer_globals.vblank_rate);
 	CHECK(!rasterizer_globals.widescreen && !rasterizer_globals.letterbox);
 	CHECK(!rasterizer_globals.progressive && !rasterizer_globals.hdtv);
@@ -173,14 +180,33 @@ extern "C" void *SDLCALL host_SDL_aligned_alloc(size_t alignment, size_t size)
 	fault = SDL_getenv("OPENH2_TEST_SHELL_FAULT");
 	if (fault && !strcmp(fault, "runtime_state_allocate_buffer"))
 		return NULL;
-	return SDL_aligned_alloc(alignment, size);
+	runtime_buffer = SDL_aligned_alloc(alignment, size);
+	CHECK(runtime_buffer);
+	return SDL_memset(runtime_buffer, 0xA5, size);
+}
+
+extern "C" void SDLCALL host_SDL_aligned_free(void *buffer)
+{
+	CHECK(buffer && buffer == runtime_buffer && !*shell_get_command_line());
+	CHECK(physical_memory_get_remaining() > 0);
+	SDL_aligned_free(buffer);
+	runtime_buffer = NULL;
+}
+
+void cseries_dispose(void)
+{
+	long used;
+	CHECK(!cseries_disposed && !runtime_buffer && !*shell_get_command_line());
+	CHECK(!runtime_state_get_buffer_address(&used) && !used);
+	host_cseries_dispose();
+	cseries_disposed = true;
 }
 
 void errors_initialize(void)
 {
 	long used;
 	byte const *base = (byte const *)runtime_state_get_buffer_address(&used);
-	CHECK(base && !used && !((uintptr_t)base & k_physical_memory_page_mask));
+	CHECK(base && base == runtime_buffer && !used && !((uintptr_t)base & k_physical_memory_page_mask));
 	for (long i = 0; i < k_runtime_state_size; i++)
 		CHECK(!base[i]);
 	CHECK(runtime_state_malloc("entry", "byte", 1) == base);
@@ -328,13 +354,12 @@ float screenshot_mipmap_lod_bias(void)
 void system_exit(int code)
 {
 	CHECK(code == EXIT_SUCCESS && !physical_memory_get_remaining());
-	long used;
-	CHECK(!runtime_state_get_buffer_address(&used) && !used);
+	CHECK(cseries_disposed && !runtime_buffer && !*shell_get_command_line());
 	dvd_close();
 	CHECK(!XMountSecondaryUtilityDrive());
 	CHECK(next_call && halted == (fault != NULL));
 	if (!halted && !SDL_getenv("OPENH2_TEST_SHELL_FAILURE"))
-		CHECK(next_call == NUMBEROF(calls) && !*shell_get_command_line());
+		CHECK(next_call == NUMBEROF(calls));
 	printf(halted ? "Halted in %s\n" : "Returned after %s\n", calls[next_call - 1]);
 	check_launch_restart();
 	check_host_fault();
