@@ -510,8 +510,10 @@ The game compiles the complete unit. The [entry test](../port/tests/entry_cache.
 uses selected sep27 definitions and retries all nine font and animation
 allocation failures in the same process. A four-byte terminal font read
 stands in for the transfer so the test can hold the worker until teardown
-waits. Separate cases call the deletion callback with a pending or
-completed read. These tests cover record lifetime. The map stage still
+waits. The eviction tests check that only a pending read moves to
+`_async_priority_blocking_animation` and that it moves exactly once.
+On startup failure the worker must exit before either cache is freed.
+These tests cover record lifetime. The map stage still
 needs to exercise `animation_cache_memory_initialize` and
 `animation_cache_memory_dispose` with campaign and multiplayer data.
 Animation streaming, decoding and playback remain unverified.

@@ -466,7 +466,8 @@ void font_cache_new(void)
 
 static void dispose_cache(void (*dispose)(void), e_async_category category)
 {
-	if (!halted && !SDL_getenv("OPENH2_TEST_SHELL_FAILURE") && !damaged_media)
+	CHECK(worker_joined == (halted || SDL_getenv("OPENH2_TEST_SHELL_FAILURE")));
+	if (!worker_joined && !damaged_media)
 	{
 		resume_cache_read = SDL_CreateSemaphore(0);
 		CHECK(resume_cache_read);

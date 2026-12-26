@@ -251,8 +251,8 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                               ("src/gpu/gpu_vulkan.cpp", "native", ["vulkan_preinitialize"]),
                               (RUNTIME_STATE, "native", ["SDL_aligned_alloc", "SDL_aligned_free"]),
                               (PERIODIC, "cpp", ["periodic_functions_initialize", "periodic_functions_dispose"]),
-                              (ASYNC, "queue", ["async_initialize", "async_dispose", "SDL_CreateSemaphore",
-                                                "SDL_WaitCondition"])]:
+                              (ASYNC, "queue", ["async_initialize", "async_dispose", "async_task_change_priority",
+                                                "SDL_CreateSemaphore", "SDL_WaitCondition"])]:
         compiled[path] = names[0] + ".o"
         # Runtime state and the caches have independent SDL allocation lifetimes.
         prefix = "cache" if path == SYSTEM_MEMORY else "host"

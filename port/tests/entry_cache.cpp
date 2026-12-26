@@ -21,10 +21,12 @@ static bool failed;
 static bool volatile *completion;
 static e_async_category category;
 static long volatile bytes_read;
+static long promoted_task_id;
 
 /* ---------- prototypes */
 
 decltype(system_malloc) cache_system_malloc;
+decltype(async_task_change_priority) host_async_task_change_priority;
 
 /* ---------- code */
 
@@ -82,51 +84,68 @@ extern "C" void SDLCALL cache_SDL_aligned_free(void *pointer)
 	CHECK(false);
 }
 
+bool async_task_change_priority(long id, e_async_priority new_priority)
+{
+	bool changed = host_async_task_change_priority(id, new_priority);
+	if (completion && category == _async_category_cache_file_animation)
+	{
+		CHECK(changed && promoted_task_id == INVALID_ASYNC_TASK_ID && new_priority == _async_priority_blocking_animation);
+		promoted_task_id = id;
+	}
+	return changed;
+}
+
 void queue_cache_read(e_async_category read_category)
 {
 	static bool volatile done;
 	static byte buffer[4];
 	s_file_handle file = font_index_get_file(font_get_font_index(_terminal_font));
 	category = read_category;
+	bytes_read = 0;
+	promoted_task_id = INVALID_ASYNC_TASK_ID;
 	if (category == _async_category_text)
 	{
 		font_cache_globals.time = 1;
 		completion = &done;
 		CHECK(async_read_position(file, font_cache_globals.pixel_base_address, 4, 0, category,
-			_async_priority_important_non_blocking, &bytes_read, completion) != NONE);
+			_async_priority_important_non_blocking, &bytes_read, completion) != INVALID_ASYNC_TASK_ID);
+		return;
 	}
-	else
+
+	/* The map owns the eventual destination. The animation cache owns the flag. */
+	animation_cache_open();
+	long index = datum_new(xbox_animation_cache_globals.animation_blocks);
+	CHECK(index != NONE);
+	s_animation_block_datum *block = animation_block_datum_get(index);
+	CHECK((byte *)&block->animation_available - (byte *)block == 4);
+	CHECK((byte *)&block->task_id - (byte *)block == 8 && (byte *)&block->block_info - (byte *)block == 12);
+	completion = &block->animation_available;
+	block->task_id = async_read_position(file, buffer, sizeof(buffer), 0, category,
+		_async_priority_important_non_blocking, &bytes_read, completion);
+	CHECK(block->task_id != INVALID_ASYNC_TASK_ID && xbox_animation_cache_globals.cache->locked_block_proc(index));
+	CHECK(animation_cache_count_incoming() == 1);
+
+	char const *eviction = SDL_getenv("OPENH2_TEST_ANIMATION_EVICTION");
+	if (!eviction)
+		return;
+
+	bool pending = !strcmp(eviction, "pending");
+	long task_id = block->task_id;
+	if (!pending)
 	{
-		/* The map owns the eventual destination. The animation cache owns the flag. */
-		animation_cache_open();
-		long index = datum_new(xbox_animation_cache_globals.animation_blocks);
-		CHECK(index != NONE);
-		s_animation_block_datum *block = animation_block_datum_get(index);
-		CHECK((byte *)&block->animation_available - (byte *)block == 4);
-		CHECK((byte *)&block->task_id - (byte *)block == 8 && (byte *)&block->block_info - (byte *)block == 12);
-		completion = &block->animation_available;
-		block->task_id = async_read_position(file, buffer, sizeof(buffer), 0, category,
-			_async_priority_important_non_blocking, &bytes_read, completion);
-		CHECK(block->task_id != NONE && xbox_animation_cache_globals.cache->locked_block_proc(index));
-		CHECK(animation_cache_count_incoming() == 1);
-		char const *eviction = SDL_getenv("OPENH2_TEST_ANIMATION_EVICTION");
-		if (eviction)
-		{
-			if (!strcmp(eviction, "complete"))
-			{
-				async_yield_until_done(completion, false);
-				CHECK(!animation_cache_count_incoming() && !xbox_animation_cache_globals.cache->locked_block_proc(index));
-			}
-			s_animation_block_info info = {};
-			info.runtime_cache_block_index = index;
-			block->block_info = &info;
-			xbox_animation_cache_globals.cache->delete_block_proc(index);
-			CHECK(info.runtime_cache_block_index == NONE && !xbox_animation_cache_globals.animation_blocks->actual_count);
-			CHECK(!animation_cache_count_incoming());
-			CHECK(!async_category_in_queue(category) && bytes_read == sizeof(buffer));
-			completion = NULL;
-		}
+		CHECK(!strcmp(eviction, "complete"));
+		async_yield_until_done(completion, false);
+		CHECK(!animation_cache_count_incoming() && !xbox_animation_cache_globals.cache->locked_block_proc(index));
 	}
+	s_animation_block_info info = {};
+	info.runtime_cache_block_index = index;
+	block->block_info = &info;
+	xbox_animation_cache_globals.cache->delete_block_proc(index);
+	CHECK(promoted_task_id == (pending ? task_id : INVALID_ASYNC_TASK_ID));
+	CHECK(info.runtime_cache_block_index == NONE && !xbox_animation_cache_globals.animation_blocks->actual_count);
+	CHECK(!animation_cache_count_incoming());
+	CHECK(!async_category_in_queue(category) && bytes_read == sizeof(buffer));
+	completion = NULL;
 }
 
 static void check_data(s_data_array *data, long maximum_count, long size, c_allocation_base *allocation, bool valid = true)
