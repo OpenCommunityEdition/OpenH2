@@ -17,7 +17,7 @@ from boot_symbols import (ENTRY, ROOT, TARGET, WINDOWS, check_machine, diagnosti
 from check_x86 import check_image, compiler, sep27_cpp_flags
 from libraries import BUILD, make
 from native_sources import (ASYNC, ASYNC_HELPERS, MANIFEST, PORT, SOURCE, cache_startup,
-                            file_paths, functions, queue, section)
+                            file_paths, functions, input_startup, queue, section)
 
 
 ENUMS = [
@@ -32,6 +32,8 @@ ENUMS = [
 GAME = MANIFEST["game"]
 OUTPUT = BUILD / TARGET
 PREINITIALIZE = "src/rasterizer/rasterizer_preinitialize.cpp"
+INPUT = "src/input/input.cpp"
+GPU_INPUT = "src/gpu/gpu_input.cpp"
 PERIODIC = "math/periodic_functions.cpp"
 CODE_PAGES = f"src/{TARGET}/code_pages.cpp"
 SHELL = "src/xbox/shell.cpp"
@@ -41,7 +43,7 @@ SYSTEM_MEMORY = "src/cseries/system_memory.cpp"
 FILE_REFERENCES = "src/files/file_references.cpp"
 FONT_FILES = "src/files/font_files.cpp"
 LANGUAGE = "src/cseries/language.cpp"
-STARTUP = [CODE_PAGES, SHELL, PREINITIALIZE, PRECISION, FILE_REFERENCES, FONT_FILES, LANGUAGE, SYSTEM_MEMORY]
+STARTUP = [CODE_PAGES, SHELL, PREINITIALIZE, INPUT, PRECISION, FILE_REFERENCES, FONT_FILES, LANGUAGE, SYSTEM_MEMORY]
 CSERIES = "cseries/cseries.cpp"
 RUNTIME_STATE = GAME["replacements"]["cseries/runtime_state_windows.cpp"]
 CSERIES_PARTIAL = "generated/cseries_partial.cpp"
@@ -142,6 +144,7 @@ def compile_cseries(directory, cpp, definitions, name=CSERIES_PARTIAL):
 
 def compile_game(directory, units, files, sdl, vulkan):
     (directory / "async_queue.inc").write_text(queue(), encoding="utf-8")
+    (directory / "input_startup.inc").write_text(input_startup(), encoding="utf-8")
     common = ["-O1", "-msse2", "-DOPENH2_NATIVE", "-ftrivial-auto-var-init=zero",
               "-fno-color-diagnostics", "-I", PORT / "include"]
     game = [*common, "-fms-extensions", "-fasm-blocks", "-fshort-wchar", "-ffunction-sections",
@@ -169,7 +172,7 @@ def compile_game(directory, units, files, sdl, vulkan):
             kind = "c" if path.endswith(".c") else "cpp"
         else:
             source = PORT / path
-            kind = {ASYNC: "queue", SHELL: "queue", FILE_REFERENCES: "queue", FONT_FILES: "queue",
+            kind = {ASYNC: "queue", SHELL: "queue", INPUT: "queue", FILE_REFERENCES: "queue", FONT_FILES: "queue",
                     LANGUAGE: "queue", PREINITIALIZE: "cpp", PRECISION: "cpp"}.get(path, "native")
         result = subprocess.run([*flags[kind], "-c", source, "-o", target], capture_output=True,
                                 text=True, errors="replace")
@@ -248,7 +251,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
              ASYNC, "cseries/async_task_buffer.cpp", ASYNC_HELPERS, FONT_GROUP, "tag_files/files.cpp",
              "memory/data.cpp", "memory/hashtable.cpp", "cache/cache_file_dynamic.cpp", "tag_files/tag_files.cpp",
              "memory/crc.cpp", *MANIFEST["files"], *STARTUP, "src/gpu/gpu_vulkan.cpp",
-             "rasterizer/rasterizer_globals.cpp", "cache/physical_memory_map.cpp",
+             "rasterizer/rasterizer_globals.cpp", GPU_INPUT, "input/input.cpp", "cache/physical_memory_map.cpp",
              "src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp"]
     # Observe shutdown and host calls without changing the game link.
     cpp = [*flags["cpp"], "-Dcseries_dispose=host_cseries_dispose"]
@@ -269,6 +272,8 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                               (PREINITIALIZE, "cpp", ["rasterizer_initialize", "rasterizer_is_initialized",
                                                       "rasterizer_dispose"]),
                               ("src/gpu/gpu_vulkan.cpp", "native", ["vulkan_preinitialize", "vulkan_window_new"]),
+                              (INPUT, "queue", ["input_initialize", "input_dispose", "SDL_GetTicks"]),
+                              (GPU_INPUT, "native", ["SDL_GetGamepads", "SDL_GetKeyboardFocus"]),
                               (RUNTIME_STATE, "native", ["SDL_aligned_alloc", "SDL_aligned_free"]),
                               (PERIODIC, "cpp", ["periodic_functions_initialize", "periodic_functions_dispose"]),
                               (ASYNC, "queue", ["async_initialize", "async_dispose", "async_task_change_priority",
@@ -288,6 +293,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     (directory / "entry_game_state.inc").write_text(entry_game_state(), encoding="utf-8")
     test = [*flags["cpp"], "-I", PORT / "src", "-I", sdl / "include", "-I", directory]
     subprocess.run([*test, "-c", PORT / "tests/entry.cpp", "-o", "entry.o"], cwd=directory, check=True)
+    subprocess.run([*test, "-c", PORT / "tests/entry_input.cpp", "-o", "entry_input.o"], cwd=directory, check=True)
     subprocess.run([*test, "-Dfont_cache_new=host_font_cache_new", "-Dfont_cache_delete=host_font_cache_delete",
                     "-Danimation_cache_new=host_animation_cache_new", "-Danimation_cache_delete=host_animation_cache_delete",
                     "-c", PORT / "tests/entry_cache.cpp",
@@ -298,7 +304,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                     "-Dgame_state_dispose=host_game_state_dispose", "-c", PORT / "tests/entry_game_state.cpp",
                     "-o", "entry_game_state.o"], cwd=directory, check=True)
     subprocess.run([*link_command(), *(compiled[path] for path in paths),
-                    "entry.o", "entry_cache.o", "entry_maps.o", "entry_game_state.o", library, "-o", exe],
+                    "entry.o", "entry_input.o", "entry_cache.o", "entry_maps.o", "entry_game_state.o", library, "-o", exe],
                    cwd=directory, check=True)
     check_image(exe, sys.platform)
     shutil.copyfile(runtime, directory / runtime.name)
@@ -349,7 +355,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                  "OPENH2_TEST_DAMAGED_MEDIA", "OPENH2_TEST_CACHE_FAILURE", "OPENH2_TEST_MAP_SLOTS",
                  "OPENH2_TEST_MAP_SAVE", "OPENH2_TEST_MAP_WARM", "OPENH2_TEST_ANIMATION_EVICTION",
                  "OPENH2_TEST_STATE_MEMORY", "OPENH2_TEST_STATE_REJECT", "OPENH2_TEST_STATE_WARM",
-                 "OPENH2_TEST_STATE_WRITE", "OPENH2_TEST_STATE_RESIZE"):
+                 "OPENH2_TEST_STATE_WRITE", "OPENH2_TEST_STATE_RESIZE", "OPENH2_TEST_GAMEPADS"):
         env.pop(name, None)
     rejected = subprocess.run([exe], cwd=directory, timeout=15, capture_output=True, text=True,
                               env=dict(env, OPENH2_TEST_REJECT_CODE="1", SDL_VIDEO_DRIVER="dummy"))
@@ -428,6 +434,12 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     run(demo, command="xdemo ")
     run(dict(demo, OPENH2_TEST_SHELL_FAILURE="1"), command="xdemo ", last="rasterizer_is_initialized",
         diagnostic="Could not create the startup surface")
+    run(dummy, fault="input_initialize", diagnostic="Failed to enumerate test gamepads")
+    pads = dict(dummy, OPENH2_TEST_GAMEPADS="1")
+    run(pads)
+    run(pads, fault="sound_initialize")
+    run(pads, fault="input_dispose")
+    print("Verified first input sample, four gamepads, enumeration failure, shutdown and restart")
     run(demo, command="xdemo ", fault="async_initialize", diagnostic="Mount the DVD before starting file I/O")
     run(dict(demo, OPENH2_TEST_SEMAPHORE_FAILURE="1"), command="xdemo ", fault="async_initialize",
         diagnostic="Failed to create test semaphore")
@@ -473,9 +485,13 @@ def link_evidence(directory, objects, units, link):
     defined, required, labels = read_symbols(directory, objects)
     if link["status"] != "blocked" and defined.get("_main" if WINDOWS else "main") != {ENTRY}:
         raise ValueError(f"Missing or ambiguous game entry: {units[ENTRY]}")
-    dispose = "?input_dispose@@YAXXZ" if WINDOWS else "_Z13input_disposev"
-    if any(p.startswith("src/") for p in defined.get(dispose, ())):
-        raise ValueError("Host disposal must not resolve the game's input_dispose")
+    for windows, linux, owner in (
+            ("?input_initialize@@YA_NXZ", "_Z16input_initializev", INPUT),
+            ("?input_dispose@@YAXXZ", "_Z13input_disposev", INPUT),
+            ("?gpu_input_dispose@@YAXXZ", "_Z17gpu_input_disposev", GPU_INPUT)):
+        symbol = windows if WINDOWS else linux
+        if defined.get(symbol) != {owner}:
+            raise ValueError(f"Expected {symbol} from {owner}, got {defined.get(symbol)}")
     candidates = source_index(units)
     phases, systems, memory = roots()
     evidence = {}

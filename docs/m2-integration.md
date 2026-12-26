@@ -603,6 +603,47 @@ M2.9 still owns the first push-buffer submission, depth and colour targets,
 palettes, shader state, render caches, display filtering and frame comparisons.
 The test clear does not exercise an Xbox draw or measure presentation timing.
 
+### Input startup and disposal
+
+The [sep27 shell](../versions/02.09.27.09809/source/shell/shell.cpp#L86-L108)
+starts input after the device check and before sound. On shutdown it
+disposes sound, input and the rasterizer in that order. The desktop
+[fault path](../port/src/xbox/shell.cpp) also releases input before video.
+
+1. [Shipping startup](../port/tests/check_retail_memory.py) at `0x1248B0`
+   requests three device classes with four slots each. It omits the
+   [Profile debug keyboard queue](../versions/02.09.27.09809/source/input/input_xbox.cpp#L511-L549),
+   clears 432 bytes, marks the hard drive available and samples input.
+   The [native service](../port/src/input/input.cpp) owns an SDL gamepad
+   reference. An empty list is valid. The shell ignores the return value,
+   so an SDL service or enumeration failure enters the shell fault path.
+2. [SDL input](../port/src/gpu/gpu_input.cpp) owns the handles. Startup
+   and hotplug share the four slots. Opening a pad resets its trigger
+   zero points, so poll after opening the devices. Keep keyboard and mouse
+   events queued. A connected slot uses a nonzero index in the game state
+   and reports unknown hardware type. Digital face buttons supply zero or
+   full pressure. Right and left shoulders supply Black and White. Triggers
+   span 0–255 and stick Y is positive up.
+3. The [source selector](../port/tools/native_sources.py) keeps the sep27
+   globals through the last memory unit timestamp, the original accessors
+   and threshold update. On the first sample a held Start button has one
+   frame. A held A button has pressure but zero frames because the game
+   tests the previous pressure. The desktop releases all open pads, drops
+   its SDL reference and clears state on disposal so a restart is safe.
+
+Run `python port/build.py game --report-only` for the [entry checks](../port/tests/entry_input.cpp).
+They cover no pads, four virtual pads, suppression, failed enumeration,
+faults during sound startup and input disposal, and restart. Run
+`python port/tests/check_retail_memory.py --image <ISO>` locally to replay
+the same four synthetic samples and a 101 ms clock in Shipping. Both
+checks compare complete 72-byte records. The replay supplies device data
+and checks the close arguments without running Xbox device calls.
+
+The full `input/input_xbox.cpp` remains in the blocked inventory. M2.11 owns
+continuous [input and player mapping](#native-input-from-startup-to-gameplay),
+device change notifications, rumble and physical device checks. Voice
+devices and MCPX routing still need their own tests.
+
 ### Remaining checks
 
 Follow the [entry point](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L98),
@@ -614,8 +655,8 @@ and stop at the first missing behaviour. Report the caller and input.
 1. Exercise launch data, code protection and kernel services. Preserve
    rasterizer preinitialisation, presentation and device release **before**
    physical memory allocation. Check the stage push and startup failure.
-2. Connect input and sound after the rasterizer is ready. Verify both
-   shut down before the device is released.
+2. Connect sound after input starts. Verify sound shuts down before input
+   and the rasterizer.
 3. Run cold and warm starts using actual preferences, isolated saves and
    utility slots. Repeat cancellation, damaged input, short reads, worker
    shutdown, failed loads and remount under texture pressure. Verify the

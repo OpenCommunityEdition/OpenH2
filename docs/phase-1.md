@@ -11,10 +11,11 @@ The full game link remains blocked.
 [character and pixel caches](m2-integration.md#font-cache-lifetime),
 [tag files](m2-integration.md#tag-file-startup-and-shutdown),
 [animation cache](m2-integration.md#animation-cache-lifetime),
-[game state](m2-integration.md#game-state-startup-and-shutdown) and
-[rasterizer device startup and disposal](m2-integration.md#rasterizer-device-lifetime).
-Next connect input startup and disposal through the original shell, then
-sound. NV2A draws and render targets remain in M2.9.
+[game state](m2-integration.md#game-state-startup-and-shutdown),
+[the rasterizer device](m2-integration.md#rasterizer-device-lifetime) and
+[the first input sample](m2-integration.md#input-startup-and-disposal).
+Next connect sound startup and disposal through the original shell.
+NV2A draws and render targets remain in M2.9.
 
 | Target | Evidence |
 | --- | --- |
@@ -99,7 +100,7 @@ blocked.
 | M2.8 · Storage and tags | Planned | Connect player storage, preferences, profiles, fonts, caches and tag loading. Account for resources in the executable. |
 | M2.9 · [NV2A](#nv2a-graphics-through-vulkan) | Planned | Compare the same textured quad through indexed and push-buffer submissions. |
 | M2.10 · [MCPX](#mcpx-audio-through-sdl3) | Reference gaps | Verify spatial PCM from DirectSound through the mixer and SDL3. |
-| M2.11 · [Input](#native-input-from-startup-to-gameplay) | Host only | Exercise independent controllers and native mouse and keyboard through the original UI and gameplay callers. |
+| M2.11 · [Input](#native-input-from-startup-to-gameplay) | First sample isolated | Exercise independent controllers and native mouse and keyboard through the original UI and gameplay callers. |
 | M2.12 · [Havok](#native-havok-adapter) | Selected — integration pending | Connect [Kirklandsig's reconstruction](m0-havok.md) to sep27. Verify world creation, a real simulation step, callbacks and teardown on both desktops. |
 | M2.13 · [Networking](#networking-by-milestone) | Partial | Decide the heap from real allocations. Exercise transport, separate-machine LAN and local online tasks. |
 | M2.14 · [Media and timing](m2-integration.md#time-and-media) | Planned | Exercise video and audio together. Trace startup as far as it runs. Identify the first unresolved operation and verify its caller. |
