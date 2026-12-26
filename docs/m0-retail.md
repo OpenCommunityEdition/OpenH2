@@ -106,9 +106,9 @@ This does not establish peer interoperability or justify a protocol change.
 
 ## Initial parity matrix
 
-The Windows checks above cover isolated routines and metadata. Linux execution
-of these new checks is pending CI. Native game behaviour remains untested on
-both platforms. No hardware or whole-system emulator trace is available.
+Both CI jobs check isolated Profile routines and synthetic disc data. The
+retail comparison above ran locally on Windows. Native game behaviour remains
+untested on both platforms. No hardware or whole-system emulator trace is available.
 
 | Area and owner | Input and sep27 caller | Retail evidence and first difference | Next check |
 | --- | --- | --- | --- |

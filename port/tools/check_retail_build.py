@@ -33,10 +33,9 @@ def profile_source():
     network = "networking/network_utilities.cpp"
     return "\n".join([
         """
-#include <cassert>
-#include <cstdio>
-#include <cstring>
-#include <iostream>
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
 #define match_assert(file, line, condition) assert(condition)
 #define NUMBEROF(a) (sizeof(a) / sizeof(*(a)))
 #define NONE (-1)
@@ -52,6 +51,10 @@ static struct { bool ignore_version_checking; } network_globals = {};
         section(network, "enum\n{\n\tk_bandwidth_profiler_period_msec", "\n};"),
         section(network, "void network_get_build_identifiers(", "\n}"),
         section(network, "bool network_build_is_compatible(", "\n}"),
+        "static long const k_remote_builds[][3] =",
+        "{",
+        *(f"\t{{ {kind}, {version}, {minimum} }}," for kind, version, minimum in CASES),
+        "};",
         """
 int main(int argc, char **argv)
 {
@@ -63,8 +66,8 @@ int main(int argc, char **argv)
 	printf("%d %ld %ld %ld\\n", k_network_protocol_version, executable_type, executable_version, compatible_version);
 	for (int i = 1; i < argc; ++i)
 		printf("%d\\n", shell_build_string_is_compatible(argv[i]));
-	while (std::cin >> executable_type >> executable_version >> compatible_version)
-		printf("%d\\n", network_build_is_compatible(executable_type, executable_version, compatible_version));
+	for (long const *build : k_remote_builds)
+		printf("%d\\n", network_build_is_compatible(build[0], build[1], build[2]));
 	return 0;
 }
 """])
@@ -80,8 +83,7 @@ def profile_results():
         subprocess.run(["clang++", target, "-std=c++17", "-fuse-ld=lld", source, "-o", exe], check=True)
         with contextlib.redirect_stdout(sys.stderr):
             check_image(exe, sys.platform)
-        inputs = "".join(f"{kind} {version} {minimum}\n" for kind, version, minimum in CASES)
-        output = subprocess.check_output([exe, *STRINGS], text=True, input=inputs)
+        output = subprocess.check_output([exe, *STRINGS], text=True)
         return list(map(int, output.split()))
 
 
