@@ -167,6 +167,8 @@ bool bink_playback_active(void) { abort(); }
 
 #define NETWORK_EVENT(level, message) SDL_Log message
 #include "file_callers.inc"
+/* The task layout checks below need the private definitions. */
+#include "cseries/async_helpers.cpp"
 
 static_assert(sizeof(void *) == 4);
 static_assert(sizeof(s_file_handle) == 4);

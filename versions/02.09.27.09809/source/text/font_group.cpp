@@ -13,7 +13,14 @@
 #include "text/font_fallback.h"
 #include "text/font_group.h"
 
+#ifdef OPENH2_NATIVE
+/* port: open the copied fonts through the same drive as the async helpers. */
+#include "xbox/files.h"
+#include "xbox/font_files.h"
+using namespace xbox;
+#else
 #include <xtl.h>
+#endif
 
 /* ---------- constants */
 
@@ -112,6 +119,16 @@ static e_language g_font_table_language = _language_invalid;
 static e_font_index g_font_indices[k_public_font_id_count];
 static s_font_header_global font_header_globals[k_maximum_font_index_count];
 static bool g_fonts_initialized;
+
+#ifdef OPENH2_NATIVE
+/* port: a second title mount in this process must reacquire its font files. */
+void font_reset(void)
+{
+	g_fonts_initialized = false;
+	g_font_table_language = _language_invalid;
+	csmemset(font_header_globals, 0, sizeof(font_header_globals));
+}
+#endif
 
 /* ---------- code */
 
@@ -288,6 +305,10 @@ static bool cache_files_copy_fonts(void)
 	last_font_language = global_preferences_get_last_font_language();
 	copy_fonts = file_compare_last_modification_dates(&last_modification_date, &font_modification_date) != 0;
 	copy_fonts = copy_fonts || last_font_language != get_font_table_language();
+#ifdef OPENH2_NATIVE
+	/* port: the local cache can be removed independently of preferences. */
+	copy_fonts = copy_fonts || !font_files_cached();
+#endif
 
 	if (copy_fonts)
 	{
@@ -382,6 +403,12 @@ static bool cache_files_copy_fonts(void)
 			async_yield_until_done_attributed(&done, false, _yield_for_font_cache);
 		}
 
+#ifdef OPENH2_NATIVE
+		/* port: do not publish a partial copy after a host write or flush failure. */
+		success = font_files_cached();
+		if (!success)
+			goto cleanup;
+#endif
 		global_preferences_set_last_font_language(get_font_table_language());
 		global_preferences_set_last_fonts_modification_date(&font_modification_date);
 	}
@@ -486,6 +513,11 @@ static bool get_font_modification_date(s_file_last_modification_date *modificati
 		char text[k_maximum_font_table_size];
 
 		success = read_font_table(&font_table_file, sizeof(text), text);
+#ifdef OPENH2_NATIVE
+		/* port: bound the table before using its names and indices on the host. */
+		if (success)
+			success = font_files_prepare(font_table_name, text);
+#endif
 		if (success)
 		{
 			s_file_reference font_file_references[k_public_font_id_count];

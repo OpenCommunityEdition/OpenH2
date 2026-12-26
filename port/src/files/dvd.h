@@ -34,6 +34,7 @@ private:
 bool dvd_open(char const *image);
 void dvd_close(void);
 long dvd_file_count(void);
+Uint64 dvd_creation_date(void);
 s_dvd_file const *dvd_get_file(long index);
 s_dvd_file const *dvd_find_file(char const *path);
 bool dvd_read(char const *path, Uint32 offset, void *buffer, Uint32 size);

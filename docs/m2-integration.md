@@ -86,16 +86,18 @@ existing `window_globals` data difference predates the native hooks.
 - While the [cseries](../versions/02.09.27.09809/source/cseries/cseries.cpp#L144-L161)
   and [thread](../versions/02.09.27.09809/source/cseries/threads_windows.cpp#L163-L169)
   units remain blocked, the driver compiles their initialisers and disposers
-  with `csstrnzcat`, `csstrnlen`, `csstrnzcpy` and `csstrtok` in a temporary `generated/cseries_partial.cpp`.
+  with the string, formatting and language suffix functions listed in
+  [CSERIES_FUNCTIONS](../port/tools/native_game.py) in a temporary `generated/cseries_partial.cpp`.
   The driver retains each failure diagnostic and stops generating that
   unit's definitions once it compiles. The thread pair is empty in sep27.
   The async worker has a separate lifecycle.
 - [The manifest](../port/port.json) shares production sources with the host,
   memory and file checks. The [queue generator](../port/tools/native_sources.py)
   supplies original ordering and priority functions to [the SDL worker](../port/src/cseries/async_io.cpp).
-  This is a partial replacement of `cseries/async.cpp`. While `cseries/async_helpers.cpp`
-  is blocked, `generated/async_files.cpp` supplies the original create, read,
-  write, flush and resize operations. The comparator must see the same read callback address.
+  This is a partial replacement of `cseries/async.cpp`. The complete
+  [async helpers](../versions/02.09.27.09809/source/cseries/async_helpers.cpp)
+  now use [native file handles](../port/include/xbox/files.h).
+  The comparator must see the same read callback address.
   Never link both queues or include the file harness,
   test callbacks or a test entry in the game.
 - The Windows game uses LLVM 23.1.4 with the MSVC library. The original
@@ -174,7 +176,8 @@ in the compile inventory.
 
 The [entry test](../port/tests/entry.cpp) reuses the production entry,
 shell, adapters, rasterizer globals and memory objects. The [driver](../port/tools/native_game.py)
-recompiles the code page, Vulkan, runtime buffer, cseries, periodic functions, file, preferences and async providers
+recompiles the code page, Vulkan, runtime buffer, cseries, periodic functions,
+file, preferences, font group and async providers
 with test-only names for observed calls. The production link never sees
 those names.
 
@@ -342,7 +345,44 @@ The entry tests check normal solo and co-op difficulty, unset languages and buil
 zero, then change language, solo difficulty and build through the original setters.
 They flush, restart, verify the saved values and exercise a short read, bad signature,
 old version and missing key. Invalid volumes, titles and map headers must stop before
-the utility lock. The first remaining test callback after preferences is `font_initialize`.
+the utility lock.
+
+### Font startup
+
+[shell_initialize](../versions/02.09.27.09809/source/shell/shell.cpp) calls
+[font_initialize](../versions/02.09.27.09809/source/text/font_group.cpp)
+after preferences. Shipping at `0x121FC0` calls `cache_files_copy_fonts` at
+`0x121B00`, reads the cached table and loads distinct font headers before
+character and pixel allocation. The entry check runs the original font group
+through that handoff and calls `font_dispose` on normal shutdown.
+
+1. The [primary SDL locale](../port/src/cseries/language.cpp) supplies the
+   desktop language. sep27 selects the suffix and tests the DVD for a table.
+   For example, German uses the English table on the reference disc.
+   While the full units remain blocked, `generated/file_paths.cpp` supplies
+   sep27's path helpers and `cache_files_map_directory`.
+2. [File references](../port/src/files/file_references.cpp) use the XDVDFS
+   volume creation date for DVD files. This is a native approximation of
+   file time. The [font reader](../port/src/files/font_files.cpp) bounds
+   the retail table to eleven IDs and at most ten distinct files, checks
+   the public headers at `0x200` and rejects conflicting case aliases.
+3. The original worker callbacks write a terminated table and copy the
+   files in 64 KiB steps. [Utility storage](../port/src/files/utility_drive.cpp)
+   maps `z:\fonts\` to private slots `z-font00.dat` through `z-font10.dat`
+   in first-use order, or temporary files without a utility root.
+   A warm start checks language, date, lengths, table bytes and public headers.
+   Missing or stale copies force the original copy path. A failed write or
+   flush cannot publish a successful set. The mount holds the files until
+   the worker stops. Unmount clears the font group and closes its files.
+
+The [fixture checks](../port/tests/font_files.py) exercise duplicate IDs,
+language changes, warm reuse, damaged copies and failed startup. They flush
+preferences explicitly to simulate a later save. With `OPENH2_RETAIL_ISO`,
+the entry check also compares every copied file with the local reference
+disc for English, Japanese, Korean and Traditional Chinese. CI uses generated
+data only. The test observes `font_cache_new`, `font_cache_delete` and the
+damaged-media halt. Character allocation, glyph reads, text rendering,
+the executable's fallback font and the damaged-media display remain unverified.
 
 ### Remaining checks
 
@@ -355,7 +395,7 @@ and stop at the first missing behaviour. Report the caller and input.
 1. Exercise launch data, code protection and kernel services. Preserve
    rasterizer preinitialisation, presentation and device release **before**
    physical memory allocation. Check the stage push and startup failure.
-2. Continue from preferences through fonts, tags, animation cache,
+2. Continue from the character and pixel caches through tags, animation cache,
    game state and rasterizer.
    Verify input and sound initialisation after the rasterizer is ready.
 3. Run cold and warm starts using actual preferences, isolated saves and

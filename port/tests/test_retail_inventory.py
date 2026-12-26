@@ -13,7 +13,7 @@ from check_retail_build import build_results, shipping_results, verify
 from retail_inventory import SECTOR, inventory
 
 
-def fixture():
+def fixture(fonts=()):
     image = bytearray(44 * SECTOR)
     struct.pack_into("<20sII2000x20s", image, 32 * SECTOR,
                      b"MICROSOFT*XBOX*MEDIA", 33, SECTOR, b"MICROSOFT*XBOX*MEDIA")
@@ -25,8 +25,18 @@ def fixture():
                              0, right, start, length, flags, len(name), name)
 
     directory(33, [(b"default.xbe", 35, SECTOR, 0), (b"Maps", 34, SECTOR, 16)])
-    directory(34, [(name, 36 + 2 * i, 2 * SECTOR, 0) for i, name in enumerate(
-        (b"mainmenu.map", b"shared.map", b"single_player_shared.map", b"test.map"))])
+    maps = [(name, 36 + 2 * i, 2 * SECTOR, 0) for i, name in enumerate(
+        (b"mainmenu.map", b"shared.map", b"single_player_shared.map", b"test.map"))]
+    if fonts:
+        maps.append((b"fonts", 44, SECTOR, 16))
+        image.extend(bytes(SECTOR))
+        entries = []
+        for name, data in fonts:
+            entries.append((name, len(image) // SECTOR, len(data), 0))
+            image.extend(data)
+            image.extend(bytes(-len(image) % SECTOR))
+        directory(44, entries)
+    directory(34, maps)
     xbe = 35 * SECTOR
     struct.pack_into("<4s256xII12xI", image, xbe, b"XBEH", 0x10000, SECTOR, 0x10200)
     struct.pack_into("<III", image, xbe + 0x200, 0xB0, 0, 0x4D530064)

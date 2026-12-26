@@ -11,7 +11,7 @@ from pathlib import Path
 from test_retail_inventory import SECTOR, fixture
 from check_x86 import check_image, compiler, sep27_cpp_flags, sep27_section as section
 from libraries import BUILD
-from native_sources import ASYNC, ASYNC_HELPERS, MANIFEST, PORT, SOURCE, async_file_operations, functions, queue
+from native_sources import ASYNC, MANIFEST, PORT, SOURCE, file_paths, functions, queue
 
 
 def callers():
@@ -20,7 +20,6 @@ def callers():
     files = "tag_files/files_windows.cpp"
     cache = "cache/cache_files.cpp"
     maps = "cache/cache_files_windows.cpp"
-    helpers = ASYNC_HELPERS
     return "\n".join([
         section("shell/shell.h", "#define BUILD_NUMBER", "\n"),
         section("cseries/debug_memory.h", "#define system_debug_memory_internal", "\n"),
@@ -30,15 +29,14 @@ def callers():
         *functions("cseries/cseries.cpp", "csstricmp csstrnzcpy csstrnzcat csstrnlen csstrnlwr csstrtok csnzprintf"),
         *functions("tag_files/tag_files.cpp", "tag_name_strip_path"),
         *functions("tag_files/files.cpp", "file_reference_create file_reference_create_from_path "
-                   "file_reference_add_directory file_reference_set_name file_is_readable file_read_into_buffer"),
+                   "file_reference_add_directory file_reference_set_name file_reference_get_name file_is_readable file_read_into_buffer"),
         section("cseries/profile.cpp", "c_stop_watch::c_stop_watch()", "\n}"),
         *functions("cseries/profile.cpp", "c_stop_watch::start c_stop_watch::hold c_stop_watch::stop "
                    "c_stop_watch::get_current_delta c_stop_watch::total_elapsed_time_in_cycles"),
-        section(files, "enum\n{\n\tDIRECTORY_SEPARATOR", "\n};"),
+        *file_paths(),
         section(files, "struct s_windows_file_reference_info :", "\n};"),
         section(files, "static __int64 file_timers", "\n};"),
-        *functions(files, "file_error string_is_absolute_path file_location_get_full_path file_path_add_name "
-                   "file_path_remove_name file_open file_close file_get_position file_set_position file_get_eof "
+        *functions(files, "file_error file_open file_close file_get_position file_set_position file_get_eof "
                    "file_read file_read_from_position"),
         section(cache, "enum\n{\n\tk_cache_file_structure_bsp_header_signature", "\n};"),
         section(cache, "char const *k_multiplayer_shared_scenario_tag =", 'char const *k_cache_file_extension = ".map";'),
@@ -59,13 +57,6 @@ def callers():
         "#undef THIS_FILE",
         section("main/loading.cpp", "struct s_main_loading_action\n{", "\n};"),
         *functions("main/loading.cpp", "main_loading_get_action main_loading_idle main_loading_is_idle"),
-        section(helpers, "enum e_copy_position_state", "\n};"),
-        section(helpers, "struct s_copy_position_task\n{", "\n};"),
-        async_file_operations(),
-        section(helpers, "struct s_close_file_task\n{", "\n};"),
-        section(helpers, "struct s_get_file_size_task\n{", "\n};"),
-        *functions(helpers, "async_write_position async_copy_position_callback async_copy_position close_file_callback "
-                   "async_close_file get_file_size_callback async_get_file_size"),
     ])
 
 
@@ -188,7 +179,7 @@ def check(directory, image):
     # sep27 writes a default-constructed header after resizing a slot.
     # Keep uninitialised stack bytes out of persistent files.
     subprocess.run([*compiler(), "-ftrivial-auto-var-init=zero", "-std=c++17", "-O2", "-msse2", "-fms-extensions", "-fasm-blocks",
-                    "-DOPENH2_TEST_ASYNC", *sep27_cpp_flags(),
+                    "-DOPENH2_TEST_ASYNC", "-DOPENH2_NATIVE", *sep27_cpp_flags(),
                     "-fuse-ld=lld", *flags, "-I", directory, "-I", BUILD / "source/SDL/include", "-I", "src", "-I", "include",
                     "-I", SOURCE, *MANIFEST["files"], ASYNC, SOURCE / "cseries/async_task_buffer.cpp",
                     "tests/file_reads.cpp", library, "-o", exe],

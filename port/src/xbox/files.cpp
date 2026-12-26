@@ -22,6 +22,8 @@ struct s_open_file
 	bool shared;
 	bool preferences;
 	bool failed;
+	s_utility_font *font;
+	bool writable;
 };
 
 /* ---------- globals */
@@ -43,7 +45,7 @@ static s_open_file *get_file(HANDLE handle)
 }
 
 static HANDLE add_file(s_dvd_file const *file, FILE *cache, unsigned long capacity, unsigned long size,
-	bool shared, bool preferences)
+	bool shared, bool preferences, s_utility_font *font = NULL, bool writable = false)
 {
 	if (next_handle == (unsigned long)INVALID_HANDLE_VALUE)
 	{
@@ -56,7 +58,7 @@ static HANDLE add_file(s_dvd_file const *file, FILE *cache, unsigned long capaci
 		SetLastError(ERROR_NOT_ENOUGH_MEMORY);
 		return INVALID_HANDLE_VALUE;
 	}
-	*entry = { open_files, (HANDLE)next_handle++, file, cache, capacity, size, 0, shared, preferences, false };
+	*entry = { open_files, (HANDLE)next_handle++, file, cache, capacity, size, 0, shared, preferences, false, font, writable };
 	open_files = entry;
 	return entry->handle;
 }
@@ -97,6 +99,27 @@ HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share_m
 		HANDLE handle = add_file(NULL, cache, capacity, size, false, flags == FILE_FLAG_SEQUENTIAL_SCAN);
 		if (handle == INVALID_HANDLE_VALUE)
 			fclose(cache);
+		return handle;
+	}
+	if (path && !SDL_strncasecmp(path, "z:\\fonts\\", 9))
+	{
+		c_dvd_lock lock;
+		s_utility_font *font = utility_font_find(path);
+		bool create = access == GENERIC_WRITE && disposition == CREATE_NEW && !share_mode &&
+			flags == FILE_FLAG_SEQUENTIAL_SCAN;
+		bool read = access == GENERIC_READ && disposition == OPEN_EXISTING && !(share_mode & ~FILE_SHARE_READ) &&
+			(flags == FILE_FLAG_RANDOM_ACCESS || flags == FILE_ATTRIBUTE_NORMAL);
+		if (!font || font->busy || font->failed || security || template_file || (font->present ? !read : !create))
+		{
+			SetLastError(ERROR_ACCESS_DENIED);
+			return INVALID_HANDLE_VALUE;
+		}
+		HANDLE handle = add_file(NULL, font->file, font->capacity, font->size, false, false, font, create);
+		if (handle != INVALID_HANDLE_VALUE)
+		{
+			font->busy = true;
+			font->present = true;
+		}
 		return handle;
 	}
 	if (access != GENERIC_READ || disposition != OPEN_EXISTING || security || template_file ||
@@ -158,7 +181,7 @@ BOOL SetEndOfFile(HANDLE handle)
 	s_open_file *entry = get_file(handle);
 	if (!entry)
 		return false;
-	if (!entry->cache)
+	if (!entry->cache || entry->font)
 	{
 		SetLastError(ERROR_ACCESS_DENIED);
 		return false;
@@ -188,7 +211,15 @@ BOOL CloseHandle(HANDLE handle)
 		if (entry->handle == handle)
 		{
 			*link = entry->next;
-			bool success = !entry->cache || !fclose(entry->cache);
+			bool success = true;
+			if (entry->font)
+			{
+				entry->font->busy = false;
+				entry->font->size = entry->size;
+				entry->font->failed = entry->failed;
+			}
+			else if (entry->cache)
+				success = !fclose(entry->cache);
 			SDL_free(entry);
 			if (!success)
 				SetLastError(ERROR_WRITE_FAULT);
@@ -251,6 +282,11 @@ BOOL ReadFile(HANDLE handle, void *buffer, unsigned long count, unsigned long *b
 	if (!entry)
 		return false;
 
+	if (entry->font && entry->writable)
+	{
+		SetLastError(ERROR_ACCESS_DENIED);
+		return false;
+	}
 	/* sep27 decides whether a partial read at EOF satisfies the request. */
 	unsigned long available = entry->position < entry->size ? entry->size - entry->position : 0;
 	unsigned long size = count < available ? count : available;
@@ -259,7 +295,7 @@ BOOL ReadFile(HANDLE handle, void *buffer, unsigned long count, unsigned long *b
 		if (!entry->failed && !fseek(entry->cache, entry->position, SEEK_SET))
 		{
 			*bytes_read = fread(buffer, 1, size, entry->cache);
-			if (!entry->preferences && !entry->position && !retail_cache_header_safe(buffer, *bytes_read))
+			if (!entry->preferences && !entry->font && !entry->position && !retail_cache_header_safe(buffer, *bytes_read))
 			{
 				*bytes_read = 0;
 				SetLastError(ERROR_READ_FAULT);
@@ -297,7 +333,7 @@ BOOL WriteFile(HANDLE handle, void const *buffer, unsigned long count, unsigned 
 	s_open_file *entry = get_file(handle);
 	if (!entry)
 		return false;
-	if (!entry->cache)
+	if (!entry->cache || (entry->font && !entry->writable))
 	{
 		SetLastError(ERROR_ACCESS_DENIED);
 		return false;

@@ -20,6 +20,7 @@ struct s_dvd
 	SDL_IOStream *stream;
 	Sint64 size;
 	Sint64 partition;
+	Uint64 creation_date;
 	long file_count;
 	long directory_count;
 	s_dvd_file files[k_maximum_entries];
@@ -156,6 +157,7 @@ static bool read_volume(void)
 		s_dvd_file root = { "D:", 0, 0 };
 		SDL_memcpy(&sector, header + 20, 4);
 		SDL_memcpy(&root.size, header + 24, 4);
+		SDL_memcpy(&dvd->creation_date, header + 28, sizeof(dvd->creation_date));
 		if (!add_entry(root, sector, true))
 			return false;
 		for (long i = 0; i < dvd->directory_count; i++)
@@ -223,6 +225,11 @@ void dvd_close(void)
 long dvd_file_count(void)
 {
 	return dvd ? dvd->file_count : 0;
+}
+
+Uint64 dvd_creation_date(void)
+{
+	return dvd ? dvd->creation_date : 0;
 }
 
 s_dvd_file const *dvd_get_file(long index)

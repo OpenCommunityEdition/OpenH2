@@ -26,22 +26,13 @@ def functions(path, names):
         yield matches[0]
 
 
-def async_file_operations():
-    # The queue compares the actual read callback address when priorities tie.
-    return "\n".join([
-        section(ASYNC_HELPERS, "struct s_create_file_task\n{", "\n};"),
-        section(ASYNC_HELPERS, "struct s_write_position_task\n{", "\n};"),
-        section(ASYNC_HELPERS, "struct s_set_file_size_task\n{", "\n};"),
-        section(ASYNC_HELPERS, "struct s_async_flush_file_task\n{", "\n};"),
-        section(ASYNC_HELPERS, "unsigned long k_maximum_async_write_size =", ";"),
-        section(ASYNC_HELPERS, "struct s_read_position_task\n{", "\n};"),
-        section(ASYNC_HELPERS, "unsigned long k_maximum_async_read_size =", ";"),
-        *functions(ASYNC_HELPERS, "set_file_position report_io_error async_read_position_callback "
-                   "verify_writeable_memory async_read_position async_compare_tasks_start async_compare_tasks"),
-        *functions(ASYNC_HELPERS, "async_create_file_callback async_create_file async_write_position_callback "
-                   "async_write_position_ex set_file_size_callback async_set_file_size "
-                   "async_flush_file_callback async_flush_file async_flush_file_blocking"),
-    ])
+def file_paths():
+    source = "tag_files/files_windows.cpp"
+    return [
+        section(source, "enum\n{\n\tDIRECTORY_SEPARATOR", "\n};"),
+        *functions(source, "string_is_absolute_path file_location_get_full_path file_path_add_name "
+                   "file_path_remove_name file_path_add_extension file_path_split"),
+    ]
 
 
 def queue():

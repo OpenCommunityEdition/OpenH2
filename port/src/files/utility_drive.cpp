@@ -37,6 +37,7 @@ static char *root;
 static FILE *drive_lock;
 static bool secondary_mounted;
 static s_utility_slot map_files[k_utility_slot_count];
+s_utility_font utility_fonts[11];
 
 /* ---------- private code */
 
@@ -161,6 +162,12 @@ bool XMountSecondaryUtilityDrive(void)
 
 void utility_drives_unmount(void)
 {
+	for (s_utility_font &font : utility_fonts)
+	{
+		if (font.file)
+			fclose(font.file);
+		font = {};
+	}
 	secondary_mounted = false;
 	if (drive_lock)
 		fclose(drive_lock);
@@ -197,6 +204,45 @@ static FILE *measure_file(FILE *file, unsigned long *size)
 		*size = length;
 	}
 	return file;
+}
+
+/* Only the slot number enters a host path. Keep each file locked until
+   unmount, including between the worker's copy and the header read. */
+bool utility_font_prepare(long index, char const *name, unsigned long capacity)
+{
+	if ((unsigned long)index >= SDL_arraysize(utility_fonts) || !capacity || capacity > SDL_MAX_SINT32)
+		return false;
+	s_utility_font &font = utility_fonts[index];
+	if (font.file || SDL_strlcpy(font.name, name, sizeof(font.name)) >= sizeof(font.name))
+		return false;
+	char leaf[32];
+	SDL_snprintf(leaf, sizeof(leaf), "z-font%02ld.dat", index);
+	FILE *file = NULL;
+	if (root)
+		file = open_utility_file(leaf, _open_always);
+	else
+	{
+#ifdef _WIN32
+		tmpfile_s(&file);
+#else
+		file = tmpfile();
+#endif
+	}
+	font.file = measure_file(file, &font.size);
+	if (!font.file)
+		return SDL_SetError("Cannot open %s", leaf);
+	font.capacity = capacity;
+	font.present = font.size != 0;
+	return true;
+}
+
+s_utility_font *utility_font_find(char const *path)
+{
+	if (path && !SDL_strncasecmp(path, "z:\\fonts\\", 9))
+		for (s_utility_font &font : utility_fonts)
+			if (font.file && !SDL_strcasecmp(font.name, path + 9))
+				return &font;
+	return NULL;
 }
 
 FILE *utility_preferences_open(unsigned long *size)

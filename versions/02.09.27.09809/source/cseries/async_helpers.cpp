@@ -6,7 +6,13 @@
 #include "cseries/profile.h"
 #include "tag_files/files.h"
 
+#ifdef OPENH2_NATIVE
+/* port: dispatch file callbacks to the mounted desktop drives. */
+#include "xbox/files.h"
+using namespace xbox;
+#else
 #include <xtl.h>
+#endif
 
 /* ---------- constants */
 
