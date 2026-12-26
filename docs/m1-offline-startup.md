@@ -48,7 +48,7 @@ Invalid arguments exit with status 2.
 3. Case and slash direction can vary in an absolute Xbox DVD path such as
    `d:/Maps/MainMenu.map`. Only indexed ASCII paths resolve. A missing
    entry never falls through to a host path. Keep writable drives separate
-   as in [sep27 map path selection](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L1804-L1823).
+   as in [sep27 map path selection](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L1817-L1835).
 4. [retail_verify](../port/src/cache/retail.cpp) checks the XBE certificate
    range and title ID, then checks [cache fields](../versions/02.09.27.09809/source/cache/cache_files.h#L53-L91)
    including the build, version, size, scenario, tag range, signatures

@@ -9,7 +9,10 @@
 #include "cseries/async_helpers.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/sort.h"
+#ifndef OPENH2_NATIVE
+/* port: this unit uses no decorator types and the header requires Xbox vertex buffers. */
 #include "decorators/decorators.h"
+#endif
 #include "game/game_globals.h"
 #include "hs/hs.h"
 #include "main/game_preferences.h"
@@ -21,7 +24,12 @@
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
 
+#ifdef OPENH2_NATIVE
+/* port: protect tag pages through the native physical memory map. */
+#include "xbox/physical_memory.h"
+#else
 #include <xtl.h>
+#endif
 
 /* ---------- constants */
 
@@ -219,10 +227,13 @@ bool cache_file_header_verify(s_cache_file_header *header, char const *name, boo
 		success = true;
 	}
 
+#ifndef OPENH2_NATIVE
+	/* port: Shipping rejects an invalid cache header without the Profile log. */
 	if (!success)
 	{
 		error(_error_log, "the cache file '%s' %s", name, failure_reason);
 	}
+#endif
 
 	if (fatal)
 	{

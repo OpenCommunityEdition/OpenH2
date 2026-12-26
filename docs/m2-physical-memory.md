@@ -28,7 +28,7 @@ removes the temporary build. Both CI jobs run this without game data or SDKs.
    and uses ordinary writable host RAM. Hardware cache behaviour is unverified.
 4. [Map configuration](../versions/02.09.27.09809/source/main/main_game.cpp#L717-L778)
    disposes the previous configuration before popping its stage. Pushing
-   copies both parent bounds. A fixed [tag allocation](../versions/02.09.27.09809/source/cache/cache_files.cpp#L294-L316)
+   copies both parent bounds. A fixed [tag allocation](../versions/02.09.27.09809/source/cache/cache_files.cpp#L305-L327)
    of 4,097 bytes consumes 8,192 bytes at the low end. Ordinary allocations
    consume the high end. Explicit free protects the released pages and
    clears the Profile journal entry. Only a stage pop restores capacity.

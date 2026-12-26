@@ -31,9 +31,9 @@ The [inventory reader](../port/tools/retail_inventory.py) follows the
 [XDVDFS directory format](https://xboxdevwiki.net/XDVDFS) and
 [XBE certificate layout](https://xboxdevwiki.net/Xbe#Certificate).
 It reads [sep27 cache fields](../versions/02.09.27.09809/source/cache/cache_files.h#L53-L91),
-checks header, footer, version, [size limits](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L36-L42),
+checks header, footer, version, [size limits](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L43-L49),
 tag extents and signatures, then compares each
-[declared shared creation date](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L493-L506).
+[declared shared creation date](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L505-L518).
 Nonempty file extents, directory tables and the XDVDFS volume descriptor
 must occupy separate bytes. The reader checks for overlap before hashing files.
 For example, the introduction declares two dependencies and the other 14
@@ -277,7 +277,7 @@ probes. No whole-system trace or physical Xbox measurement is available.
 
 ### Map and save evidence
 
-Both original [cache header checks](../versions/02.09.27.09809/source/cache/cache_files.cpp#L235-L252)
+Both original [cache header checks](../versions/02.09.27.09809/source/cache/cache_files.cpp#L246-L263)
 accepted the 30 retail headers and nine additional multiplayer headers
 from three local TDATA packs. All 39 passed the separate build-string check.
 All 18 active shared-cache dates for those nine maps agree with retail.

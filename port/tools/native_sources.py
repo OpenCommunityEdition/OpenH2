@@ -35,6 +35,24 @@ def file_paths():
     ]
 
 
+def cache_startup():
+    """Shared sep27 definitions for the isolated file and shell checks."""
+    cache = "cache/cache_files.cpp"
+    maps = "cache/cache_files_windows.cpp"
+    return [
+        section(cache, "enum\n{\n\tk_cache_file_structure_bsp_header_signature", "\n};"),
+        section(cache, "char const *k_multiplayer_shared_scenario_tag =", 'char const *k_cache_file_extension = ".map";'),
+        *functions(cache, "cache_file_header_verify tag_files_open tag_files_close"),
+        section(maps, "#define THIS_FILE", "static s_cache_file_copy_globals cache_file_copy_globals;"),
+        *functions(maps, "cache_files_initialize cache_files_dispose cache_files_delete_if_language_has_changed "
+                   "cache_files_delete_if_build_number_has_changed cache_files_delete_all cached_map_files_delete "
+                   "cached_map_files_open_all cached_map_file_get_shared cached_map_file_get cached_map_file_get_handle "
+                   "copy_and_strip_suffix canonicalize_map_path cache_file_get_maximum_size cache_file_read_header_from_dvd "
+                   "cache_map_file_is_loaded cached_map_file_get_size find_map_file_table_entry cached_map_file_get_shared_index "
+                   "cached_map_file_get_path_explicit_drive cached_map_file_get_path cached_map_file_read_header"),
+    ]
+
+
 def queue():
     source = "cseries/async.cpp"
     return "\n".join([

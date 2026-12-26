@@ -1,6 +1,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "cache/cache_files.h"
 #include "cache/physical_memory_map.h"
 #include "cseries/allocation.h"
 #include "cseries/async.h"
@@ -27,7 +28,6 @@
 
 #include <SDL3/SDL_init.h>
 #include <stdio.h>
-#include <wctype.h>
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -79,6 +79,9 @@ decltype(font_cache_new) host_font_cache_new;
 decltype(font_cache_delete) host_font_cache_delete;
 void check_font_cache(bool live);
 void queue_font_read(void);
+decltype(tag_files_open) host_tag_files_open;
+decltype(tag_files_close) host_tag_files_close;
+void check_map_slots(bool mounted);
 decltype(periodic_functions_initialize) host_periodic_functions_initialize;
 decltype(periodic_functions_dispose) host_periodic_functions_dispose;
 
@@ -190,7 +193,7 @@ extern "C" void *SDLCALL host_SDL_aligned_alloc(size_t alignment, size_t size)
 	if (SDL_getenv("OPENH2_TEST_NO_UTILITY"))
 		CHECK(!file);
 	else
-		CHECK(file && capacity == 0x11800000 && !length && !fclose(file));
+		CHECK(file && capacity == 0x11800000 && (!length || length == capacity) && !fclose(file));
 	CHECK(!rasterizer_globals.pal && !rasterizer_globals.vblank_rate);
 	CHECK(!rasterizer_globals.widescreen && !rasterizer_globals.letterbox);
 	CHECK(!rasterizer_globals.progressive && !rasterizer_globals.hdtv);
@@ -320,6 +323,8 @@ bool input_initialize(void)
 void main_loop(void)
 {
 	record_call(__func__);
+	if (SDL_getenv("OPENH2_TEST_MAP_SAVE"))
+		global_preferences_flush();
 	/* Even the XDEMOS command ends in a space. Preserve the original
 	   comparison with "xdemo" and the ensuing masking sequence. */
 	main_globals.startup_sequence = true;
@@ -348,10 +353,11 @@ void global_preferences_initialize(void)
 	global_preferences_get_last_campaign_difficulty_coop(&coop);
 	CHECK(solo == (warm ? _campaign_difficulty_level_hard : _campaign_difficulty_level_normal));
 	CHECK(coop == _campaign_difficulty_level_normal);
-	CHECK(global_preferences_get_last_language() == (warm ? _language_german : _language_invalid));
+	bool maps = SDL_getenv("OPENH2_TEST_MAP_SLOTS") != NULL;
+	CHECK(global_preferences_get_last_language() == (maps ? _language_english : warm ? _language_german : _language_invalid));
 	CHECK(global_preferences_get_last_font_language() ==
-		(SDL_getenv("OPENH2_TEST_FONT_WARM") ? _language_english : _language_invalid));
-	CHECK(global_preferences_get_build_number() == (warm ? BUILD_NUMBER : 0));
+		(maps || SDL_getenv("OPENH2_TEST_FONT_WARM") ? _language_english : _language_invalid));
+	CHECK(global_preferences_get_build_number() == (warm || maps ? BUILD_NUMBER : 0));
 	if (SDL_getenv("OPENH2_TEST_SAVE"))
 	{
 		global_preferences_set_last_language(_language_german);
@@ -485,8 +491,23 @@ void font_cache_flush(void) { abort(); }
 void font_cache_idle(void) { abort(); }
 void async_idle(void) { abort(); }
 
+void tag_files_open(void)
+{
+	record_call(__func__);
+	host_tag_files_open();
+	CHECK(global_preferences_get_last_language() == get_current_language());
+	CHECK(global_preferences_get_build_number() == BUILD_NUMBER);
+	check_map_slots(true);
+}
+
+void tag_files_close(void)
+{
+	record_call(__func__);
+	host_tag_files_close();
+	check_map_slots(true);
+}
+
 #define SHELL_SERVICE(name) void name(void) { record_call(#name); }
-SHELL_SERVICE(tag_files_open)
 SHELL_SERVICE(animation_cache_new)
 SHELL_SERVICE(game_state_initialize)
 SHELL_SERVICE(rasterizer_initialize)
@@ -496,7 +517,6 @@ SHELL_SERVICE(sound_dispose)
 SHELL_SERVICE(input_dispose)
 SHELL_SERVICE(rasterizer_dispose)
 SHELL_SERVICE(animation_cache_delete)
-SHELL_SERVICE(tag_files_close)
 #undef SHELL_SERVICE
 
 static void check_launch_restart(void)
@@ -586,6 +606,7 @@ float screenshot_mipmap_lod_bias(void)
 
 void system_exit(int code)
 {
+	check_map_slots(false);
 	check_font_cache(false);
 	if (SDL_getenv("OPENH2_TEST_CACHE_FAILURE"))
 	{

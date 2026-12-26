@@ -14,7 +14,14 @@
 #include "tag_files/files.h"
 #include "tag_files/tag_files.h"
 
+#ifdef OPENH2_NATIVE
+/* port: use the mounted DVD and utility drives and the desktop worker. */
+#include "xbox/async.h"
+#include "xbox/files.h"
+using namespace xbox;
+#else
 #include <xtl.h>
+#endif
 
 /* ---------- constants */
 
@@ -351,10 +358,15 @@ void cache_file_block_until_not_busy(void)
 
 	for (long index = 0; index < NUMBEROF(categories); index++)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: wait for the worker to retire this category before closing the map. */
+		async_wait_for_category(categories[index]);
+#else
 		while (async_category_in_queue(categories[index]))
 		{
 			SwitchToThread();
 		}
+#endif
 	}
 }
 
