@@ -8,7 +8,7 @@ removes the temporary build. Both CI jobs run this without game data or SDKs.
 
 ## Ownership and lifetime
 
-1. Follow the [shell order](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L89).
+1. Follow the [shell order](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L98).
    The [sep27 allocator](../versions/02.09.27.09809/source/cache/physical_memory_map.cpp)
    owns stage bounds, the 64-entry journal and minidump selection.
    Both the memory check and the [game target](m2-integration.md#native-game-target)

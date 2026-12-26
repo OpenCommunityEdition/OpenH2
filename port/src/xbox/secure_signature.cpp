@@ -5,6 +5,7 @@
 #include "files/utility_drive.h"
 
 #include <SDL3/SDL.h>
+#include <stdexcept>
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -32,29 +33,27 @@ static s_secure_signature result;
 
 bool preferences_key_initialize(void)
 {
-	FILE *file = utility_key_open();
+	/* Check the record even on a warm start. A failed open would
+	   otherwise look like session-only preferences to the game. */
+	unsigned long size;
+	FILE *preferences = utility_preferences_open(&size);
+	if (!preferences || fclose(preferences))
+		return SDL_SetError("Cannot open z-preferences.dat or record exceeds %d bytes", k_global_preferences_file_size);
+	FILE *file = utility_key_open(!size);
 	if (!file)
-		return SDL_SetError("Cannot open preferences.key");
+		return SDL_SetError("Cannot open the local preferences key (preferences.key)");
 
 	size_t count = fread(key, 1, sizeof(key), file);
 	bool valid = count == sizeof(key) && fgetc(file) == EOF && !ferror(file);
-	if (!count && feof(file) && !ferror(file))
+	if (!size && !count && feof(file) && !ferror(file))
 	{
-		/* Never silently replace a lost key for existing preferences. */
-		unsigned long size;
-		FILE *preferences = utility_preferences_open(&size);
-		if (preferences && !size)
-		{
 #ifdef _WIN32
-			valid = BCryptGenRandom(NULL, key, sizeof(key), BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0;
+		valid = BCryptGenRandom(NULL, key, sizeof(key), BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0;
 #else
-			valid = RAND_bytes(key, sizeof(key)) == 1;
+		valid = RAND_bytes(key, sizeof(key)) == 1;
 #endif
-			valid = valid && !fseek(file, 0, SEEK_SET) && fwrite(key, 1, sizeof(key), file) == sizeof(key) &&
-				utility_file_flush(file);
-		}
-		if (preferences)
-			fclose(preferences);
+		valid = valid && !fseek(file, 0, SEEK_SET) && fwrite(key, 1, sizeof(key), file) == sizeof(key) &&
+			utility_file_flush(file);
 	}
 	if (fclose(file) || !valid)
 	{
@@ -101,8 +100,9 @@ bool secure_signature_process_update(unsigned int buffer_size, unsigned char *bu
 	updated = EVP_Q_mac(NULL, "HMAC", NULL, "SHA256", NULL, key, sizeof(key), buffer, buffer_size,
 		digest, sizeof(digest), NULL) != NULL;
 #endif
+	/* Returning an invalid signature here would trigger a default write. */
 	if (!updated)
-		return SDL_SetError("Cannot sign native preferences");
+		throw std::runtime_error("Cannot sign native preferences");
 	SDL_memcpy(result.data, digest, sizeof(result.data));
 	state = _signature_updated;
 	return true;

@@ -1,9 +1,9 @@
 /* ---------- headers */
 
-#include "cseries/async_io.h"
 #include "files/dvd.h"
 #include "cseries/async_helpers.h"
 #include "cseries/profile.h"
+#include "sound/sound_manager.h"
 
 #include <stdexcept>
 #ifdef _WIN32
@@ -147,19 +147,24 @@ void async_initialize(void)
 	}
 }
 
-void async_io_wait(bool volatile const *done)
+void async_yield_until_done(bool volatile *done, bool idle_sound)
 {
 	SDL_LockMutex(queue_mutex);
 	while (!*done)
-		SDL_WaitCondition(completed, queue_mutex);
+	{
+		if (idle_sound)
+		{
+			/* Sound can queue work. Release the lock before calling it
+			   and keep the caller's completion storage alive. */
+			SDL_UnlockMutex(queue_mutex);
+			SwitchToThread();
+			sound_idle();
+			SDL_LockMutex(queue_mutex);
+		}
+		else
+			SDL_WaitCondition(completed, queue_mutex);
+	}
 	SDL_UnlockMutex(queue_mutex);
-}
-
-void async_yield_until_done(bool volatile *done, bool idle_sound)
-{
-	if (idle_sound)
-		throw std::logic_error("Async wait requires sound idle processing");
-	async_io_wait(done);
 }
 
 void async_dispose(void)

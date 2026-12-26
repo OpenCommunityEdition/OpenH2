@@ -1,6 +1,6 @@
 # M2 engine integration
 
-**M2.7 runs the original [entry](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L89)
+**M2.7 runs the original [entry](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L98)
 in an isolated test.** The full game link still fails on missing providers.
 Use the [work packages](phase-1.md#m2-work-packages) to track integration.
 
@@ -174,7 +174,7 @@ in the compile inventory.
 
 The [entry test](../port/tests/entry.cpp) reuses the production entry,
 shell, adapters, rasterizer globals and memory objects. The [driver](../port/tools/native_game.py)
-recompiles the code page, Vulkan, runtime buffer, cseries, periodic functions, preferences and async providers
+recompiles the code page, Vulkan, runtime buffer, cseries, periodic functions, file, preferences and async providers
 with test-only names for observed calls. The production link never sees
 those names.
 
@@ -203,7 +203,7 @@ handlers. They establish routing only. Actual crash reporting remains open.
 Ordinary desktop launches have no title data. A parent process can supply
 the title string in `OPENH2_LAUNCH_TITLE` before startup. This is a native
 input for title launches only. An unset or empty value means no title.
-The [original caller](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L91-L143)
+The [original caller](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L100-L152)
 owns the eight-byte command line. Native startup clears it on entry and
 disposal so a failed or previous launch cannot affect the next one.
 
@@ -292,8 +292,15 @@ failure must each report their cause and stop before preferences. A fault in
 the preferences callback skips the wait. Both the normal
 shell and failure cleanup must drain work and join the thread before freeing
 runtime storage. The file test verifies the default buffer immediately after
-shutdown and again on restart. The remaining async helpers, waits that idle
-sound and scheduling under gameplay load remain open.
+shutdown and again on restart. The remaining async helpers and scheduling
+under gameplay load remain open.
+
+The [blocking save callers](../versions/02.09.27.09809/source/saved_games/game_state.cpp#L1225-L1264)
+pass stack storage to the worker. `async_yield_until_done` keeps that storage
+alive until completion. When asked to idle sound it releases the queue lock
+before yielding and calling [sound_idle](../versions/02.09.27.09809/source/sound/sound_manager.cpp#L653-L679).
+The file test uses this callback to resume a paused read. The game still needs
+the sound manager and live mixer to verify actual audio during a wait.
 
 ### DVD and global preferences
 
@@ -314,9 +321,15 @@ remains future work.
 Shipping `global_preferences_init` at `0x121350` opens `z:\preferences.dat`
 for exclusive sequential reads and writes. At `0x121446` it requests 508 bytes.
 The [original preferences code](../versions/02.09.27.09809/source/main/game_preferences.cpp)
-checks version 8, the signature over 488 bytes and the read count. Invalid records
-take the default path at `0x121528`. With a valid handle it flushes and resizes.
+checks version 8, the signature over 488 bytes and the read count. Short or invalid
+records take the default path at `0x121528`. With a valid handle it flushes and resizes.
 The native worker drains queued operations before unmount clears the process globals.
+
+The native mount rejects inaccessible records, files larger than 508 bytes and
+missing keys for nonempty records. If the host returns fewer bytes than measured,
+the file service reports the failure and blocks writes and resizes on that handle.
+The test uses the same 507 bytes twice. An interrupted read preserves the file.
+A confirmed short file recovers the defaults on the next launch.
 
 The [native signature service](../port/src/xbox/secure_signature.cpp) handles the
 single update used by preferences. Windows CNG and Linux OpenSSL compute HMAC-SHA256
@@ -333,7 +346,7 @@ the utility lock. The first remaining test callback after preferences is `font_i
 
 ### Remaining checks
 
-Follow the [entry point](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L89),
+Follow the [entry point](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L98),
 [shell](../versions/02.09.27.09809/source/shell/shell.cpp#L53-L120)
 and [main loop](../versions/02.09.27.09809/source/main/main.cpp).
 Use the [stage tests](m2-boot-symbols.md#first-integration-checks)

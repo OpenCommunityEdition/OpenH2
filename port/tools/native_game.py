@@ -191,6 +191,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     compiled[CSERIES_PARTIAL] = compile_cseries(directory, cpp, cseries_definitions(), "entry_cseries.cpp")
     for path, kind, names in [(CODE_PAGES, "native", ["code_page_is_protected"]),
                               (PREFERENCES, "cpp", ["global_preferences_initialize"]),
+                              ("src/xbox/files.cpp", "native", ["utility_preferences_open"]),
                               ("src/gpu/gpu_vulkan.cpp", "native", ["vulkan_preinitialize"]),
                               (RUNTIME_STATE, "native", ["SDL_aligned_alloc", "SDL_aligned_free"]),
                               (PERIODIC, "cpp", ["periodic_functions_initialize", "periodic_functions_dispose"]),
@@ -239,8 +240,10 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         print(" | ".join(actual))
 
     env = os.environ.copy()
+    retail_image = env.pop("OPENH2_RETAIL_ISO", None)
+    env.pop("OPENH2_UTILITY_ROOT", None)
     for name in ("OPENH2_TEST_REJECT_CODE", "OPENH2_LAUNCH_TITLE", "OPENH2_TEST_NO_UTILITY",
-                 "OPENH2_TEST_SEMAPHORE_FAILURE", "OPENH2_TEST_WARM", "OPENH2_TEST_SAVE",
+                 "OPENH2_TEST_SEMAPHORE_FAILURE", "OPENH2_TEST_WARM", "OPENH2_TEST_SAVE", "OPENH2_TEST_READ_FAILURE",
                  "OPENH2_TEST_SHELL_FAULT", "OPENH2_TEST_SHELL_FAILURE"):
         env.pop(name, None)
     rejected = subprocess.run([exe], cwd=directory, timeout=15, capture_output=True, text=True,
@@ -249,6 +252,15 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         raise SystemExit(f"Expected code protection to stop startup: {rejected.stderr}")
     print("Verified early exit on rejected code mapping")
     dummy = dict(env, SDL_VIDEO_DRIVER="dummy")
+
+    def reject_mount(storage, data, reason):
+        image = storage / "entry.iso"
+        image.write_bytes(data)
+        result = subprocess.run([exe], cwd=storage, timeout=15, capture_output=True, text=True,
+                                env=dict(dummy, OPENH2_RETAIL_ISO=str(image), OPENH2_UTILITY_ROOT=str(storage)))
+        if result.returncode != 1 or reason not in result.stderr or result.stdout:
+            raise ValueError(f"Expected mount rejection for {reason}: {result.stdout}{result.stderr}")
+
     with tempfile.TemporaryDirectory(dir=directory) as folder:
         storage = Path(folder)
         record = storage / "z-preferences.dat"
@@ -264,35 +276,45 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         run(dict(dummy, OPENH2_TEST_WARM="1"), storage=storage)
         if saved != record.read_bytes():
             raise ValueError("Warm startup changed the saved preferences")
+        record.write_bytes(saved[:-1])
+        run(dict(dummy, OPENH2_TEST_READ_FAILURE="1"), storage=storage,
+            diagnostic="Cannot read z-preferences.dat")
+        if record.read_bytes() != saved[:-1]:
+            raise ValueError("Preferences were overwritten after a host read failure")
         old = (7).to_bytes(4, "little") + saved[24:]
         for damaged in (saved[:-1], bytes(20) + saved[20:], hmac.digest(key.read_bytes(), old, "sha256")[:20] + old):
             record.write_bytes(damaged)
             run(dummy, storage=storage)
             if record.read_bytes() != defaults:
                 raise ValueError("Invalid preferences survived startup")
+        oversized = bytes(509)
+        record.write_bytes(oversized)
+        reject_mount(storage, fixture(), "z-preferences.dat")
+        if record.read_bytes() != oversized:
+            raise ValueError("Oversized storage was overwritten")
+        record.unlink()
+        record.mkdir()
+        reject_mount(storage, fixture(), "z-preferences.dat")
+        record.rmdir()
         record.write_bytes(saved)
         key.unlink()
-        (storage / "entry.iso").write_bytes(fixture())
-        failure = subprocess.run([exe], cwd=folder, timeout=15, capture_output=True, text=True,
-                                 env=dict(dummy, OPENH2_RETAIL_ISO=str(storage / "entry.iso"), OPENH2_UTILITY_ROOT=folder))
-        if failure.returncode != 1 or "preferences key" not in failure.stderr or record.read_bytes() != saved:
-            raise ValueError("Lost preferences key must preserve the existing record")
+        reject_mount(storage, fixture(), "preferences key")
+        if key.exists() or record.read_bytes() != saved:
+            raise ValueError("Lost key must leave both preference paths untouched")
     print("Verified preference defaults, save, restart, short read, signature and version rejection")
+    print("Verified preference preservation on storage, read and key failures")
     with tempfile.TemporaryDirectory(dir=directory) as folder:
-        bad = Path(folder) / "bad.iso"
+        storage = Path(folder)
         for offset, reason in ((32 * SECTOR, "volume descriptor"), (35 * SECTOR + 0x208, "title certificate"),
                                (36 * SECTOR, "cache header")):
             data = fixture()
             data[offset] ^= 1
-            bad.write_bytes(data)
-            failure = subprocess.run([exe], cwd=folder, timeout=15, capture_output=True, text=True,
-                                     env=dict(dummy, OPENH2_RETAIL_ISO=str(bad), OPENH2_UTILITY_ROOT=folder))
-            if (failure.returncode != 1 or reason not in failure.stderr or failure.stdout
-                    or (bad.parent / "cache.lock").exists()):
-                raise ValueError(f"Failed to reject invalid DVD before utility startup: {failure.stderr}")
+            reject_mount(storage, data, reason)
+            if (storage / "cache.lock").exists():
+                raise ValueError("Invalid DVD reached utility startup")
     print("Verified invalid DVD, title and map rejection before worker startup")
-    if env.get("OPENH2_RETAIL_ISO"):
-        run(dummy, image=Path(env["OPENH2_RETAIL_ISO"]).resolve())
+    if retail_image:
+        run(dummy, image=Path(retail_image).resolve())
         print("Verified local retail image through shell startup")
     run(dict(dummy, OPENH2_TEST_NO_UTILITY="1"))
     demo = dict(dummy, OPENH2_LAUNCH_TITLE="XDEMOS")

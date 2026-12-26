@@ -62,9 +62,10 @@ worker publishes the updated task under the lock and takes the highest
 priority work next.
 
 The [DVD lock](../port/src/files/dvd.cpp) covers seek and transfer together.
-Only [mounted utility slots](#utility-drives-and-persistent-recovery)
-accept writes. No Xbox path selects an arbitrary writable host file.
-Wait for completion with `async_io_wait` before consuming results or advancing
+Only [mounted utility slots](#utility-drives-and-persistent-recovery) and
+[global preferences](m2-integration.md#dvd-and-global-preferences) accept writes.
+No Xbox path selects an arbitrary writable host file.
+Wait for completion with `async_yield_until_done` before consuming results or advancing
 the copy state. A volatile flag alone cannot synchronise the two threads.
 Finish the copy state machine and join the worker with `async_dispose` before
 releasing outstanding buffers or unmounting the DVD. After the last callback,
@@ -92,7 +93,8 @@ the cancellation point.
 1. Start with the [sep27 slot table and paths](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L1749-L1792).
    The [native mount](../port/src/files/utility_drive.cpp) takes an existing
    private directory for one DVD and the six paths and capacities from
-   sep27. Mount after DVD validation. This enables `Z:` and holds an
+   [retail_mount_utility_drives](../port/src/cache/retail.cpp). The file test
+   checks these against sep27's callers. Mount after DVD validation. This enables `Z:` and holds an
    exclusive lock until DVD shutdown. [cseries_initialize](m2-integration.md#cseries-and-runtime-state)
    calls `XMountSecondaryUtilityDrive` to enable `N:` before the worker
    starts. Closing the DVD resets both drives. Keep profiles and saves
@@ -146,7 +148,7 @@ headers. The test checks the headers separately because the copy path
 writes the canonical path and modification date.
 
 This test uses isolated directories, a controlled startup state and
-aligned memory for texture allocation. The desktop host still needs
-player storage selection, persistent preferences, renderer pressure and
-a real frame loop. The test covers process exit. Power loss, Shipping
+aligned memory for texture allocation. Test the cache with persistent
+preferences, player storage selection, renderer pressure and a real frame
+loop as the shell comes online. The test covers process exit. Power loss, Shipping
 timing and Linux retail runs remain unverified.

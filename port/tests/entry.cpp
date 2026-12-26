@@ -4,7 +4,6 @@
 #include "cache/physical_memory_map.h"
 #include "cseries/allocation.h"
 #include "cseries/async.h"
-#include "cseries/async_io.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/profile.h"
 #include "cseries/runtime_state.h"
@@ -220,6 +219,7 @@ void cseries_dispose(void)
 }
 
 void profile_enter_private(profile_section *) { abort(); }
+void sound_idle(void) { abort(); }
 void profile_exit_private(profile_section *) { abort(); }
 
 static e_async_completion read_header(s_async_task *task)
@@ -315,10 +315,19 @@ void main_loop(void)
 	CHECK(!main_startup_sequence());
 }
 
+/* Simulate a host short read after measuring the file at open. */
+FILE *host_utility_preferences_open(unsigned long *size)
+{
+	FILE *file = utility_preferences_open(size);
+	if (file && SDL_getenv("OPENH2_TEST_READ_FAILURE"))
+		(*size)++;
+	return file;
+}
+
 void global_preferences_initialize(void)
 {
 	record_call(__func__);
-	async_io_wait(&read_done);
+	async_yield_until_done(&read_done, false);
 	CHECK(read_done && !async_tasks_in_queue());
 	host_global_preferences_initialize();
 	bool warm = SDL_getenv("OPENH2_TEST_WARM") != NULL;

@@ -2,7 +2,6 @@
 
 #include "files/dvd.h"
 #include "files/utility_drive.h"
-#include "cseries/async_io.h"
 #include "xbox/files.h"
 #include "cache/retail.h"
 
@@ -33,6 +32,16 @@ static long observed[4];
 static long observed_count;
 static SDL_ThreadID main_thread;
 static unsigned long worker_error;
+static bool waiting_for_sound;
+static long sound_idle_count;
+
+/* Let the worker publish completion only after the caller has idled sound. */
+void sound_idle(void)
+{
+	CHECK(waiting_for_sound && SDL_GetCurrentThreadID() == main_thread);
+	if (!sound_idle_count++)
+		SDL_SignalSemaphore(resume);
+}
 
 void async_io_observe(e_async_completion result, long id)
 {
@@ -296,7 +305,7 @@ static void test_cache_reads(char const *scenario)
 		long offset = cache_file_offset_set_shared_type(0, (e_shared_resource_database_type)i);
 		CHECK(cache_file_read(NONE, offset, sizeof(header), &header, &done, _async_category_cache_misc,
 			_async_priority_blocking_generic) != NONE);
-		async_io_wait(&done);
+		async_yield_until_done(&done, false);
 		CHECK(done && header.scenario_type == _scenario_type_main_menu + i);
 		CHECK(CloseHandle(shared.handle));
 		invalidate_file_handle(&shared);
@@ -323,9 +332,16 @@ static void test_cache_reads(char const *scenario)
 	CHECK(SetFilePointer(current.handle, -1, &high, FILE_CURRENT) == INVALID_SET_FILE_POINTER);
 	CHECK(SetFilePointer(current.handle, 0, NULL, FILE_CURRENT) == size - 1);
 	memset(data, 0xCC, sizeof(data));
+	SDL_SetAtomicInt(&pause_result, _async_completion_done + 1);
 	CHECK(async_read_position(current, data, CACHE_FILE_PAGE_SIZE * 2, size - CACHE_FILE_PAGE_SIZE,
 		_async_category_cache_misc, _async_priority_blocking_generic, &bytes, &done) != NONE);
-	async_io_wait(&done);
+	CHECK(SDL_WaitSemaphoreTimeout(paused, 10000) && !done);
+	sound_idle_count = 0;
+	waiting_for_sound = true;
+	async_yield_until_done(&done, true);
+	CHECK(sound_idle_count > 0);
+	waiting_for_sound = false;
+	async_yield_until_done(&done, true);
 	CHECK(done && bytes == CACHE_FILE_PAGE_SIZE && data[bytes] == 0xCC);
 
 	/* Lose the handle between callbacks. Reopening the same path must not
@@ -339,7 +355,7 @@ static void test_cache_reads(char const *scenario)
 	CHECK(CloseHandle(current.handle));
 	current.handle = open_map(scenario);
 	SDL_SignalSemaphore(resume);
-	async_io_wait(&done);
+	async_yield_until_done(&done, false);
 	CHECK(done && bytes == (long)k_maximum_async_read_size && data[bytes] == 0xCC);
 	CHECK(worker_error == ERROR_INVALID_HANDLE);
 	CHECK(SetFilePointer(current.handle, 0, NULL, FILE_CURRENT) == 0);
@@ -354,10 +370,10 @@ static void advance_copy(e_cache_copy_state state)
 	for (long step = 0; copy.copy_state != state; step++)
 	{
 		CHECK(step < 10000 && !main_loading_is_idle());
-		async_io_wait(&copy.copy_task_is_done);
+		async_yield_until_done(&copy.copy_task_is_done, false);
 		cache_files_copy_do_work();
 	}
-	async_io_wait(&copy.copy_task_is_done);
+	async_yield_until_done(&copy.copy_task_is_done, false);
 }
 
 static void start_copy(char const *path, e_cache_file_load_action action)
@@ -418,7 +434,7 @@ static void check_open_map(s_dvd_file const *file, e_shared_resource_database_ty
 		CHECK(dvd_read(file->path, offset, expected, size));
 		CHECK(cache_file_read_ex(NONE, cache_file_offset_set_shared_type(offset, type), size, data, &bytes, &done,
 			_async_category_cache_misc, _async_priority_blocking_generic) != NONE);
-		async_io_wait(&done);
+		async_yield_until_done(&done, false);
 		CHECK(bytes == size && !memcmp(data, expected, size));
 		offset += size;
 	}
@@ -445,17 +461,15 @@ static void test_copy_failure(char const *path, e_cache_copy_state expected)
 
 static void mount_drives(char const *directory)
 {
-	s_utility_slot slots[k_cached_map_files_count] = {};
-	for (e_map_file_index i = k_first_cached_map_file; i < k_cached_map_files_count; i++)
-	{
-		cached_map_file_get_path(i, slots[i].path, NUMBEROF(slots[i].path));
-		slots[i].capacity = cached_map_file_get_size(i);
-	}
-	CHECK(utility_drives_mount(directory, slots));
-	CHECK(!utility_drives_mount(directory, slots));
+	CHECK(retail_mount_utility_drives(directory));
+	CHECK(!retail_mount_utility_drives(directory));
 	unsigned long capacity, size;
-	for (long i = _first_secondary_utility_drive_cached_map_file; i <= _last_secondary_utility_drive_cached_map_file; i++)
-		CHECK(!utility_file_open(slots[i].path, &capacity, &size));
+	for (e_map_file_index i = _first_secondary_utility_drive_cached_map_file; i <= _last_secondary_utility_drive_cached_map_file; i++)
+	{
+		char path[32];
+		cached_map_file_get_path(i, path, NUMBEROF(path));
+		CHECK(!utility_file_open(path, &capacity, &size));
+	}
 	CHECK(XMountSecondaryUtilityDrive());
 }
 
@@ -473,6 +487,7 @@ static void open_slots(bool linked)
 		}
 		CHECK(file_handle_is_valid(file));
 		CHECK(GetFileSize(file.handle, NULL) == cached_map_file_get_size(i));
+		CHECK(SetFilePointer(file.handle, 1, NULL, FILE_END) == INVALID_SET_FILE_POINTER);
 		char path[32];
 		cached_map_file_get_path(i, path, NUMBEROF(path));
 		CHECK(CreateFileA(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS,
@@ -527,7 +542,7 @@ static void test_map_copy(s_dvd_file const *first, s_dvd_file const *second, boo
 	CHECK(async_tasks_in_queue() == 2 && !done);
 	CHECK(cache_files_copy_map(first->path, _cache_file_load_action_request_level));
 	check_canceled(second->path);
-	async_io_wait(&done);
+	async_yield_until_done(&done, false);
 	CHECK(observed_count >= 2 && observed[0] == urgent && observed[1] == interrupted);
 	CHECK(!memcmp(signature, "daeh", 4) && CloseHandle(source.handle));
 	CHECK(cache_files_get_file_status(first->path) == _cache_file_pending);
