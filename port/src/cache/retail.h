@@ -4,6 +4,7 @@
 
 /* ---------- prototypes */
 
+bool retail_cache_header_safe(void const *buffer, unsigned long size);
 bool retail_verify(long *cache_count, long *shared_count);
 
 #endif

@@ -1,11 +1,13 @@
 /* ---------- headers */
 
 #include "files/dvd.h"
+#include "files/utility_drive.h"
 #include "cseries/async_io.h"
 #include "xbox/files.h"
 #include "cache/retail.h"
 
 #include "tag_files/string_ids.h"
+#include "main/levels.h"
 #include "cache/cache_files_windows.h"
 #include "cache/texture_cache.h"
 #include "cseries/async_helpers.h"
@@ -133,6 +135,33 @@ static void status_printf(char const *format, ...)
 	va_end(args);
 }
 
+/* Only the two preference values read by cache_files_initialize. */
+static struct
+{
+	bool dirty;
+	struct
+	{
+		struct
+		{
+			e_language last_language;
+			long build_number;
+		} data;
+	} current;
+} g_global_preferences;
+
+e_language get_current_language(void)
+{
+	return _language_english;
+}
+
+/* No active level or saved campaign selection during startup. */
+scenario *global_scenario;
+e_map_id user_interface_get_last_campaign_level(void) { return _map_id_none; }
+bool user_interface_game_settings_get_map(e_campaign_id *, e_map_id *) { return false; }
+static char const *get_next_scenario_path(void) { abort(); }
+char const *user_interface_get_last_campaign_level_path(void) { abort(); }
+bool bink_playback_active(void) { abort(); }
+
 static void CreateDirectoryA(char const *, void *) { abort(); }
 #define NETWORK_EVENT(level, message) SDL_Log message
 #include "file_callers.inc"
@@ -142,6 +171,7 @@ static_assert(sizeof(s_file_handle) == 4);
 static_assert(sizeof(file_reference_info) == 264);
 static_assert(sizeof(s_windows_file_reference_info) == sizeof(s_file_reference));
 static_assert(sizeof(s_read_position_task) == sizeof(s_async_task));
+static_assert(sizeof(s_set_file_size_task) == sizeof(s_async_task));
 static_assert(sizeof(s_create_file_task) == sizeof(s_async_task));
 static_assert(sizeof(s_copy_position_task) == sizeof(s_async_task));
 static_assert(sizeof(s_write_position_task) == sizeof(s_async_task));
@@ -236,13 +266,6 @@ static void test_headers(long caches, s_dvd_file const **scenarios)
 			}
 			else if (!scenarios[1] || file->size < scenarios[1]->size)
 				scenarios[1] = file;
-		}
-		else if (header.scenario_type >= _scenario_type_main_menu)
-		{
-			e_shared_resource_database_type type = (e_shared_resource_database_type)(header.scenario_type - _scenario_type_main_menu);
-			s_cached_map_file *slot = cached_map_file_get(cached_map_file_get_shared_index(type));
-			slot->header = header;
-			slot->header.path.set(file->path);
 		}
 		verified++;
 	}
@@ -384,11 +407,13 @@ static void check_canceled(char const *path)
 	CHECK(bytes == sizeof(header) && !header.header_signature && !header.footer_signature);
 }
 
-static void check_open_map(s_dvd_file const *file)
+static void check_open_map(s_dvd_file const *file, e_shared_resource_database_type type = _shared_resource_database_type_none)
 {
-	s_cached_map_file *slot = cached_map_file_get(cache_file_globals.open_map_file_index);
+	e_map_file_index index = type == _shared_resource_database_type_none ?
+		cache_file_globals.open_map_file_index : cached_map_file_get_shared_index(type);
+	s_cached_map_file *slot = cached_map_file_get(index);
 	s_cache_file_header published = slot->header;
-	CHECK(cached_map_file_read_header(cache_file_globals.open_map_file_index));
+	CHECK(cached_map_file_read_header(index));
 	CHECK(!memcmp(&slot->header, &published, sizeof(published)));
 	static byte data[0x40000];
 	static byte expected[sizeof(data)];
@@ -398,7 +423,7 @@ static void check_open_map(s_dvd_file const *file)
 	{
 		long size = MIN(sizeof(data), file->size - offset);
 		CHECK(dvd_read(file->path, offset, expected, size));
-		CHECK(cache_file_read_ex(NONE, offset, size, data, &bytes, &done,
+		CHECK(cache_file_read_ex(NONE, cache_file_offset_set_shared_type(offset, type), size, data, &bytes, &done,
 			_async_category_cache_misc, _async_priority_blocking_generic) != NONE);
 		async_io_wait(&done);
 		CHECK(bytes == size && !memcmp(data, expected, size));
@@ -425,26 +450,69 @@ static void test_copy_failure(char const *path, e_cache_copy_state expected)
 	CHECK(cache_files_get_file_status(path) == _cache_file_failed_to_load && main_loading_is_idle());
 }
 
+static void mount_drives(char const *directory)
+{
+	s_utility_slot slots[k_cached_map_files_count] = {};
+	for (e_map_file_index i = k_first_cached_map_file; i < k_cached_map_files_count; i++)
+	{
+		cached_map_file_get_path(i, slots[i].path, NUMBEROF(slots[i].path));
+		slots[i].capacity = cached_map_file_get_size(i);
+	}
+	CHECK(utility_drives_mount(directory, slots));
+	CHECK(!utility_drives_mount(directory, slots));
+}
+
+static void open_slots(bool linked)
+{
+	tag_files_open();
+	CHECK(main_loading_is_idle() && cache_file_globals.open_map_file_index == k_no_cached_map_file_index);
+	for (e_map_file_index i = k_first_cached_map_file; i < k_cached_map_files_count; i++)
+	{
+		s_file_handle file = cached_map_file_get_handle(i);
+		if (linked && i == _last_single_player_cached_map_file)
+		{
+			CHECK(!file_handle_is_valid(file) && !cache_map_file_is_loaded(i));
+			continue;
+		}
+		CHECK(file_handle_is_valid(file));
+		CHECK(GetFileSize(file.handle, NULL) == cached_map_file_get_size(i));
+		char path[32];
+		cached_map_file_get_path(i, path, NUMBEROF(path));
+		CHECK(CreateFileA(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS,
+			FILE_FLAG_NO_BUFFERING, NULL) == INVALID_HANDLE_VALUE);
+		unsigned long written;
+		CHECK(!WriteFile(file.handle, "x", 0xFFFFFFFF, &written, NULL) && !written);
+	}
+	CHECK(!DeleteFileA("z:\\..\\cache000.map") && !DeleteFileA("D:\\maps\\mainmenu.map"));
+	CHECK(CreateFileA("z:\\cache005.map", GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS,
+		FILE_FLAG_NO_BUFFERING, NULL) == INVALID_HANDLE_VALUE);
+	CHECK(!DeleteFileA("N:/CACHE004.MAP"));
+}
+
+static void copy_map(char const *path, e_cache_file_load_action action)
+{
+	start_copy(path, action);
+	advance_copy(_cache_copy_state_idle);
+	CHECK(cache_file_copy_globals.finish_reason == _cache_copy_finish_reason_copied && !copy_buffer);
+	CHECK(cache_files_get_file_status(path) == _cache_file_loaded);
+}
+
 static void test_map_copy(s_dvd_file const *first, s_dvd_file const *second, bool fixture)
 {
 	s_cache_file_copy_globals &copy = cache_file_copy_globals;
-	copy.copy_task_is_done = true;
-	copy.copy_task_id = NONE;
-	copy.copying_to_map_file_index = k_no_cached_map_file_index;
-	invalidate_file_handle(&copy.source_file_handle);
-	for (e_map_file_index i = _first_single_player_cached_map_file; i <= _last_single_player_cached_map_file; ++i)
+	for (e_map_file_index i = k_first_cached_map_file; i < k_cached_map_files_count; i++)
+		CHECK(!cache_map_file_is_loaded(i));
+	char const *startup[] = { k_main_menu_scenario_tag, k_multiplayer_shared_scenario_tag, k_single_player_shared_scenario_tag };
+	for (char const *path : startup)
 	{
-		char path[32];
-		SDL_snprintf(path, sizeof(path), "cache%03d.map", (int)i);
-		SDL_IOStream *stream = SDL_IOFromFile(path, "w+b");
-		CHECK(stream);
-		s_file_handle &slot = cached_map_file_get(i)->handle;
-		slot.handle = open_cache_file(stream, cached_map_file_get_size(i));
-		CHECK(file_handle_is_valid(slot));
-		CHECK(open_cache_file(stream, 1) == INVALID_HANDLE_VALUE && GetLastError() == ERROR_SHARING_VIOLATION);
-		unsigned long written;
-		CHECK(!WriteFile(slot.handle, "x", 0xFFFFFFFF, &written, NULL) && !written);
+		main_loading_idle();
+		CHECK(cache_files_get_file_status(path) == _cache_file_pending);
+		cache_files_copy_do_work();
+		advance_copy(_cache_copy_state_idle);
+		CHECK(cache_files_get_file_status(path) == _cache_file_loaded && !copy_buffer);
 	}
+	if (fixture)
+		copy_map("arena", _cache_file_load_action_request_level);
 
 	/* An urgent read overtakes a background retry while another map
 	   supersedes that copy. Only the worker can finish the in-flight block. */
@@ -518,17 +586,41 @@ static void test_map_copy(s_dvd_file const *first, s_dvd_file const *second, boo
 	check_open_map(second);
 	cache_file_close();
 
+	puts("Verified threaded priority, active and pending stops, supersession and slot reuse");
+}
+
+static void test_recovery(s_dvd_file const *first, s_dvd_file const *second, bool fixture)
+{
+	main_loading_idle();
+	CHECK(main_loading_is_idle() && !async_tasks_in_queue());
+	CHECK(cache_map_file_is_loaded(_first_multiplayer_shared_cached_map_file));
+	CHECK(cache_map_file_is_loaded(_first_single_player_shared_cached_map_file));
+	CHECK(cache_map_file_is_loaded(_first_ui_cached_map_file));
+	CHECK(cache_map_file_is_loaded(_first_multiplayer_cached_map_file) == fixture);
+	s_dvd_file const *maps[] = { first, second };
+	for (s_dvd_file const *file : maps)
+	{
+		CHECK(cache_files_get_file_status(file->path) == _cache_file_loaded);
+		CHECK(!cache_files_copy_map_start_only(file->path, _cache_file_load_action_request_level));
+		s_cache_file_header header;
+		CHECK(cache_file_open(file->path, &header));
+		if (file == first)
+		{
+			for (e_shared_resource_database_type type = _shared_resource_database_type_first;
+				type < k_shared_resource_database_type_count; type++)
+			{
+				s_dvd_file const *shared = dvd_find_file(cached_map_file_get_shared(type)->header.path);
+				CHECK(shared);
+				check_open_map(shared, type);
+			}
+		}
+		check_open_map(file);
+		cache_file_close();
+	}
 	if (fixture)
 		test_copy_failure("damaged", _cache_copy_state_verify_copy_map_data);
 	test_copy_failure("missing", _cache_copy_state_verify_create_source_file);
-	for (e_map_file_index i = _first_single_player_cached_map_file; i <= _last_single_player_cached_map_file; ++i)
-	{
-		s_cached_map_file *slot = cached_map_file_get(i);
-		CHECK(CloseHandle(slot->handle.handle));
-		invalidate_file_handle(&slot->handle);
-		slot->header.path.clear();
-	}
-	puts("Verified threaded priority, active and pending stops, supersession, slot reuse and terminal failure");
+	puts("Verified persistent shared and solo maps, no recopy and terminal failure");
 }
 
 static void test_shutdown(s_dvd_file const *file)
@@ -567,12 +659,15 @@ static void test_shutdown(s_dvd_file const *file)
 
 int main(int argc, char **argv)
 {
-	CHECK((argc == 2 || argc == 3) && dvd_open(argv[1]));
+	CHECK(argc == 5 && dvd_open(argv[1]));
 	long caches, shared;
 	CHECK(retail_verify(&caches, &shared));
-	if (argc == 3)
+	bool fixture = !strcmp(argv[3], "fixture");
+	CHECK(fixture || !strcmp(argv[3], "retail"));
+	char const *mode = argv[4];
+	if (fixture)
 	{
-		CHECK(!strcmp(argv[2], "--fixture") && caches == 6);
+		CHECK(caches == 7);
 		s_file_reference file;
 		byte executable[2048];
 		file_reference_create_from_path(&file, "default.xbe", false);
@@ -580,6 +675,7 @@ int main(int argc, char **argv)
 		CHECK(!memcmp(executable, "XBEH", 4));
 	}
 	test_files();
+	mount_drives(argv[2]);
 	main_thread = SDL_GetCurrentThreadID();
 	paused = SDL_CreateSemaphore(0);
 	resume = SDL_CreateSemaphore(0);
@@ -587,7 +683,45 @@ int main(int argc, char **argv)
 	s_dvd_file const *scenarios[2] = {};
 	test_headers(caches, scenarios);
 	test_cache_reads(scenarios[0]->path);
-	test_map_copy(scenarios[0], scenarios[1], argc == 3);
+	bool language_changed = !strcmp(mode, "language");
+	bool build_changed = !strcmp(mode, "build");
+	g_global_preferences.current.data.build_number = build_changed ? BUILD_NUMBER - 1 : BUILD_NUMBER;
+	g_global_preferences.current.data.last_language = language_changed ? _language_german : get_current_language();
+	bool linked = fixture && !strcmp(mode, "linked");
+	open_slots(linked);
+	CHECK(global_preferences_get_build_number() == BUILD_NUMBER);
+	CHECK(global_preferences_get_last_language() == get_current_language());
+	CHECK(g_global_preferences.dirty == (language_changed || build_changed));
+	if (!strcmp(mode, "recover"))
+		test_recovery(scenarios[0], scenarios[1], fixture);
+	else if (fixture && !strcmp(mode, "refill"))
+	{
+		bool missing_first = cache_files_get_file_status(scenarios[0]->path) == _cache_file_not_loaded;
+		s_dvd_file const *missing = scenarios[missing_first ? 0 : 1];
+		copy_map(missing->path, _cache_file_load_action_request_level);
+		s_cache_file_header header;
+		CHECK(cache_file_open(missing->path, &header));
+		check_open_map(missing);
+		cache_file_close();
+	}
+	else if (!strcmp(mode, "copy"))
+		test_map_copy(scenarios[0], scenarios[1], fixture);
+	else if (fixture && !strcmp(mode, "interrupt"))
+	{
+		/* Exit with an active copy after the old header has been flushed. */
+		start_copy("damaged", _cache_file_load_action_request_level);
+		pause_copy();
+		_Exit(0);
+	}
+	else
+	{
+		CHECK(fixture && (language_changed || build_changed || linked || !strcmp(mode, "inspect")));
+		printf("Recovered slots ");
+		for (e_map_file_index i = k_first_cached_map_file; i < k_cached_map_files_count; i++)
+			putchar(cache_map_file_is_loaded(i) ? '1' : '0');
+		putchar('\n');
+	}
+	tag_files_close();
 	test_shutdown(scenarios[0]);
 	SDL_DestroySemaphore(paused);
 	SDL_DestroySemaphore(resume);
@@ -596,6 +730,8 @@ int main(int argc, char **argv)
 	HANDLE other = open_map("D:\\maps\\shared.map");
 	dvd_close();
 	CHECK(dvd_open(argv[1]));
+	CHECK(!DeleteFileA("z:\\cache000.map"));
+	mount_drives(argv[2]);
 	HANDLE current = open_map("D:\\maps\\mainmenu.map");
 	CHECK(!CloseHandle(stale) && !CloseHandle(other) && CloseHandle(current));
 	dvd_close();

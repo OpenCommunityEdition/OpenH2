@@ -1,0 +1,228 @@
+/* ---------- headers */
+
+#ifdef __linux__
+/* 32-bit hosts still encounter 64-bit inode numbers. */
+#define _FILE_OFFSET_BITS 64
+#endif
+
+#include "utility_drive.h"
+#include "dvd.h"
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <winioctl.h>
+#include <fcntl.h>
+#include <io.h>
+#else
+#include <fcntl.h>
+#include <sys/file.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+
+/* ---------- globals */
+
+static char *root;
+static FILE *drive_lock;
+static s_utility_slot map_files[k_utility_slot_count];
+
+/* ---------- private code */
+
+/* sep27 also removes obsolete slots through 019 on both drives.
+   Generate flat host names so guest input never provides a directory. */
+static char *utility_path(char const *path)
+{
+	if (!root || !path || SDL_strlen(path) != 15)
+		return NULL;
+
+	int drive = SDL_tolower(path[0]);
+	if ((drive != 'z' && drive != 'n') || path[1] != ':' || (path[2] != '\\' && path[2] != '/') ||
+		SDL_strncasecmp(path + 3, "cache0", 6) || (path[9] != '0' && path[9] != '1') ||
+		!SDL_isdigit(path[10]) || SDL_strcasecmp(path + 11, ".map"))
+		return NULL;
+
+	char *name = NULL;
+	SDL_asprintf(&name, "%s/%c-cache0%c%c.map", root, drive, path[9], path[10]);
+	return name;
+}
+
+#ifdef _WIN32
+static wchar_t *wide_path(char const *name)
+{
+	return (wchar_t *)SDL_iconv_string("UTF-16LE", "UTF-8", name, SDL_strlen(name) + 1);
+}
+#endif
+
+/* Keep the directory lock and each slot exclusive. Never follow a link
+   to the disc image, a save or another host file. */
+static FILE *open_private_file(char const *name, bool create)
+{
+#ifdef _WIN32
+	wchar_t *path = wide_path(name);
+	if (!path)
+		return NULL;
+	HANDLE handle = CreateFileW(path, GENERIC_READ | GENERIC_WRITE | (create ? 0 : DELETE),
+		0, NULL, create ? OPEN_ALWAYS : OPEN_EXISTING,
+		FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+	SDL_free(path);
+	if (handle == INVALID_HANDLE_VALUE)
+		return NULL;
+	BY_HANDLE_FILE_INFORMATION info;
+	int fd = -1;
+	if (GetFileInformationByHandle(handle, &info) && info.nNumberOfLinks == 1 &&
+		!(info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)))
+		fd = _open_osfhandle((intptr_t)handle, _O_RDWR | _O_BINARY);
+	if (fd == -1)
+	{
+		CloseHandle(handle);
+		return NULL;
+	}
+	FILE *file = _fdopen(fd, "r+b");
+	if (!file)
+		_close(fd);
+#else
+	int fd = open(name, O_RDWR | (create ? O_CREAT : 0) | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0600);
+	if (fd == -1)
+		return NULL;
+	struct stat info;
+	FILE *file = NULL;
+	if (!fstat(fd, &info) && S_ISREG(info.st_mode) && info.st_nlink == 1 && !flock(fd, LOCK_EX | LOCK_NB))
+		file = fdopen(fd, "r+b");
+	if (!file)
+		close(fd);
+#endif
+	if (file && setvbuf(file, NULL, _IONBF, 0))
+	{
+		fclose(file);
+		return NULL;
+	}
+	return file;
+}
+
+/* ---------- public code */
+
+bool utility_drives_mount(char const *directory, s_utility_slot const (&slots)[k_utility_slot_count])
+{
+	if (root || !dvd_file_count() || !directory || !directory[0])
+		return false;
+
+#ifdef _WIN32
+	wchar_t *path = wide_path(directory);
+	if (!path)
+		return false;
+	DWORD attributes = GetFileAttributesW(path);
+	SDL_free(path);
+	if (!(attributes & FILE_ATTRIBUTE_DIRECTORY) || (attributes & FILE_ATTRIBUTE_REPARSE_POINT))
+		return false;
+#else
+	struct stat info;
+	if (lstat(directory, &info) || !S_ISDIR(info.st_mode))
+		return false;
+#endif
+
+	char *name = NULL;
+	if (SDL_asprintf(&name, "%s/cache.lock", directory) < 0)
+		return false;
+	drive_lock = open_private_file(name, true);
+	SDL_free(name);
+	if (!drive_lock)
+		return SDL_SetError("Cannot lock the utility drive directory");
+
+	root = SDL_strdup(directory);
+	if (!root)
+	{
+		utility_drives_unmount();
+		return false;
+	}
+	SDL_memcpy(map_files, slots, sizeof(map_files));
+	return true;
+}
+
+void utility_drives_unmount(void)
+{
+	if (drive_lock)
+		fclose(drive_lock);
+	drive_lock = NULL;
+	SDL_free(root);
+	root = NULL;
+}
+
+FILE *utility_file_open(char const *path, unsigned long *capacity, unsigned long *size)
+{
+	char *name = utility_path(path);
+	if (!name)
+		return NULL;
+
+	FILE *file = NULL;
+	for (s_utility_slot const &slot : map_files)
+	{
+		if (slot.path[0] == SDL_tolower(path[0]) && !SDL_strcasecmp(slot.path + 3, path + 3))
+		{
+			*capacity = slot.capacity;
+			file = open_private_file(name, true);
+			break;
+		}
+	}
+	SDL_free(name);
+	if (file)
+	{
+		long length = fseek(file, 0, SEEK_END) ? -1 : ftell(file);
+		if (length < 0)
+		{
+			fclose(file);
+			return NULL;
+		}
+		*size = length;
+	}
+	return file;
+}
+
+bool utility_file_delete(char const *path)
+{
+	char *name = utility_path(path);
+	if (!name)
+		return false;
+	bool deleted = false;
+	FILE *file = open_private_file(name, false);
+	if (file)
+	{
+#ifdef _WIN32
+		HANDLE handle = (HANDLE)_get_osfhandle(_fileno(file));
+		FILE_DISPOSITION_INFO info = { TRUE };
+		deleted = SetFileInformationByHandle(handle, FileDispositionInfo, &info, sizeof(info)) != FALSE;
+#else
+		deleted = unlink(name) == 0;
+#endif
+		fclose(file);
+	}
+	SDL_free(name);
+	return deleted;
+}
+
+bool utility_file_resize(FILE *file, unsigned long size)
+{
+	if (fflush(file))
+		return false;
+#ifdef _WIN32
+	HANDLE handle = (HANDLE)_get_osfhandle(_fileno(file));
+	DWORD returned;
+	DeviceIoControl(handle, FSCTL_SET_SPARSE, NULL, 0, NULL, 0, &returned, NULL);
+	FILE_END_OF_FILE_INFO info;
+	info.EndOfFile.QuadPart = size;
+	return SetFileInformationByHandle(handle, FileEndOfFileInfo, &info, sizeof(info)) != FALSE;
+#else
+	return ftruncate(fileno(file), size) == 0;
+#endif
+}
+
+bool utility_file_flush(FILE *file)
+{
+	if (fflush(file))
+		return false;
+#ifdef _WIN32
+	return _commit(_fileno(file)) == 0;
+#else
+	return fsync(fileno(file)) == 0;
+#endif
+}

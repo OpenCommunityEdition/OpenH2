@@ -91,6 +91,20 @@ static bool read_header(s_dvd_file const &file, s_retail_cache_header *header)
 
 /* ---------- public code */
 
+/* Persistent headers reach sep27's string functions and bool array
+   before we can trust either. Leave cache validity to the game. */
+bool retail_cache_header_safe(void const *buffer, unsigned long size)
+{
+	if (size < sizeof(s_retail_cache_header))
+		return true;
+	s_retail_cache_header header;
+	SDL_memcpy(&header, buffer, sizeof(header));
+	for (Uint8 usage : header.shared_map_usage)
+		if (usage > 1)
+			return false;
+	return memchr(header.path, 0, sizeof(header.path)) && memchr(header.name, 0, sizeof(header.name));
+}
+
 bool retail_verify(long *cache_count, long *shared_count)
 {
 	static char const *const shared_paths[] = {
