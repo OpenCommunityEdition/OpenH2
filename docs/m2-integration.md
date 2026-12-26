@@ -299,7 +299,7 @@ runtime storage. The file test verifies the default buffer immediately after
 shutdown and again on restart. The remaining async helpers and scheduling
 under gameplay load remain open.
 
-The [blocking save callers](../versions/02.09.27.09809/source/saved_games/game_state.cpp#L1225-L1264)
+The [blocking save callers](../versions/02.09.27.09809/source/saved_games/game_state.cpp#L1243-L1282)
 pass stack storage to the worker. `async_yield_until_done` keeps that storage
 alive until completion. When asked to idle sound it releases the queue lock
 before yielding and calling [sound_idle](../versions/02.09.27.09809/source/sound/sound_manager.cpp#L653-L679).
@@ -518,6 +518,48 @@ needs to exercise `animation_cache_memory_initialize` and
 `animation_cache_memory_dispose` with campaign and multiplayer data.
 Animation streaming, decoding and playback remain unverified.
 
+### Game state startup and shutdown
+
+The [shell](../versions/02.09.27.09809/source/shell/shell.cpp#L79-L110)
+creates game state after the animation cache and disposes it first.
+The desktop game compiles both sep27 game state files. The
+[entry check](../port/tests/entry_game_state.cpp) exercises selected
+definitions through those shell calls.
+
+1. [game_state_initialize](../versions/02.09.27.09809/source/saved_games/game_state.cpp#L158-L220)
+   clears `0x3FE000` bytes in the game initialisation stage. The
+   [Shipping replay](m2-physical-memory.md#shipping-comparison) verifies
+   a `0x1288`-byte header at the base and a four-byte allocator immediately
+   after it. The initial allocation checksum is `0x6520A449`. Shipping
+   skips the Profile allocation log on the title drive. On desktop an
+   exhausted arena raises `std::bad_alloc` before the clear or file opens.
+2. [game_state_create_or_open_file](../versions/02.09.27.09809/source/saved_games/game_state_xbox.cpp#L102-L153)
+   opens two temporary files through the worker. Shipping at `0x214F80`
+   requests `n:\savegame0.bin` and `n:\savegame1.bin` with read/write
+   access, open-always and no flags. It sizes each valid handle to
+   `0x40B000` bytes and continues to the next slot if an open fails.
+   [Utility storage](../port/src/files/utility_drive.cpp) accepts only those
+   names for this operation. It opens `n-savegame0.bin` and `n-savegame1.bin`
+   under the private utility root. A missing drive leaves both unavailable.
+   Linked or oversized files are rejected. Opening a slot never marks a
+   checkpoint valid.
+3. On failed startup or a returning halt the [desktop shell](../port/src/xbox/shell.cpp)
+   must dispose game state before joining the worker. The worker finishes
+   any temporary write from a borrowed texture buffer and closes the files.
+   Desktop teardown also clears the allocator pointer and stale file handles
+   so the process can restart.
+
+Run `python port/build.py game --report-only` for allocation failure, repeat
+initialisation, CPU and GPU allocation, slot reuse, rejected storage and
+cleanup. The test supplies a texture buffer and holds a temporary write
+in the queue until disposal waits for it after a simulated rasterizer fault.
+It checks the last byte on disk. A separate [resize failure](../port/tests/game_state.py)
+must leave the first slot unchanged and invalid for reads, let the second
+slot open and allow both files to reopen on the next start. M2.8 still
+needs persistent save discovery (`xbox::GetFileAttributes`), real texture
+cache callbacks and checkpoint save and restore. The full game link and
+campaign behaviour remain unverified.
+
 ### Remaining checks
 
 Follow the [entry point](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L98),
@@ -529,8 +571,7 @@ and stop at the first missing behaviour. Report the caller and input.
 1. Exercise launch data, code protection and kernel services. Preserve
    rasterizer preinitialisation, presentation and device release **before**
    physical memory allocation. Check the stage push and startup failure.
-2. Connect [game_state_initialize and game_state_dispose](../versions/02.09.27.09809/source/saved_games/game_state.cpp),
-   then continue through the rasterizer.
+2. Connect rasterizer initialisation, readiness and disposal.
    Verify input and sound initialisation after the rasterizer is ready.
 3. Run cold and warm starts using actual preferences, isolated saves and
    utility slots. Repeat cancellation, damaged input, short reads, worker

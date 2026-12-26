@@ -9,9 +9,11 @@ The full game link remains blocked.
 **[In progress · M2.7](#m2-work-packages)** — the original shell now reaches
 [font table selection](m2-integration.md#font-startup),
 [character and pixel caches](m2-integration.md#font-cache-lifetime),
-[tag files](m2-integration.md#tag-file-startup-and-shutdown) and
-[animation cache startup and shutdown](m2-integration.md#animation-cache-lifetime).
-Next connect `game_state_initialize` and `game_state_dispose` through the original shell.
+[tag files](m2-integration.md#tag-file-startup-and-shutdown),
+[animation cache](m2-integration.md#animation-cache-lifetime) and
+[game state](m2-integration.md#game-state-startup-and-shutdown).
+Next connect `rasterizer_initialize`, `rasterizer_is_initialized` and
+`rasterizer_dispose` through the original shell.
 
 | Target | Evidence |
 | --- | --- |

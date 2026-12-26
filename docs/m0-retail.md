@@ -270,6 +270,7 @@ probes. No whole-system trace or physical Xbox measurement is available.
 | Shell · startup | [Cseries and runtime state](m2-integration.md#cseries-and-runtime-state) follow Shipping at `0x12000`. Shipping skips Profile counter calibration, mounts the secondary utility drive and allocates `0x23000` bytes before platform startup. | Verify the full start and shutdown sequence with the retail DVD mounted. |
 | Shell · diagnostics and worker | [Shipping at `0x1202e`](m2-integration.md#real-math-and-async-startup) skips Profile error reporting, sets x87 precision and starts the async worker before preferences. Shutdown at `0x12080` has no Profile error flush. | Compare worker scheduling, I/O and shutdown under game load. |
 | Memory · platform | [Physical allocation](m2-physical-memory.md) at Profile `0x1856A0` and retail `0x12B400` requests the same size, base and alignment. Profile requests read-only protection (2), Shipping read/write (4). The native hook follows Shipping. | Verify the complete shell and map lifecycle under real allocation pressure. |
+| Game state · saved games | [Shipping startup](m2-integration.md#game-state-startup-and-shutdown) at `0x123B30` reserves the header and allocator without Profile's allocation log. Both temporary file slots use the secondary utility drive. | Verify temporary writes under real texture pressure and restore an actual checkpoint. |
 | Campaign and simulation · physics | Eleven `game_seconds_to_ticks_round` cases agreed at an injected 30 Hz. Both [game ticks](../versions/02.09.27.09809/source/game/game.cpp#L589-L606) call `havok_update` between object update and movement. Mapped `hkWorld::simulate` calls collision then integration with the same step argument (Profile `0x392F70`, retail `0x311100`). | Compare contact order, FPU state and body state after one tick and after checkpoint restore. |
 | Presentation · audio | Both binaries agree on [DirectSound initialisation](#directsound-initialisation). | Trace listener commits and compare PCM, pitch, levels and arrival times for a moving source. |
 | Presentation and input · input and renderer | Four synthetic controller slots agreed on null disconnected state and a 72-byte connected stride. Profile has an extra direct keyboard update call. Both [frame paths](../versions/02.09.27.09809/source/main/main_render.cpp#L393-L401) order frame begin, texture camera, player and nonplayer windows, postprocessing and frame end alike. | Measure the first menu response tick, NV2A output and independent player views. |
@@ -303,7 +304,7 @@ Matching checksums kept all six. This isolates discovery from actual
 I/O and from dependency checks when copying a new map.
 
 Of three local UDATA auxiliary saves, only `02.09.27.09809` passed both
-binaries' [build-string check](../versions/02.09.27.09809/source/saved_games/game_state.cpp#L1009-L1018)
+binaries' [build-string check](../versions/02.09.27.09809/source/saved_games/game_state.cpp#L1027-L1036)
 at header offset `0x108`. September 23 and 26 failed. Six distinct player
 profiles were 500 bytes each. Both readers request 480 bytes of profile
 data. Save validation, scenario and options checks and actual restore

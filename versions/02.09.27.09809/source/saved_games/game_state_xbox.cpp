@@ -10,7 +10,15 @@
 #include "saved_games/saved_game_files.h"
 #include "tag_files/files.h"
 
+#ifdef OPENH2_NATIVE
+/* port: use the desktop arena and mounted drives without Xbox headers. */
+#include "xbox/async.h"
+#include "xbox/physical_memory.h"
+#include "xbox/files.h"
+using namespace xbox;
+#else
 #include <xtl.h>
+#endif
 
 /* ---------- constants */
 
@@ -65,6 +73,11 @@ void *game_state_allocate_buffer(long cpu_size, long gpu_size)
 
 	void *result = _physical_memory_malloc(_memory_stage_game_initialize, "game state", cpu_size + gpu_size, 0, THIS_FILE, 80);
 
+#ifdef OPENH2_NATIVE
+	/* port: a failed allocation leaves no buffer for the next shell to release. */
+	if (!result)
+		return NULL;
+#endif
 	xbox_game_state_globals.buffer_allocated = true;
 	xbox_game_state_globals.buffer = result;
 	xbox_game_state_globals.buffer_size = cpu_size + gpu_size;
@@ -120,6 +133,10 @@ void game_state_close_file(void)
 {
 	match_assert(THIS_FILE, 164, xbox_game_state_globals.file_open);
 
+#ifdef OPENH2_NATIVE
+	/* port: on a returning halt the worker can still own a texture cache copy. */
+	game_state_yield_until_done();
+#endif
 	for (short file_index = 0; file_index < NUMBER_OF_SAVED_GAME_FILES; file_index++)
 	{
 		bool volatile done;
@@ -129,6 +146,10 @@ void game_state_close_file(void)
 	}
 
 	xbox_game_state_globals.file_open = false;
+#ifdef OPENH2_NATIVE
+	/* port: a new shell must not inherit file tokens or valid slots from this session. */
+	csmemset(&xbox_game_state_globals, 0, sizeof(xbox_game_state_globals));
+#endif
 }
 
 void game_state_write_to_file(short file_index)
@@ -181,7 +202,12 @@ static void game_state_idle_save_game_block(void *buffer, void *user_data)
 	match_assert(THIS_FILE, 192, xbox_game_state_globals.stolen_buffer == buffer);
 	match_assert(THIS_FILE, 193, buffer != NULL);
 
+#ifdef OPENH2_NATIVE
+	/* port: observe the worker's byte count before returning its buffer. */
+	if (xbox::async_test_completion_flag(&xbox_game_state_globals.write_done))
+#else
 	if (xbox_game_state_globals.write_done)
+#endif
 	{
 		xbox_game_state_globals.file_valid_for_read[xbox_game_state_globals.current_file_index] = xbox_game_state_globals.bytes_written == xbox_game_state_globals.buffer_size;
 		match_assert(THIS_FILE, 198, xbox_game_state_globals.file_valid_for_read[xbox_game_state_globals.current_file_index]);
@@ -197,7 +223,12 @@ static void game_state_terminate_save_game_block(void *buffer, void *user_data)
 		game_state_idle_save_game_block(buffer, user_data);
 		if (xbox_game_state_globals.stolen_buffer)
 		{
+#ifdef OPENH2_NATIVE
+			/* port: wait on the worker condition instead of polling the host scheduler. */
+			async_yield_until_done(&xbox_game_state_globals.write_done, false);
+#else
 			SwitchToThread();
+#endif
 		}
 	}
 }

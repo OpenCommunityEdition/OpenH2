@@ -222,6 +222,24 @@ def entry_cache():
     ])
 
 
+def entry_game_state():
+    # Leave persistent storage and map callbacks out of the isolated shell link.
+    state = "saved_games/game_state.cpp"
+    xbox = "saved_games/game_state_xbox.cpp"
+    return "\n".join([
+        section(state, "/* ---------- headers */", "static s_game_state_globals game_state_globals;"),
+        *functions(state, "game_state_initialize game_state_dispose game_state_malloc game_state_gpu_malloc "
+                   "c_gamestate_allocation::ALLOCATE c_gamestate_allocation::DEALLOCATE game_state_restore_internal"),
+        "#undef THIS_FILE",
+        # Both files declare NUMBER_OF_SAVED_GAME_FILES in their private enums.
+        section(xbox, "/* ---------- headers */", "enum\n{"),
+        section(xbox, "k_game_state_temporary_storage_file_size =", "static s_xbox_game_state_globals xbox_game_state_globals;"),
+        *functions(xbox, "game_state_allocate_buffer game_state_free_buffer game_state_create_or_open_file "
+                   "game_state_close_file game_state_write_to_file game_state_file_is_valid game_state_yield_until_done "
+                   "game_state_idle_save_game_block game_state_terminate_save_game_block"),
+    ])
+
+
 def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     compiled = {path: obj for obj, path in objects.items()}
     paths = [ENTRY, "shell/shell.cpp", CSERIES_PARTIAL, "cseries/runtime_state.cpp", RUNTIME_STATE,
@@ -247,7 +265,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                               (PREFERENCES, "cpp", ["global_preferences_initialize"]),
                               (FONT_GROUP, "cpp", ["font_initialize", "font_dispose"]),
                               (SYSTEM_MEMORY, "native", ["system_malloc", "SDL_aligned_alloc", "SDL_aligned_free"]),
-                              ("src/xbox/files.cpp", "native", ["utility_preferences_open", "ReadFile"]),
+                              ("src/xbox/files.cpp", "native", ["utility_preferences_open", "utility_file_resize", "ReadFile"]),
                               ("src/gpu/gpu_vulkan.cpp", "native", ["vulkan_preinitialize"]),
                               (RUNTIME_STATE, "native", ["SDL_aligned_alloc", "SDL_aligned_free"]),
                               (PERIODIC, "cpp", ["periodic_functions_initialize", "periodic_functions_dispose"]),
@@ -265,6 +283,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                                          encoding="utf-8")
     (directory / "entry_cache.inc").write_text(entry_cache(), encoding="utf-8")
     (directory / "entry_maps.inc").write_text("\n".join(cache_startup()), encoding="utf-8")
+    (directory / "entry_game_state.inc").write_text(entry_game_state(), encoding="utf-8")
     test = [*flags["cpp"], "-I", PORT / "src", "-I", sdl / "include", "-I", directory]
     subprocess.run([*test, "-c", PORT / "tests/entry.cpp", "-o", "entry.o"], cwd=directory, check=True)
     subprocess.run([*test, "-Dfont_cache_new=host_font_cache_new", "-Dfont_cache_delete=host_font_cache_delete",
@@ -273,8 +292,11 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                     "-o", "entry_cache.o"], cwd=directory, check=True)
     subprocess.run([*test, "-Dtag_files_open=host_tag_files_open", "-Dtag_files_close=host_tag_files_close",
                     "-c", PORT / "tests/tag_files.cpp", "-o", "entry_maps.o"], cwd=directory, check=True)
+    subprocess.run([*test, "-Dgame_state_initialize=host_game_state_initialize",
+                    "-Dgame_state_dispose=host_game_state_dispose", "-c", PORT / "tests/entry_game_state.cpp",
+                    "-o", "entry_game_state.o"], cwd=directory, check=True)
     subprocess.run([*link_command(), *(compiled[path] for path in paths),
-                    "entry.o", "entry_cache.o", "entry_maps.o", library, "-o", exe],
+                    "entry.o", "entry_cache.o", "entry_maps.o", "entry_game_state.o", library, "-o", exe],
                    cwd=directory, check=True)
     check_image(exe, sys.platform)
     shutil.copyfile(runtime, directory / runtime.name)
@@ -282,6 +304,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     sys.path.insert(0, str(PORT / "tests"))
     from test_retail_inventory import SECTOR, fixture
     from font_files import check_fonts, font_image
+    from game_state import check_game_state
     from tag_files import check_tag_files
 
     def run(env, *, command="", last="async_dispose", fault=None, diagnostic=None, vulkan=False,
@@ -319,7 +342,9 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                  "OPENH2_TEST_SHELL_FAULT", "OPENH2_TEST_SHELL_FAILURE", "OPENH2_TEST_FONT_WARM",
                  "OPENH2_TEST_FONT_SAVE", "OPENH2_TEST_FONT_FIXTURE", "OPENH2_TEST_FONT_READ",
                  "OPENH2_TEST_DAMAGED_MEDIA", "OPENH2_TEST_CACHE_FAILURE", "OPENH2_TEST_MAP_SLOTS",
-                 "OPENH2_TEST_MAP_SAVE", "OPENH2_TEST_MAP_WARM", "OPENH2_TEST_ANIMATION_EVICTION"):
+                 "OPENH2_TEST_MAP_SAVE", "OPENH2_TEST_MAP_WARM", "OPENH2_TEST_ANIMATION_EVICTION",
+                 "OPENH2_TEST_STATE_MEMORY", "OPENH2_TEST_STATE_REJECT", "OPENH2_TEST_STATE_WARM",
+                 "OPENH2_TEST_STATE_WRITE", "OPENH2_TEST_STATE_RESIZE"):
         env.pop(name, None)
     rejected = subprocess.run([exe], cwd=directory, timeout=15, capture_output=True, text=True,
                               env=dict(env, OPENH2_TEST_REJECT_CODE="1", SDL_VIDEO_DRIVER="dummy"))
@@ -390,6 +415,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     print("Verified invalid DVD, title and map rejection before worker startup")
     check_fonts(run, directory, dummy, retail_image)
     check_tag_files(run, directory, dummy, retail_image)
+    check_game_state(run, directory, dummy)
     for eviction in ("pending", "complete"):
         run(dict(dummy, OPENH2_TEST_ANIMATION_EVICTION=eviction))
     run(dict(dummy, OPENH2_TEST_NO_UTILITY="1"))
@@ -401,7 +427,8 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         diagnostic="Failed to create test semaphore")
     for service in ("runtime_state_allocate_buffer", "periodic_functions_initialize",
                     "global_preferences_initialize", "font_cache_new", "tag_files_open", "animation_cache_new",
-                    "game_state_initialize", "main_loop", "game_state_dispose", "animation_cache_delete", "tag_files_close"):
+                    "game_state_initialize", "rasterizer_initialize", "main_loop", "game_state_dispose",
+                    "animation_cache_delete", "tag_files_close"):
         run(demo, command="xdemo ", fault=service)
     for index in range(1, 10):
         run(dict(dummy, OPENH2_TEST_CACHE_FAILURE=str(index)),

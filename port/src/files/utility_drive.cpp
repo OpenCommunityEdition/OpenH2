@@ -262,6 +262,33 @@ FILE *utility_preferences_open(unsigned long *size)
 	return file;
 }
 
+FILE *utility_game_state_open(char const *path, unsigned long *capacity, unsigned long *size)
+{
+	if (!secondary_mounted || !path)
+		return NULL;
+
+	/* Only the two temporary files from game_state_create_or_open_file belong on N. */
+	char const *leaf;
+	if (!SDL_strcasecmp(path, "n:\\savegame0.bin"))
+		leaf = "n-savegame0.bin";
+	else if (!SDL_strcasecmp(path, "n:\\savegame1.bin"))
+		leaf = "n-savegame1.bin";
+	else
+		return NULL;
+
+	*capacity = 0x40B000;
+	FILE *file = measure_file(open_utility_file(leaf, _open_always), size);
+	if (file && *size > *capacity)
+	{
+		/* The shell resizes every open slot. Never truncate an unexpected file. */
+		fclose(file);
+		file = NULL;
+	}
+	if (!file)
+		SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Cannot open temporary game state file %s", leaf);
+	return file;
+}
+
 FILE *utility_file_open(char const *path, unsigned long *capacity, unsigned long *size)
 {
 	char *name = utility_path(path);

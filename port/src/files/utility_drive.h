@@ -39,6 +39,7 @@ bool utility_drives_mount(char const *directory, s_utility_slot const (&slots)[k
 bool XMountSecondaryUtilityDrive(void);
 void utility_drives_unmount(void);
 FILE *utility_file_open(char const *path, unsigned long *capacity, unsigned long *size);
+FILE *utility_game_state_open(char const *path, unsigned long *capacity, unsigned long *size);
 FILE *utility_preferences_open(unsigned long *size);
 bool utility_font_prepare(long index, char const *name, unsigned long capacity);
 s_utility_font *utility_font_find(char const *path);
