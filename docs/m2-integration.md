@@ -412,17 +412,22 @@ damaged-media handler returns. The six requests use the original sizes.
 The original `g_normal_allocation` routes the arrays, hash table and LRU
 cache to [system_malloc](../port/src/cseries/system_memory.cpp). The pixel
 buffer calls it directly. The port rounds requests to 4 KiB pages, asks SDL
-for aligned storage and clears the full allocation outside
-the fixed arena. Only `system_malloc` and `system_free` are connected here.
+for aligned storage outside the fixed arena and clears the full allocation.
+Only `system_malloc` and `system_free` are connected here.
 The embedded block array uses `g_no_allocation` and has no separate free.
 The [LRU writer](../versions/02.09.27.09809/source/memory/lruv_cache.h)
 uses the host `FILE` for its diagnostic callback on Linux and Windows.
 
-Shipping's pixel teardown at `0x141190` frees the LRU cache and pixel
-records but leaves the backing buffer allocated. Native `font_cache_delete`
-also frees and clears that buffer before character teardown. A failed
-`lruv_new` returns null before writing the embedded blocks. An incomplete
-cache raises `std::bad_alloc`. On a halt or a false startup result the
+The shell calls `font_dispose` before `async_dispose`. A text read can
+still target the pixel buffer or a completion flag inside a cache record.
+Native `font_cache_delete` waits for the [worker](../port/src/cseries/async_io.cpp)
+to retire the text category before releasing either cache. Shipping's
+pixel teardown at `0x141190` frees the LRU cache and pixel records but
+leaves the backing buffer allocated. Desktop teardown also frees that
+buffer and resets the cache age for the next startup.
+
+If allocation fails, `lruv_new` returns null before writing the embedded
+blocks. An incomplete cache raises `std::bad_alloc`. On a halt or a false startup result the
 [shell boundary](../port/src/xbox/shell.cpp) stops the worker, deletes
 any partial caches and then releases the mount.
 
@@ -430,8 +435,12 @@ The [entry check](../port/tests/entry.cpp) links complete data and hash
 units with [selected sep27 definitions](../port/tools/native_game.py) for
 cache lifetime. The game compiles the full font and LRU units. The
 [cache checks](../port/tests/font_cache.cpp) verify request sizes, alignment,
-zeroing, hash collisions, block ownership, callbacks and reverse release.
-Fail each allocation separately and retry both caches in the same process.
+zeroing of prefilled pages, hash collisions, block ownership, callbacks
+and reverse release at SDL. They fail each allocation separately and retry
+both caches in the same process. On normal shutdown with a valid table,
+the test holds a four-byte read from the terminal font until teardown waits.
+The worker must complete that read before the first free. This checks buffer
+lifetime only. Glyph decoding and eviction with active reads remain open.
 
 ### Remaining checks
 

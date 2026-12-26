@@ -240,14 +240,17 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     for path, kind, names in [(CODE_PAGES, "native", ["code_page_is_protected"]),
                               (PREFERENCES, "cpp", ["global_preferences_initialize"]),
                               (FONT_GROUP, "cpp", ["font_initialize", "font_dispose"]),
-                              (SYSTEM_MEMORY, "native", ["system_malloc", "system_free"]),
+                              (SYSTEM_MEMORY, "native", ["system_malloc", "SDL_aligned_alloc", "SDL_aligned_free"]),
                               ("src/xbox/files.cpp", "native", ["utility_preferences_open", "ReadFile"]),
                               ("src/gpu/gpu_vulkan.cpp", "native", ["vulkan_preinitialize"]),
                               (RUNTIME_STATE, "native", ["SDL_aligned_alloc", "SDL_aligned_free"]),
                               (PERIODIC, "cpp", ["periodic_functions_initialize", "periodic_functions_dispose"]),
-                              (ASYNC, "queue", ["async_initialize", "async_dispose", "SDL_CreateSemaphore"])]:
+                              (ASYNC, "queue", ["async_initialize", "async_dispose", "SDL_CreateSemaphore",
+                                                "SDL_WaitCondition"])]:
         compiled[path] = names[0] + ".o"
-        defines = [f"-D{name}=host_{name}" for name in names]
+        # Runtime state and the font caches have independent SDL allocation lifetimes.
+        prefix = "cache" if path == SYSTEM_MEMORY else "host"
+        defines = [f"-D{name}={prefix}_{name}" for name in names]
         source = (SOURCE if kind == "cpp" else PORT) / path
         subprocess.run([*flags[kind], *defines, "-c", source, "-o", compiled[path]],
                        cwd=directory, check=True)
@@ -385,7 +388,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         run(demo, command="xdemo ", fault=service)
     for index in range(1, 7):
         run(dict(dummy, OPENH2_TEST_CACHE_FAILURE=str(index)), fault="font_cache_new")
-    print("Verified font cache allocation, disposal and recovery from all six allocation failures")
+    print("Verified font cache allocation, pending text read at disposal and recovery from six allocation failures")
     print("Verified secondary mount, runtime state, x87 precision, async I/O, host fault handling and title restart")
     if test_vulkan:
         run(env, vulkan=True)

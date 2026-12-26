@@ -47,6 +47,7 @@ static bool device_created;
 static bool halted;
 static bool damaged_media;
 static bool short_font_read;
+static SDL_Semaphore *resume_font_read;
 static bool cseries_disposed;
 static void *runtime_buffer;
 static SDL_ThreadID main_thread;
@@ -77,6 +78,7 @@ decltype(font_dispose) host_font_dispose;
 decltype(font_cache_new) host_font_cache_new;
 decltype(font_cache_delete) host_font_cache_delete;
 void check_font_cache(bool live);
+void queue_font_read(void);
 decltype(periodic_functions_initialize) host_periodic_functions_initialize;
 decltype(periodic_functions_dispose) host_periodic_functions_dispose;
 
@@ -361,6 +363,14 @@ void global_preferences_initialize(void)
 	}
 }
 
+/* Hold the final text read until cache teardown waits on the worker. */
+extern "C" void SDLCALL host_SDL_WaitCondition(SDL_Condition *condition, SDL_Mutex *mutex)
+{
+	if (resume_font_read)
+		SDL_SignalSemaphore(resume_font_read);
+	SDL_WaitCondition(condition, mutex);
+}
+
 /* Fail a worker read after the cache has passed its startup checks. */
 namespace xbox
 {
@@ -368,6 +378,8 @@ decltype(ReadFile) host_ReadFile;
 
 BOOL ReadFile(HANDLE handle, void *buffer, unsigned long count, unsigned long *bytes_read, void *overlapped)
 {
+	if (resume_font_read)
+		CHECK(SDL_WaitSemaphoreTimeout(resume_font_read, 5000));
 	char const *failure = SDL_getenv("OPENH2_TEST_FONT_READ");
 	if (failure && count && ((!strcmp(failure, "table") && count == utility_fonts[0].capacity) ||
 		(!strcmp(failure, "header") && count == sizeof(s_font_header))))
@@ -445,8 +457,19 @@ void font_cache_delete(void)
 	{
 		record_call(__func__);
 		check_font_cache(true);
+		if (!damaged_media)
+		{
+			resume_font_read = SDL_CreateSemaphore(0);
+			CHECK(resume_font_read);
+			queue_font_read();
+		}
 	}
 	host_font_cache_delete();
+	if (resume_font_read)
+	{
+		SDL_DestroySemaphore(resume_font_read);
+		resume_font_read = NULL;
+	}
 	check_font_cache(false);
 }
 

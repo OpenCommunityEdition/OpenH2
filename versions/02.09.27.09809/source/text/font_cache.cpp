@@ -18,7 +18,8 @@
 #include "text/font_group.h"
 
 #ifdef OPENH2_NATIVE
-/* port: report cache allocation failure to the native shell. */
+/* port: drain worker reads and report allocation failure to the native shell. */
+#include "xbox/async.h"
 #include <new>
 #endif
 
@@ -168,8 +169,16 @@ void font_cache_new(void)
 
 void font_cache_delete(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: text reads still own pixel buffers and completion flags until retired. */
+	async_wait_for_category(_async_category_text);
+#endif
 	pixel_data_terminate();
 	character_data_terminate();
+#ifdef OPENH2_NATIVE
+	/* port: a new shell in this process starts with the initial cache age. */
+	font_cache_globals.time = 0;
+#endif
 }
 
 void font_cache_debug_render(void)

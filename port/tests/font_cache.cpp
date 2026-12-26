@@ -16,39 +16,68 @@ static unsigned int const sizes[] = { 0x708C, 0xC6C, 0x303C, 0x7800, 0x188C, 0x3
 static void *allocations[NUMBEROF(sizes)];
 static unsigned int count;
 static bool failed;
+static bool reading;
+static bool volatile done;
+static long volatile bytes_read;
 
 /* ---------- prototypes */
 
-decltype(system_malloc) host_system_malloc;
-decltype(system_free) host_system_free;
+decltype(system_malloc) cache_system_malloc;
 
 /* ---------- code */
 
-void *system_malloc(unsigned int size)
+/* Dirty the pages and inject failures below the real system allocator. */
+extern "C" void *SDLCALL cache_SDL_aligned_alloc(size_t alignment, size_t size)
 {
-	CHECK(count < NUMBEROF(sizes) && size == sizes[count]);
+	CHECK(count && alignment == k_physical_memory_page_size);
+	CHECK(size == ((sizes[count - 1] + k_physical_memory_page_mask) & ~k_physical_memory_page_mask));
 	char const *failure = SDL_getenv("OPENH2_TEST_CACHE_FAILURE");
-	unsigned int index = count++;
 	if (!failed && failure && (unsigned int)SDL_atoi(failure) == count)
 	{
 		failed = true;
 		return NULL;
 	}
-	byte *base = (byte *)host_system_malloc(size);
-	CHECK(base && !((uintptr_t)base & k_physical_memory_page_mask));
+	void *base = SDL_aligned_alloc(alignment, size);
+	CHECK(base);
+	allocations[count - 1] = base;
+	return SDL_memset(base, 0xA5, size);
+}
+
+void *system_malloc(unsigned int size)
+{
+	CHECK(count < NUMBEROF(sizes) && size == sizes[count]);
+	count++;
+	byte *base = (byte *)cache_system_malloc(size);
+	CHECK(base == allocations[count - 1]);
+	if (!base)
+	{
+		CHECK(failed);
+		return NULL;
+	}
+	CHECK(!((uintptr_t)base & k_physical_memory_page_mask));
 	for (unsigned int i = 0; i < ((size + k_physical_memory_page_mask) & ~k_physical_memory_page_mask); i++)
 		CHECK(!base[i]);
-	allocations[index] = base;
 	return base;
 }
 
-void system_free(void *pointer)
+extern "C" void SDLCALL cache_SDL_aligned_free(void *pointer)
 {
+	if (reading)
+		CHECK(!async_category_in_queue(_async_category_text) && done && bytes_read == 4);
 	while (count && !allocations[count - 1])
 		count--;
 	CHECK(pointer && count && allocations[count - 1] == pointer);
 	allocations[--count] = NULL;
-	host_system_free(pointer);
+	SDL_aligned_free(pointer);
+}
+
+void queue_font_read(void)
+{
+	s_file_handle file = font_index_get_file(font_get_font_index(_terminal_font));
+	font_cache_globals.time = 1;
+	reading = true;
+	CHECK(async_read_position(file, font_cache_globals.pixel_base_address, 4, 0, _async_category_text,
+		_async_priority_important_non_blocking, &bytes_read, &done) != NONE);
 }
 
 static void check_data(s_data_array *data, long maximum_count, long size, c_allocation_base *allocation)
@@ -64,12 +93,13 @@ void check_font_cache(bool live)
 	if (!live)
 	{
 		CHECK(!SDL_getenv("OPENH2_TEST_CACHE_FAILURE") || failed);
-		CHECK(!host_system_malloc(0) && !host_system_malloc(UINT_MAX));
+		CHECK(!cache_system_malloc(0) && !cache_system_malloc(UINT_MAX));
 		CHECK(!cache.character_data && !cache.predicted_data && !cache.pixel_data);
-		CHECK(!cache.pixel_cache && !cache.pixel_base_address);
+		CHECK(!cache.pixel_cache && !cache.pixel_base_address && !cache.time);
 		for (void *pointer : allocations)
 			CHECK(!pointer);
 		count = 0;
+		reading = false;
 		return;
 	}
 	CHECK(count == NUMBEROF(sizes));
@@ -84,6 +114,7 @@ void check_font_cache(bool live)
 	s_character_key other = { (e_font_index)1, (e_utf32)'A' };
 	e_character_data_index index = (e_character_data_index)0;
 	e_character_data_index found = _character_data_index_none;
+	CHECK(font_character_hash_function(&key) == font_character_hash_function(&other));
 	CHECK(cache.character_hash_table.add(&key, &index));
 	CHECK(!cache.character_hash_table.find(&other, &found));
 	CHECK(cache.character_hash_table.find(&key, &found) == &key && found == index);

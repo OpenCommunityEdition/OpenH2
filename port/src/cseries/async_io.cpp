@@ -5,6 +5,7 @@
 #include "cseries/profile.h"
 #include "tag_files/string_ids.h"
 #include "sound/sound_manager.h"
+#include "xbox/async.h"
 
 #include <stdexcept>
 #ifdef _WIN32
@@ -146,6 +147,18 @@ void async_initialize(void)
 		async_dispose();
 		throw failure;
 	}
+}
+
+void async_wait_for_category(e_async_category category)
+{
+	/* A returning halt already joined the worker. During normal shutdown
+	   keep the queue locked between the category check and the wait. */
+	if (!worker)
+		return;
+	SDL_LockMutex(queue_mutex);
+	while (async_category_in_queue(category))
+		SDL_WaitCondition(completed, queue_mutex);
+	SDL_UnlockMutex(queue_mutex);
 }
 
 void async_yield_until_done_attributed(bool volatile *done, bool idle_sound, e_yield_reason)
