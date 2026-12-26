@@ -78,10 +78,13 @@ if __name__ == "__main__":
     parser.add_argument("target", choices=["host", "memory", "game"])
     parser.add_argument("--report-only", action="store_true", help="check game integration against known blockers")
     parser.add_argument("--previous", type=Path, help="compare with a previous game report")
+    parser.add_argument("--test-vulkan", action="store_true", help="require real presentation in the entry check")
     args = parser.parse_args()
+    if args.test_vulkan and not args.report_only:
+        parser.error("--test-vulkan requires game --report-only")
     if args.target == "game":
         from native_game import build_game
-        build_game(args.report_only, args.previous)
+        build_game(args.report_only, args.previous, args.test_vulkan)
     elif args.report_only or args.previous:
         parser.error("report options require the game target")
     elif args.target == "memory":

@@ -1,6 +1,7 @@
 /* ---------- headers */
 
 #include "gpu/gpu_sdl.h"
+#include "rasterizer/rasterizer_preinitialize.h"
 #include "audio/audio_output.h"
 #include "cache/retail.h"
 #include "files/dvd.h"
@@ -259,6 +260,9 @@ static bool test_host(bool use_vulkan)
 	{
 		if (!test_present(640, 480))
 			return false;
+		bool presented;
+		if (vulkan_preinitialize(640, 480, &presented) || presented)
+			return SDL_SetError("Preinitialisation replaced an active device");
 		int w, h, resized_width, resized_height;
 		vulkan_size(&w, &h);
 		if (!test_present(800, 600))

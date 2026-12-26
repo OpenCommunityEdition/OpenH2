@@ -1,8 +1,7 @@
 # M2 engine integration
 
-**M2.6 reaches the executable link on both desktops.** The original
-[entry](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L89)
-compiles. The link fails on missing providers. No game image has run.
+**M2.7 runs the original [entry](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L89)
+in an isolated test.** The full game link still fails on missing providers.
 Use the [work packages](phase-1.md#m2-work-packages) to track integration.
 
 ## Native game target
@@ -14,7 +13,8 @@ builds pinned SDL3 and checks the x86 ABI. Run from the repository root.
 | Command | Result |
 | --- | --- |
 | `python port/build.py game` | Build the game. Return failure on any blocked unit or failed link. Only a complete, inspected PE32 or ELF32 executable can be installed beside SDL3. |
-| `python port/build.py game --report-only` | Run the same compilation and link. Check for regressions without installing a game executable, even if the link succeeds. |
+| `python port/build.py game --report-only` | Run the same compilation and link. Check for regressions and run the isolated entry with SDL dummy video. Never install a game executable. |
+| `python port/build.py game --report-only --test-vulkan` | Also require a hidden 640 × 480 presentation and restart. Linux CI uses `SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 port/build.py game --report-only --test-vulkan` with Mesa. |
 | `python port/build.py game --report-only --previous previous.json` | Compare with a saved copy of a previous native report from the same target, compiler, standard library, linker and flags. |
 
 Read `build/port/windows/native-game.json` or `build/port/linux/native-game.json`.
@@ -70,12 +70,11 @@ the raw names from these two native links. For example, a missing
 Keep every blocked path in the build. Remove recovered paths from the
 baseline after verification. Compare the full symbol sets separately.
 
-Both desktop links identify the same eight missing operations directly
-referenced by the entry unit. M2.7 starts at `write_protect_code`, then
-`rasterizer_preinitialize` before memory allocation. Also trace
+Both first links identified eight missing operations directly referenced
+by the entry unit. M2.7 provides `write_protect_code` and
+`rasterizer_preinitialize`. Six direct gaps remain. Trace
 `shell_platform_run`, `main_halt_and_catch_fire`, `main_loop`, `system_exit`,
-`shell_platform_launch_title` and `csstrnzcat`. The [native shell declarations](../port/include/xbox/shell.h)
-leave page protection, the fault boundary and title launch data unresolved.
+`shell_platform_launch_title` and `csstrnzcat`.
 The Xbox debug monitor and XDK allocation callbacks stay in the Xbox build.
 Verify sound and voice allocation routing when their providers come online.
 The entry matched 10/10 sep27 functions locally before and after these hooks.
@@ -134,6 +133,52 @@ ends. Measure game, driver and port address space under load. Defer Android
 translation and device work until M8.
 
 ## Startup and shutdown
+
+### Before the shell
+
+The [audited Shipping image](m0-retail.md) enters `main` at `0x12190`.
+It calls `rasterizer_preinitialize` at `0x12420` and continues to
+`physical_memory_initialize` regardless of the result. Profile also walks
+the debug monitor's sections around `write_protect_code`. Shipping omits
+that walk. The [native check](../port/src/xbox/shell.cpp) requires the loader
+to have mapped that function read-only and executable. It checks the live
+mapping with [VirtualQuery](../port/src/windows/code_pages.cpp) or
+[/proc/self/maps](../port/src/linux/code_pages.cpp) and exits if verification
+fails. It leaves execute access and the separate physical arena alone.
+
+The [display adapter](../port/src/rasterizer/rasterizer_preinitialize.cpp)
+uses the [sep27 decisions](../versions/02.09.27.09809/source/rasterizer/xbox/rasterizer_xbox_main.cpp#L257-L370)
+and the video flag tests in Shipping at `0x123b0`. Until launch settings
+are wired up, use a non-PAL 4:3 cold boot with flags clear. Only PAL sets
+the rate here. Non-PAL leaves it untouched for later initialisation.
+
+[Vulkan](../port/src/gpu/gpu_vulkan.cpp) opens a temporary hidden SDL video
+window, requests immediate presentation when available (FIFO otherwise),
+attempts one black clear and present, then releases the device, window and
+video reference before memory allocation. Device creation determines the
+return value. Shipping returns directly on creation failure and discards
+the presentation result. Keep diagnostics in SDL until the [shell](../versions/02.09.27.09809/source/shell/shell.cpp#L53-L65)
+initialises the game's error service. The clear is a port
+choice. Persistent Xbox buffers, device caps, depth targets and rendered
+frame parity still need verification. The Xbox rasterizer unit remains
+in the compile inventory.
+
+The [entry test](../port/tests/entry.cpp) reuses the production entry,
+adapters, rasterizer globals and memory objects. The [driver](../port/tools/native_game.py)
+recompiles the two host providers under test-only names so the test can
+observe each result before returning it to the adapter. Only the test
+supplies the shell, error and exit callbacks.
+
+Both jobs check the live code and data mappings, force a rejection in a
+separate process and require an early exit. With dummy video, the entry
+must continue after creation fails, allocate at the game initialisation
+stage and dispose memory when the test shell returns false. Linux also
+requires an actual present on startup and again after teardown. A separate
+injected missed present checks the adapter's return value on both desktops.
+Run the Vulkan command on Windows with a working x86 driver. The report's
+`runtime` field describes the full game, which remains untested.
+
+### Remaining checks
 
 Follow the [entry point](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L89),
 [shell](../versions/02.09.27.09809/source/shell/shell.cpp#L53-L111)

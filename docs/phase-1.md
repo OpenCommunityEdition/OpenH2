@@ -2,11 +2,11 @@
 
 **Current work · M2 engine integration.** The [desktop host](m1-review.md),
 [memory check](m2-physical-memory.md) and [file checks](m2-file-reads.md) run separately.
-The [native target](m2-integration.md#native-game-target) compiles the original entry on both
-desktops. The executable link remains blocked.
+The [entry check](m2-integration.md#startup-and-shutdown) runs the original sep27
+`main` up to a test boundary at `shell_initialize`. The full game link remains blocked.
 
-**[Next · M2.7](#m2-work-packages)** — connect the original entry and shell to native
-services, starting with executable page protection and rasterizer preinitialisation.
+**[In progress · M2.7](#m2-work-packages)** — continue from executable protection and
+rasterizer preinitialisation into the shell fault boundary and title launch data.
 
 | Target | Evidence |
 | --- | --- |
@@ -85,7 +85,7 @@ blocked.
 | M2.4 · [Threaded copies](m2-file-reads.md#threaded-map-copies) | Isolated | Priorities, retries and cancellation. Verify the pending precache case against Shipping. |
 | M2.5 · [Utility drives](m2-file-reads.md#utility-drives-and-persistent-recovery) | Isolated | Six slots and restart recovery. Repeat with persistent preferences, real storage and renderer pressure. |
 | M2.6 · [Native game target](m2-integration.md#native-game-target) | Link attempted | Keep both native reports current. Resolve each remaining provider with its owning subsystem. |
-| **M2.7 · [Entry and shell](m2-integration.md#startup-and-shutdown)** | **Next** | Connect launch, kernel, preinitialisation, memory, timing, worker and shutdown paths. Test failure and restart. |
+| **M2.7 · [Entry and shell](m2-integration.md#startup-and-shutdown)** | **In progress** | Connect launch, kernel, preinitialisation, memory, timing, worker and shutdown paths. Test failure and restart. |
 | M2.8 · Storage and tags | Planned | Connect player storage, preferences, profiles, fonts, caches and tag loading. Account for resources in the executable. |
 | M2.9 · [NV2A](#nv2a-graphics-through-vulkan) | Planned | Compare the same textured quad through indexed and push-buffer submissions. |
 | M2.10 · [MCPX](#mcpx-audio-through-sdl3) | Reference gaps | Verify spatial PCM from DirectSound through the mixer and SDL3. |

@@ -84,8 +84,14 @@ jobs:
           test -f "$compiler"
           "$compiler" --version
           cygpath -aw "$(dirname "$compiler")" >> "$GITHUB_PATH"
-      - name: Check native compilation and record the incomplete game link
+      - name: Check the Windows game link and entry after device failure
+        if: runner.os == 'Windows'
         run: ${{ matrix.python }} port/build.py game --report-only
+      - name: Check the Linux game link and entry with and without Vulkan
+        if: runner.os == 'Linux'
+        env:
+          SDL_VIDEO_DRIVER: x11
+        run: xvfb-run -a python3 port/build.py game --report-only --test-vulkan
       - name: Retain the symbol inventory only
         if: always()
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
