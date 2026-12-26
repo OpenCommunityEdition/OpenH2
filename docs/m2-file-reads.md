@@ -1,7 +1,9 @@
 # M2 native file reads and map copies
 
 Build the [desktop host](m1-desktop-host.md#build-and-run) first for its
-pinned SDL3 library. Run from the checkout root, using `python3` on Linux.
+pinned SDL3 library. Use the [game toolchain](m2-integration.md#build-boundaries)
+for the worker's C++ exceptions. Windows CI selects LLVM 23.1.4 before
+this check. Run from the checkout root, using `python3` on Linux.
 
 ```sh
 python port/build.py host
