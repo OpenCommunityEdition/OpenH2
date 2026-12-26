@@ -28,14 +28,36 @@ class NetworkServices(unittest.TestCase):
             self.assertEqual(hashlib.sha256(data).hexdigest(), VERSIONS[index])
         self.assertEqual(self.limit, 50)
         self.assertEqual(self.hoppers, [
-            (1, 1, 4, 8, 1, 1, 30000, 150000),
-            (2, 1, 6, 8, 1, 4, 30000, 150000),
-            (3, 1, 2, 2, 1, 1, 30000, 120000),
-            (4, 1, 10, 16, 1, 5, 45000, 300000),
-            (25, 1, 6, 8, 3, 4, 0, 120000),
-            (26, 1, 12, 16, 6, 8, 0, 120000),
-            (5, 0, 4, 8, 1, 8, 30000, 150000),
+            (1, 1, 0, 4, 8, 1, 1, 30000, 150000),
+            (2, 1, 0, 6, 8, 1, 4, 30000, 150000),
+            (3, 1, 0, 2, 2, 1, 1, 30000, 120000),
+            (4, 1, 0, 10, 16, 1, 5, 45000, 300000),
+            (25, 1, 1, 6, 8, 3, 4, 0, 120000),
+            (26, 1, 1, 12, 16, 6, 8, 0, 120000),
+            (5, 0, 0, 4, 8, 1, 8, 30000, 150000),
         ])
+
+    def test_statistics_ownership_and_interrupted_sign_in(self):
+        service = self.service
+        service.clans = {"host": "host", "friend": "host"}
+        service.statistics = {
+            ("player", "host", 1): 100, ("player", "host", 2): 200,
+            ("player", "friend", 1): 300, ("player", "host", 25): 400,
+            ("clan", "host", 25): 500, ("clan", "host", 26): 600,
+        }
+        self.assertEqual([self.request(0, "statistics", i) for i in range(7)],
+                         [100, 200, None, None, 500, 600, None])
+        self.assertEqual(self.request(1, "statistics", 0), 300)
+        self.assertEqual(self.request(1, "statistics", 4), 500)
+        self.request(0, "create")
+        self.request(0, "invite", "friend")
+        pending = service.begin(0, "statistics", 4)
+        service.disconnect()
+        self.assertFalse(service.controllers or service.party or service.invites)
+        service.sign_in(0, "other")
+        self.assertEqual(service.complete(pending), "discarded")
+        self.assertEqual(self.request(0, "statistics", 4), "no clan")
+        self.assertIsNone(self.request(0, "statistics", 0))
 
     def test_detect_changed_shipping_rule(self):
         changed = self.blocks.copy()

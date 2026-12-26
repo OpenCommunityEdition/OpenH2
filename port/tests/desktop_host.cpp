@@ -2,8 +2,11 @@
 
 #include "gpu/gpu_sdl.h"
 #include "audio/audio_output.h"
+#include "cache/retail.h"
+#include "files/dvd.h"
+#include "online/local_users.h"
+#include "offline.h"
 
-#define SDL_MAIN_HANDLED
 #include <SDL3/SDL_main.h>
 #include <stdio.h>
 
@@ -208,38 +211,71 @@ static bool run_host(void)
 	return true;
 }
 
+static bool start_offline(char const *image, bool test, bool devices, bool check_disc)
+{
+	if (image)
+	{
+		long caches, references;
+		if (!dvd_open(image) || !retail_verify(&caches, &references))
+			return false;
+		printf("Read-only DVD: %ld files, %ld caches, %ld shared references\n",
+			dvd_file_count(), caches, references);
+		if (test && !test_dvd())
+			return false;
+	}
+
+	Uint8 unique_id[6] = { 0x54, 0x76, 0x98, 0xBA, 0xDC, 0xFE };
+	if (!test)
+	{
+		/* No transport yet. Keep this temporary machine identifier local to this run. */
+		Uint64 seed = SDL_GetPerformanceCounter();
+		for (Uint8 &value : unique_id)
+			value = Uint8(SDL_rand_bits_r(&seed));
+	}
+	c_local_users users(unique_id);
+	if (test && !test_local_users(users))
+		return false;
+	if (check_disc)
+		return true;
+	if (test)
+		SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+	if (!window_open(test, !devices))
+		return false;
+	return test ? test_host(!devices) : run_host();
+}
+
 /* ---------- public code */
 
 int main(int argc, char **argv)
 {
 	static_assert(sizeof(void *) == 4 && sizeof(long) == 4);
-	bool devices = argc == 2 && !SDL_strcmp(argv[1], "--devices");
-	bool test = devices || (argc == 2 && !SDL_strcmp(argv[1], "--test"));
-	if (argc != 1 && !test)
+	bool devices = argc > 1 && !SDL_strcmp(argv[1], "--devices");
+	bool check_disc = argc > 1 && !SDL_strcmp(argv[1], "--check-disc");
+	bool test = devices || check_disc || (argc > 1 && !SDL_strcmp(argv[1], "--test"));
+	int arg = test ? 2 : 1;
+	char const *image = NULL;
+	if (check_disc && argc == 3)
+		image = argv[2];
+	else if (!check_disc && argc == arg + 2 && !SDL_strcmp(argv[arg], "--image"))
+		image = argv[arg + 1];
+	else if (check_disc || argc != arg)
 	{
-		fprintf(stderr, "Usage: desktop_host [--test|--devices]\n");
+		fprintf(stderr, "Usage: desktop_host [--test|--devices] [--image PATH] | --check-disc PATH\n");
 		return 2;
 	}
-	SDL_SetMainReady();
-	if (test && !test_failed_start())
+	if (test && !check_disc && !test_failed_start())
 	{
 		fprintf(stderr, "Failure recovery check failed: %s\n", SDL_GetError());
 		return 1;
 	}
 	for (int i = 0; i < (test ? 2 : 1); i++)
 	{
-		if (test)
-			SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
-		if (!window_open(test, !devices))
-		{
-			fprintf(stderr, "Desktop startup failed: %s\n", SDL_GetError());
-			return 1;
-		}
-		bool success = test ? test_host(!devices) : run_host();
+		bool success = start_offline(image, test, devices, check_disc);
 		if (!success)
 			fprintf(stderr, "Desktop host failed: %s\n", SDL_GetError());
+		dvd_close();
 		window_close();
-		if (!success || SDL_WasInit(0) || window_handle() || audio_output_device())
+		if (!success || dvd_file_count() || SDL_WasInit(0) || window_handle() || audio_output_device())
 			return 1;
 	}
 	if (test)

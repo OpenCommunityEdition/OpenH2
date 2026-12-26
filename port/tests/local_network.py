@@ -1,4 +1,4 @@
-"""Deterministic M0 service fixture. No sockets, real accounts or persistent data."""
+"""Deterministic service fixture. No sockets, real accounts or persistent data."""
 
 from typing import NamedTuple
 
@@ -23,6 +23,8 @@ class LocalNetwork:
         self.party = []
         self.invites = set()
         self.reports = {}
+        self.clans = {}
+        self.statistics = {}
         self.now = 0
         self.sequence = 0
         self.pending = {}
@@ -48,6 +50,10 @@ class LocalNetwork:
         self.pending.clear()
         self.party.clear()
         self.invites.clear()
+
+    def disconnect(self):
+        self.end_session()
+        self.controllers.clear()
 
     def begin(self, controller, operation, *args, timeout=1000):
         user = self.controllers[controller]
@@ -95,6 +101,16 @@ class LocalNetwork:
             self.party.append(user)
         elif operation == "search":
             return self.search(*args)
+        elif operation == "statistics":
+            hopper, = args
+            if not 0 <= hopper < len(self.hoppers):
+                return "invalid hopper"
+            rule = self.hoppers[hopper]
+            if rule.clan_based:
+                if user not in self.clans:
+                    return "no clan"
+                return self.statistics.get(("clan", self.clans[user], rule.board))
+            return self.statistics.get(("player", user, rule.board))
         elif operation == "report":
             instance, hopper, versions, standings = args
             if user not in self.party or not 0 <= hopper < len(self.hoppers):

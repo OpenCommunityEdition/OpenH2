@@ -4,14 +4,8 @@
 
 /* ---------- headers */
 
+#include "interface/controllers.h"
 #include <SDL3/SDL.h>
-
-/* ---------- constants */
-
-enum
-{
-	k_number_of_controllers = 4
-};
 
 /* ---------- types */
 
