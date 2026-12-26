@@ -22,6 +22,7 @@
 #include "shell/shell_xbox.h"
 #include "text/font_cache.h"
 #include "text/font_fallback.h"
+#include "xbox/files.h"
 #include "xbox/shell.h"
 
 #include <SDL3/SDL_init.h>
@@ -44,6 +45,8 @@ static bool checked_code;
 static int attempts;
 static bool device_created;
 static bool halted;
+static bool damaged_media;
+static bool short_font_read;
 static bool cseries_disposed;
 static void *runtime_buffer;
 static SDL_ThreadID main_thread;
@@ -160,7 +163,7 @@ static void record_call(char const *name)
 		CHECK(runtime_state_get_buffer_address(&used) && used == 32);
 	}
 	next_call++;
-	if (fault && !strcmp(name, fault) && strcmp(name, "async_initialize") && strcmp(name, "font_initialize"))
+	if (fault && !strcmp(name, fault) && strcmp(name, "async_initialize"))
 		throw name;
 }
 
@@ -355,6 +358,25 @@ void global_preferences_initialize(void)
 	}
 }
 
+/* Fail a worker read after the cache has passed its startup checks. */
+namespace xbox
+{
+decltype(ReadFile) host_ReadFile;
+
+BOOL ReadFile(HANDLE handle, void *buffer, unsigned long count, unsigned long *bytes_read, void *overlapped)
+{
+	char const *failure = SDL_getenv("OPENH2_TEST_FONT_READ");
+	if (failure && count && ((!strcmp(failure, "table") && count == utility_fonts[0].capacity) ||
+		(!strcmp(failure, "header") && count == sizeof(s_font_header))))
+	{
+		CHECK(SDL_GetCurrentThreadID() != main_thread);
+		short_font_read = true;
+		count--;
+	}
+	return host_ReadFile(handle, buffer, count, bytes_read, overlapped);
+}
+}
+
 void font_initialize(void)
 {
 	record_call(__func__);
@@ -374,7 +396,18 @@ void font_cache_new(void)
 {
 	record_call(__func__);
 	CHECK(!async_tasks_in_queue());
+	CHECK(short_font_read == (SDL_getenv("OPENH2_TEST_FONT_READ") != NULL));
+	CHECK(damaged_media == (SDL_getenv("OPENH2_TEST_DAMAGED_MEDIA") != NULL));
+	if (damaged_media)
+	{
+		CHECK(global_preferences_get_last_font_language() == _language_invalid);
+		for (long i = 0; i < k_public_font_id_count; i++)
+			CHECK(font_get_font_index((e_font_id)i) == _font_index_fallback);
+		return;
+	}
 	e_language language = get_current_language();
+	if (!strcmp(SDL_getenv("SDL_PREFERRED_LOCALES"), "de"))
+		CHECK(language == _language_german);
 	e_language table = language == _language_german ? _language_english : language;
 	CHECK(global_preferences_get_last_font_language() == table);
 	s_file_last_modification_date date;
@@ -399,8 +432,9 @@ void font_cache_new(void)
 
 void damaged_media_halt_and_display_error(void)
 {
-	fprintf(stderr, "Failed to cache fonts: %s\n", SDL_GetError());
-	throw "damaged media";
+	CHECK(!damaged_media && SDL_GetCurrentThreadID() == main_thread);
+	damaged_media = true;
+	fprintf(stderr, "Failed to cache fonts\n");
 }
 
 s_font_header const *k_fallback_font_header;
@@ -524,6 +558,9 @@ void system_exit(int code)
 	CHECK(code == EXIT_SUCCESS && !physical_memory_get_remaining());
 	CHECK(cseries_disposed && !runtime_buffer && !*shell_get_command_line());
 	CHECK(!dvd_file_count() && !XMountSecondaryUtilityDrive());
+	CHECK(!utility_font_directory);
+	for (long i = 0; i < k_public_font_id_count; i++)
+		CHECK(font_get_font_index((e_font_id)i) == _font_index_fallback);
 	for (s_utility_font const &font : utility_fonts)
 		CHECK(!font.file);
 	CHECK(!global_preferences_get_build_number());

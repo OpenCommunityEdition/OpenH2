@@ -103,6 +103,15 @@ def cseries_definitions(compiled=()):
     return definitions
 
 
+def path_definitions(compiled=()):
+    definitions = []
+    if "tag_files/files_windows.cpp" not in compiled:
+        definitions.extend(file_paths())
+    if "cache/cache_files.cpp" not in compiled:
+        definitions.extend(functions("cache/cache_files.cpp", "cache_files_map_directory"))
+    return definitions
+
+
 def compile_partial(directory, cpp, name, definitions):
     source = directory / name
     source.parent.mkdir(exist_ok=True)
@@ -170,12 +179,7 @@ def compile_game(directory, units, files, sdl, vulkan):
     definitions = cseries_definitions(objects.values())
     if definitions:
         objects[compile_cseries(directory, cpp, definitions)] = CSERIES_PARTIAL
-    paths = "tag_files/files_windows.cpp"
-    definitions = []
-    if paths not in objects.values():
-        definitions.extend(file_paths())
-    if "cache/cache_files.cpp" not in objects.values():
-        definitions.extend(functions("cache/cache_files.cpp", "cache_files_map_directory"))
+    definitions = path_definitions(objects.values())
     if definitions:
         objects[compile_partial(directory, cpp, PATHS_PARTIAL, ['#include "tag_files/files.h"', *definitions])] = PATHS_PARTIAL
     return objects, flags
@@ -192,16 +196,17 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     paths = [ENTRY, "shell/shell.cpp", CSERIES_PARTIAL, "cseries/runtime_state.cpp", RUNTIME_STATE,
              PREFERENCES, GAME["replacements"]["memory/secure_signature.cpp"],
              "math/real_math.cpp", PERIODIC, "math/matrix_math.cpp",
-             ASYNC, "cseries/async_task_buffer.cpp", ASYNC_HELPERS, FONT_GROUP, "tag_files/files.cpp", PATHS_PARTIAL,
+             ASYNC, "cseries/async_task_buffer.cpp", ASYNC_HELPERS, FONT_GROUP, "tag_files/files.cpp",
              "memory/crc.cpp", *MANIFEST["files"], *STARTUP, "src/gpu/gpu_vulkan.cpp",
              "rasterizer/rasterizer_globals.cpp", "cache/physical_memory_map.cpp",
              "src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp"]
     # Observe shutdown and host calls without changing the game link.
     cpp = [*flags["cpp"], "-Dcseries_dispose=host_cseries_dispose"]
     compiled[CSERIES_PARTIAL] = compile_cseries(directory, cpp, cseries_definitions(), "entry_cseries.cpp")
-    # Unused COFF sections in files.cpp require the synchronous write and datastore services.
+    # Keep the entry check independent of the game's partial units and
+    # unrelated COFF dependencies on synchronous writes and the datastore.
     compiled["tag_files/files.cpp"] = compile_partial(directory, cpp, "entry_references.cpp", [
-        '#include "tag_files/files.h"',
+        '#include "tag_files/files.h"', *path_definitions(),
         *functions("tag_files/files.cpp", "file_reference_create file_reference_create_from_path "
                    "file_reference_copy file_reference_add_directory file_reference_set_name "
                    "file_reference_get_fullpath file_reference_get_name find_files"),
@@ -209,7 +214,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     for path, kind, names in [(CODE_PAGES, "native", ["code_page_is_protected"]),
                               (PREFERENCES, "cpp", ["global_preferences_initialize"]),
                               (FONT_GROUP, "cpp", ["font_initialize", "font_dispose"]),
-                              ("src/xbox/files.cpp", "native", ["utility_preferences_open"]),
+                              ("src/xbox/files.cpp", "native", ["utility_preferences_open", "ReadFile"]),
                               ("src/gpu/gpu_vulkan.cpp", "native", ["vulkan_preinitialize"]),
                               (RUNTIME_STATE, "native", ["SDL_aligned_alloc", "SDL_aligned_free"]),
                               (PERIODIC, "cpp", ["periodic_functions_initialize", "periodic_functions_dispose"]),
@@ -265,7 +270,8 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     for name in ("OPENH2_TEST_REJECT_CODE", "OPENH2_LAUNCH_TITLE", "OPENH2_TEST_NO_UTILITY",
                  "OPENH2_TEST_SEMAPHORE_FAILURE", "OPENH2_TEST_WARM", "OPENH2_TEST_SAVE", "OPENH2_TEST_READ_FAILURE",
                  "OPENH2_TEST_SHELL_FAULT", "OPENH2_TEST_SHELL_FAILURE", "OPENH2_TEST_FONT_WARM",
-                 "OPENH2_TEST_FONT_SAVE", "OPENH2_TEST_FONT_FIXTURE"):
+                 "OPENH2_TEST_FONT_SAVE", "OPENH2_TEST_FONT_FIXTURE", "OPENH2_TEST_FONT_READ",
+                 "OPENH2_TEST_DAMAGED_MEDIA"):
         env.pop(name, None)
     rejected = subprocess.run([exe], cwd=directory, timeout=15, capture_output=True, text=True,
                               env=dict(env, OPENH2_TEST_REJECT_CODE="1", SDL_VIDEO_DRIVER="dummy"))

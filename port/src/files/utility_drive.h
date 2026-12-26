@@ -16,6 +16,8 @@ struct s_utility_slot
 };
 
 /* One table and the ten possible files in sep27's font group. */
+enum { k_utility_font_slot_count = 11 };
+
 struct s_utility_font
 {
 	char name[32];
@@ -27,7 +29,8 @@ struct s_utility_font
 	bool failed;
 };
 
-extern s_utility_font utility_fonts[11];
+extern s_utility_font utility_fonts[k_utility_font_slot_count];
+extern bool utility_font_directory;
 
 /* ---------- prototypes */
 

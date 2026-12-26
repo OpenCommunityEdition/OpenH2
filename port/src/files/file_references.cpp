@@ -20,7 +20,7 @@ bool file_exists(s_file_reference const *file)
 	char path[k_maximum_filename_length];
 	file_reference_get_fullpath(file, path);
 	if (font_directory(path))
-		return utility_fonts[0].file != NULL;
+		return utility_font_directory;
 	s_utility_font *font = utility_font_find(path);
 	return font ? font->present : dvd_find_file(path) != NULL;
 }
@@ -28,7 +28,10 @@ bool file_exists(s_file_reference const *file)
 bool file_create(s_file_reference *file)
 {
 	char path[k_maximum_filename_length];
-	return font_directory(file_reference_get_fullpath(file, path)) && utility_fonts[0].file;
+	if (utility_font_directory || !utility_fonts[0].file || !font_directory(file_reference_get_fullpath(file, path)))
+		return false;
+	utility_font_directory = true;
+	return true;
 }
 
 bool file_delete(s_file_reference *file)
@@ -65,7 +68,7 @@ int file_compare_last_modification_dates(s_file_last_modification_date const *a,
 void find_files_start(s_find_file_data *search, unsigned long flags, s_file_reference const *directory)
 {
 	char path[k_maximum_filename_length];
-	if (!flags && font_directory(file_reference_get_fullpath(directory, path)))
+	if (!flags && utility_font_directory && font_directory(file_reference_get_fullpath(directory, path)))
 		search->data[0] = 0;
 	else
 		find_files_end(search);

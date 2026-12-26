@@ -366,6 +366,10 @@ through that handoff and calls `font_dispose` on normal shutdown.
    file time. The [font reader](../port/src/files/font_files.cpp) bounds
    the retail table to eleven IDs and at most ten distinct files, checks
    the public headers at `0x200` and rejects conflicting case aliases.
+   [font_cache.cpp](../versions/02.09.27.09809/source/text/font_cache.cpp)
+   places the 65,536 four-byte indices after a 1,024-byte header. All 32 font
+   files on the reference disc fit that layout followed by 16 bytes per
+   character and the declared packed bytes. Check these extents before copying.
 3. The original worker callbacks write a terminated table and copy the
    files in 64 KiB steps. [Utility storage](../port/src/files/utility_drive.cpp)
    maps `z:\fonts\` to private slots `z-font00.dat` through `z-font10.dat`
@@ -373,10 +377,19 @@ through that handoff and calls `font_dispose` on normal shutdown.
    A warm start checks language, date, lengths, table bytes and public headers.
    Missing or stale copies force the original copy path. A failed write or
    flush cannot publish a successful set. The mount holds the files until
-   the worker stops. Unmount clears the font group and closes its files.
+   the worker stops. Unmount clears the font group, validated table and
+   headers, then closes its files.
+
+Shipping marks a failed copy at `0x12202C` and resumes startup at `0x122068`.
+A failed table read at `0x1220F3` skips ID assignment. The damaged-media
+handler returns. On desktop, compare the bytes delivered by the worker with
+the validated table and headers. A short header read can leave a valid version.
+In that case the port invalidates the saved cache, restores every fallback ID
+and reports damaged media on the shell thread. This is a host failure policy.
 
 The [fixture checks](../port/tests/font_files.py) exercise duplicate IDs,
-language changes, warm reuse, damaged copies and failed startup. They flush
+language changes, warm reuse, damaged copies, malformed extents, short reads
+and restart after failure. They flush
 preferences explicitly to simulate a later save. With `OPENH2_RETAIL_ISO`,
 the entry check also compares every copied file with the local reference
 disc for English, Japanese, Korean and Traditional Chinese. CI uses generated

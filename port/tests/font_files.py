@@ -9,12 +9,29 @@ from test_retail_inventory import fixture, SECTOR
 from retail_inventory import disc_files, read_at
 
 
-def font_image(table=b"one Two one Two one Two one Two one Two one"):
-    first = bytearray(65536)
-    second = bytearray(65537)
-    for height, data in enumerate((first, second), 10):
-        struct.pack_into("<I4h5i", data, 512, 0xF0000001, height, 3, 1, 0, 1, 2, 4, 2, 4)
-        data[-1] = height
+def font_file(height, extra):
+    # Keep an exact multiple of the 64 KiB worker transfer and a one-byte tail.
+    data = bytearray(5 * 65536 + extra)
+    characters = 1024 + 65536 * 4
+    pixels = characters + 64 * 16
+    packed = len(data) - pixels
+    struct.pack_into("<I4h6i", data, 512, 0xF0000001, height, 3, 1, 0, 64,
+                     packed // 64 + extra, 1024, packed, 64 * 1024, 0)
+    for i in range(64):
+        size = packed // 64 + (extra if i == 63 else 0)
+        struct.pack_into("<hH4hi", data, characters + i * 16, 16, size, 16, 32, 0, 0, pixels)
+        pixels += size
+    data[-1] = height
+    return data
+
+
+TABLE = b"one Two one Two one Two one Two one Two one"
+
+
+def font_image(table=TABLE, *, first=None):
+    if first is None:
+        first = font_file(10, 0)
+    second = font_file(11, 1)
     image = fixture([(b"font_table.txt", table), (b"one", first), (b"two", second),
                      (b"font_table_jpn.txt", b"two one two one two one two one two one two")])
     struct.pack_into("<Q", image, 32 * SECTOR + 28, 0x100000002)
@@ -64,15 +81,35 @@ def check_fonts(run, directory, env, retail):
         check_copies(image, storage)
         run(dict(env, OPENH2_TEST_FONT_WARM="1", SDL_PREFERRED_LOCALES="ja"), image=image, storage=storage)
         check_copies(image, storage, "_jpn")
+
+        def reject(data, settings=env):
+            image.write_bytes(data)
+            run(dict(settings, OPENH2_TEST_DAMAGED_MEDIA="1"), image=image, storage=storage,
+                diagnostic="Failed to cache fonts")
+
+        for failure in ("table", "header"):
+            reject(font_image(), dict(env, OPENH2_TEST_FONT_READ=failure))
         slots[1].unlink()
         slots[1].mkdir()
-        run(env, image=image, storage=storage, fault="font_initialize", diagnostic="Failed to cache fonts")
+        reject(font_image())
         slots[1].rmdir()
+        reject(font_image(first=font_file(10, 0)[:-1]))
+        for offset, value in ((12, 0), (12, 0x7FFFFFFF), (24, -1), (32, 97)):
+            first = font_file(10, 0)
+            struct.pack_into("<i", first, 512 + offset, value)
+            reject(font_image(first=first))
         for table in (b"missing " * 11, b"one " * 12, b"../one " * 11, b"one One " + b"two " * 9):
-            image.write_bytes(font_image(table))
-            run(env, image=image, fault="font_initialize", diagnostic="Failed to cache fonts")
-        image.write_bytes(fixture())
-        run(env, image=image, fault="font_initialize", diagnostic="Failed to cache fonts")
+            reject(font_image(table))
+        reject(fixture())
+        # The worker reads at most 2047 bytes and leaves room for the terminator.
+        last = TABLE.ljust(2047)
+        reject(font_image(last + b" "))
+        image.write_bytes(font_image(last))
+        run(dict(env, OPENH2_TEST_FONT_FIXTURE="1"), image=image, storage=storage)
+        check_copies(image, storage)
+        image.write_bytes(font_image())
+        run(cold, image=image, storage=storage)
+        check_copies(image, storage)
     print("Verified font copies, duplicate IDs, warm reuse, recovery, language fallback and damaged media")
     if retail:
         image = Path(retail).resolve()

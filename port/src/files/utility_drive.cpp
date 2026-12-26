@@ -37,7 +37,8 @@ static char *root;
 static FILE *drive_lock;
 static bool secondary_mounted;
 static s_utility_slot map_files[k_utility_slot_count];
-s_utility_font utility_fonts[11];
+s_utility_font utility_fonts[k_utility_font_slot_count];
+bool utility_font_directory;
 
 /* ---------- private code */
 
@@ -162,6 +163,7 @@ bool XMountSecondaryUtilityDrive(void)
 
 void utility_drives_unmount(void)
 {
+	utility_font_directory = false;
 	for (s_utility_font &font : utility_fonts)
 	{
 		if (font.file)
@@ -214,7 +216,7 @@ bool utility_font_prepare(long index, char const *name, unsigned long capacity)
 		return false;
 	s_utility_font &font = utility_fonts[index];
 	if (font.file || SDL_strlcpy(font.name, name, sizeof(font.name)) >= sizeof(font.name))
-		return false;
+		return SDL_SetError("Invalid name or duplicate font slot %ld", index);
 	char leaf[32];
 	SDL_snprintf(leaf, sizeof(leaf), "z-font%02ld.dat", index);
 	FILE *file = NULL;
@@ -233,12 +235,14 @@ bool utility_font_prepare(long index, char const *name, unsigned long capacity)
 		return SDL_SetError("Cannot open %s", leaf);
 	font.capacity = capacity;
 	font.present = font.size != 0;
+	if (font.present)
+		utility_font_directory = true;
 	return true;
 }
 
 s_utility_font *utility_font_find(char const *path)
 {
-	if (path && !SDL_strncasecmp(path, "z:\\fonts\\", 9))
+	if (utility_font_directory && path && !SDL_strncasecmp(path, "z:\\fonts\\", 9))
 		for (s_utility_font &font : utility_fonts)
 			if (font.file && !SDL_strcasecmp(font.name, path + 9))
 				return &font;
