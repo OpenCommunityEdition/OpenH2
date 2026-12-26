@@ -7,10 +7,18 @@
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_preinitialize.h"
 #include "shell/shell.h"
+#include "shell/shell_xbox.h"
 #include "xbox/shell.h"
 
 #include <SDL3/SDL_init.h>
 #include <stdio.h>
+#include <wctype.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#else
+#include <signal.h>
+#endif
 
 /* ---------- constants */
 
@@ -22,6 +30,15 @@ static bool checked_code;
 static int attempts;
 static bool device_created;
 static bool entered;
+static bool halted;
+static bool masking;
+static bool timer_reset;
+static char const *fault;
+
+static struct
+{
+	bool startup_sequence;
+} main_globals;
 
 /* ---------- prototypes */
 
@@ -66,20 +83,58 @@ void error(e_error_priority, char const *, ...)
 	CHECK(false);
 }
 
+/* Isolate the original startup decision from media and controller services. */
+bool bink_playback_active(void)
+{
+	return masking;
+}
+
+void main_kick_startup_masking_sequence(bool blocking)
+{
+	CHECK(!blocking && !masking);
+	masking = true;
+}
+
+void input_abstraction_reset_controller_detection_timer(void)
+{
+	CHECK(!timer_reset);
+	timer_reset = true;
+}
+
+#include "startup.inc"
+
+/* The original shell owns ordering. Record its service calls without
+   starting the game, loading files or initialising the real devices. */
+static char const *const calls[] =
+{
+	"cseries_initialize", "runtime_state_shell_initialize", "errors_initialize",
+	"real_math_initialize", "async_initialize", "global_preferences_initialize",
+	"font_initialize", "tag_files_open", "animation_cache_new", "game_state_initialize",
+	"rasterizer_initialize", "rasterizer_is_initialized", "input_initialize",
+	"sound_initialize", "main_loop", "game_state_dispose", "sound_dispose",
+	"input_dispose", "rasterizer_dispose", "animation_cache_delete", "real_math_dispose",
+	"tag_files_close", "errors_dispose", "font_dispose", "async_dispose",
+	"runtime_state_shell_dispose", "cseries_dispose"
+};
+
+static unsigned int next_call;
+
+static void record_call(char const *name)
+{
+	CHECK(!halted && next_call < NUMBEROF(calls) && !strcmp(calls[next_call], name));
+	next_call++;
+	if (fault && !strcmp(name, fault))
+		throw name;
+}
+
 void main_halt_and_catch_fire(void)
 {
-	CHECK(false);
+	CHECK(fault && !halted && next_call && !strcmp(calls[next_call - 1], fault));
+	CHECK(physical_memory_get_remaining() > 0);
+	halted = true;
 }
 
-void shell_platform_run(void (*run)(void), void (*halt)(void))
-{
-	CHECK(halt == main_halt_and_catch_fire);
-	run();
-}
-
-/* Stop at the first shell call. Prove that the game actually pushed
-   this stage by allocating through the original stage-checked path. */
-bool shell_initialize(void)
+void cseries_initialize(void)
 {
 	CHECK(!entered && attempts == 1 && !SDL_WasInit(0));
 	entered = true;
@@ -90,26 +145,119 @@ bool shell_initialize(void)
 	void *base = _physical_memory_malloc(_memory_stage_game_initialize, "entry", 1, 0, __FILE__, __LINE__);
 	CHECK(base);
 	physical_memory_free(base);
-	return false;
+	fault = SDL_getenv("OPENH2_TEST_SHELL_FAULT");
+	record_call(__func__);
+}
+
+void errors_initialize(void)
+{
+	printf("Command line [%s]\n", shell_get_command_line());
+	record_call(__func__);
+}
+
+bool rasterizer_is_initialized(void)
+{
+	record_call(__func__);
+	return !SDL_getenv("OPENH2_TEST_SHELL_FAILURE");
+}
+
+bool input_initialize(void)
+{
+	record_call(__func__);
+	return true;
 }
 
 void main_loop(void)
 {
-	CHECK(false);
+	record_call(__func__);
+	/* Even the XDEMOS command ends in a space. Preserve the original
+	   comparison with "xdemo" and the ensuing masking sequence. */
+	main_globals.startup_sequence = true;
+	CHECK(main_startup_sequence() && masking && timer_reset);
+	CHECK(!main_startup_sequence());
 }
 
-void shell_dispose(void)
+void runtime_state_shell_dispose(void)
 {
-	CHECK(false);
+	CHECK(!*shell_get_command_line());
+	record_call(__func__);
 }
 
-/* COFF also resolves references from the unused platform and screenshot paths. */
-char const *shell_platform_launch_title(void)
+#define SHELL_SERVICE(name) void name(void) { record_call(#name); }
+SHELL_SERVICE(runtime_state_shell_initialize)
+SHELL_SERVICE(real_math_initialize)
+SHELL_SERVICE(async_initialize)
+SHELL_SERVICE(global_preferences_initialize)
+SHELL_SERVICE(font_initialize)
+SHELL_SERVICE(tag_files_open)
+SHELL_SERVICE(animation_cache_new)
+SHELL_SERVICE(game_state_initialize)
+SHELL_SERVICE(rasterizer_initialize)
+SHELL_SERVICE(sound_initialize)
+SHELL_SERVICE(game_state_dispose)
+SHELL_SERVICE(sound_dispose)
+SHELL_SERVICE(input_dispose)
+SHELL_SERVICE(rasterizer_dispose)
+SHELL_SERVICE(animation_cache_delete)
+SHELL_SERVICE(real_math_dispose)
+SHELL_SERVICE(tag_files_close)
+SHELL_SERVICE(errors_dispose)
+SHELL_SERVICE(font_dispose)
+SHELL_SERVICE(async_dispose)
+SHELL_SERVICE(cseries_dispose)
+#undef SHELL_SERVICE
+
+static void check_launch_restart(void)
 {
-	abort();
+	SDL_Environment *environment = SDL_GetEnvironment();
+	CHECK(SDL_SetEnvironmentVariable(environment, "OPENH2_LAUNCH_TITLE", "XDEMOS", true));
+	CHECK(shell_platform_initialize() && !strcmp(shell_get_command_line(), "xdemo "));
+	CHECK(shell_platform_initialize() && !strcmp(shell_get_command_line(), "xdemo "));
+	char const *const near_misses[] = { "", "xdemos", "XDEMOS ", "XDEMOS2" };
+	for (char const *title : near_misses)
+	{
+		CHECK(SDL_SetEnvironmentVariable(environment, "OPENH2_LAUNCH_TITLE", title, true));
+		char const *launch = shell_platform_launch_title();
+		CHECK(*title ? launch && !strcmp(launch, title) : !launch);
+		CHECK(shell_platform_initialize() && !*shell_get_command_line());
+	}
+	CHECK(SDL_UnsetEnvironmentVariable(environment, "OPENH2_LAUNCH_TITLE"));
+	CHECK(!shell_platform_launch_title());
+	CHECK(shell_platform_initialize() && !*shell_get_command_line());
+	shell_platform_dispose();
 }
 
-char *csstrnzcat(char *, char const *, unsigned int)
+/* A native C++ catch must leave the host's fault policy intact. Use a
+   synthetic exception or signal with a handler confined to this test. */
+#ifdef _WIN32
+static void check_host_fault(void)
+{
+	__try
+	{
+		shell_platform_run([] { RaiseException(0xE0000400, 0, 0, NULL); }, main_halt_and_catch_fire);
+		CHECK(false);
+	}
+	__except (GetExceptionCode() == 0xE0000400 ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH)
+	{
+	}
+}
+#else
+static volatile sig_atomic_t received_signal;
+
+static void check_host_fault(void)
+{
+	struct sigaction action = {}, previous;
+	sigemptyset(&action.sa_mask);
+	action.sa_handler = [](int value) { received_signal = value; };
+	CHECK(sigaction(SIGFPE, &action, &previous) == 0);
+	shell_platform_run([] { raise(SIGFPE); }, main_halt_and_catch_fire);
+	CHECK(sigaction(SIGFPE, &previous, NULL) == 0);
+	CHECK(received_signal == SIGFPE);
+}
+#endif
+
+/* COFF also resolves references from unused pause and screenshot paths. */
+void main_time_reset(void)
 {
 	abort();
 }
@@ -132,6 +280,12 @@ float screenshot_mipmap_lod_bias(void)
 void system_exit(int code)
 {
 	CHECK(entered && code == EXIT_SUCCESS && !physical_memory_get_remaining());
+	CHECK(next_call && halted == (fault != NULL));
+	if (!halted && !SDL_getenv("OPENH2_TEST_SHELL_FAILURE"))
+		CHECK(next_call == NUMBEROF(calls));
+	printf(halted ? "Halted in %s\n" : "Returned after %s\n", calls[next_call - 1]);
+	check_launch_restart();
+	check_host_fault();
 	rasterizer_determine_display_parameters(3, 0x01);
 	CHECK(rasterizer_globals.pal && rasterizer_globals.vblank_rate == 50);
 	CHECK(rasterizer_globals.widescreen && !rasterizer_globals.letterbox);

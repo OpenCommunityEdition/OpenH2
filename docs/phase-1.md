@@ -2,11 +2,13 @@
 
 **Current work · M2 engine integration.** The [desktop host](m1-review.md),
 [memory check](m2-physical-memory.md) and [file checks](m2-file-reads.md) run separately.
-The [entry check](m2-integration.md#startup-and-shutdown) runs the original sep27
-`main` up to a test boundary at `shell_initialize`. The full game link remains blocked.
+The [entry check](m2-integration.md#startup-and-shutdown) runs sep27 `main`,
+`shell_initialize` and `shell_dispose` with test callbacks for unavailable services.
+The full game link remains blocked.
 
-**[In progress · M2.7](#m2-work-packages)** — continue from executable protection and
-rasterizer preinitialisation into the shell fault boundary and title launch data.
+**[In progress · M2.7](#m2-work-packages)** — the [shell boundary and title launch](m2-integration.md#shell-boundary-and-title-launch)
+run in isolation. Next connect the services behind `cseries_initialize` and
+`runtime_state_shell_initialize` in their original order.
 
 | Target | Evidence |
 | --- | --- |

@@ -15,7 +15,7 @@ from boot_symbols import (ENTRY, ROOT, TARGET, WINDOWS, check_machine, diagnosti
                           function_name, inputs, read_symbols, source_index)
 from check_x86 import check_image, compiler, sep27_cpp_flags
 from libraries import BUILD, make
-from native_sources import ASYNC, MANIFEST, PORT, SOURCE, queue
+from native_sources import ASYNC, MANIFEST, PORT, SOURCE, functions, queue
 
 
 ENUMS = [
@@ -31,19 +31,17 @@ OUTPUT = BUILD / TARGET
 PREINITIALIZE = "src/rasterizer/rasterizer_preinitialize.cpp"
 CODE_PAGES = f"src/{TARGET}/code_pages.cpp"
 STARTUP = [CODE_PAGES, "src/xbox/shell.cpp", PREINITIALIZE]
+CSERIES = "cseries/cseries.cpp"
+STRINGS = "generated/cseries_strings.cpp"
 
 # Unresolved entry references from the first native x86 links. Use the
 # linker spelling so a different overload cannot inherit a known gap.
 ENTRY_GAPS = {
     "windows": {
-        "?csstrnzcat@@YAPADPADPBDI@Z", "?main_halt_and_catch_fire@@YAXXZ",
-        "?main_loop@@YAXXZ", "?system_exit@@YAXH@Z",
-        "?shell_platform_launch_title@@YAPBDXZ", "?shell_platform_run@@YAXP6AXXZ0@Z",
+        "?main_halt_and_catch_fire@@YAXXZ", "?main_loop@@YAXXZ", "?system_exit@@YAXH@Z",
     },
     "linux": {
-        "_Z10csstrnzcatPcPKcj", "_Z24main_halt_and_catch_firev",
-        "_Z9main_loopv", "_Z11system_exiti",
-        "_Z27shell_platform_launch_titlev", "_Z18shell_platform_runPFvvES0_",
+        "_Z24main_halt_and_catch_firev", "_Z9main_loopv", "_Z11system_exiti",
     },
 }
 
@@ -78,6 +76,18 @@ def check_abi(directory, flags):
     check_image(test, sys.platform)
     subprocess.run([test], cwd=directory, timeout=15, check=True)
     print("Verified x86 layout, callback dispatch, stack reuse and floating-point control")
+
+
+def compile_strings(directory, cpp):
+    source = directory / STRINGS
+    source.parent.mkdir(exist_ok=True)
+    source.write_text("\n".join([
+        '#include "cseries/cseries.h"', *functions(CSERIES, "csstrnzcat csstrnlen"),
+    ]), encoding="utf-8")
+    target = directory / "cseries_strings.o"
+    subprocess.run([*cpp, "-c", source, "-o", target], check=True)
+    check_machine(target)
+    return target.name
 
 
 def compile_game(directory, units, files, sdl, vulkan):
@@ -123,6 +133,10 @@ def compile_game(directory, units, files, sdl, vulkan):
     originals = sorted(units.keys() - GAME["replacements"].keys())
     with ThreadPoolExecutor(max_workers=min(6, os.cpu_count() or 1)) as pool:
         objects = dict(item for item in pool.map(compile_one, enumerate(originals + files)) if item)
+    # Keep the full unit's diagnostic. Until it compiles, use the original
+    # bounded append and length functions without importing Xbox services.
+    if "blocked" in units[CSERIES]:
+        objects[compile_strings(directory, cpp)] = STRINGS
     return objects, flags
 
 
@@ -133,9 +147,13 @@ def link_command():
 
 
 def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
-    paths = [ENTRY, *STARTUP, "src/gpu/gpu_vulkan.cpp", "rasterizer/rasterizer_globals.cpp",
+    paths = [ENTRY, "shell/shell.cpp", STRINGS, *STARTUP, "src/gpu/gpu_vulkan.cpp", "rasterizer/rasterizer_globals.cpp",
              "cache/physical_memory_map.cpp", "src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp"]
     compiled = {path: obj for obj, path in objects.items()}
+    # The test owns cseries_initialize and cseries_dispose. Even when the game
+    # can link the complete unit, the test needs only its string functions.
+    if CSERIES in compiled:
+        compiled[STRINGS] = compile_strings(directory, flags["cpp"])
     # Keep main and the game adapters intact. Give the test its own copies of
     # the two host providers so it can observe their results and inject failures.
     for path, name in [(CODE_PAGES, "code_page_is_protected"), ("src/gpu/gpu_vulkan.cpp", "vulkan_preinitialize")]:
@@ -143,29 +161,50 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         subprocess.run([*flags["native"], f"-D{name}=host_{name}", "-c", PORT / path, "-o", compiled[path]],
                        cwd=directory, check=True)
     exe = directory / ("entry.exe" if WINDOWS else "entry")
-    subprocess.run([*flags["cpp"], "-I", PORT / "src", "-I", sdl / "include", "-c",
+    (directory / "startup.inc").write_text("\n".join([
+        *functions(CSERIES, "csstricmp"), *functions("main/main.cpp", "main_startup_sequence"),
+    ]), encoding="utf-8")
+    subprocess.run([*flags["cpp"], "-I", PORT / "src", "-I", sdl / "include", "-I", directory, "-c",
                     PORT / "tests/entry.cpp", "-o", "entry.o"], cwd=directory, check=True)
     subprocess.run([*link_command(), *(compiled[path] for path in paths), "entry.o", library, "-o", exe],
                    cwd=directory, check=True)
     check_image(exe, sys.platform)
     shutil.copyfile(runtime, directory / runtime.name)
 
-    def run(env, expected):
-        output = subprocess.check_output([exe], cwd=directory, timeout=60, env=env, text=True)
-        print(output, end="")
-        if expected not in output.splitlines():
-            raise SystemExit(f"Entry did not finish with {expected}")
+    def run(env, *, command="", last="cseries_dispose", fault=None, vulkan=False):
+        if fault:
+            env = dict(env, OPENH2_TEST_SHELL_FAULT=fault)
+        outcome = f"Halted in {fault}" if fault else f"Returned after {last}"
+        video = "and Vulkan presentation" if vulkan else "after device failure"
+        expected = [f"Command line [{command}]", outcome, f"Verified sep27 entry {video}"]
+        result = subprocess.run([exe], cwd=directory, timeout=60, env=env, capture_output=True, text=True)
+        actual = result.stdout.splitlines()
+        if result.returncode or actual != expected:
+            raise SystemExit(f"Entry check failed ({result.returncode}), expected {expected}\n"
+                             f"{result.stdout}{result.stderr}")
+        if vulkan:
+            print(result.stderr, end="")
+        print(" | ".join(actual))
 
     env = os.environ.copy()
-    env.pop("OPENH2_TEST_REJECT_CODE", None)
+    for name in ("OPENH2_TEST_REJECT_CODE", "OPENH2_LAUNCH_TITLE",
+                 "OPENH2_TEST_SHELL_FAULT", "OPENH2_TEST_SHELL_FAILURE"):
+        env.pop(name, None)
     rejected = subprocess.run([exe], cwd=directory, timeout=15, capture_output=True, text=True,
                               env=dict(env, OPENH2_TEST_REJECT_CODE="1", SDL_VIDEO_DRIVER="dummy"))
     if rejected.returncode != 1 or "could not verify read-only executable code" not in rejected.stderr:
         raise SystemExit(f"Expected code protection to stop startup: {rejected.stderr}")
     print("Verified early exit on rejected code mapping")
-    run(dict(env, SDL_VIDEO_DRIVER="dummy"), "Verified sep27 entry after device failure")
+    dummy = dict(env, SDL_VIDEO_DRIVER="dummy")
+    run(dummy)
+    demo = dict(dummy, OPENH2_LAUNCH_TITLE="XDEMOS")
+    run(demo, command="xdemo ")
+    run(dict(demo, OPENH2_TEST_SHELL_FAILURE="1"), command="xdemo ", last="rasterizer_is_initialized")
+    for service in ("errors_initialize", "main_loop", "game_state_dispose"):
+        run(demo, command="xdemo ", fault=service)
+    print("Verified host fault handling and title restart")
     if test_vulkan:
-        run(env, "Verified sep27 entry and Vulkan presentation")
+        run(env, vulkan=True)
 
 
 def link_game(directory, objects, library):
@@ -281,9 +320,11 @@ def build_game(report_only, previous, test_vulkan=False):
         else:
             exe, link = link_game(directory, objects, library)
         blocked = {p: u["blocked"] for p, u in units.items() if "blocked" in u}
-        compiled = len(objects) - len(files)
+        compiled = sum(path in units for path in objects.values())
         print(f"{TARGET} x86: {compiled} compiled, {len(GAME['replacements'])} replaced, "
               f"{len(blocked)} blocked, {len(files)} port units")
+        if STRINGS in objects.values():
+            print(f"Partial {CSERIES}: csstrnzcat and csstrnlen in {STRINGS}")
         print("Link:", link["status"], len(link["unresolved"]), "unresolved", link["errors"][:4])
         extra = link_evidence(directory, objects, units, link)
         causes = Counter(b["header"] or b["reason"] for b in blocked.values())

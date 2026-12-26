@@ -71,10 +71,9 @@ Keep every blocked path in the build. Remove recovered paths from the
 baseline after verification. Compare the full symbol sets separately.
 
 Both first links identified eight missing operations directly referenced
-by the entry unit. M2.7 provides `write_protect_code` and
-`rasterizer_preinitialize`. Six direct gaps remain. Trace
-`shell_platform_run`, `main_halt_and_catch_fire`, `main_loop`, `system_exit`,
-`shell_platform_launch_title` and `csstrnzcat`.
+by the entry unit. M2.7 provides `write_protect_code`, `rasterizer_preinitialize`,
+`shell_platform_run`, `shell_platform_launch_title` and `csstrnzcat`. Three
+direct gaps remain. Trace `main_halt_and_catch_fire`, `main_loop` and `system_exit`.
 The Xbox debug monitor and XDK allocation callbacks stay in the Xbox build.
 Verify sound and voice allocation routing when their providers come online.
 The entry matched 10/10 sep27 functions locally before and after these hooks.
@@ -83,6 +82,13 @@ requires the [missing dependencies](m0-retail.md#fresh-xbox-object-matching).
 
 ### Build boundaries
 
+- While the full [cseries unit](../versions/02.09.27.09809/source/cseries/cseries.cpp#L375-L400)
+  is blocked, the driver compiles its unmodified `csstrnzcat` and `csstrnlen`
+  definitions into a separate object from `generated/cseries_strings.cpp`
+  in the temporary build directory. The original diagnostic remains in
+  `units`. When the full unit compiles, it supplies the game instead.
+  The entry test keeps the isolated string functions because it supplies
+  its own cseries startup and disposal callbacks.
 - [The manifest](../port/port.json) shares production sources with the host,
   memory and file checks. The [queue generator](../port/tools/native_sources.py)
   supplies original ordering and priority functions to [the SDL worker](../port/src/cseries/async_io.cpp).
@@ -164,19 +170,52 @@ frame parity still need verification. The Xbox rasterizer unit remains
 in the compile inventory.
 
 The [entry test](../port/tests/entry.cpp) reuses the production entry,
-adapters, rasterizer globals and memory objects. The [driver](../port/tools/native_game.py)
+shell, adapters, rasterizer globals and memory objects. The [driver](../port/tools/native_game.py)
 recompiles the two host providers under test-only names so the test can
-observe each result before returning it to the adapter. Only the test
-supplies the shell, error and exit callbacks.
+observe each result before returning it to the adapter.
 
 Both jobs check the live code and data mappings, force a rejection in a
 separate process and require an early exit. With dummy video, the entry
 must continue after creation fails, allocate at the game initialisation
-stage and dispose memory when the test shell returns false. Linux also
+stage and dispose memory even when `shell_initialize` returns false. Linux also
 requires an actual present on startup and again after teardown. A separate
 injected missed present checks the adapter's return value on both desktops.
 Run the Vulkan command on Windows with a working x86 driver. The report's
 `runtime` field describes the full game, which remains untested.
+
+### Shell boundary and title launch
+
+At `0x121c9` Shipping directly calls `shell_initialize` and checks its
+return before entering the loop and disposing the shell. The [Profile
+filter](../versions/02.09.27.09809/source/cseries/cseries_windows_debug.cpp#L88-L178)
+includes debugger and crash reporting paths absent from this retail entry.
+The [native boundary](../port/src/xbox/shell.cpp) routes a C++ exception
+escaping any of the three calls to the original halt callback once. Windows
+structured faults and Linux signals stay with the host. The checks use a
+synthetic structured exception and a raised signal under temporary test
+handlers. They establish routing only. Actual crash reporting remains open.
+
+Ordinary desktop launches have no title data. A parent process can supply
+the title string in `OPENH2_LAUNCH_TITLE` before startup. This is a native
+input for title launches only. An unset or empty value means no title.
+The [original caller](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L91-L143)
+owns the eight-byte command line. Native startup clears it on entry and
+disposal so a failed or previous launch cannot affect the next one.
+
+Shipping at `0x12200` checks for a successful title launch and compares all
+seven bytes of `XDEMOS` including the terminator. An exact match appends
+`xdemo ` with a trailing space. The [startup decision](../versions/02.09.27.09809/source/main/main.cpp#L976-L1001)
+at `0x12bf90` compares against `xdemo` without that space. Preserve the
+resulting masking sequence when playback is initially inactive.
+
+Run `python port/build.py game --report-only`. The test links both original
+shell functions and exercises the startup decision in isolation. The driver
+checks the observed command line, final service and whether the shell
+returned or halted. It covers normal, repeated and near-match launches, failed
+rasterizer initialisation and exceptions during startup, loop and disposal.
+Only the test supplies missing service callbacks, the loop, halt and exit.
+The test halt returns so the entry can pop its stage and release memory.
+Real media playback and a complete shell startup remain unverified.
 
 ### Remaining checks
 
