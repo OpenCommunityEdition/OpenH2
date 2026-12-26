@@ -15,10 +15,10 @@ from pathlib import Path
 from boot_roots import declarations, probe, roots
 from check_x86 import compiler, sep27_cpp_flags, sep27_section
 from libraries import BUILD
+from native_sources import HOST, SOURCE
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = ROOT / "versions/02.09.27.09809/source"
 PROFILE = ROOT / "config/halo2_xbox_02.09.27.09809_Sep_27_2004_profile/objects.json"
 WINDOWS = sys.platform == "win32"
 TARGET = "windows" if WINDOWS else "linux"
@@ -36,8 +36,7 @@ def inputs():
     files = {p.relative_to(SOURCE).as_posix() for p in SOURCE.rglob("*") if p.suffix in (".cpp", ".c")}
     if units.keys() != files:
         raise ValueError(f"Profile/source mismatch: {sorted(files ^ units.keys())}")
-    host = json.loads((ROOT / "port/port.json").read_text())["host"]
-    return units, host
+    return units, HOST
 
 
 def flags(c=False, extra=()):
@@ -79,21 +78,21 @@ def diagnostic(text):
                 header=missing[1] if missing else None)
 
 
-def enum_headers(directory):
+def enum_headers(directory, extra=()):
     # game.h includes player_profile.h before multiplayer_game_hopper.h
-    # defines the enum stored in the profile. Move only that definition.
-    path = "game/multiplayer_game_hopper.h"
-    text = (SOURCE / path).read_text(encoding="utf-8")
-    enum = sep27_section(path, "enum e_network_game_hopper\n", "\n};")
-    if text.count(enum) != 1:
-        raise ValueError("Review the sep27 hopper definition")
-    copy = directory / path
-    copy.parent.mkdir()
-    copy.write_text(text.replace(enum, "\n" * enum.count("\n")), encoding="utf-8")
+    # defines the enum stored in the profile. The survey moves only that definition.
+    declarations = ['#include "tag_files/string_ids.h"', 'static_assert(sizeof(string_id) == 4);']
+    for name, path in [("e_network_game_hopper", "game/multiplayer_game_hopper.h"), *extra]:
+        text = (SOURCE / path).read_text(encoding="utf-8")
+        enum = sep27_section(path, f"enum {name}\n", "\n};")
+        if text.count(enum) != 1:
+            raise ValueError(f"Review the sep27 {name} definition")
+        copy = directory / path
+        copy.parent.mkdir(exist_ok=True, parents=True)
+        copy.write_text(text.replace(enum, "\n" * enum.count("\n")), encoding="utf-8")
+        declarations.extend([enum, f"static_assert(sizeof({name}) == 4);"])
     prefix = directory / "profile_enums.h"
-    prefix.write_text('#include "tag_files/string_ids.h"\n' + enum +
-                      '\nstatic_assert(sizeof(string_id) == 4 && sizeof(e_network_game_hopper) == 4);\n',
-                      encoding="utf-8")
+    prefix.write_text("\n".join(declarations) + "\n", encoding="utf-8")
     return ["-I", directory, "-include", prefix]
 
 

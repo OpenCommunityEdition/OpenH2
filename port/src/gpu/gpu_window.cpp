@@ -90,7 +90,7 @@ bool window_update(void)
 void window_close(void)
 {
 	audio_output_stop();
-	input_dispose();
+	gpu_input_dispose();
 	vulkan_dispose();
 	if (window)
 		SDL_DestroyWindow(window);

@@ -1,7 +1,6 @@
 """Exercise the sep27 file, cache and positional read callers after building the host."""
 
 import argparse
-import re
 import shutil
 import struct
 import subprocess
@@ -12,35 +11,7 @@ from pathlib import Path
 from test_retail_inventory import SECTOR, fixture
 from check_x86 import check_image, compiler, sep27_cpp_flags, sep27_section as section
 from libraries import BUILD
-
-
-PORT = Path(__file__).resolve().parents[1]
-SOURCE = PORT.parent / "versions/02.09.27.09809/source"
-
-
-def functions(path, names):
-    """Select complete, unmodified definitions with sep27's column-zero braces."""
-    text = (SOURCE / path).read_text(encoding="utf-8")
-    for name in names.split():
-        pattern = rf"^[\w *:]*\b{re.escape(name)}\([^\n]*\)(?: const)?\n\{{\n.*?^\}}"
-        matches = re.findall(pattern, text, re.M | re.S)
-        if len(matches) != 1:
-            raise ValueError(f"Expected one definition of {name} in {path}")
-        yield matches[0]
-
-
-def queue():
-    source = "cseries/async.cpp"
-    return "\n".join([
-        section(source, "enum\n{\n\tk_async_queue_element_count", "unsigned __int64 cycle_count;\n};"),
-        section(source, "static s_async_statistics volatile g_async_statistics",
-                "async_task_times task_timings[k_async_task_timing_count] = {};"),
-        *functions(source, "work_list_lock_internal work_list_unlock free_list_lock_internal free_list_unlock "
-                   "free_list_get_and_remove free_list_add work_list_add_internal_assumes_locked_does_not_set_id_does_not_resume "
-                   "work_list_add work_list_remove_internal_assumes_locked_does_not_clear_id_does_not_suspend "
-                   "work_list_remove async_task_add async_category_in_queue async_tasks_in_queue "
-                   "async_task_change_priority async_record_seek async_record_read async_record_write"),
-    ])
+from native_sources import ASYNC, MANIFEST, PORT, SOURCE, functions, queue
 
 
 def callers():
@@ -225,8 +196,7 @@ def check(directory, image):
     subprocess.run([*compiler(), "-ftrivial-auto-var-init=zero", "-std=c++17", "-O2", "-msse2", "-fms-extensions", "-fasm-blocks",
                     "-DOPENH2_TEST_ASYNC", *sep27_cpp_flags(),
                     "-fuse-ld=lld", *flags, "-I", directory, "-I", BUILD / "source/SDL/include", "-I", "src",
-                    "-I", SOURCE, "src/files/dvd.cpp", "src/files/utility_drive.cpp", "src/xbox/files.cpp",
-                    "src/cache/retail.cpp", "src/cseries/async_io.cpp", "tests/file_reads.cpp", library, "-o", exe],
+                    "-I", SOURCE, *MANIFEST["files"], ASYNC, "tests/file_reads.cpp", library, "-o", exe],
                    cwd=PORT, check=True)
     check_image(exe, sys.platform)
     data = copy_fixture()

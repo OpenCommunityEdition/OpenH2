@@ -1,0 +1,102 @@
+"""Guard the distinction between a working inventory and a working game."""
+
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from boot_symbols import ENTRY, SOURCE, enum_headers, inputs, read_symbols
+from check_x86 import compiler
+from native_game import ENUMS, accept_build, changes, check_regressions, select_sources
+from native_sources import ASYNC, MANIFEST
+
+
+class NativeGame(unittest.TestCase):
+    def test_production_sources(self):
+        units, host = inputs()
+        files = select_sources(units, host)
+        self.assertEqual(len(units), 788)
+        self.assertIn(ENTRY, units)
+        self.assertIn("shell/xbox/shell_xbox.cpp", units)
+        self.assertEqual({p: u["replacement"] for p, u in units.items() if "replacement" in u},
+                         {"cseries/async.cpp": ASYNC})
+        self.assertEqual(files.count(ASYNC), 1)
+        self.assertTrue(set(MANIFEST["files"]) <= set(files))
+        self.assertTrue(all(p.startswith("src/") for p in files))
+        with self.assertRaises(ValueError):
+            select_sources(units, host + ["tests/desktop_host.cpp"])
+        with self.assertRaises(ValueError):
+            select_sources(units, host + ["src/../" + host[0]])
+
+    def test_exact_enums_and_line_numbers(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            enum_headers(directory, ENUMS)
+            prefix = (directory / "profile_enums.h").read_text()
+            for name, path in ENUMS:
+                original = (SOURCE / path).read_text(encoding="utf-8")
+                start = original.index(f"enum {name}\n")
+                end = original.index("\n};", start) + 3
+                self.assertEqual(prefix.count(original[start:end]), 1)
+                self.assertEqual((directory / path).read_text(encoding="utf-8"),
+                                 original[:start] + "\n" * original[start:end].count("\n") + original[end:])
+
+    def test_failed_link_is_never_a_game(self):
+        report = dict(units={}, link=dict(status="failed", errors=[], unresolved={"missing": {}}))
+        with self.assertRaises(SystemExit):
+            accept_build(report, False)
+        self.assertFalse(accept_build(report, True))
+        report["link"]["errors"].append("duplicate")
+        with self.assertRaises(SystemExit):
+            accept_build(report, True)
+        report["link"] = dict(status="linked", errors=[], unresolved={})
+        self.assertTrue(accept_build(report, False))
+        self.assertFalse(accept_build(report, True))
+        report["units"][ENTRY] = {"blocked": {}}
+        with self.assertRaises(SystemExit):
+            accept_build(report, False)
+
+    def test_inventory_rejects_lost_entry_provider(self):
+        report = dict(units={}, link=dict(unresolved={}))
+        check_regressions(report)
+        report["link"]["unresolved"]["missing"] = dict(callers=[ENTRY], label="shell_initialize()")
+        with self.assertRaises(SystemExit):
+            check_regressions(report)
+        report["link"]["unresolved"].clear()
+        report["units"]["cache/physical_memory_map.cpp"] = {"blocked": {}}
+        with self.assertRaises(SystemExit):
+            check_regressions(report)
+
+    def test_entry_overload_is_a_new_link_failure(self):
+        # Keep the name, change the argument list and check the actual x86 symbols.
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            for signature, argument in (("void", ""), ("long", "1")):
+                code = f"void main_loop({signature}); int main() {{ main_loop({argument}); }}"
+                subprocess.run([*compiler(), "-x", "c++", "-c", "-", "-o", "entry.o"],
+                               input=code, text=True, cwd=directory, check=True)
+                _, required, labels = read_symbols(directory, {"entry.o": ENTRY})
+                symbol, = [key for key in required if "main_loop" in key]
+                failure = {symbol: dict(label=labels[symbol], callers=[ENTRY])}
+                report = dict(units={}, link=dict(unresolved=failure))
+                if argument:
+                    with self.assertRaises(SystemExit):
+                        check_regressions(report)
+                else:
+                    check_regressions(report)
+
+    def test_regressions_are_by_path_and_exact_symbol(self):
+        before = dict(revision="old", compiler="clang", linker="lld", stdlib="stl", flags={}, schema=1,
+                      target="windows-x86", units={"a": {"blocked": {}}, "b": {}},
+                      link={"unresolved": {"old", "both"}})
+        after = dict(before, units={"a": {}, "b": {"blocked": {}}},
+                     link=dict(status="failed", errors=[], unresolved={"both", "new"}))
+        after["changes"] = changes(before, after)
+        self.assertEqual(after["changes"]["blocked"], dict(new=["b"], resolved=["a"], remaining=[]))
+        self.assertEqual(after["changes"]["unresolved"], dict(new=["new"], resolved=["old"], remaining=["both"]))
+        with self.assertRaises(SystemExit):
+            accept_build(after, True)
+        with self.assertRaises(ValueError):
+            changes(before, dict(after, flags={"cpp": ["-O0"]}))

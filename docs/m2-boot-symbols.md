@@ -1,9 +1,11 @@
 # M2 boot symbol inventory
 
 **Game link blocked.** Both targets start from the same 788 sep27 source
-paths. [The game entry point](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L35-L68)
+paths. [The game entry point](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L89)
 depends on Xbox services before the first game frame. The [M1 executable](m1-desktop-host.md)
-has its own test entry point. Keep running it separately.
+has its own test entry point. Keep running it separately. The [native game
+target](m2-integration.md#native-game-target) uses the original entry with the desktop
+services and records the actual executable link separately from this survey.
 
 ## Reproduce on each desktop
 
@@ -88,11 +90,11 @@ as indirect calls and register access.
 
 | Stage and owner | Source evidence | Smallest check |
 | --- | --- | --- |
-| Entry and exit · shell | [Code protection and launch data](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L70-L145) use `XGetLaunchInfo`, module and section walks and `VirtualProtect`. The entry also has a structured exception filter. | Check normal launch, unavailable launch data, protection failure and cleanup. Keep debugger services separate from retail boot requirements. |
+| Entry and exit · shell | [Code protection and launch data](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L91-L177) use `XGetLaunchInfo`, module and section walks and `VirtualProtect`. The entry also has a structured exception filter. | Check normal launch, unavailable launch data, protection failure and cleanup. Keep debugger services separate from retail boot requirements. |
 | Preinitialisation · graphics | [Rasterizer startup](../versions/02.09.27.09809/source/rasterizer/xbox/rasterizer_xbox_main.cpp#L257-L360) selects video flags, calls `CreateDevice`, presents once and releases the device before physical memory startup. | Trace creation, first present, release and failure. Verify a textured quad separately through NV2A translation. |
 | Boot and shutdown · memory | [Physical memory](m2-physical-memory.md) requests the fixed range at `0x80061000` for `0x30E4000` bytes, using a masked physical address. [System memory](../versions/02.09.27.09809/source/cseries/cseries_system_memory.cpp#L45-L78) also needs virtual allocation. | Run `python port/build.py memory` for the native allocation and stage checks. Keep [Rockall virtual methods](../versions/02.09.27.09809/source/memory/rockall_heap.cpp#L59-L98) and [allocator selection](m0-network-allocator.md#selection-checks) separate. |
 | Shell and maps · storage | [Shell setup](../versions/02.09.27.09809/source/shell/shell.cpp#L53-L111) opens tags. [File reads](../versions/02.09.27.09809/source/tag_files/files_windows.cpp#L321-L490) use handles and exact lengths. Generated damaged-media, fallback font and screen shader inputs are runtime data dependencies. | Run the [threaded reads and map-copy checks](m2-file-reads.md#threaded-map-copies) after building the host. Verify [utility drive recovery](m2-file-reads.md#utility-drives-and-persistent-recovery) across restarts. Repeat under texture cache pressure and in the main loop. Keep derived retail data local. |
-| Frame and exit · input | [Xbox shutdown](../versions/02.09.27.09809/source/input/input_xbox.cpp#L551-L572) closes XInput handles. [The host](../port/src/gpu/gpu_input.cpp) owns SDL gamepads. Both define `input_dispose()`. | Keep host candidates out of game resolution. Separate the host helper at integration, preserve the Xbox name, then test both lifetimes and reconnect. |
+| Frame and exit · input | [Xbox shutdown](../versions/02.09.27.09809/source/input/input_xbox.cpp#L551-L572) closes XInput handles. [The host](../port/src/gpu/gpu_input.cpp) owns SDL gamepads. Its `gpu_input_dispose()` cannot satisfy Xbox `input_dispose()`. | Test both lifetimes and reconnect when the game path runs. |
 | Boot and map · physics | [Havok startup](../versions/02.09.27.09809/source/physics/havok.cpp#L359-L389) allocates game state, shapes, contacts and pools. | Resolve [Havok provenance and interfaces](m0-havok.md) before the first world step. Check startup, reset and disposal independently. |
 | Boot and frame · sound | [DirectSound startup](../versions/02.09.27.09809/source/sound/sound_dsound_xbox.cpp#L425-L494) and [APU table reads](../versions/02.09.27.09809/source/sound/platform_sound_effects_xbox.cpp#L191-L206) need more than SDL playback. | Model the state in the [MCPX service](m0-mcpx.md), keep hardware addresses off the host, verify spatial PCM and release. |
 | Boot, service and exit · networking | [Transport](../versions/02.09.27.09809/source/networking/transport/transport.cpp#L239-L285) reaches XNet, Winsock and XOnline. [Online tasks](../versions/02.09.27.09809/source/networking/online/online_task_xbox.cpp#L116-L133) allocate state and dispose pending work. | Test offline startup, first local request, service loss and shutdown twice. Keep [live access and LAN](m0-network-services.md) as separate checks. |
