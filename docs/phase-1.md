@@ -174,7 +174,8 @@ RockAll, Bink, Xbox libraries and XCR. Global data also needs separate checks.
 | Purpose | Phase 1 reference |
 | --- | --- |
 | Game source | Compile only the [September 27 game source](../versions/02.09.27.09809/source) (`02.09.27.09809`, `sep27`). Preserve its vocabulary, interfaces, layouts and matching Xbox configuration. |
-| Behaviour | The original Xbox retail ISO's unpatched `default.xbe` (Shipping) and its own game data settle differences with Profile. Preserve confirmed retail behaviour, including original bugs, on both desktops. |
+| Behaviour | The original Xbox retail ISO's unpatched `default.xbe` (Shipping) and its own game data settle differences with Profile or Debug. Preserve confirmed retail behaviour, including original bugs, on both desktops. |
+| Supplementary evidence from M2 onwards | Use the [2007 Debug build](#2007-debug-reference) to identify symbols, trace callbacks and design tests. Confirm behaviour against Shipping. |
 | Game data | Load the player's original Xbox retail release on both desktops. Use the same read-only disc image for maps, shared resources, fonts, media and required executable data. |
 | Runtime testing | Run the native port with retail data. For comparison, run that disc's `default.xbe` under an Xbox emulator where supported. Label captures as emulated retail. |
 | Xbox object matching | Use only the matching revision's verified executable and linker map. September 15 `symbols` and `profile` remain for code verification only. Exclude both from native builds. |
@@ -195,6 +196,31 @@ data local. Players need only their retail game data.
 Original Xbox hardware is unavailable. Record the emulator revision, settings
 and limitations. Desktop agreement and emulation alone cannot establish
 physical NV2A or MCPX behaviour.
+
+### 2007 Debug reference
+
+The 20 March 2007 Xbox Debug build is an optional reference from M2 through
+M7. It shares the `02.09.27.09809` build string with sep27. The supplied
+`build_info.txt` labels it TU 1.5. Its relationship to the public title
+update remains unverified.
+
+Keep `halo2debug.xbe`, its linker map `halo2debug.map`, `build_info.txt`
+and `debug_menu_init.txt` local under the Git-ignored
+`orig/references/tu-1.5-debug/`. Exclude them from builds, CI and release
+packages. Never use the Debug executable or map for September object matching.
+
+Use the map and executable to trace boot order, Havok calls and MCPX setup.
+Use the menu file to identify diagnostic tests. Record Debug findings
+separately in the [parity audit](#m0-profile-vs-shipping-parity-audit).
+Trace each finding to the sep27 caller and check the same operation in
+Shipping. Leave the case open if retail evidence is missing.
+
+For example, [physical memory initialisation](../versions/02.09.27.09809/source/cache/physical_memory_map.cpp#L81-L106)
+requests the same range in both executables, but the initial protection
+argument differs. Test the Shipping value. For [ranking](#ranking-and-matchmaking-parity),
+use the [verified retail XP thresholds](m0-network-services.md#client-cases)
+for both OpenH2 and Blam-Network. The lower Debug thresholds do not establish
+historical playlist rules.
 
 ### Matching dependencies and native builds
 
