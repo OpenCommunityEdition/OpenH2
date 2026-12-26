@@ -1,0 +1,68 @@
+"""Guard the distinction between a working inventory and a working game."""
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from boot_symbols import ENTRY, SOURCE, enum_headers, inputs
+from native_game import ENUMS, accept_build, changes, select_sources
+from native_sources import ASYNC, MANIFEST
+
+
+class NativeGame(unittest.TestCase):
+    def test_production_sources(self):
+        units, host = inputs()
+        files = select_sources(units, host)
+        self.assertEqual(len(units), 788)
+        self.assertIn(ENTRY, units)
+        self.assertIn("shell/xbox/shell_xbox.cpp", units)
+        self.assertEqual({p: u["replacement"] for p, u in units.items() if "replacement" in u},
+                         {"cseries/async.cpp": ASYNC})
+        self.assertEqual(files.count(ASYNC), 1)
+        self.assertTrue(set(MANIFEST["files"]) <= set(files))
+        self.assertTrue(all(p.startswith("src/") for p in files))
+        with self.assertRaises(ValueError):
+            select_sources(units, host + ["tests/desktop_host.cpp"])
+
+    def test_exact_enums_and_line_numbers(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            enum_headers(directory, ENUMS)
+            prefix = (directory / "profile_enums.h").read_text()
+            for name, path in ENUMS:
+                original = (SOURCE / path).read_text(encoding="utf-8")
+                start = original.index(f"enum {name}\n")
+                end = original.index("\n};", start) + 3
+                self.assertEqual(prefix.count(original[start:end]), 1)
+                self.assertEqual((directory / path).read_text(encoding="utf-8"),
+                                 original[:start] + "\n" * original[start:end].count("\n") + original[end:])
+
+    def test_failed_link_is_never_a_game(self):
+        report = dict(units={}, link=dict(status="failed", errors=[], unresolved={"missing": {}}))
+        with self.assertRaises(SystemExit):
+            accept_build(report, False)
+        self.assertFalse(accept_build(report, True))
+        report["link"]["errors"].append("duplicate")
+        with self.assertRaises(SystemExit):
+            accept_build(report, True)
+        report["link"] = dict(status="linked", errors=[], unresolved={})
+        self.assertTrue(accept_build(report, False))
+        report["units"][ENTRY] = {"blocked": {}}
+        with self.assertRaises(SystemExit):
+            accept_build(report, False)
+
+    def test_regressions_are_by_path_and_exact_symbol(self):
+        before = dict(revision="old", compiler="clang", linker="lld", stdlib="stl", flags={}, schema=1,
+                      target="windows-x86", units={"a": {"blocked": {}}, "b": {}},
+                      link={"unresolved": {"old", "both"}})
+        after = dict(before, units={"a": {}, "b": {"blocked": {}}},
+                     link=dict(status="failed", errors=[], unresolved={"both", "new"}))
+        after["changes"] = changes(before, after)
+        self.assertEqual(after["changes"]["blocked"], dict(new=["b"], resolved=["a"], remaining=[]))
+        self.assertEqual(after["changes"]["unresolved"], dict(new=["new"], resolved=["old"], remaining=["both"]))
+        with self.assertRaises(SystemExit):
+            accept_build(after, True)
+        with self.assertRaises(ValueError):
+            changes(before, dict(after, flags={"cpp": ["-O0"]}))

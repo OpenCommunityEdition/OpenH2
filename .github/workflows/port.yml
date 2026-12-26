@@ -75,12 +75,15 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
-          package=clang+llvm-23.1.4-x86_64-pc-windows-msvc
           curl --fail --location --retry 3 "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.4/clang%2Bllvm-23.1.4-x86_64-pc-windows-msvc.tar.zst" -o llvm.tar.zst
           echo "1a3f2f998e230b5791cc4e2bfe11a1f7c07fe42c96ff44f227c9db0bedfaf091  llvm.tar.zst" | sha256sum -c -
-          tar --zstd -xf llvm.tar.zst
-          test -f "$package/bin/clang++.exe"
-          cygpath -w "$package/bin" >> "$GITHUB_PATH"
+          mkdir llvm23
+          # This archive uses a larger window than zstd's default limit.
+          zstd --long=31 -dc llvm.tar.zst | tar -xf - -C llvm23
+          compiler=$(find llvm23 -path '*/bin/clang++.exe' -print -quit)
+          test -f "$compiler"
+          "$compiler" --version
+          cygpath -aw "$(dirname "$compiler")" >> "$GITHUB_PATH"
       - name: Check native compilation and record the incomplete game link
         run: ${{ matrix.python }} port/build.py game --report-only
       - name: Retain the symbol inventory only

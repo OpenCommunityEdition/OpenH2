@@ -22,6 +22,9 @@ ENUMS = [
     ("e_user_interface_channel", "interface/user_interface_channel.h"),
     ("e_main_menu_entry_point", "interface/user_interface.h"),
     ("e_arbitration_status", "networking/logic/network_leaderboard.h"),
+    ("e_player_selection_type", "networking/online/online_messaging_xbox.h"),
+    ("e_online_player_feedback", "networking/online/online_friends_list_xbox.h"),
+    ("e_main_menu_item", "interface/screens/screen_main_menu.h"),
 ]
 GAME = MANIFEST["game"]
 OUTPUT = BUILD / TARGET
@@ -115,7 +118,7 @@ def link_game(directory, objects, library):
 
 def link_evidence(directory, objects, units, link):
     defined, required, labels = read_symbols(directory, objects)
-    if defined.get("_main" if WINDOWS else "main") != {ENTRY}:
+    if link["status"] != "blocked" and defined.get("_main" if WINDOWS else "main") != {ENTRY}:
         raise ValueError(f"Missing or ambiguous game entry: {units[ENTRY]}")
     dispose = "?input_dispose@@YAXXZ" if WINDOWS else "_Z13input_disposev"
     if any(p.startswith("src/") for p in defined.get(dispose, ())):
@@ -137,19 +140,45 @@ def link_evidence(directory, objects, units, link):
                            if (u.get("blocked", {}).get("header") or "").startswith("generated/")})
 
 
+def blocked_paths(report):
+    return {p for p, unit in report["units"].items() if "blocked" in unit}
+
+
 def changes(before, after):
-    if any(before[key] != after[key] for key in ("target", "compiler", "flags", "schema")):
+    if any(before[key] != after[key] for key in ("target", "compiler", "linker", "stdlib", "flags", "schema")):
         raise ValueError("Expected a report from the same target and toolchain with identical flags")
-    result = {}
-    for key in ("blocked", "unresolved"):
-        old, new = (set(item["link"]["unresolved"] if key == "unresolved" else
-                        [p for p, u in item["units"].items() if "blocked" in u]) for item in (before, after))
+    result = {"revision": before["revision"]}
+    for key, collect in (("blocked", blocked_paths), ("unresolved", lambda data: set(data["link"]["unresolved"]))):
+        old, new = collect(before), collect(after)
         result[key] = dict(new=sorted(new - old), resolved=sorted(old - new), remaining=sorted(new & old))
     return result
 
 
 def version(command):
     return subprocess.check_output([*command, "--version"], text=True).splitlines()[0]
+
+
+def standard_library():
+    macros = subprocess.check_output([*compiler(), "-std=c++17", "-x", "c++", "-E", "-dM", "-"],
+                                     input="#include <new>\n", text=True)
+    for line in macros.splitlines():
+        if line.startswith(("#define _MSVC_STL_UPDATE ", "#define __GLIBCXX__ ", "#define _LIBCPP_VERSION ")):
+            return line.removeprefix("#define ")
+    raise ValueError("Unknown standard library")
+
+
+def accept_build(report, report_only):
+    link = report["link"]
+    blocked = blocked_paths(report)
+    if link["errors"] or link["status"] == "blocked":
+        raise SystemExit("Unexpected game build failure")
+    if "changes" in report and report["changes"]["blocked"]["new"]:
+        raise SystemExit("Previously compiled units are blocked")
+    if blocked or link["status"] != "linked":
+        if not report_only:
+            raise SystemExit("Incomplete game")
+        return False
+    return True
 
 
 def build_game(report_only, previous):
@@ -160,7 +189,10 @@ def build_game(report_only, previous):
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp)
         objects, flags = compile_game(directory, units, files, sdl, vulkan)
-        exe, link = link_game(directory, objects, library)
+        if "blocked" in units[ENTRY]:
+            link = dict(status="blocked", errors=[units[ENTRY]["blocked"]], unresolved=[], diagnostics=[])
+        else:
+            exe, link = link_game(directory, objects, library)
         blocked = {p: u["blocked"] for p, u in units.items() if "blocked" in u}
         compiled = len(objects) - len(files)
         print(f"{TARGET} x86: {compiled} compiled, {len(GAME['replacements'])} replaced, "
@@ -171,7 +203,8 @@ def build_game(report_only, previous):
         print("First failures:", causes.most_common(12))
         report = dict(schema=1, target=TARGET + "-x86", revision=subprocess.check_output(
                           ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
-                      compiler=version(compiler()), linker=version(["lld-link" if WINDOWS else "ld.lld"]),
+                      compiler=version(compiler()), stdlib=standard_library(),
+                      linker=version(["lld-link" if WINDOWS else "ld.lld"]),
                       flags=flags, entry=ENTRY, units=units, objects=objects, causes=causes, link=link,
                       indirect=extra, runtime="untested")
         # Keep local build paths out of hosted reports and stable across runs.
@@ -184,12 +217,8 @@ def build_game(report_only, previous):
         destination = OUTPUT / "native-game.json"
         destination.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(destination)
-        if link["errors"] or "blocked" in units["cache/physical_memory_map.cpp"]:
-            raise SystemExit("Unexpected game build failure")
-        if blocked or link["status"] != "linked":
-            if report_only:
-                print("Inventory only. Native game build incomplete.")
-                return
-            raise SystemExit("Incomplete game")
+        if not accept_build(report, report_only):
+            print("Inventory only. Native game build incomplete.")
+            return
         shutil.copyfile(runtime, OUTPUT / runtime.name)
         shutil.copy2(exe, OUTPUT / exe.name)
