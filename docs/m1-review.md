@@ -108,7 +108,7 @@ HOST --test --image "path/to/Halo 2.iso"
 
 ## M2 handoff
 
-Start with a per-target inventory of unresolved boot symbols. Trace one
+Start with the [per-target boot symbol inventory](m2-boot-symbols.md). Trace one
 real memory and file operation through the owning sep27 caller. Keep
 [allocator selection](m0-network-allocator.md#selection-checks) open until
 both candidates meet the engine contract. The [Havok review](m0-havok.md)
