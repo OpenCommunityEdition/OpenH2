@@ -209,9 +209,10 @@ matching. Verify both native builds in a clean checkout without these SDKs.
 
 - **Xbox XDK 5849.** Implement Xbox services through the reviewed native
   interfaces. Keep proprietary SDK headers and derivatives out of the port.
-- **Havok 2.3.0 for Xbox.** Retain Bungie's sep27 physics callers. Use
-  [Kirk's retail-derived implementation](#m0-havok-review) only if it
-  passes the provenance, licensing and compatibility review.
+- **Havok 2.3.0 for Xbox.** Retain Bungie's sep27 physics callers.
+  [Kirk's retail-derived implementation](#m0-havok-review) remains the
+  preferred candidate. The [M0 findings](m0-havok.md) keep integration
+  blocked pending provenance, rights and compatibility checks.
 - **Microsoft Rockall.** Preserve the sep27 [heap interface](../versions/02.09.27.09809/source/memory/rockall_heap.h)
   and select its native implementation through the [M0 allocator comparison](#m0-network-allocator-comparison).
 
