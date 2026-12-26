@@ -22,9 +22,10 @@ removes the temporary build. Both CI jobs run this without game data or SDKs.
    Both require 4 KiB pages and enough user address space above 2 GiB.
    On collision, leave the occupant intact and report failure. After failed
    cold startup, remaining capacity is zero. Check this before entering the shell.
-3. The [game state buffer](../versions/02.09.27.09809/source/saved_games/game_state_xbox.cpp#L55-L87)
+3. The [game state buffer](../versions/02.09.27.09809/source/saved_games/game_state_xbox.cpp#L64-L100)
    grows down from the high end. The CPU portion is writable. The GPU
-   portion also reports write combining. The port stores this flag for queries
+   portion also reports write combining after `game_state_reset_mapping` at
+   map startup. The port stores this flag for queries
    and uses ordinary writable host RAM. Hardware cache behaviour is unverified.
 4. [Map configuration](../versions/02.09.27.09809/source/main/main_game.cpp#L717-L778)
    disposes the previous configuration before popping its stage. Pushing
@@ -57,6 +58,7 @@ external calls and checks arguments and stage bounds in the retail image.
 | --- | --- |
 | `0x12B400` to `0x12B43E` | Size `0x30E4000`, physical base `0x61000`, alignment 0, protection 4. Profile and the optional [2007 Debug reference](phase-1.md#2007-debug-reference) request read-only access initially. The native path uses Shipping's writable allocation. |
 | `0x214F10`, `0x123B00` | The game-state buffer occupies `0x3FE000` bytes. The CPU and GPU regions have sizes `0x3BE000` and `0x40000` and protection values 4 and `0x404`. |
+| `0x123B59`, `0x123B6F`, `0x12096` | After supplying the allocation address and skipping file I/O, the [game state check](m2-integration.md#game-state-startup-and-shutdown) verifies the clear, allocation checksum, allocator placement, repeated initialisation and disposal of the globals. |
 | `0x122941`, `0x18ED92`, `0x18EF34` | Tags grow upward. Level unload and map reconfiguration restore parent bounds without Profile's sweep over all unused pages. |
 | `0x121DC` to `0x121F0` | Shipping clears the stage bounds and passes `0x80061000` for release. |
 

@@ -19,6 +19,7 @@
 #include "memory/memory_pool.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_preinitialize.h"
+#include "saved_games/game_state.h"
 #include "saved_games/game_variant.h"
 #include "shell/shell.h"
 #include "shell/shell_xbox.h"
@@ -83,6 +84,10 @@ void queue_cache_read(e_async_category category);
 decltype(animation_cache_new) host_animation_cache_new;
 decltype(animation_cache_delete) host_animation_cache_delete;
 void check_animation_cache(bool live);
+decltype(game_state_initialize) host_game_state_initialize;
+decltype(game_state_dispose) host_game_state_dispose;
+void check_game_state(bool live);
+void prepare_game_state_memory(bool exhaust);
 decltype(tag_files_open) host_tag_files_open;
 decltype(tag_files_close) host_tag_files_close;
 void check_map_slots(bool mounted);
@@ -540,11 +545,29 @@ void animation_cache_delete(void)
 	check_animation_cache(false);
 }
 
+void game_state_initialize(void)
+{
+	bool exhaust = SDL_getenv("OPENH2_TEST_STATE_MEMORY") != NULL;
+	record_call(__func__, !exhaust);
+	check_game_state(false);
+	prepare_game_state_memory(exhaust);
+	host_game_state_initialize();
+	host_game_state_initialize();
+	check_game_state(true);
+}
+
+void game_state_dispose(void)
+{
+	if (!halted && !SDL_getenv("OPENH2_TEST_SHELL_FAILURE"))
+		record_call(__func__);
+	CHECK(!worker_joined);
+	host_game_state_dispose();
+	check_game_state(false);
+}
+
 #define SHELL_SERVICE(name) void name(void) { record_call(#name); }
-SHELL_SERVICE(game_state_initialize)
 SHELL_SERVICE(rasterizer_initialize)
 SHELL_SERVICE(sound_initialize)
-SHELL_SERVICE(game_state_dispose)
 SHELL_SERVICE(sound_dispose)
 SHELL_SERVICE(input_dispose)
 SHELL_SERVICE(rasterizer_dispose)
@@ -637,6 +660,7 @@ float screenshot_mipmap_lod_bias(void)
 
 void system_exit(int code)
 {
+	check_game_state(false);
 	check_map_slots(false);
 	check_animation_cache(false);
 	check_font_cache(false);

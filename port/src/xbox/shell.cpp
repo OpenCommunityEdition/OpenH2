@@ -6,6 +6,7 @@
 #include "cache/animation_cache.h"
 #include "cache/retail.h"
 #include "files/dvd.h"
+#include "saved_games/game_state.h"
 #include "shell/shell.h"
 #include "text/font_cache.h"
 #include "xbox/shell.h"
@@ -89,6 +90,8 @@ void shell_platform_run(void (*run)(void), void (*halt)(void))
 	long size;
 	if (halted || runtime_state_get_buffer_address(&size))
 	{
+		/* Game state closes its temporary files through the worker. */
+		game_state_dispose();
 		async_dispose();
 		animation_cache_delete();
 		font_cache_delete();

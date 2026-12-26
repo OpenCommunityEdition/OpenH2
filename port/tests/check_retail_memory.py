@@ -19,11 +19,11 @@ def check(image):
     def words(address, count):
         return struct.unpack(f"<{count}I", cpu.mem_read(address, count * 4))
 
-    def run(start, stop, *arguments):
+    def run(start, stop, *arguments, limit=128):
         # Each slice ends before an external operation. Inspect the actual
         # x86 stack arguments without substituting an Xbox implementation.
         cpu.reg_write(x86.UC_X86_REG_ESP, stack)
-        cpu.emu_start(start, stop, count=128)
+        cpu.emu_start(start, stop, count=limit)
         if cpu.reg_read(x86.UC_X86_REG_EIP) != stop:
             raise ValueError(f"Shipping did not reach {stop:#x} from {start:#x}")
         if arguments:
@@ -49,7 +49,19 @@ def check(image):
     state = high | 0x80000000
     run(0x214F10, 0x214F5B, state, 0x3FE000, 4)
     stage(1, low, high)
-    cpu.mem_write(0x4E6080, struct.pack("<I", state))
+    # Supply the allocation result and skip the two asynchronous file opens.
+    # Execute Shipping's clear, header allocation, CRC and placement constructor.
+    cpu.mem_map(state, 0x3FE000)
+    cpu.mem_write(state, b"\xA5" * 0x3FE000)
+    cpu.reg_write(x86.UC_X86_REG_EAX, state)
+    run(0x123B59, 0x123B6A, limit=0x100000)
+    if any(cpu.mem_read(state, 0x3FE000)):
+        raise ValueError("Shipping left bytes in the game state buffer")
+    run(0x123B6F, 0x123BE6, limit=50000)
+    if (words(0x4E6080, 4) != (state, 0x128C, 0, 0x6520A449) or words(0x4E6094, 1)[0] != state
+            or words(0x510C2C, 1)[0] != state + 0x1288 or words(state + 0x1288, 1)[0] != 0x453498):
+        raise ValueError("Shipping game state header, allocation or checksum differs")
+    run(0x123B30, 0x123BE8)
     run(0x123B00, 0x123B10, state, 0x3BE000, 4)
     run(0x123B15, 0x123B26, state + 0x3BE000, 0x40000, 0x404)
 
@@ -66,6 +78,11 @@ def check(image):
     stage(2, low, high)
     run(0x18EF34, 0x18EF70)
     stage(2, low, high)
+    # Stop at the file close and resume at the clear in shell_dispose.
+    run(0x12080, 0x12091)
+    run(0x12096, 0x120A4, limit=0x960)
+    if any(cpu.mem_read(0x4E3B60, 0x2540)):
+        raise ValueError("Shipping retained game state globals after disposal")
     run(0x121DC, 0x121F0, 0x80061000)
     if any(words(0x4E6420, 13)):
         raise ValueError("Shipping retained physical memory bounds at shutdown")

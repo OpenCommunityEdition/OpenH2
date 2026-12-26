@@ -10,6 +10,15 @@
 
 namespace xbox
 {
+enum e_utility_file_type
+{
+	_utility_file_none,
+	_utility_file_font,
+	_utility_file_map,
+	_utility_file_preferences,
+	_utility_file_game_state
+};
+
 struct s_open_file
 {
 	s_open_file *next;
@@ -20,7 +29,7 @@ struct s_open_file
 	unsigned long size;
 	unsigned long position;
 	bool shared;
-	bool preferences;
+	e_utility_file_type type;
 	bool failed;
 	s_utility_font *font;
 	bool writable;
@@ -45,7 +54,7 @@ static s_open_file *get_file(HANDLE handle)
 }
 
 static HANDLE add_file(s_dvd_file const *file, FILE *cache, unsigned long capacity, unsigned long size,
-	bool shared, bool preferences, s_utility_font *font = NULL, bool writable = false)
+	bool shared, e_utility_file_type type, s_utility_font *font = NULL, bool writable = false)
 {
 	if (next_handle == (unsigned long)INVALID_HANDLE_VALUE)
 	{
@@ -58,7 +67,7 @@ static HANDLE add_file(s_dvd_file const *file, FILE *cache, unsigned long capaci
 		SetLastError(ERROR_NOT_ENOUGH_MEMORY);
 		return INVALID_HANDLE_VALUE;
 	}
-	*entry = { open_files, (HANDLE)next_handle++, file, cache, capacity, size, 0, shared, preferences, false, font, writable };
+	*entry = { open_files, (HANDLE)next_handle++, file, cache, capacity, size, 0, shared, type, false, font, writable };
 	open_files = entry;
 	return entry->handle;
 }
@@ -83,20 +92,30 @@ HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share_m
 	{
 		c_dvd_lock lock;
 		unsigned long capacity, size;
-		FILE *cache = NULL;
+		FILE *cache;
+		e_utility_file_type type;
 		if (flags == FILE_FLAG_NO_BUFFERING)
+		{
+			type = _utility_file_map;
 			cache = utility_file_open(path, &capacity, &size);
+		}
 		else if (flags == FILE_FLAG_SEQUENTIAL_SCAN && path && !SDL_strcasecmp(path, "z:\\preferences.dat"))
 		{
+			type = _utility_file_preferences;
 			capacity = k_global_preferences_file_size;
 			cache = utility_preferences_open(&size);
+		}
+		else
+		{
+			type = _utility_file_game_state;
+			cache = !flags ? utility_game_state_open(path, &capacity, &size) : NULL;
 		}
 		if (!cache)
 		{
 			SetLastError(ERROR_ACCESS_DENIED);
 			return INVALID_HANDLE_VALUE;
 		}
-		HANDLE handle = add_file(NULL, cache, capacity, size, false, flags == FILE_FLAG_SEQUENTIAL_SCAN);
+		HANDLE handle = add_file(NULL, cache, capacity, size, false, type);
 		if (handle == INVALID_HANDLE_VALUE)
 			fclose(cache);
 		return handle;
@@ -114,7 +133,7 @@ HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share_m
 			SetLastError(ERROR_ACCESS_DENIED);
 			return INVALID_HANDLE_VALUE;
 		}
-		HANDLE handle = add_file(NULL, font->file, font->capacity, font->size, false, false, font, create);
+		HANDLE handle = add_file(NULL, font->file, font->capacity, font->size, false, _utility_file_font, font, create);
 		if (handle != INVALID_HANDLE_VALUE)
 		{
 			font->busy = true;
@@ -156,7 +175,7 @@ HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share_m
 		}
 	}
 
-	return add_file(file, NULL, file->size, file->size, share_mode != 0, false);
+	return add_file(file, NULL, file->size, file->size, share_mode != 0, _utility_file_none);
 }
 
 BOOL CreateDirectoryA(char const *, void *)
@@ -188,6 +207,11 @@ BOOL SetEndOfFile(HANDLE handle)
 	}
 	if (entry->failed || !utility_file_resize(entry->cache, entry->position))
 	{
+		if (entry->type == _utility_file_game_state)
+		{
+			entry->failed = true;
+			SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Cannot resize temporary game state file");
+		}
 		SetLastError(ERROR_WRITE_FAULT);
 		return false;
 	}
@@ -295,7 +319,7 @@ BOOL ReadFile(HANDLE handle, void *buffer, unsigned long count, unsigned long *b
 		if (!entry->failed && !fseek(entry->cache, entry->position, SEEK_SET))
 		{
 			*bytes_read = fread(buffer, 1, size, entry->cache);
-			if (!entry->preferences && !entry->font && !entry->position && !retail_cache_header_safe(buffer, *bytes_read))
+			if (entry->type == _utility_file_map && !entry->position && !retail_cache_header_safe(buffer, *bytes_read))
 			{
 				*bytes_read = 0;
 				SetLastError(ERROR_READ_FAULT);
@@ -307,7 +331,7 @@ BOOL ReadFile(HANDLE handle, void *buffer, unsigned long count, unsigned long *b
 		}
 		/* The game writes defaults after a short read. A failed host
 		   transfer must not let that write or resize destroy the file. */
-		if (entry->preferences)
+		if (entry->type == _utility_file_preferences)
 		{
 			entry->failed = true;
 			SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Cannot read z-preferences.dat, preserving existing file");
