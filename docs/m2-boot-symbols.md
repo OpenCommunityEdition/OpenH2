@@ -41,8 +41,12 @@ The survey removes its temporary directory and never runs a game binary.
    The survey uses C11 or C++17, SSE2, Microsoft extensions, short wide
    characters and separate function and data sections. It disables C++
    operator names for sep27's `and` member and delays template parsing.
-   Linux aligns doubles on eight bytes. Each emitted object must be
-   i386 COFF or ELF32. Compilation alone cannot verify the Xbox ABI.
+   Linux enables Microsoft enum forward declarations while preserving
+   Clang's GNU version macros for system headers. The probes check eight-byte
+   double alignment, eight-byte long doubles and two-byte wide characters.
+   Keep those game types away from incompatible Linux library interfaces.
+   Each emitted object must be i386 COFF or ELF32. Compilation alone cannot
+   verify the Xbox ABI.
 3. **Start with direct references.** [The five probes](../port/tools/boot_roots.py)
    take function addresses using sep27 declarations. This exposes calls
    beyond a blocked parent. `roots.boot` covers selected entry, shell and

@@ -48,7 +48,13 @@ def flags(c=False):
     if not c:
         result += ["-fno-operator-names", "-fdelayed-template-parsing"]
     if not WINDOWS:
-        result += ["-malign-double", "-fno-pic", "-fno-pie"]
+        # Align Xbox doubles without making Linux's 12-byte long double
+        # an invalid array element. These objects never call the host CRT.
+        result += ["-malign-double", "-mlong-double-64", "-fno-pic", "-fno-pie"]
+        if not c:
+            # Permit sep27 enum forward declarations. Keep Clang's usual
+            # GNU version macros for the Linux system headers.
+            result += ["-fms-compatibility", "-fms-compatibility-version=19.30", "-fgnuc-version=4.2.1"]
     return result
 
 

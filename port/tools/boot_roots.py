@@ -76,6 +76,8 @@ def declarations(source):
 
 def probe(names, prototypes):
     lines = ["static_assert(sizeof(void *) == 4 && sizeof(long) == 4);",
+             "static_assert(sizeof(long double) == 8 && alignof(double) == 8 && sizeof(wchar_t) == 2);",
+             "enum memory_stage;",
              "typedef float real;", "struct game_options;",
              section("cache/physical_memory_map.h", "enum memory_stage\n", "\n};"),
              section("cache/physical_memory_map.h", "enum e_map_memory_configuration\n", "\n};")]
