@@ -4,8 +4,9 @@
 gameplay by Day 30 · [Public release review](#public-release-decision) by Day 60
 
 **M0–M6 establish retail parity and prepare the release.**
-[M7](#m7-essential-desktop-enhancements) adds and verifies the essential
-desktop options as the final work before publication.
+[M7](#m7-essential-desktop-enhancements) requires Vista and MCC install
+support, followed by the essential desktop options as the final work
+before publication.
 
 **Status — [M2 threaded I/O and map-copy cancellation](m2-file-reads.md#threaded-map-copies).** Run the sep27
 [memory](m2-physical-memory.md) and file checks separately from the
@@ -32,13 +33,20 @@ desktop addition. Preserve the original actions, game rules and controller feel.
 
 ## Day-one player experience
 
-**Bring your own disc.** Players supply a local ISO of their original Xbox
-Halo 2 retail disc. Explain this before download and show how to select the
-image on first launch. If it is missing or incompatible, explain the problem
-and let the player choose another image. OpenH2 reads the ISO without
-modifying it. Keep [map copies](m2-file-reads.md#threaded-map-copies) local
-and separate from the installation. OpenH2 never bundles or downloads the
-retail game files.
+**Bring your own game.** Both release packages must support all three
+sources. Players need only one.
+
+| Player supplies | First required |
+| --- | --- |
+| An ISO of the original Xbox Halo 2 retail disc | M0 through M7, and the behavioural reference throughout |
+| A local Halo 2 for Windows Vista installation | [M7](#m7-essential-desktop-enhancements), after Xbox parity |
+| A local Halo 2 installation from Halo: The Master Chief Collection (MCC) | [M7](#m7-essential-desktop-enhancements), after Xbox parity |
+
+Explain the choices before download and show how to select a source on
+first launch. If it is missing or incompatible, explain the problem and
+let the player choose again. Read each source without modifying it. Keep
+[map copies](m2-file-reads.md#threaded-map-copies) local and separate from
+the installation. OpenH2 never bundles or downloads the game files.
 
 **Phase 1 requires 1:1 Halo 2 ranking, matchmaking and every original
 networking and social feature on both desktops.** Start in M0 with the
@@ -184,7 +192,7 @@ RockAll, Bink, Xbox libraries and XCR. Global data also needs separate checks.
 | Game source | Compile only the [September 27 game source](../versions/02.09.27.09809/source) (`02.09.27.09809`, `sep27`). Preserve its vocabulary, interfaces, layouts and matching Xbox configuration. |
 | Behaviour | The original Xbox retail ISO's unpatched `default.xbe` (Shipping) and its own game data settle differences with Profile or Debug. Preserve confirmed retail behaviour, including original bugs, on both desktops. |
 | Supplementary evidence from M2 onwards | Use the [2007 Debug build](#2007-debug-reference) to identify symbols, trace callbacks and design tests. Confirm behaviour against Shipping. |
-| Game data | Load the player's original Xbox retail release on both desktops. Use the same read-only disc image for maps, shared resources, fonts, media and required executable data. |
+| Game data | Use only the read-only Xbox retail ISO through M6 for maps, shared resources, fonts, media and required executable data. In M7 verify each additional source independently against that baseline. |
 | Runtime testing | Run the native port with retail data. For comparison, run that disc's `default.xbe` under an Xbox emulator where supported. Label captures as emulated retail. |
 | Xbox object matching | Use only the matching revision's verified executable and linker map. September 15 `symbols` and `profile` remain for code verification only. Exclude both from native builds. |
 
@@ -199,7 +207,7 @@ before relying on his decompilation for that disc. Investigate mismatches
 and record missing references. Verify the
 disc layout, shared resources, cache headers and first menu load as each
 path becomes available. Keep the original image unchanged and all extracted
-data local. Players need only their retail game data.
+data local.
 
 Original Xbox hardware is unavailable. Record the emulator revision, settings
 and limitations. Desktop agreement and emulation alone cannot establish
@@ -302,7 +310,7 @@ to M7. If M6 needs the full review window, extend the release forecast.
 | 26–32 | **M4** · First playable mission | Aim for player control by **Day 30**. By Day 32, compare a full mission using the same retail data on both desktops and in emulation where supported. Cover combat, driving, scripts, a BSP transition, death, checkpoint restore and return to the menu. | Profile gameplay and check tick order after optimisation. |
 | 33–48 | **M5** · Full coverage | Complete campaign and local co-op. Exercise every stock map, game type and supported player layout. Verify System Link, voice and online services separately. | Review shared paths, resource lifetime and distinct regression cases. |
 | 49–60 | **M6** · Parity review | Repeat on clean installs. Compare captures and timing. Record results by platform and mode against the [parity matrix](#parity-review). | Review the full Phase 1 diff against both guides and recheck fixes. |
-| Only after M6 | **M7** · [Essential desktop enhancements](#m7-essential-desktop-enhancements) | Add desktop options, verify them on both packaged clients and repeat stock checks against M6. Publish once the [release conditions](#public-release-decision) pass. | Review the changes since M6 and confirm the stock behaviour remains reproducible. |
+| Only after M6 | **M7** · [Game data and desktop enhancements](#m7-essential-desktop-enhancements) | Verify Vista and MCC independently, then add desktop options. Repeat stock checks against M6. | Require all three sources to pass on both desktops before publication. |
 
 Start physics, graphics, audio, input, LAN and local online service tests
 together in M0. Run M0–M3 with local test accounts and scripted responses
@@ -929,7 +937,7 @@ unexplained differences remain release blockers.
    demonstrate monitoring, backup restoration and rollback without losing
    profiles or counting results twice.
 4. **Verify distribution.** Install, upgrade and uninstall both x86 packages.
-   Inspect both packages and updates for retail files, including the XBE,
+   Inspect both packages and updates for game files, including the XBE,
    extracted assets and populated map caches. Reject any that contain them.
    On a clean offline install, test missing and incompatible images, then
    select a valid player-supplied ISO and verify startup. Check that the ISO
@@ -949,6 +957,21 @@ Keep the original retail ISO as the behavioural authority.
 [M6 sign-off](#m6-release-rehearsal). Leave the original Xbox menus and
 retail assets intact. Do not inject tags into the main menu.
 
+**First, complete Vista and MCC support.** Each installation must supply
+the full game independently on Windows and Linux x86. Test with the ISO
+and the other installation absent, starting with empty caches. Inventory
+the files each edition actually supplies. Record gaps in maps, shared
+resources, UI, audio, cinematics and executable data. Any dependency on
+another edition or on distributing missing game files blocks release.
+
+Keep each format's reader and conversions separate from the Xbox path.
+Keep sep27 game logic and the Xbox behavioural reference fixed. Isolate
+caches by source and verify switching in both directions without stale
+data. Repeat the M6 parity matrix for each source, including mixed-source
+System Link and online sessions. Resolve every gap before proceeding.
+
+**Finally, add the desktop options.**
+
 | Area | Implement and verify on Windows and Linux x86 |
 | --- | --- |
 | Frame presentation | Add frame interpolation, configurable FPS caps and uncapped rendering. Keep simulation ticks, physics, audio and network timing unchanged. Check camera cuts, respawns, teleports and checkpoint restores. |
@@ -959,8 +982,9 @@ retail assets intact. Do not inject tags into the main menu.
 Test each option enabled and disabled, then in combination. Include the
 settings documentation and any packaging changes in the same work.
 Rebuild both packages and repeat the M6 rehearsal on the exact release
-candidates. Continue the Profile vs Shipping audit and run all five
-automated comparisons on both packages. With enhancements off, rerun the
+candidates with each of the three sources. Continue the Profile vs Shipping
+audit and run all five automated comparisons for each source on both
+packages. With enhancements off, rerun the
 full parity matrix against the recorded M6 results and retail reference.
 With enhancements on, verify the intended differences and unchanged
 gameplay for identical inputs.
