@@ -408,6 +408,7 @@ void rasterizer_dispose(void)
 {
 	if (!halted && !SDL_getenv("OPENH2_TEST_SHELL_FAILURE"))
 		record_call(__func__);
+	CHECK(!SDL_WasInit(SDL_INIT_GAMEPAD));
 	check_rasterizer_dispose();
 }
 

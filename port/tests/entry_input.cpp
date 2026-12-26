@@ -67,7 +67,17 @@ static void attach_gamepads(void)
 	for (short i = 0; i < k_number_of_controllers; i++)
 	{
 		identifiers[i] = SDL_AttachVirtualJoystick(&desc);
-		SDL_Joystick *joystick = SDL_OpenJoystick(identifiers[i]);
+		CHECK(SDL_OpenJoystick(identifiers[i]));
+	}
+}
+
+static void sample_gamepads(void)
+{
+	/* The virtual driver needs a new axis report when SDL reopens the pads. */
+	for (short i = 0; i < k_number_of_controllers; i++)
+	{
+		CHECK(!SDL_GetGamepadFromID(identifiers[i]));
+		SDL_Joystick *joystick = SDL_GetJoystickFromID(identifiers[i]);
 		CHECK(joystick);
 		CHECK(SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true));
 		CHECK(SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_START, true));
@@ -77,18 +87,9 @@ static void attach_gamepads(void)
 	}
 }
 
-void check_input_initialize(SDL_Window *window, bool fail)
+static void check_gamepads(void)
 {
 	static short const expected_x[] = { 0, 1378, 2757, 4136 };
-	CHECK(!SDL_WasInit(SDL_INIT_GAMEPAD) && SDL_WasInit(SDL_INIT_VIDEO));
-	fail_enumeration = fail;
-	if (SDL_getenv("OPENH2_TEST_GAMEPADS"))
-	{
-		focused_window = window;
-		attach_gamepads();
-	}
-	CHECK(host_input_initialize() && host_input_initialize());
-	CHECK(!fail && SDL_WasInit(SDL_INIT_GAMEPAD) && !SDL_WasInit(SDL_INIT_AUDIO));
 	char drive;
 	CHECK(input_gamepad_has_memory_unit(_memory_unit_hard_drive, &drive) && drive == 'u');
 	CHECK(!input_gamepad_has_memory_unit(_memory_unit_controller0_top, &drive) && !drive);
@@ -115,6 +116,23 @@ void check_input_initialize(SDL_Window *window, bool fail)
 	CHECK(input_any_controller_button_down(_gamepad_binary_button_start) == (focused_window != NULL));
 }
 
+void check_input_initialize(SDL_Window *window, bool fail)
+{
+	CHECK(!SDL_WasInit(SDL_INIT_GAMEPAD) && SDL_WasInit(SDL_INIT_VIDEO));
+	fail_enumeration = fail;
+	if (SDL_getenv("OPENH2_TEST_GAMEPADS"))
+	{
+		focused_window = window;
+		attach_gamepads();
+		sample_gamepads();
+		/* Shipping clears suppression before the first sample. */
+		input_suppress();
+	}
+	CHECK(host_input_initialize() && host_input_initialize());
+	CHECK(!fail && SDL_WasInit(SDL_INIT_GAMEPAD) && !SDL_WasInit(SDL_INIT_AUDIO));
+	check_gamepads();
+}
+
 void check_input_dispose(void)
 {
 	if (focused_window)
@@ -124,6 +142,13 @@ void check_input_dispose(void)
 		CHECK(!input_any_controller_button_down(_gamepad_binary_button_start));
 	}
 	host_input_dispose();
+	if (focused_window)
+	{
+		sample_gamepads();
+		CHECK(host_input_initialize());
+		check_gamepads();
+		host_input_dispose();
+	}
 	host_input_dispose();
 	for (short i = 0; i < k_number_of_controllers; i++)
 	{

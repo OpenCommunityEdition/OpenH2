@@ -626,23 +626,28 @@ disposes sound, input and the rasterizer in that order. The desktop
    span 0–255 and stick Y is positive up.
 3. The [source selector](../port/tools/native_sources.py) keeps the sep27
    globals through the last memory unit timestamp, the original accessors
-   and threshold update. On the first sample a held Start button has one
+   and threshold update. Clear the globals on entry so earlier suppression
+   cannot hide a held button. On the first sample a held Start button has one
    frame. A held A button has pressure but zero frames because the game
    tests the previous pressure. The desktop releases all open pads, drops
    its SDL reference and clears state on disposal so a restart is safe.
 
 Run `python port/build.py game --report-only` for the [entry checks](../port/tests/entry_input.cpp).
-They cover no pads, four virtual pads, suppression, failed enumeration,
-faults during sound startup and input disposal, and restart. Run
-`python port/tests/check_retail_memory.py --image <ISO>` locally to replay
+They cover no pads, four virtual pads, suppression before and after startup,
+failed enumeration, faults during sound startup and input disposal, and
+restart with the same pads attached. Reopening resets SDL trigger values.
+The virtual driver needs a fresh axis report to replay a held trigger.
+
+Run `python port/tests/check_retail_memory.py --image <ISO>` locally to replay
 the same four synthetic samples and a 101 ms clock in Shipping. Both
 checks compare complete 72-byte records. The replay supplies device data
 and checks the close arguments without running Xbox device calls.
 
 The full `input/input_xbox.cpp` remains in the blocked inventory. M2.11 owns
 continuous [input and player mapping](#native-input-from-startup-to-gameplay),
-device change notifications, rumble and physical device checks. Voice
-devices and MCPX routing still need their own tests.
+device change notifications, rumble and physical device checks. Check
+whether each driver reports a trigger held across restart before it moves.
+Voice devices and MCPX routing still need their own tests.
 
 ### Remaining checks
 

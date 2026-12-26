@@ -13,6 +13,9 @@ typedef unsigned long HANDLE;
 #include "input_startup.inc"
 
 static_assert(sizeof(gamepad_state) == 72);
+static_assert(__builtin_offsetof(gamepad_state, button_frames) == 16);
+static_assert(__builtin_offsetof(gamepad_state, button_msec) == 32);
+static_assert(__builtin_offsetof(gamepad_state, sticks) == 64);
 static_assert(sizeof(s_input_globals) == 0x1B0);
 static_assert(__builtin_offsetof(s_input_globals, gamepad_handles) == 0x14);
 static_assert(__builtin_offsetof(s_input_globals, gamepad_states) == 0x24);
@@ -74,6 +77,8 @@ bool input_initialize(void)
 {
 	if (input_globals.initialized)
 		return true;
+
+	input_globals = {};
 
 	/* The shell ignores the return value. Report a failed service through
 	   its fault boundary, while zero connected controllers is valid. */
