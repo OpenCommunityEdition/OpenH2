@@ -2,17 +2,14 @@
 """Check sep27 build identifiers and the corresponding retail x86 decisions."""
 
 import argparse
-import contextlib
 import json
 import os
 import struct
 import subprocess
-import sys
-import tempfile
 from pathlib import Path
 
-from check_x86 import check_image
-from retail_inventory import ROOT, disc_files, executable_info, read_executable
+from check_x86 import run_probe, sep27_section as section
+from retail_inventory import disc_files, executable_info, read_executable
 
 
 STRINGS = ("02.09.27.09809", "02.09.15.09656", "02.09.27.09808", "02.09.27.09809a")
@@ -23,13 +20,6 @@ CASES = [(kind, version, minimum) for kind in (3, 4) for version, minimum in
 
 def profile_source():
     """Compile only the named sep27 definitions, without pulling in SDK headers."""
-    source = ROOT / "versions/02.09.27.09809/source"
-
-    def section(path, start, end):
-        text = (source / path).read_text(encoding="utf-8")
-        first = text.index(start)
-        return text[first:text.index(end, first) + len(end)]
-
     network = "networking/network_utilities.cpp"
     return "\n".join([
         """
@@ -74,17 +64,7 @@ int main(int argc, char **argv)
 
 
 def profile_results():
-    with tempfile.TemporaryDirectory() as directory:
-        source = Path(directory) / "profile.cpp"
-        source.write_text(profile_source(), encoding="utf-8")
-        windows = sys.platform == "win32"
-        exe = source.with_suffix(".exe" if windows else "")
-        target = "--target=i686-pc-windows-msvc" if windows else "-m32"
-        subprocess.run(["clang++", target, "-std=c++17", "-fuse-ld=lld", source, "-o", exe], check=True)
-        with contextlib.redirect_stdout(sys.stderr):
-            check_image(exe, sys.platform)
-        output = subprocess.check_output([exe, *STRINGS], text=True)
-        return list(map(int, output.split()))
+    return list(map(int, run_probe(profile_source(), *STRINGS).split()))
 
 
 def shipping_results(path):
