@@ -102,8 +102,9 @@ static int SDLCALL async_io_worker(void *)
 		else
 		{
 			g_async_statistics.work_retired++;
+			/* Cache callbacks can poll the flag without waiting on the condition. */
 			if (element->done)
-				*element->done = true;
+				__atomic_store_n(element->done, true, __ATOMIC_RELEASE);
 			work_list_remove(element);
 			free_list_add(element);
 			SDL_BroadcastCondition(completed);

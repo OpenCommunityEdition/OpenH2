@@ -435,7 +435,7 @@ any partial caches and then releases the mount.
 The [entry check](../port/tests/entry.cpp) links complete data and hash
 units with [selected sep27 definitions](../port/tools/native_game.py) for
 cache lifetime. The game compiles the full font and LRU units. The
-[cache checks](../port/tests/font_cache.cpp) verify request sizes, alignment,
+[cache checks](../port/tests/entry_cache.cpp) verify request sizes, alignment,
 zeroing of prefilled pages, hash collisions, block ownership, callbacks
 and reverse release at SDL. They fail each allocation separately and retry
 both caches in the same process. On normal shutdown with a valid table,
@@ -477,6 +477,47 @@ the two shared headers and main menu header from the local retail ISO
 with their slot paths set. This verifies discovery only. Loading scenario
 tags and unloading a BSP still require further integration.
 
+### Animation cache lifetime
+
+The [shell](../versions/02.09.27.09809/source/shell/shell.cpp#L77-L110)
+creates the animation cache after opening tag files and deletes it after
+rasterizer disposal. Shipping calls `animation_cache_new` at `0x12054`
+and `animation_cache_delete` at `0x120B3`.
+The [sep27 cache](../versions/02.09.27.09809/source/cache/xbox_animation_cache.cpp)
+uses the same three allocations and releases them in the order shown.
+
+| Allocation | State before a map opens |
+| --- | --- |
+| Animation blocks | 512 records of 16 bytes each, initially invalid |
+| Predictions | 128 records of 12 bytes each, initially invalid |
+| LRU cache | 512 embedded blocks, age algorithm and zero pages of 2 KiB |
+
+Shipping at `0x123180` skips the Profile status lines and log. Native
+startup follows Shipping and raises `std::bad_alloc` if any request fails.
+The [shell boundary](../port/src/xbox/shell.cpp) joins the worker and frees
+partial allocations before releasing the font caches. Normal shutdown
+waits for the animation reads first. A pending read can still write its
+completion flag inside a block record.
+
+The [worker](../port/src/cseries/async_io.cpp) publishes each completed
+read with a release store. The [native check](../port/include/xbox/async.h)
+reads the same one-byte flag with acquire ordering when polling for
+prediction, locking or eviction. As in Shipping at `0x1237A0` and
+`0x1238F0`, eviction promotes an unfinished read and waits before
+clearing the block index. It skips Profile timing and age statistics.
+
+The game compiles the complete unit. The [entry test](../port/tests/entry_cache.cpp)
+uses selected sep27 definitions and retries all nine font and animation
+allocation failures in the same process. A four-byte terminal font read
+stands in for the transfer so the test can hold the worker until teardown
+waits. The eviction tests check that only a pending read moves to
+`_async_priority_blocking_animation` and that it moves exactly once.
+On startup failure the worker must exit before either cache is freed.
+These tests cover record lifetime. The map stage still
+needs to exercise `animation_cache_memory_initialize` and
+`animation_cache_memory_dispose` with campaign and multiplayer data.
+Animation streaming, decoding and playback remain unverified.
+
 ### Remaining checks
 
 Follow the [entry point](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L98),
@@ -488,8 +529,8 @@ and stop at the first missing behaviour. Report the caller and input.
 1. Exercise launch data, code protection and kernel services. Preserve
    rasterizer preinitialisation, presentation and device release **before**
    physical memory allocation. Check the stage push and startup failure.
-2. Connect `animation_cache_new` and `animation_cache_delete`, then
-   continue through game state and the rasterizer.
+2. Connect [game_state_initialize and game_state_dispose](../versions/02.09.27.09809/source/saved_games/game_state.cpp),
+   then continue through the rasterizer.
    Verify input and sound initialisation after the rasterizer is ready.
 3. Run cold and warm starts using actual preferences, isolated saves and
    utility slots. Repeat cancellation, damaged input, short reads, worker
