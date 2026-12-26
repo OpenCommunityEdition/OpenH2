@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
-"""Build the standalone desktop host or run a sep27 integration check on x86."""
+"""Build the native x86 game, desktop host or memory check."""
 
 import argparse
-import json
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-from tools.check_x86 import check_image, compiler, sep27_section
-from tools.libraries import BUILD, make
-
-
 PORT = Path(__file__).resolve().parent
+sys.path.insert(0, str(PORT / "tools"))
+from check_x86 import check_image, compiler, sep27_section
+from libraries import BUILD, make
+from native_sources import HOST, MANIFEST
 
 
 def build_host():
@@ -23,10 +22,9 @@ def build_host():
     sdl, vulkan, library, runtime = make(output)
     check_image(runtime, sys.platform)
     flags.append("-Wl,/subsystem:console" if windows else "-Wl,-rpath,$ORIGIN")
-    files = json.loads((PORT / "port.json").read_text(encoding="utf-8"))["host"]
     exe = output / ("desktop_host.exe" if windows else "desktop_host")
     subprocess.run([*flags, "-I", sdl / "include", "-I", vulkan / "include", "-I", "src",
-                    *files, "tests/desktop_host.cpp", "tests/offline.cpp", library, "-o", exe], cwd=PORT, check=True)
+                    *HOST, "tests/desktop_host.cpp", "tests/offline.cpp", library, "-o", exe], cwd=PORT, check=True)
     check_image(exe, sys.platform)
     shutil.copyfile(runtime, output / runtime.name)
     shutil.copyfile(sdl / "LICENSE.txt", output / "SDL3-LICENSE.txt")
@@ -58,7 +56,7 @@ def check_memory():
     windows = sys.platform == "win32"
     platform = "windows" if windows else "linux"
     source = PORT.parent / "versions/02.09.27.09809/source"
-    files = json.loads((PORT / "port.json").read_text())["memory"]
+    files = MANIFEST["memory"]
     flags = [*compiler(), "-std=c++17", "-O2", "-msse2", "-fms-extensions", "-fasm-blocks",
              "-fno-operator-names", "-DOPENH2_NATIVE", "-I", "include", "-I", "src", "-I", source]
     if windows:
@@ -77,8 +75,16 @@ def check_memory():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("target", choices=["host", "memory"])
-    if parser.parse_args().target == "memory":
+    parser.add_argument("target", choices=["host", "memory", "game"])
+    parser.add_argument("--report-only", action="store_true", help="check game integration against known blockers")
+    parser.add_argument("--previous", type=Path, help="compare with a previous game report")
+    args = parser.parse_args()
+    if args.target == "game":
+        from native_game import build_game
+        build_game(args.report_only, args.previous)
+    elif args.report_only or args.previous:
+        parser.error("report options require the game target")
+    elif args.target == "memory":
         check_memory()
     else:
         build_host()

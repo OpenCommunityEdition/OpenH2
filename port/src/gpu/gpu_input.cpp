@@ -133,7 +133,7 @@ void input_update(s_input_state *state)
 	input.mouse_x = input.mouse_y = 0.0f;
 }
 
-void input_dispose(void)
+void gpu_input_dispose(void)
 {
 	for (s_input_pad &pad : input.pads)
 	{

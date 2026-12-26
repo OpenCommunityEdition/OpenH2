@@ -2,7 +2,12 @@
 
 #include "cseries/cseries.h"
 #include "cache/physical_memory_map.h"
+#ifdef OPENH2_NATIVE
+/* port: use the host's launch and exception services. */
+#include "xbox/shell.h"
+#else
 #include "cseries/cseries_windows_debug.h"
+#endif
 #include "cseries/debug_memory.h"
 #include "main/main.h"
 #include "networking/online/voice_xbox.h"
@@ -12,8 +17,11 @@
 #include "sound/sound_xbox_shell.h"
 
 #include <stdlib.h>
+#ifndef OPENH2_NATIVE
+/* port: the native shell does not use the Xbox debug monitor. */
 #include <xtl.h>
 #include <xbdm.h>
+#endif
 
 /* ---------- constants */
 
@@ -22,7 +30,10 @@
 /* ---------- prototypes */
 
 static void kernel_initialize(void);
+#ifndef OPENH2_NATIVE
+/* port: code protection belongs to the host. */
 static void write_protect_code(void);
+#endif
 
 /* ---------- globals */
 
@@ -47,18 +58,28 @@ int main(void)
 	system_debug_memory_internal("after file_system_cache_initialize()", THIS_FILE, 113);
 	physical_memory_stage_push(_memory_stage_game_initialize);
 
+#ifdef OPENH2_NATIVE
+	/* port: keep the same protected region on both desktops. */
+	shell_platform_run([]()
+#else
 	__try
+#endif
 	{
 		if (shell_initialize())
 		{
 			main_loop();
 			shell_dispose();
 		}
+#ifdef OPENH2_NATIVE
+	/* port: the platform invokes the halt handler on a trapped fault. */
+	}, main_halt_and_catch_fire);
+#else
 	}
 	__except (generic_exception_filter(GetExceptionCode(), GetExceptionInformation()))
 	{
 		main_halt_and_catch_fire();
 	}
+#endif
 
 	physical_memory_stage_pop(_memory_stage_game_initialize);
 	physical_memory_dispose();
@@ -69,6 +90,14 @@ int main(void)
 
 bool shell_platform_initialize(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: the host reads title launch data. */
+	char const *title = shell_platform_launch_title();
+	if (title && strcmp(title, "XDEMOS") == 0)
+	{
+		csstrnzcat(faked_xbox_command_line, "xdemo ", NUMBEROF(faked_xbox_command_line));
+	}
+#else
 	DWORD get_launch_info_result;
 	LAUNCH_DATA launch_data;
 	DWORD launch_data_type;
@@ -87,6 +116,7 @@ bool shell_platform_initialize(void)
 		}
 	}
 
+#endif
 	return true;
 }
 
@@ -117,6 +147,8 @@ static void kernel_initialize(void)
 {
 }
 
+#ifndef OPENH2_NATIVE
+/* port: the debug monitor and XDK allocator callbacks are Xbox-only. */
 /* A stray write into the code raises an exception at once. */
 static void write_protect_code(void)
 {
@@ -208,3 +240,4 @@ SIZE_T WINAPI XMemSize(void *pAddress, DWORD dwAllocAttributes)
 
 	return result;
 }
+#endif

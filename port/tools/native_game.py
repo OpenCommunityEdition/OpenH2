@@ -1,0 +1,195 @@
+"""Build sep27 with the native services and keep evidence from the executable link."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from boot_roots import roots
+from boot_symbols import (ENTRY, ROOT, TARGET, WINDOWS, check_machine, diagnostic, enum_headers,
+                          function_name, inputs, read_symbols, source_index)
+from check_x86 import check_image, compiler, sep27_cpp_flags
+from libraries import BUILD, make
+from native_sources import ASYNC, MANIFEST, PORT, SOURCE, queue
+
+
+ENUMS = [
+    ("e_user_interface_channel", "interface/user_interface_channel.h"),
+    ("e_main_menu_entry_point", "interface/user_interface.h"),
+    ("e_arbitration_status", "networking/logic/network_leaderboard.h"),
+]
+GAME = MANIFEST["game"]
+OUTPUT = BUILD / TARGET
+
+
+def select_sources(units, host):
+    if GAME["entry"] != ENTRY or ENTRY not in units:
+        raise ValueError("Expected the sep27 main unit")
+    files = [*host, *GAME["replacements"].values(), f"src/{TARGET}/physical_pages.cpp"]
+    for name in MANIFEST["memory"]:
+        path = (PORT / name).resolve()
+        if path.is_relative_to(SOURCE):
+            if path.relative_to(SOURCE).as_posix() not in units:
+                raise ValueError(name)
+        else:
+            files.append(name)
+    for path, replacement in GAME["replacements"].items():
+        units[path]["replacement"] = replacement
+    if len(set(files)) != len(files) or any(not (PORT / p).resolve().is_relative_to(PORT / "src") for p in files):
+        raise ValueError("Expected unique production sources")
+    return files
+
+
+def compile_game(directory, units, files, sdl, vulkan):
+    (directory / "async_queue.inc").write_text(queue(), encoding="utf-8")
+    common = ["-O1", "-msse2", "-DOPENH2_NATIVE", "-ftrivial-auto-var-init=zero",
+              "-fno-color-diagnostics", "-I", PORT / "include"]
+    game = [*common, "-fms-extensions", "-fasm-blocks", "-fshort-wchar", "-ffunction-sections",
+            "-fdata-sections", "-Wno-microsoft-enum-forward-reference", "-I", SOURCE]
+    if not WINDOWS:
+        game += ["-malign-double", "-mlong-double-64", "-fno-pic", "-fno-pie"]
+    # Include the moved definitions before the game's own include directory.
+    enums = [] if WINDOWS else enum_headers(directory, ENUMS)
+    cpp = [*compiler(), *enums, *game, "-x", "c++", "-std=c++17", *sep27_cpp_flags()]
+    if WINDOWS:
+        # The UCRT header alone only declares integer abs overloads.
+        cpp += ["-include", "cmath"]
+    native = [*compiler(), *common, "-std=c++17", "-I", sdl / "include", "-I", vulkan / "include",
+              "-I", PORT / "src", "-I", directory, "-I", SOURCE]
+    flags = {"cpp": cpp, "c": [*compiler(), *game, "-x", "c", "-std=gnu89", "-Werror=implicit-function-declaration"],
+             "native": native, "queue": [*native, "-fms-extensions", "-fasm-blocks", *sep27_cpp_flags()]}
+    subprocess.run([*cpp, "-fsyntax-only", PORT / "tests/game_layout.cpp"], check=True)
+
+    def compile_one(job):
+        i, path = job
+        target = directory / f"u{i:04}.o"
+        if path in units:
+            source = SOURCE / path
+            kind = "c" if path.endswith(".c") else "cpp"
+        else:
+            source = PORT / path
+            kind = "queue" if path == ASYNC else "native"
+        result = subprocess.run([*flags[kind], "-c", source, "-o", target], capture_output=True,
+                                text=True, errors="replace")
+        if result.returncode:
+            if path not in units:
+                raise RuntimeError(result.stderr[:1600])
+            units[path]["blocked"] = diagnostic(result.stderr)
+            return None
+        check_machine(target)
+        return target.name, path
+
+    originals = sorted(units.keys() - GAME["replacements"].keys())
+    with ThreadPoolExecutor(max_workers=min(6, os.cpu_count() or 1)) as pool:
+        objects = dict(item for item in pool.map(compile_one, enumerate(originals + files)) if item)
+    return objects, flags
+
+
+def link_game(directory, objects, library):
+    exe = directory / ("openh2.exe" if WINDOWS else "openh2")
+    options = (["-Wl,/subsystem:console,/largeaddressaware,/errorlimit:0,/demangle:no,/opt:ref"] if WINDOWS else
+               ["-no-pie", "-Wl,--gc-sections,--no-demangle,--error-limit=0,-rpath,$ORIGIN"])
+    command = [*compiler(), "-fuse-ld=lld", *options]
+    result = subprocess.run([*command, *objects, library, "-o", exe.name], cwd=directory,
+                            capture_output=True, text=True, errors="replace")
+    if result.returncode == 0:
+        check_image(exe, sys.platform)
+    errors = []
+    unresolved = set()
+    for line in result.stderr.splitlines():
+        if ": error: undefined symbol: " in line:
+            unresolved.add(line.split(": error: undefined symbol: ", 1)[1])
+        elif "error:" in line and "linker command failed with exit code" not in line:
+            errors.append(line)
+    if result.returncode and not errors and not unresolved:
+        raise RuntimeError(result.stderr[:1000])
+    return exe, dict(command=[*command, *objects, library, "-o", exe.name],
+                     status="failed" if result.returncode else "linked", errors=errors,
+                     unresolved=sorted(unresolved), diagnostics=result.stderr.splitlines())
+
+
+def link_evidence(directory, objects, units, link):
+    defined, required, labels = read_symbols(directory, objects)
+    if defined.get("_main" if WINDOWS else "main") != {ENTRY}:
+        raise ValueError(f"Missing or ambiguous game entry: {units[ENTRY]}")
+    dispose = "?input_dispose@@YAXXZ" if WINDOWS else "_Z13input_disposev"
+    if any(p.startswith("src/") for p in defined.get(dispose, ())):
+        raise ValueError("Host disposal must not resolve the game's input_dispose")
+    candidates = source_index(units)
+    phases, systems, memory = roots()
+    evidence = {}
+    for symbol in link["unresolved"]:
+        label = labels.get(symbol, symbol)
+        name = function_name(label)
+        callers = sorted(required.get(symbol, ()))
+        providers = sorted(candidates.get(name, ()))
+        evidence[symbol] = dict(label=label, callers=callers, candidates=providers,
+                                stages=[k for k, names in phases.items() if name in names],
+                                owners=sorted({p.split("/")[0] for p in providers or callers}))
+    link["unresolved"] = evidence
+    return dict(systems=systems, map_memory=memory,
+                generated={p: u["blocked"]["header"] for p, u in units.items()
+                           if (u.get("blocked", {}).get("header") or "").startswith("generated/")})
+
+
+def changes(before, after):
+    if any(before[key] != after[key] for key in ("target", "compiler", "flags", "schema")):
+        raise ValueError("Expected a report from the same target and toolchain with identical flags")
+    result = {}
+    for key in ("blocked", "unresolved"):
+        old, new = (set(item["link"]["unresolved"] if key == "unresolved" else
+                        [p for p, u in item["units"].items() if "blocked" in u]) for item in (before, after))
+        result[key] = dict(new=sorted(new - old), resolved=sorted(old - new), remaining=sorted(new & old))
+    return result
+
+
+def version(command):
+    return subprocess.check_output([*command, "--version"], text=True).splitlines()[0]
+
+
+def build_game(report_only, previous):
+    units, host = inputs()
+    files = select_sources(units, host)
+    sdl, vulkan, library, runtime = make(OUTPUT)
+    check_image(runtime, sys.platform)
+    with tempfile.TemporaryDirectory() as temp:
+        directory = Path(temp)
+        objects, flags = compile_game(directory, units, files, sdl, vulkan)
+        exe, link = link_game(directory, objects, library)
+        blocked = {p: u["blocked"] for p, u in units.items() if "blocked" in u}
+        compiled = len(objects) - len(files)
+        print(f"{TARGET} x86: {compiled} compiled, {len(GAME['replacements'])} replaced, "
+              f"{len(blocked)} blocked, {len(files)} port units")
+        print("Link:", link["status"], len(link["unresolved"]), "unresolved", link["errors"][:4])
+        extra = link_evidence(directory, objects, units, link)
+        causes = Counter(b["header"] or b["reason"] for b in blocked.values())
+        print("First failures:", causes.most_common(12))
+        report = dict(schema=1, target=TARGET + "-x86", revision=subprocess.check_output(
+                          ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
+                      compiler=version(compiler()), linker=version(["lld-link" if WINDOWS else "ld.lld"]),
+                      flags=flags, entry=ENTRY, units=units, objects=objects, causes=causes, link=link,
+                      indirect=extra, runtime="untested")
+        # Keep local build paths out of hosted reports and stable across runs.
+        data = json.dumps(report, default=lambda path: path.as_posix())
+        for path, label in ((directory, "<temp>"), (ROOT, ".")):
+            data = data.replace(path.as_posix(), label).replace(json.dumps(str(path))[1:-1], label)
+        report = json.loads(data)
+        if previous:
+            report["changes"] = changes(json.loads(previous.read_text(encoding="utf-8")), report)
+        destination = OUTPUT / "native-game.json"
+        destination.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        print(destination)
+        if link["errors"] or "blocked" in units["cache/physical_memory_map.cpp"]:
+            raise SystemExit("Unexpected game build failure")
+        if blocked or link["status"] != "linked":
+            if report_only:
+                print("Inventory only. Native game build incomplete.")
+                return
+            raise SystemExit("Incomplete game")
+        shutil.copyfile(runtime, OUTPUT / runtime.name)
+        shutil.copy2(exe, OUTPUT / exe.name)

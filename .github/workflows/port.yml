@@ -13,7 +13,7 @@ jobs:
   x86:
     name: ${{ matrix.platform }} x86
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -69,11 +69,33 @@ jobs:
         run: ${{ matrix.python }} port/tests/check_file_reads.py
       - name: Inventory sep27 compile blockers and x86 boot symbols
         run: ${{ matrix.python }} port/tools/boot_symbols.py
+      - name: Select LLVM 23 for the Windows game and MSVC standard library
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          package=clang+llvm-23.1.4-x86_64-pc-windows-msvc
+          curl --fail --location --retry 3 "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.4/clang%2Bllvm-23.1.4-x86_64-pc-windows-msvc.tar.zst" -o llvm.tar.zst
+          echo "1a3f2f998e230b5791cc4e2bfe11a1f7c07fe42c96ff44f227c9db0bedfaf091  llvm.tar.zst" | sha256sum -c -
+          tar --zstd -xf llvm.tar.zst
+          test -f "$package/bin/clang++.exe"
+          cygpath -w "$package/bin" >> "$GITHUB_PATH"
+      - name: Check native compilation and record the incomplete game link
+        run: ${{ matrix.python }} port/build.py game --report-only
       - name: Retain the symbol inventory only
+        if: always()
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
           name: boot-symbols-${{ matrix.platform }}-x86
           path: build/port/*/boot-symbols.json
+          if-no-files-found: error
+      - name: Retain the native diagnostics only
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: native-game-${{ matrix.platform }}-x86
+          path: build/port/*/native-game.json
           if-no-files-found: error
       - name: Check offline startup and read-only DVD access with synthetic images
         run: ${{ matrix.python }} port/tests/check_offline.py ./build/port/${{ matrix.host }}
