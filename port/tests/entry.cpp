@@ -1,6 +1,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "cache/animation_cache.h"
 #include "cache/cache_files.h"
 #include "cache/physical_memory_map.h"
 #include "cseries/allocation.h"
@@ -47,7 +48,7 @@ static bool device_created;
 static bool halted;
 static bool damaged_media;
 static bool short_font_read;
-static SDL_Semaphore *resume_font_read;
+static SDL_Semaphore *resume_cache_read;
 static bool cseries_disposed;
 static void *runtime_buffer;
 static SDL_ThreadID main_thread;
@@ -78,7 +79,10 @@ decltype(font_dispose) host_font_dispose;
 decltype(font_cache_new) host_font_cache_new;
 decltype(font_cache_delete) host_font_cache_delete;
 void check_font_cache(bool live);
-void queue_font_read(void);
+void queue_cache_read(e_async_category category);
+decltype(animation_cache_new) host_animation_cache_new;
+decltype(animation_cache_delete) host_animation_cache_delete;
+void check_animation_cache(bool live);
 decltype(tag_files_open) host_tag_files_open;
 decltype(tag_files_close) host_tag_files_close;
 void check_map_slots(bool mounted);
@@ -372,11 +376,11 @@ void global_preferences_initialize(void)
 	}
 }
 
-/* Hold the final text read until cache teardown waits on the worker. */
+/* Hold the final read until cache teardown waits on the worker. */
 extern "C" void SDLCALL host_SDL_WaitCondition(SDL_Condition *condition, SDL_Mutex *mutex)
 {
-	if (resume_font_read)
-		SDL_SignalSemaphore(resume_font_read);
+	if (resume_cache_read)
+		SDL_SignalSemaphore(resume_cache_read);
 	SDL_WaitCondition(condition, mutex);
 }
 
@@ -387,8 +391,8 @@ decltype(ReadFile) host_ReadFile;
 
 BOOL ReadFile(HANDLE handle, void *buffer, unsigned long count, unsigned long *bytes_read, void *overlapped)
 {
-	if (resume_font_read)
-		CHECK(SDL_WaitSemaphoreTimeout(resume_font_read, 5000));
+	if (resume_cache_read)
+		CHECK(SDL_WaitSemaphoreTimeout(resume_cache_read, 5000));
 	char const *failure = SDL_getenv("OPENH2_TEST_FONT_READ");
 	if (failure && count && ((!strcmp(failure, "table") && count == utility_fonts[0].capacity) ||
 		(!strcmp(failure, "header") && count == sizeof(s_font_header))))
@@ -460,25 +464,30 @@ void font_cache_new(void)
 	check_font_cache(true);
 }
 
+static void dispose_cache(void (*dispose)(void), e_async_category category)
+{
+	if (!halted && !SDL_getenv("OPENH2_TEST_SHELL_FAILURE") && !damaged_media)
+	{
+		resume_cache_read = SDL_CreateSemaphore(0);
+		CHECK(resume_cache_read);
+		queue_cache_read(category);
+	}
+	dispose();
+	if (resume_cache_read)
+	{
+		SDL_DestroySemaphore(resume_cache_read);
+		resume_cache_read = NULL;
+	}
+}
+
 void font_cache_delete(void)
 {
 	if (!halted && !SDL_getenv("OPENH2_TEST_SHELL_FAILURE"))
 	{
 		record_call(__func__);
 		check_font_cache(true);
-		if (!damaged_media)
-		{
-			resume_font_read = SDL_CreateSemaphore(0);
-			CHECK(resume_font_read);
-			queue_font_read();
-		}
 	}
-	host_font_cache_delete();
-	if (resume_font_read)
-	{
-		SDL_DestroySemaphore(resume_font_read);
-		resume_font_read = NULL;
-	}
+	dispose_cache(host_font_cache_delete, _async_category_text);
 	check_font_cache(false);
 }
 
@@ -510,8 +519,27 @@ void tag_files_close(void)
 	check_map_slots(true);
 }
 
+void animation_cache_new(void)
+{
+	record_call(__func__, !SDL_getenv("OPENH2_TEST_CACHE_FAILURE"));
+	host_animation_cache_new();
+	check_animation_cache(true);
+	host_animation_cache_new();
+	check_animation_cache(true);
+}
+
+void animation_cache_delete(void)
+{
+	if (!halted && !SDL_getenv("OPENH2_TEST_SHELL_FAILURE"))
+	{
+		record_call(__func__);
+		check_animation_cache(true);
+	}
+	dispose_cache(host_animation_cache_delete, _async_category_cache_file_animation);
+	check_animation_cache(false);
+}
+
 #define SHELL_SERVICE(name) void name(void) { record_call(#name); }
-SHELL_SERVICE(animation_cache_new)
 SHELL_SERVICE(game_state_initialize)
 SHELL_SERVICE(rasterizer_initialize)
 SHELL_SERVICE(sound_initialize)
@@ -519,7 +547,6 @@ SHELL_SERVICE(game_state_dispose)
 SHELL_SERVICE(sound_dispose)
 SHELL_SERVICE(input_dispose)
 SHELL_SERVICE(rasterizer_dispose)
-SHELL_SERVICE(animation_cache_delete)
 #undef SHELL_SERVICE
 
 static void check_launch_restart(void)
@@ -610,12 +637,17 @@ float screenshot_mipmap_lod_bias(void)
 void system_exit(int code)
 {
 	check_map_slots(false);
+	check_animation_cache(false);
 	check_font_cache(false);
 	if (SDL_getenv("OPENH2_TEST_CACHE_FAILURE"))
 	{
 		CHECK(halted);
 		host_font_cache_new();
 		check_font_cache(true);
+		host_animation_cache_new();
+		check_animation_cache(true);
+		host_animation_cache_delete();
+		check_animation_cache(false);
 		host_font_cache_delete();
 		check_font_cache(false);
 	}

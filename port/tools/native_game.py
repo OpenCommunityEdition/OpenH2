@@ -201,8 +201,9 @@ def link_command():
 
 
 def entry_cache():
-    # Only the entry test isolates cache lifetime from glyph I/O and debug drawing.
+    # Only the entry test isolates cache lifetime from map loading and debug drawing.
     font = "text/font_cache.cpp"
+    animation = "cache/xbox_animation_cache.cpp"
     lruv = "memory/lruv_cache.cpp"
     return "\n".join([
         section(lruv, "/* ---------- headers */", "bool lruv_lirp_enabled = true;"),
@@ -214,6 +215,10 @@ def entry_cache():
                    "character_data_terminate font_character_hash_function font_character_compare_function "
                    "pixel_data_initialize pixel_data_terminate font_pixel_cache_delete_block_proc "
                    "font_pixel_cache_locked_block_proc"),
+        "#undef THIS_FILE",
+        section(animation, "/* ---------- headers */", "static bool g_animation_cache_opened = false;"),
+        *functions(animation, "animation_cache_new animation_cache_delete animation_cache_open animation_cache_count_incoming "
+                   "animation_cache_locked_block_proc animation_cache_delete_block_proc wait_for_task_to_complete"),
     ])
 
 
@@ -249,7 +254,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                               (ASYNC, "queue", ["async_initialize", "async_dispose", "SDL_CreateSemaphore",
                                                 "SDL_WaitCondition"])]:
         compiled[path] = names[0] + ".o"
-        # Runtime state and the font caches have independent SDL allocation lifetimes.
+        # Runtime state and the caches have independent SDL allocation lifetimes.
         prefix = "cache" if path == SYSTEM_MEMORY else "host"
         defines = [f"-D{name}={prefix}_{name}" for name in names]
         source = (SOURCE if kind == "cpp" else PORT) / path
@@ -262,8 +267,9 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     (directory / "entry_maps.inc").write_text("\n".join(cache_startup()), encoding="utf-8")
     test = [*flags["cpp"], "-I", PORT / "src", "-I", sdl / "include", "-I", directory]
     subprocess.run([*test, "-c", PORT / "tests/entry.cpp", "-o", "entry.o"], cwd=directory, check=True)
-    subprocess.run([*test, "-Dfont_cache_new=host_font_cache_new",
-                    "-Dfont_cache_delete=host_font_cache_delete", "-c", PORT / "tests/font_cache.cpp",
+    subprocess.run([*test, "-Dfont_cache_new=host_font_cache_new", "-Dfont_cache_delete=host_font_cache_delete",
+                    "-Danimation_cache_new=host_animation_cache_new", "-Danimation_cache_delete=host_animation_cache_delete",
+                    "-c", PORT / "tests/entry_cache.cpp",
                     "-o", "entry_cache.o"], cwd=directory, check=True)
     subprocess.run([*test, "-Dtag_files_open=host_tag_files_open", "-Dtag_files_close=host_tag_files_close",
                     "-c", PORT / "tests/tag_files.cpp", "-o", "entry_maps.o"], cwd=directory, check=True)
@@ -313,7 +319,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                  "OPENH2_TEST_SHELL_FAULT", "OPENH2_TEST_SHELL_FAILURE", "OPENH2_TEST_FONT_WARM",
                  "OPENH2_TEST_FONT_SAVE", "OPENH2_TEST_FONT_FIXTURE", "OPENH2_TEST_FONT_READ",
                  "OPENH2_TEST_DAMAGED_MEDIA", "OPENH2_TEST_CACHE_FAILURE", "OPENH2_TEST_MAP_SLOTS",
-                 "OPENH2_TEST_MAP_SAVE", "OPENH2_TEST_MAP_WARM"):
+                 "OPENH2_TEST_MAP_SAVE", "OPENH2_TEST_MAP_WARM", "OPENH2_TEST_ANIMATION_EVICTION"):
         env.pop(name, None)
     rejected = subprocess.run([exe], cwd=directory, timeout=15, capture_output=True, text=True,
                               env=dict(env, OPENH2_TEST_REJECT_CODE="1", SDL_VIDEO_DRIVER="dummy"))
@@ -384,6 +390,8 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     print("Verified invalid DVD, title and map rejection before worker startup")
     check_fonts(run, directory, dummy, retail_image)
     check_tag_files(run, directory, dummy, retail_image)
+    for eviction in ("pending", "complete"):
+        run(dict(dummy, OPENH2_TEST_ANIMATION_EVICTION=eviction))
     run(dict(dummy, OPENH2_TEST_NO_UTILITY="1"))
     demo = dict(dummy, OPENH2_LAUNCH_TITLE="XDEMOS")
     run(demo, command="xdemo ")
@@ -393,11 +401,12 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         diagnostic="Failed to create test semaphore")
     for service in ("runtime_state_allocate_buffer", "periodic_functions_initialize",
                     "global_preferences_initialize", "font_cache_new", "tag_files_open", "animation_cache_new",
-                    "main_loop", "game_state_dispose", "tag_files_close"):
+                    "game_state_initialize", "main_loop", "game_state_dispose", "animation_cache_delete", "tag_files_close"):
         run(demo, command="xdemo ", fault=service)
-    for index in range(1, 7):
-        run(dict(dummy, OPENH2_TEST_CACHE_FAILURE=str(index)), fault="font_cache_new")
-    print("Verified font cache allocation, pending text read at disposal and recovery from six allocation failures")
+    for index in range(1, 10):
+        run(dict(dummy, OPENH2_TEST_CACHE_FAILURE=str(index)),
+            fault="font_cache_new" if index <= 6 else "animation_cache_new")
+    print("Verified font and animation caches, pending reads at disposal and recovery from nine allocation failures")
     print("Verified secondary mount, runtime state, x87 precision, async I/O, host fault handling and title restart")
     if test_vulkan:
         run(env, vulkan=True)

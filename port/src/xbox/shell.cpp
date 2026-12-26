@@ -3,6 +3,7 @@
 #include "cseries/cseries.h"
 #include "cseries/async.h"
 #include "cseries/runtime_state.h"
+#include "cache/animation_cache.h"
 #include "cache/retail.h"
 #include "files/dvd.h"
 #include "shell/shell.h"
@@ -89,6 +90,7 @@ void shell_platform_run(void (*run)(void), void (*halt)(void))
 	if (halted || runtime_state_get_buffer_address(&size))
 	{
 		async_dispose();
+		animation_cache_delete();
 		font_cache_delete();
 		shell_platform_dispose();
 		runtime_state_shell_dispose();
