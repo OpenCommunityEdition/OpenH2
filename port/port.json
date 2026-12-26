@@ -1,4 +1,8 @@
 {
+    "memory": [
+        "../versions/02.09.27.09809/source/cache/physical_memory_map.cpp",
+        "src/xbox/physical_memory.cpp"
+    ],
     "host": [
         "src/gpu/gpu_window.cpp",
         "src/gpu/gpu_input.cpp",

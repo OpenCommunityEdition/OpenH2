@@ -42,6 +42,8 @@ jobs:
             mesa-vulkan-drivers:i386 xvfb xauth
       - name: Compile, link, inspect and run the x86 probe
         run: ${{ matrix.python }} port/tools/check_x86.py
+      - name: Exercise sep27 physical memory and the game state buffer on x86
+        run: ${{ matrix.python }} port/build.py memory
       - name: Test the retail inventory, comparisons and local network service
         run: ${{ matrix.python }} -m unittest discover -s port/tests -v
       - name: Replay sep27 scoring and random state on x86

@@ -1,0 +1,66 @@
+# M2 physical memory and stages
+
+Run the [x86 toolchain](phase-1.md#run-the-x86-check-locally) from the
+repository root with `python port/build.py memory` on Windows or
+`python3 port/build.py memory` on Linux. The [driver](../port/build.py)
+checks the executable format, runs two startup and shutdown cycles and
+removes the temporary build. Both CI jobs run this without game data or SDKs.
+
+## Ownership and lifetime
+
+1. Follow the [shell order](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L35-L68).
+   The [sep27 allocator](../versions/02.09.27.09809/source/cache/physical_memory_map.cpp)
+   owns stage bounds, the 64-entry journal and minidump selection.
+   Only the memory target defines `OPENH2_NATIVE`. Its [page service](../port/src/xbox/physical_memory.cpp)
+   owns the mapping and page flags outside game state.
+2. The engine sets the cached bit before dereferencing a physical address.
+   Reserve `[0x80061000, 0x83145000)` at those exact addresses.
+   [Windows](../port/src/windows/physical_pages.cpp) needs a large-address-aware
+   x86 executable and reserves an inaccessible prefix for allocation granularity.
+   [Linux](../port/src/linux/physical_pages.cpp) rejects an alternate mapping.
+   Both require 4 KiB pages and enough user address space above 2 GiB.
+   On collision, leave the occupant intact and report failure. After failed
+   cold startup, remaining capacity is zero. Check this before entering the shell.
+3. The [game state buffer](../versions/02.09.27.09809/source/saved_games/game_state_xbox.cpp#L55-L87)
+   grows down from the high end. The CPU portion is writable. The GPU
+   portion also reports write combining. The port stores this flag for queries
+   and uses ordinary writable host RAM. Hardware cache behaviour is unverified.
+4. [Map configuration](../versions/02.09.27.09809/source/main/main_game.cpp#L717-L778)
+   disposes the previous configuration before popping its stage. Pushing
+   copies both parent bounds. A fixed [tag allocation](../versions/02.09.27.09809/source/cache/cache_files.cpp#L294-L316)
+   of 4,097 bytes consumes 8,192 bytes at the low end. Ordinary allocations
+   consume the high end. Explicit free protects the released pages and
+   clears the Profile journal entry. Only a stage pop restores capacity.
+   The native guards reject invalid stage order, live entries at pop,
+   invalid frees and overflow. Disposal releases the whole reservation.
+
+The [integration check](../port/tests/physical_memory.cpp) compiles the full
+allocator and isolates the original game-state buffer and map configuration
+functions from their translation units. A reduced options fixture, one
+allocation callback pair, offline state and an error counter replace the
+unavailable surrounding systems. The test drives shell and level transitions
+directly. It covers an occupied address, partial pages, stale frees, journal
+and space exhaustion, minidump selection, repeated levels and a change from
+multiplayer to campaign. The [boot inventory](m2-boot-symbols.md) still
+measures the original Xbox dependencies separately.
+
+## Shipping comparison
+
+With the [pinned disc and Unicorn](m0-retail.md#repeat-the-checks), run
+`python port/tests/check_retail_memory.py --image "path/to/Halo 2.iso"`
+locally. The [comparison](../port/tests/check_retail_memory.py) runs
+bounded x86 instruction sequences with synthetic state. It stops before
+external calls and checks arguments and stage bounds in the retail image.
+
+| Shipping virtual address | Observed result |
+| --- | --- |
+| `0x12B400` to `0x12B43E` | Size `0x30E4000`, physical base `0x61000`, alignment 0, protection 4. Profile and the optional [2007 Debug reference](phase-1.md#2007-debug-reference) request read-only access initially. The native path uses Shipping's writable allocation. |
+| `0x214F10`, `0x123B00` | The game-state buffer occupies `0x3FE000` bytes. The CPU and GPU regions have sizes `0x3BE000` and `0x40000` and protection values 4 and `0x404`. |
+| `0x122941`, `0x18ED92`, `0x18EF34` | Tags grow upward. Level unload and map reconfiguration restore parent bounds without Profile's sweep over all unused pages. |
+| `0x121DC` to `0x121F0` | Shipping clears the stage bounds and passes `0x80061000` for release. |
+
+The addresses and argument meanings follow the sep27 callers and the
+retail instruction sequences. The journal and explicit free protection
+are retained Profile diagnostics. The comparison does not establish Xbox
+kernel behaviour. Full shell startup, all eight real map callback pairs,
+system allocation, Rockall, GPU and APU mappings remain separate checks.

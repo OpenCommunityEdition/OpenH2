@@ -1,0 +1,78 @@
+"""Check isolated physical-memory operations in the pinned, local Shipping XBE."""
+
+import argparse
+import struct
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from check_retail_build import retail_cpu
+
+
+def check(image):
+    cpu = retail_cpu(image)
+    from unicorn import x86_const as x86
+
+    stack = 0x1001000
+    cpu.mem_map(stack - 4096, 8192)
+
+    def words(address, count):
+        return struct.unpack(f"<{count}I", cpu.mem_read(address, count * 4))
+
+    def run(start, stop, *arguments):
+        # Each slice ends before an external operation. Inspect the actual
+        # x86 stack arguments without substituting an Xbox implementation.
+        cpu.reg_write(x86.UC_X86_REG_ESP, stack)
+        cpu.emu_start(start, stop, count=128)
+        if cpu.reg_read(x86.UC_X86_REG_EIP) != stop:
+            raise ValueError(f"Shipping did not reach {stop:#x} from {start:#x}")
+        if arguments:
+            observed = words(cpu.reg_read(x86.UC_X86_REG_ESP), len(arguments))
+            if observed != arguments:
+                raise ValueError(f"{stop:#x} expected {arguments}, observed {observed}")
+
+    def stage(index, low, high):
+        current = words(0x4E6420, 1)[0]
+        bounds = words(0x4E642C + index * 4, 1)[0], words(0x4E6440 + index * 4, 1)[0]
+        if current != index or bounds != (low, high):
+            raise ValueError(f"Unexpected Shipping stage {current} with bounds {bounds}")
+
+    low, high = 0x61000, 0x3145000
+    run(0x12B400, 0x12B43E, high - low, low, 0, 4)
+    stage(0, low, high)
+    run(0x1219A, 0x121C9)
+    stage(1, low, high)
+
+    # game_state_allocate_buffer and the separate CPU and GPU protections.
+    run(0x123B40, 0x123B54)
+    high -= 0x3FE000
+    state = high | 0x80000000
+    run(0x214F10, 0x214F5B, state, 0x3FE000, 4)
+    stage(1, low, high)
+    cpu.mem_write(0x4E6080, struct.pack("<I", state))
+    run(0x123B00, 0x123B10, state, 0x3BE000, 4)
+    run(0x123B15, 0x123B26, state + 0x3BE000, 0x40000, 0x404)
+
+    # Push map and level bounds, allocate 4,097 bytes of tags from the
+    # low end, unload the level and switch map configurations.
+    run(0x18EF41, 0x18EF70)
+    stage(2, low, high)
+    run(0x18EC2E, 0x18EC5D)
+    stage(3, low, high)
+    cpu.mem_write(0x54771C, struct.pack("<I", 4097))
+    run(0x122941, 0x12298A, 0x80061000, 8192, 4)
+    stage(3, low + 8192, high)
+    run(0x18ED92, 0x18EDA3)
+    stage(2, low, high)
+    run(0x18EF34, 0x18EF70)
+    stage(2, low, high)
+    run(0x121DC, 0x121F0, 0x80061000)
+    if any(words(0x4E6420, 13)):
+        raise ValueError("Shipping retained physical memory bounds at shutdown")
+    print("Verified Shipping allocation arguments, game state, tag rounding, stage bounds and release")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--image", type=Path, required=True)
+    check(parser.parse_args().image)
