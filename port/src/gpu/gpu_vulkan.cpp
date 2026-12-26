@@ -302,35 +302,56 @@ static bool swapchain_new(SDL_Window *window, bool immediate)
 
 /* ---------- public code */
 
-bool vulkan_preinitialize(int width, int height, bool *presented)
+SDL_Window *vulkan_window_new(int width, int height, bool immediate, bool hidden)
 {
-	*presented = false;
 	if (gpu.instance)
-		return SDL_SetError("Vulkan already in use");
+	{
+		SDL_SetError("Vulkan already in use");
+		return NULL;
+	}
 	if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
 	{
 		SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "Could not initialise video: %s", SDL_GetError());
-		return false;
+		return NULL;
 	}
 
-	/* SDL owns the loader reference for this temporary Vulkan window. */
-	SDL_Window *window = SDL_CreateWindow("OpenH2", width, height, SDL_WINDOW_HIDDEN | SDL_WINDOW_VULKAN);
-	bool success = window && vulkan_initialize(window) && swapchain_new(window, true);
+	/* SDL owns the loader reference for the lifetime of this window. */
+	SDL_WindowFlags flags = SDL_WINDOW_VULKAN;
+	if (hidden)
+		flags |= SDL_WINDOW_HIDDEN;
+	SDL_Window *window = SDL_CreateWindow("OpenH2", width, height, flags);
+	bool success = window && vulkan_initialize(window) && swapchain_new(window, immediate);
 	if (success && (!swapchain.handle || swapchain.extent.width != (uint32_t)width ||
 		swapchain.extent.height != (uint32_t)height))
 		success = SDL_SetError("Expected a %d x %d startup surface", width, height);
-	if (!success)
-		SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "Could not create the startup surface: %s", SDL_GetError());
-	else if (!vulkan_present(window, 0, 0, 0, presented))
-		SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "Startup presentation failed: %s", SDL_GetError());
-	else if (!*presented)
-		SDL_LogWarn(SDL_LOG_CATEGORY_VIDEO, "Skipped startup presentation");
+	if (success)
+		return window;
 
+	SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "Could not create the startup surface: %s", SDL_GetError());
+	vulkan_window_delete(window);
+	return NULL;
+}
+
+void vulkan_window_delete(SDL_Window *window)
+{
 	vulkan_dispose();
 	if (window)
 		SDL_DestroyWindow(window);
 	SDL_QuitSubSystem(SDL_INIT_VIDEO);
-	return success;
+}
+
+bool vulkan_preinitialize(int width, int height, bool *presented)
+{
+	*presented = false;
+	SDL_Window *window = vulkan_window_new(width, height, true, true);
+	if (!window)
+		return false;
+	if (!vulkan_present(window, 0, 0, 0, presented))
+		SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "Startup presentation failed: %s", SDL_GetError());
+	else if (!*presented)
+		SDL_LogWarn(SDL_LOG_CATEGORY_VIDEO, "Skipped startup presentation");
+	vulkan_window_delete(window);
+	return true;
 }
 
 bool vulkan_initialize(SDL_Window *window)

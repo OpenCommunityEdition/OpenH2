@@ -560,6 +560,42 @@ needs persistent save discovery (`xbox::GetFileAttributes`), real texture
 cache callbacks and checkpoint save and restore. The full game link and
 campaign behaviour remain unverified.
 
+### Rasterizer device lifetime
+
+After game state starts, [the original shell](../versions/02.09.27.09809/source/shell/shell.cpp#L81-L108)
+calls `rasterizer_initialize`. Shipping calls it at `0x1205E`, then tests
+the device at `0x12063` before starting input and sound. This device must
+survive until `rasterizer_dispose` after input shutdown. The earlier
+preinitialisation window is already gone.
+
+1. The [desktop adapter](../port/src/rasterizer/rasterizer_preinitialize.cpp)
+   uses [sep27 globals and bounds](../versions/02.09.27.09809/source/rasterizer/rasterizer_globals.cpp#L312-L332).
+   The first frame index is one. A zero refresh rate becomes 60 Hz.
+   The 640×480 screen has margins of 48 and 36 pixels, or 32 and 24 when
+   both HDTV and progressive flags are set.
+2. [Vulkan](../port/src/gpu/gpu_vulkan.cpp) opens SDL video, the window,
+   device and swapchain. Stock interval one uses FIFO. A failed acquisition
+   releases partial state. As in [sep27](../versions/02.09.27.09809/source/rasterizer/xbox/rasterizer_xbox_main.cpp#L252-L255),
+   `rasterizer_is_initialized` tests device availability. Keep the separate
+   `rasterizer_globals.initialized` flag clear until the full renderer works.
+3. Normal disposal and [fault cleanup](../port/src/xbox/shell.cpp) close
+   game state before releasing the device, window and video reference.
+   Repeated initialisation retains the active device. Disposal allows a
+   fresh start in the same process.
+
+Run `python port/build.py game --report-only` for a failed Vulkan open
+with dummy video. The shell must skip input, sound and the main loop.
+Other headless cases use a hidden SDL window as a test stand-in. Add
+`--test-vulkan` for a real hidden swapchain, clear and present, fault
+cleanup and restart at both safe frame sizes. The [local Shipping check](../port/tests/check_retail_memory.py)
+(`python port/tests/check_retail_memory.py --image <ISO>`) stops before
+CreateDevice and checks both readiness branches with supplied device values.
+It resumes after release to check the pointer clear.
+
+M2.9 still owns the first push-buffer submission, depth and colour targets,
+palettes, shader state, render caches, display filtering and frame comparisons.
+The test clear does not exercise an Xbox draw or measure presentation timing.
+
 ### Remaining checks
 
 Follow the [entry point](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L98),
@@ -571,8 +607,8 @@ and stop at the first missing behaviour. Report the caller and input.
 1. Exercise launch data, code protection and kernel services. Preserve
    rasterizer preinitialisation, presentation and device release **before**
    physical memory allocation. Check the stage push and startup failure.
-2. Connect rasterizer initialisation, readiness and disposal.
-   Verify input and sound initialisation after the rasterizer is ready.
+2. Connect input and sound after the rasterizer is ready. Verify both
+   shut down before the device is released.
 3. Run cold and warm starts using actual preferences, isolated saves and
    utility slots. Repeat cancellation, damaged input, short reads, worker
    shutdown, failed loads and remount under texture pressure. Verify the

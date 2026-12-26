@@ -10,10 +10,11 @@ The full game link remains blocked.
 [font table selection](m2-integration.md#font-startup),
 [character and pixel caches](m2-integration.md#font-cache-lifetime),
 [tag files](m2-integration.md#tag-file-startup-and-shutdown),
-[animation cache](m2-integration.md#animation-cache-lifetime) and
-[game state](m2-integration.md#game-state-startup-and-shutdown).
-Next connect `rasterizer_initialize`, `rasterizer_is_initialized` and
-`rasterizer_dispose` through the original shell.
+[animation cache](m2-integration.md#animation-cache-lifetime),
+[game state](m2-integration.md#game-state-startup-and-shutdown) and
+[rasterizer device startup and disposal](m2-integration.md#rasterizer-device-lifetime).
+Next connect input startup and disposal through the original shell, then
+sound. NV2A draws and render targets remain in M2.9.
 
 | Target | Evidence |
 | --- | --- |
