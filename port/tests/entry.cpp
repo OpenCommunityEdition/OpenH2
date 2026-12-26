@@ -20,6 +20,9 @@
 #include "saved_games/game_variant.h"
 #include "shell/shell.h"
 #include "shell/shell_xbox.h"
+#include "text/font_cache.h"
+#include "text/font_fallback.h"
+#include "xbox/files.h"
 #include "xbox/shell.h"
 
 #include <SDL3/SDL_init.h>
@@ -42,6 +45,8 @@ static bool checked_code;
 static int attempts;
 static bool device_created;
 static bool halted;
+static bool damaged_media;
+static bool short_font_read;
 static bool cseries_disposed;
 static void *runtime_buffer;
 static SDL_ThreadID main_thread;
@@ -67,6 +72,8 @@ decltype(cseries_dispose) host_cseries_dispose;
 decltype(async_initialize) host_async_initialize;
 decltype(async_dispose) host_async_dispose;
 decltype(global_preferences_initialize) host_global_preferences_initialize;
+decltype(font_initialize) host_font_initialize;
+decltype(font_dispose) host_font_dispose;
 decltype(periodic_functions_initialize) host_periodic_functions_initialize;
 decltype(periodic_functions_dispose) host_periodic_functions_dispose;
 
@@ -138,11 +145,11 @@ void input_abstraction_reset_controller_detection_timer(void)
 static char const *const calls[] =
 {
 	"runtime_state_allocate_buffer", "periodic_functions_initialize", "async_initialize", "global_preferences_initialize",
-	"font_initialize", "tag_files_open", "animation_cache_new", "game_state_initialize",
+	"font_initialize", "font_cache_new", "tag_files_open", "animation_cache_new", "game_state_initialize",
 	"rasterizer_initialize", "rasterizer_is_initialized", "input_initialize",
 	"sound_initialize", "main_loop", "game_state_dispose", "sound_dispose",
 	"input_dispose", "rasterizer_dispose", "animation_cache_delete",
-	"periodic_functions_dispose", "tag_files_close", "font_dispose", "async_dispose"
+	"periodic_functions_dispose", "tag_files_close", "font_dispose", "font_cache_delete", "async_dispose"
 };
 
 static unsigned int next_call;
@@ -337,7 +344,8 @@ void global_preferences_initialize(void)
 	CHECK(solo == (warm ? _campaign_difficulty_level_hard : _campaign_difficulty_level_normal));
 	CHECK(coop == _campaign_difficulty_level_normal);
 	CHECK(global_preferences_get_last_language() == (warm ? _language_german : _language_invalid));
-	CHECK(global_preferences_get_last_font_language() == _language_invalid);
+	CHECK(global_preferences_get_last_font_language() ==
+		(SDL_getenv("OPENH2_TEST_FONT_WARM") ? _language_english : _language_invalid));
 	CHECK(global_preferences_get_build_number() == (warm ? BUILD_NUMBER : 0));
 	if (SDL_getenv("OPENH2_TEST_SAVE"))
 	{
@@ -350,8 +358,90 @@ void global_preferences_initialize(void)
 	}
 }
 
+/* Fail a worker read after the cache has passed its startup checks. */
+namespace xbox
+{
+decltype(ReadFile) host_ReadFile;
+
+BOOL ReadFile(HANDLE handle, void *buffer, unsigned long count, unsigned long *bytes_read, void *overlapped)
+{
+	char const *failure = SDL_getenv("OPENH2_TEST_FONT_READ");
+	if (failure && count && ((!strcmp(failure, "table") && count == utility_fonts[0].capacity) ||
+		(!strcmp(failure, "header") && count == sizeof(s_font_header))))
+	{
+		CHECK(SDL_GetCurrentThreadID() != main_thread);
+		short_font_read = true;
+		count--;
+	}
+	return host_ReadFile(handle, buffer, count, bytes_read, overlapped);
+}
+}
+
+void font_initialize(void)
+{
+	record_call(__func__);
+	host_font_initialize();
+	if (SDL_getenv("OPENH2_TEST_FONT_SAVE"))
+		global_preferences_flush();
+}
+
+void font_dispose(void)
+{
+	record_call(__func__);
+	host_font_dispose();
+}
+
+/* Observe the handoff to the character and pixel caches. */
+void font_cache_new(void)
+{
+	record_call(__func__);
+	CHECK(!async_tasks_in_queue());
+	CHECK(short_font_read == (SDL_getenv("OPENH2_TEST_FONT_READ") != NULL));
+	CHECK(damaged_media == (SDL_getenv("OPENH2_TEST_DAMAGED_MEDIA") != NULL));
+	if (damaged_media)
+	{
+		CHECK(global_preferences_get_last_font_language() == _language_invalid);
+		for (long i = 0; i < k_public_font_id_count; i++)
+			CHECK(font_get_font_index((e_font_id)i) == _font_index_fallback);
+		return;
+	}
+	e_language language = get_current_language();
+	if (!strcmp(SDL_getenv("SDL_PREFERRED_LOCALES"), "de"))
+		CHECK(language == _language_german);
+	e_language table = language == _language_german ? _language_english : language;
+	CHECK(global_preferences_get_last_font_language() == table);
+	s_file_last_modification_date date;
+	global_preferences_get_last_fonts_modification_date(&date);
+	Uint64 creation_date = dvd_creation_date();
+	CHECK(!memcmp(&date, &creation_date, sizeof(date)));
+	for (long i = 0; i < k_public_font_id_count; i++)
+	{
+		e_font_id id = (e_font_id)i;
+		e_font_index index = font_get_font_index(id);
+		CHECK(index >= 0 && index < k_maximum_font_index_count);
+		CHECK(file_handle_is_valid(font_index_get_file(index)));
+		CHECK(font_get_header(id) && font_get_header(id)->version == k_font_version);
+		CHECK(font_get_line_height(id) > 0);
+		if (SDL_getenv("OPENH2_TEST_FONT_FIXTURE"))
+		{
+			CHECK(index == (i & 1));
+			CHECK(font_get_line_height(id) == 14 + index);
+		}
+	}
+}
+
+void damaged_media_halt_and_display_error(void)
+{
+	CHECK(!damaged_media && SDL_GetCurrentThreadID() == main_thread);
+	damaged_media = true;
+	fprintf(stderr, "Failed to cache fonts\n");
+}
+
+s_font_header const *k_fallback_font_header;
+void font_cache_flush(void) { abort(); }
+void font_cache_idle(void) { abort(); }
+
 #define SHELL_SERVICE(name) void name(void) { record_call(#name); }
-SHELL_SERVICE(font_initialize)
 SHELL_SERVICE(tag_files_open)
 SHELL_SERVICE(animation_cache_new)
 SHELL_SERVICE(game_state_initialize)
@@ -363,7 +453,7 @@ SHELL_SERVICE(input_dispose)
 SHELL_SERVICE(rasterizer_dispose)
 SHELL_SERVICE(animation_cache_delete)
 SHELL_SERVICE(tag_files_close)
-SHELL_SERVICE(font_dispose)
+SHELL_SERVICE(font_cache_delete)
 #undef SHELL_SERVICE
 
 static void check_launch_restart(void)
@@ -468,6 +558,11 @@ void system_exit(int code)
 	CHECK(code == EXIT_SUCCESS && !physical_memory_get_remaining());
 	CHECK(cseries_disposed && !runtime_buffer && !*shell_get_command_line());
 	CHECK(!dvd_file_count() && !XMountSecondaryUtilityDrive());
+	CHECK(!utility_font_directory);
+	for (long i = 0; i < k_public_font_id_count; i++)
+		CHECK(font_get_font_index((e_font_id)i) == _font_index_fallback);
+	for (s_utility_font const &font : utility_fonts)
+		CHECK(!font.file);
 	CHECK(!global_preferences_get_build_number());
 	CHECK(next_call && halted == (fault != NULL));
 	if (!halted && !SDL_getenv("OPENH2_TEST_SHELL_FAILURE"))

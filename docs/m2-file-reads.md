@@ -43,7 +43,7 @@ are required.
 4. The [test](../port/tests/file_reads.cpp) checks DVD and recovered slots.
    `cache_file_read_ex` selects the current, UI, multiplayer shared or
    campaign shared handle and strips the top two offset bits. The
-   [positional callback](../versions/02.09.27.09809/source/cseries/async_helpers.cpp#L433-L501)
+   [positional callback](../versions/02.09.27.09809/source/cseries/async_helpers.cpp#L439-L507)
    reads up to 256 KiB per step. A short read can complete a task.
    Check the byte count too. `cache_file_close` drains outstanding work.
 
@@ -54,7 +54,7 @@ Start it with [async_initialize](m2-integration.md#real-math-and-async-startup)
 after mounting the DVD. A single producer submits work through
 [sep27's async_task_add](../versions/02.09.27.09809/source/cseries/async.cpp#L247-L290).
 The original 150 entries, free list, priority ordering, task IDs and
-[comparison rules](../versions/02.09.27.09809/source/cseries/async_helpers.cpp#L873-L939)
+[comparison rules](../versions/02.09.27.09809/source/cseries/async_helpers.cpp#L879-L945)
 remain in use. A running entry stays visible to category drains. The worker
 executes a private copy of its 40-byte task outside the queue lock so
 insertion cannot race the callback's changes to its offset. On retry the
@@ -62,8 +62,9 @@ worker publishes the updated task under the lock and takes the highest
 priority work next.
 
 The [DVD lock](../port/src/files/dvd.cpp) covers seek and transfer together.
-Only [mounted utility slots](#utility-drives-and-persistent-recovery) and
-[global preferences](m2-integration.md#dvd-and-global-preferences) accept writes.
+Only [mounted utility slots](#utility-drives-and-persistent-recovery),
+[global preferences](m2-integration.md#dvd-and-global-preferences) and
+[font copies](m2-integration.md#font-startup) accept writes.
 No Xbox path selects an arbitrary writable host file.
 Wait for completion with `async_yield_until_done` before consuming results or advancing
 the copy state. A volatile flag alone cannot synchronise the two threads.

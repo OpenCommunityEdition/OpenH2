@@ -2,7 +2,7 @@
 #define __XBOX_FILES_H__
 #pragma once
 
-/* Only mounted utility slots and the preference record permit writes. */
+/* Only mounted utility files permit writes. */
 namespace xbox
 {
 	typedef void *HANDLE;

@@ -9,7 +9,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from boot_symbols import ENTRY, SOURCE, enum_headers, inputs, read_symbols
 from check_x86 import compiler
-from native_game import ENUMS, accept_build, changes, check_regressions, cseries_definitions, select_sources
+from native_game import (ENUMS, accept_build, changes, check_regressions, cseries_definitions,
+                         path_definitions, select_sources)
 from native_sources import ASYNC, MANIFEST
 
 
@@ -42,6 +43,15 @@ class NativeGame(unittest.TestCase):
                     self.assertEqual(source.count(f"void {name}(void)"), int(cseries not in compiled))
                 for name in ("threads_initialize", "threads_dispose"):
                     self.assertEqual(source.count(f"void {name}(void)"), int(threads not in compiled))
+
+    def test_partial_paths_retire_independently(self):
+        files = "tag_files/files_windows.cpp"
+        cache = "cache/cache_files.cpp"
+        for compiled in ((), (files,), (cache,), (files, cache)):
+            with self.subTest(compiled=compiled):
+                source = "\n".join(path_definitions(compiled))
+                self.assertEqual(source.count("void file_path_split("), int(files not in compiled))
+                self.assertEqual(source.count("char const *cache_files_map_directory("), int(cache not in compiled))
 
     def test_exact_enums_and_line_numbers(self):
         with tempfile.TemporaryDirectory() as temp:

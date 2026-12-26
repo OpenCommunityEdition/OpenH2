@@ -13,7 +13,6 @@ both cache/xbox_geometry_cache.cpp
 both cache/xbox_sound_cache.cpp
 both cache/xbox_texture_cache.cpp
 both creatures/creatures.cpp
-both cseries/async_helpers.cpp
 both cseries/cseries.cpp
 both cseries/cseries_errors.cpp
 both cseries/cseries_system_memory.cpp
@@ -207,7 +206,6 @@ both structures/structure_lightmap_definitions.cpp
 both tag_files/files_windows.cpp
 linux tag_files/tag_group_dependencies.cpp
 both text/font_fallback.cpp
-both text/font_group.cpp
 both text/unicode.cpp
 both toolbox/stop_watch.cpp
 both units/bipeds.cpp

@@ -16,7 +16,7 @@ from boot_symbols import (ENTRY, ROOT, TARGET, WINDOWS, check_machine, diagnosti
                           function_name, inputs, read_symbols, source_index)
 from check_x86 import check_image, compiler, sep27_cpp_flags
 from libraries import BUILD, make
-from native_sources import ASYNC, ASYNC_HELPERS, MANIFEST, PORT, SOURCE, async_file_operations, functions, queue
+from native_sources import ASYNC, ASYNC_HELPERS, MANIFEST, PORT, SOURCE, file_paths, functions, queue
 
 
 ENUMS = [
@@ -35,15 +35,20 @@ PERIODIC = "math/periodic_functions.cpp"
 CODE_PAGES = f"src/{TARGET}/code_pages.cpp"
 SHELL = "src/xbox/shell.cpp"
 PRECISION = "src/math/real_math.cpp"
-STARTUP = [CODE_PAGES, SHELL, PREINITIALIZE, PRECISION]
+FONT_GROUP = "text/font_group.cpp"
+FILE_REFERENCES = "src/files/file_references.cpp"
+FONT_FILES = "src/files/font_files.cpp"
+LANGUAGE = "src/cseries/language.cpp"
+STARTUP = [CODE_PAGES, SHELL, PREINITIALIZE, PRECISION, FILE_REFERENCES, FONT_FILES, LANGUAGE]
 CSERIES = "cseries/cseries.cpp"
 RUNTIME_STATE = GAME["replacements"]["cseries/runtime_state_windows.cpp"]
 CSERIES_PARTIAL = "generated/cseries_partial.cpp"
-ASYNC_PARTIAL = "generated/async_files.cpp"
+PATHS_PARTIAL = "generated/file_paths.cpp"
 PREFERENCES = "main/game_preferences.cpp"
 CSERIES_FUNCTIONS = {
     "cseries/threads_windows.cpp": "threads_initialize threads_dispose",
-    CSERIES: "cseries_initialize cseries_dispose csstrnzcat csstrnlen csstrnzcpy csstrtok",
+    CSERIES: ("cseries_initialize cseries_dispose csstrnzcat csstrnlen csstrnzcpy csstrtok csstrnlwr "
+              "csnzprintf cvsnzprintf get_language_suffix get_current_language_suffix"),
 }
 
 # Unresolved entry references from the first native x86 links. Use the
@@ -98,6 +103,15 @@ def cseries_definitions(compiled=()):
     return definitions
 
 
+def path_definitions(compiled=()):
+    definitions = []
+    if "tag_files/files_windows.cpp" not in compiled:
+        definitions.extend(file_paths())
+    if "cache/cache_files.cpp" not in compiled:
+        definitions.extend(functions("cache/cache_files.cpp", "cache_files_map_directory"))
+    return definitions
+
+
 def compile_partial(directory, cpp, name, definitions):
     source = directory / name
     source.parent.mkdir(exist_ok=True)
@@ -110,6 +124,7 @@ def compile_partial(directory, cpp, name, definitions):
 
 def compile_cseries(directory, cpp, definitions, name=CSERIES_PARTIAL):
     return compile_partial(directory, cpp, name, [
+        '#include <stdarg.h>', '#include <stdio.h>', '#ifndef _WIN32', '#define _vsnprintf vsnprintf', '#endif',
         '#include "cseries/cseries.h"', '#include "cseries/debug_memory.h"',
         '#include "cseries/profile.h"', '#include "cseries/threads.h"', '#include "files/utility_drive.h"',
         *definitions,
@@ -145,7 +160,8 @@ def compile_game(directory, units, files, sdl, vulkan):
             kind = "c" if path.endswith(".c") else "cpp"
         else:
             source = PORT / path
-            kind = {ASYNC: "queue", SHELL: "queue", PREINITIALIZE: "cpp", PRECISION: "cpp"}.get(path, "native")
+            kind = {ASYNC: "queue", SHELL: "queue", FILE_REFERENCES: "queue", FONT_FILES: "queue",
+                    LANGUAGE: "queue", PREINITIALIZE: "cpp", PRECISION: "cpp"}.get(path, "native")
         result = subprocess.run([*flags[kind], "-c", source, "-o", target], capture_output=True,
                                 text=True, errors="replace")
         if result.returncode:
@@ -163,11 +179,9 @@ def compile_game(directory, units, files, sdl, vulkan):
     definitions = cseries_definitions(objects.values())
     if definitions:
         objects[compile_cseries(directory, cpp, definitions)] = CSERIES_PARTIAL
-    if ASYNC_HELPERS not in objects.values():
-        objects[compile_partial(directory, cpp, ASYNC_PARTIAL, [
-            '#include "cseries/async_helpers.h"', '#include "cseries/profile.h"',
-            '#include "xbox/files.h"', 'using namespace xbox;', async_file_operations(),
-        ])] = ASYNC_PARTIAL
+    definitions = path_definitions(objects.values())
+    if definitions:
+        objects[compile_partial(directory, cpp, PATHS_PARTIAL, ['#include "tag_files/files.h"', *definitions])] = PATHS_PARTIAL
     return objects, flags
 
 
@@ -182,16 +196,25 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     paths = [ENTRY, "shell/shell.cpp", CSERIES_PARTIAL, "cseries/runtime_state.cpp", RUNTIME_STATE,
              PREFERENCES, GAME["replacements"]["memory/secure_signature.cpp"],
              "math/real_math.cpp", PERIODIC, "math/matrix_math.cpp",
-             ASYNC, "cseries/async_task_buffer.cpp", ASYNC_PARTIAL if ASYNC_PARTIAL in compiled else ASYNC_HELPERS,
+             ASYNC, "cseries/async_task_buffer.cpp", ASYNC_HELPERS, FONT_GROUP, "tag_files/files.cpp",
              "memory/crc.cpp", *MANIFEST["files"], *STARTUP, "src/gpu/gpu_vulkan.cpp",
              "rasterizer/rasterizer_globals.cpp", "cache/physical_memory_map.cpp",
              "src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp"]
     # Observe shutdown and host calls without changing the game link.
     cpp = [*flags["cpp"], "-Dcseries_dispose=host_cseries_dispose"]
     compiled[CSERIES_PARTIAL] = compile_cseries(directory, cpp, cseries_definitions(), "entry_cseries.cpp")
+    # Keep the entry check independent of the game's partial units and
+    # unrelated COFF dependencies on synchronous writes and the datastore.
+    compiled["tag_files/files.cpp"] = compile_partial(directory, cpp, "entry_references.cpp", [
+        '#include "tag_files/files.h"', *path_definitions(),
+        *functions("tag_files/files.cpp", "file_reference_create file_reference_create_from_path "
+                   "file_reference_copy file_reference_add_directory file_reference_set_name "
+                   "file_reference_get_fullpath file_reference_get_name find_files"),
+    ])
     for path, kind, names in [(CODE_PAGES, "native", ["code_page_is_protected"]),
                               (PREFERENCES, "cpp", ["global_preferences_initialize"]),
-                              ("src/xbox/files.cpp", "native", ["utility_preferences_open"]),
+                              (FONT_GROUP, "cpp", ["font_initialize", "font_dispose"]),
+                              ("src/xbox/files.cpp", "native", ["utility_preferences_open", "ReadFile"]),
                               ("src/gpu/gpu_vulkan.cpp", "native", ["vulkan_preinitialize"]),
                               (RUNTIME_STATE, "native", ["SDL_aligned_alloc", "SDL_aligned_free"]),
                               (PERIODIC, "cpp", ["periodic_functions_initialize", "periodic_functions_dispose"]),
@@ -214,6 +237,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
 
     sys.path.insert(0, str(PORT / "tests"))
     from test_retail_inventory import SECTOR, fixture
+    from font_files import check_fonts, font_image
 
     def run(env, *, command="", last="async_dispose", fault=None, diagnostic=None, vulkan=False,
             storage=None, image=None):
@@ -225,7 +249,8 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         if fault != "runtime_state_allocate_buffer":
             expected.insert(0, f"Command line [{command}]")
         with tempfile.TemporaryDirectory(dir=directory) as root:
-            (Path(root) / "entry.iso").write_bytes(fixture())
+            if not image:
+                (Path(root) / "entry.iso").write_bytes(font_image())
             env = dict(env, OPENH2_RETAIL_ISO=str(image or "entry.iso"),
                        OPENH2_UTILITY_ROOT="" if "OPENH2_TEST_NO_UTILITY" in env else str(storage or root))
             result = subprocess.run([exe], cwd=root, timeout=60, env=env, capture_output=True, text=True)
@@ -239,12 +264,14 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
             print(result.stderr, end="")
         print(" | ".join(actual))
 
-    env = os.environ.copy()
+    env = dict(os.environ, SDL_PREFERRED_LOCALES="en")
     retail_image = env.pop("OPENH2_RETAIL_ISO", None)
     env.pop("OPENH2_UTILITY_ROOT", None)
     for name in ("OPENH2_TEST_REJECT_CODE", "OPENH2_LAUNCH_TITLE", "OPENH2_TEST_NO_UTILITY",
                  "OPENH2_TEST_SEMAPHORE_FAILURE", "OPENH2_TEST_WARM", "OPENH2_TEST_SAVE", "OPENH2_TEST_READ_FAILURE",
-                 "OPENH2_TEST_SHELL_FAULT", "OPENH2_TEST_SHELL_FAILURE"):
+                 "OPENH2_TEST_SHELL_FAULT", "OPENH2_TEST_SHELL_FAILURE", "OPENH2_TEST_FONT_WARM",
+                 "OPENH2_TEST_FONT_SAVE", "OPENH2_TEST_FONT_FIXTURE", "OPENH2_TEST_FONT_READ",
+                 "OPENH2_TEST_DAMAGED_MEDIA"):
         env.pop(name, None)
     rejected = subprocess.run([exe], cwd=directory, timeout=15, capture_output=True, text=True,
                               env=dict(env, OPENH2_TEST_REJECT_CODE="1", SDL_VIDEO_DRIVER="dummy"))
@@ -313,9 +340,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
             if (storage / "cache.lock").exists():
                 raise ValueError("Invalid DVD reached utility startup")
     print("Verified invalid DVD, title and map rejection before worker startup")
-    if retail_image:
-        run(dummy, image=Path(retail_image).resolve())
-        print("Verified local retail image through shell startup")
+    check_fonts(run, directory, dummy, retail_image)
     run(dict(dummy, OPENH2_TEST_NO_UTILITY="1"))
     demo = dict(dummy, OPENH2_LAUNCH_TITLE="XDEMOS")
     run(demo, command="xdemo ")
@@ -324,7 +349,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     run(dict(demo, OPENH2_TEST_SEMAPHORE_FAILURE="1"), command="xdemo ", fault="async_initialize",
         diagnostic="Failed to create test semaphore")
     for service in ("runtime_state_allocate_buffer", "periodic_functions_initialize",
-                    "global_preferences_initialize", "main_loop", "game_state_dispose"):
+                    "global_preferences_initialize", "font_cache_new", "main_loop", "game_state_dispose"):
         run(demo, command="xdemo ", fault=service)
     print("Verified secondary mount, runtime state, x87 precision, async I/O, host fault handling and title restart")
     if test_vulkan:

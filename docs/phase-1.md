@@ -6,10 +6,10 @@ The [entry check](m2-integration.md#startup-and-shutdown) runs sep27 `main`,
 `shell_initialize` and `shell_dispose` with test callbacks for unavailable services.
 The full game link remains blocked.
 
-**[In progress · M2.7](#m2-work-packages)** — the entry check verifies the
-[retail DVD and global preferences](m2-integration.md#dvd-and-global-preferences)
-through the original shell. Next connect `font_initialize` and trace its
-language, file and cache dependencies before `tag_files_open`.
+**[In progress · M2.7](#m2-work-packages)** — the original shell now reaches
+[font table selection, copying and header reads](m2-integration.md#font-startup)
+after DVD verification and preferences. Next connect the character and pixel
+cache lifecycle at `font_cache_new` and `font_cache_delete` before `tag_files_open`.
 
 | Target | Evidence |
 | --- | --- |

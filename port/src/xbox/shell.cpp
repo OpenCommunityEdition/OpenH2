@@ -8,6 +8,7 @@
 #include "shell/shell.h"
 #include "xbox/shell.h"
 #include "xbox/preferences.h"
+#include "xbox/font_files.h"
 
 #include <SDL3/SDL_stdinc.h>
 #include <exception>
@@ -54,6 +55,7 @@ bool shell_platform_mount(void)
 
 void shell_platform_unmount(void)
 {
+	font_reset();
 	global_preferences_reset();
 	preferences_key_dispose();
 	dvd_close();

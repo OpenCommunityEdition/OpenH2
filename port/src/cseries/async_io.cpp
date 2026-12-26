@@ -148,7 +148,7 @@ void async_initialize(void)
 	}
 }
 
-void async_yield_until_done(bool volatile *done, bool idle_sound)
+void async_yield_until_done_attributed(bool volatile *done, bool idle_sound, e_yield_reason)
 {
 	SDL_LockMutex(queue_mutex);
 	while (!*done)
@@ -166,6 +166,11 @@ void async_yield_until_done(bool volatile *done, bool idle_sound)
 			SDL_WaitCondition(completed, queue_mutex);
 	}
 	SDL_UnlockMutex(queue_mutex);
+}
+
+void async_yield_until_done(bool volatile *done, bool idle_sound)
+{
+	async_yield_until_done_attributed(done, idle_sound, _yield_for_unknown);
 }
 
 void async_dispose(void)
