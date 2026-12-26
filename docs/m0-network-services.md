@@ -153,6 +153,80 @@ All rows need in-game verification. The fixture covers only the cases above.
 | [Storage](../versions/02.09.27.09809/source/networking/online/online_storage_xbox.cpp), [MOTD](../versions/02.09.27.09809/source/networking/online/online_message_of_the_day.cpp#L199) and [playlist refresh](../versions/02.09.27.09809/source/game/multiplayer_game_hopper_file.cpp#L950) | Title service supplies dated configuration and announcements. Client owns cached and built-in state. | Check missing, stale and interrupted updates, eligibility restrictions, fallback and subsequent successful refresh. Preserve the round's initial versions. |
 | [Content](../versions/02.09.27.09809/source/networking/online/online_content_download_xbox.cpp#L74) and [title update](../versions/02.09.27.09809/source/networking/online/online_task_xbox.cpp#L155) | Title and account check availability, authorisation and versions. | Test missing content, insufficient space, interrupted installation and restart. Keep retail files local. |
 
+## Halo 2 integration requirements
+
+Target a versioned Halo 2 service compatible with [Blam-Network/api](https://github.com/Blam-Network/api).
+The integration repository is undecided. Keep the service address and API
+version configurable in the client adapter. Develop local tests without
+assuming write access to the upstream repository or an OpenH3 fork.
+Use the [OpenH3 reference at `760aaf85`](https://github.com/Blam-Network/api/tree/760aaf85e5c59b3ce431bbf8af77cf269ccb8f3e/src/ares_live)
+for design review. Its [module](https://github.com/Blam-Network/api/blob/f02f28dd5a44b692cf20581ef16db564976f564d/src/ares_live/ares_live.module.ts)
+was present on `feature/ares-live-signalling` at `f02f28dd`. The same path
+was absent from [main at `c2ac57c5`](https://github.com/Blam-Network/api/tree/c2ac57c5e4ad4be785f5897f69fca0447bc89bcd/src).
+Before live integration, confirm the authorised repository, revision,
+service owner, staging endpoint and test accounts. Record which local
+assumptions differ from the deployed service and repeat affected checks.
+
+Evaluate the existing [session lifecycle](https://github.com/Blam-Network/api/blob/760aaf85e5c59b3ce431bbf8af77cf269ccb8f3e/src/ares_live/sessions/session.controller.ts),
+[peer signalling](https://github.com/Blam-Network/api/blob/760aaf85e5c59b3ce431bbf8af77cf269ccb8f3e/src/ares_live/websockets/websockets-server.ts),
+[cleanup](https://github.com/Blam-Network/api/blob/760aaf85e5c59b3ce431bbf8af77cf269ccb8f3e/src/ares_live/sessions/session-cleanup.service.ts)
+and [stats processing](https://github.com/Blam-Network/api/blob/760aaf85e5c59b3ce431bbf8af77cf269ccb8f3e/src/ares_live/statistics/stats.service.ts).
+Trace Halo 2 formats and rules from sep27 to the retail client. Label
+unverified server behaviour explicitly.
+Keep each title's sessions, permissions, leaderboards and storage isolated.
+Test existing Blam-Network clients after changes to shared services.
+
+**Client.** Keep the original menus and [online tasks](../versions/02.09.27.09809/source/networking/online/online_task_xbox.cpp).
+Translate each operation in `port/src/online/`. Record its caller, owning
+user or session, API operation, response, timeout, cancellation and error
+shown to the player. Complete tasks in the game's update order. Discard late
+responses after sign-out, profile changes or session teardown.
+
+**Service.** Blam-Network owns online identity, social state, access checks,
+session discovery and persistent results. Map each signed-in user and permitted
+guest to the correct local controller and game identifier. Reuse common
+account services where available. Test through the game UI against a
+deployed API with separate accounts and machines.
+
+Use one contract for local fixtures and staging. Agree on ownership,
+request and response fields, permission failures, retries and task
+lifetimes before integrating. Exercise the [feature inventory](#feature-inventory-and-acceptance-tests)
+through the original menus. Test find-by-name and permitted friend joins,
+message deletion, moderation receipt and users who must not hear each
+voice transmission. Separate authorised service content from the player's
+required local game files. No service may supply a missing game installation.
+
+### Ranking and match assembly
+
+Carry the two rule versions from round registration through persistence.
+Replay [the client cases](#client-cases) against Shipping, the port and
+the authorised service with identical inputs. Preserve eligible opponents,
+team placements, signed averaging, multipliers and XP limits. Score clan
+matches by opposing clan. Keep player, clan, custom and unranked results
+isolated. Compare search expansion, session ranking, team balancing and
+weighted game selection independently.
+
+Test the 50-result page limit with more than 50 eligible sessions. Track client
+selection separately from historical Xbox Live filtering and ordering.
+For each service decision record the reference and what remains unknown.
+Leave disputed outcomes open until verified. Require the service to
+validate roster and reports, recalculate awards independently and apply
+each result once across retries and migration. Check first and later
+writes, current and peak skill, XP, wins, completions, weekly and monthly
+boards and displayed rank after signing back in.
+
+### Transport
+
+Keep GuvenHuso's reported two-instance System Link case as a local
+regression test. Verify separate-machine discovery and gameplay independently.
+Preserve the game's simulation and host authority. Use
+Blam-Network for online session membership, signalling and voice permissions.
+Test gameplay and voice traffic separately across real networks, including
+restricted NAT, relay fallback where needed, packet loss and host migration.
+Verify that players who leave lose access. Keep System Link independent
+of Blam-Network. A successful API response alone cannot prove gameplay,
+voice delivery or Xbox peer compatibility.
+
 ## What remains blocked
 
 There is no authorised Blam-Network endpoint, test account set or historical

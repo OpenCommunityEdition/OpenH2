@@ -17,6 +17,9 @@ We have yet to reproduce either run with our dependencies.
 
 ## Patch inventory
 
+The reviewed archive is `OpenH2-native-port-step8-2026-12-25.zip` (SHA-256
+`5ded96963b605d0f274beda0bebf34c934b5017c2523e9a943069e9427fb5eb3`).
+
 Compared `openh2-port.patch` (SHA-256
 `911b10b47794c3f277b26839b4bdd4947411f6e198d6deb2f7256aed386c781e`)
 with the supplied snapshot, its base `5064962` and Phase 1 `96b46ed`.

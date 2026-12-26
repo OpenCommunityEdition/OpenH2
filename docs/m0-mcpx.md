@@ -59,6 +59,14 @@ voices play, when they start and what pitch they request in sep27.
 Implement Xbox service semantics in `xbox/dsound.cpp`, signal processing
 in `audio/mixer.cpp` and device delivery in `audio/audio_output.cpp`.
 
+Integrate in stages through [sound_render](../versions/02.09.27.09809/source/sound/sound_manager.cpp).
+First verify voice limits, priority, packet completion and synchronised
+starts. Next verify immediate and deferred changes at the original scene
+commit, including listener selection and a single Doppler shift. Then
+compare the spatial filters, speaker routing and DSP graph. Reuse one
+mixer and repeat the earlier checks as each stage lands. Require every
+stage for parity even when the emulator cannot supply a reference.
+
 ### Pitch and Doppler
 
 1. [sound_render](../versions/02.09.27.09809/source/sound/sound_manager.cpp#L504)
