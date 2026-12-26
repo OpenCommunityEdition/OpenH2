@@ -28,6 +28,7 @@ ENUMS = [
     ("e_online_player_feedback", "networking/online/online_friends_list_xbox.h"),
     ("e_main_menu_item", "interface/screens/screen_main_menu.h"),
     ("e_xbox_live_main_menu_item", "interface/screens/screen_xbox_live_main_menu.h"),
+    ("e_sound_class_ducker", "sound/sound_classes.h"),
 ]
 GAME = MANIFEST["game"]
 OUTPUT = BUILD / TARGET
