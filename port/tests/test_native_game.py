@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from boot_symbols import ENTRY, SOURCE, enum_headers, inputs
-from native_game import ENUMS, accept_build, changes, select_sources
+from native_game import ENUMS, accept_build, changes, check_regressions, select_sources
 from native_sources import ASYNC, MANIFEST
 
 
@@ -52,6 +52,17 @@ class NativeGame(unittest.TestCase):
         report["units"][ENTRY] = {"blocked": {}}
         with self.assertRaises(SystemExit):
             accept_build(report, False)
+
+    def test_inventory_rejects_lost_entry_provider(self):
+        report = dict(units={}, link=dict(unresolved={}))
+        check_regressions(report)
+        report["link"]["unresolved"]["missing"] = dict(callers=[ENTRY], label="shell_initialize()")
+        with self.assertRaises(SystemExit):
+            check_regressions(report)
+        report["link"]["unresolved"].clear()
+        report["units"]["cache/physical_memory_map.cpp"] = {"blocked": {}}
+        with self.assertRaises(SystemExit):
+            check_regressions(report)
 
     def test_regressions_are_by_path_and_exact_symbol(self):
         before = dict(revision="old", compiler="clang", linker="lld", stdlib="stl", flags={}, schema=1,

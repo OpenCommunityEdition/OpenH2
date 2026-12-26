@@ -8,7 +8,7 @@ removes the temporary build. Both CI jobs run this without game data or SDKs.
 
 ## Ownership and lifetime
 
-1. Follow the [shell order](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L35-L68).
+1. Follow the [shell order](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L89).
    The [sep27 allocator](../versions/02.09.27.09809/source/cache/physical_memory_map.cpp)
    owns stage bounds, the 64-entry journal and minidump selection.
    Only the memory target defines `OPENH2_NATIVE`. Its [page service](../port/src/xbox/physical_memory.cpp)

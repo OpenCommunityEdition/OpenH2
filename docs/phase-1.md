@@ -2,10 +2,11 @@
 
 **Current work · M2 engine integration.** The [desktop host](m1-review.md),
 [memory check](m2-physical-memory.md) and [file checks](m2-file-reads.md) run separately.
-The game entry point is blocked on both desktops.
+The [native target](m2-integration.md#native-game-target) compiles the original entry on both
+desktops. The executable link remains blocked.
 
-**[Next · M2.6](#m2-work-packages)** — resolve shared compilation failures and make the
-native game target report its actual link dependencies.
+**[Next · M2.7](#m2-work-packages)** — connect the original entry and shell to native
+services, starting with executable page protection and rasterizer preinitialisation.
 
 | Target | Evidence |
 | --- | --- |
@@ -73,7 +74,7 @@ Budget M7 and M8 separately after stock sign-off.
 Use [the integration guide](m2-integration.md) for the build, original startup sequence and
 acceptance tests. These are work packages within M2. Group related changes for review when
 they can be tested together. Follow the engine's call order at runtime. Start independent
-work on Havok, audio, graphics, input and networking now, even while the entry point is
+work on Havok, audio, graphics, input and networking now, even while the game link is
 blocked.
 
 | Package | State | Evidence or next result |
@@ -83,8 +84,8 @@ blocked.
 | M2.3 · [DVD reads](m2-file-reads.md#reading-order) | Isolated | Header, short read, shared and scenario routes. Verify actual tag loading next. |
 | M2.4 · [Threaded copies](m2-file-reads.md#threaded-map-copies) | Isolated | Priorities, retries and cancellation. Verify the pending precache case against Shipping. |
 | M2.5 · [Utility drives](m2-file-reads.md#utility-drives-and-persistent-recovery) | Isolated | Six slots and restart recovery. Repeat with persistent preferences, real storage and renderer pressure. |
-| **M2.6 · [Native game target](m2-integration.md#native-game-target)** | **Next** | Fix common compiler, header and layout problems. Compile whole units and attempt the real link on each desktop. |
-| M2.7 · [Entry and shell](m2-integration.md#startup-and-shutdown) | Planned | Connect launch, kernel, preinitialisation, memory, timing, worker and shutdown paths. Test failure and restart. |
+| M2.6 · [Native game target](m2-integration.md#native-game-target) | Link attempted | Keep both native reports current. Resolve each remaining provider with its owning subsystem. |
+| **M2.7 · [Entry and shell](m2-integration.md#startup-and-shutdown)** | **Next** | Connect launch, kernel, preinitialisation, memory, timing, worker and shutdown paths. Test failure and restart. |
 | M2.8 · Storage and tags | Planned | Connect player storage, preferences, profiles, fonts, caches and tag loading. Account for resources in the executable. |
 | M2.9 · [NV2A](#nv2a-graphics-through-vulkan) | Planned | Compare the same textured quad through indexed and push-buffer submissions. |
 | M2.10 · [MCPX](#mcpx-audio-through-sdl3) | Reference gaps | Verify spatial PCM from DirectSound through the mixer and SDL3. |
@@ -108,8 +109,8 @@ jobs on the latest revision before merge. Require Android CI from M8.
 
 The [workflow](../.github/workflows/port.yml) runs on PRs to `phase1` and `main` and pushes
 to `phase1`. Keep clean, SDK-free builds and asset-free tests on both hosts, including
-deliberate comparison failures, ABI checks, allocator correctness and the boot survey. Add
-the native target and cleared Havok tests as they become available. Keep all private inputs
+deliberate comparison failures, ABI checks, allocator correctness and the boot survey. Retain
+the native game diagnostics and add Havok tests as implementations clear review. Keep all private inputs
 out of CI. Publish diagnostic results only. Arrange real Linux GPU, audio, controller, retail
 data and mixed-machine tests alongside hosted Linux checks.
 
@@ -341,8 +342,8 @@ record source, owner, status, first difference and next test. Use **untested**, 
 
 | Full game parity | Xbox retail ISO | MCC | Vista |
 | --- | --- | --- | --- |
-| Windows x86 | Blocked · [game entry](m2-integration.md#native-game-target) | Untested · M7 | Untested · M7 |
-| Linux x86 | Blocked · [game entry](m2-integration.md#native-game-target) and retail testing | Untested · M7 | Untested · M7 |
+| Windows x86 | Blocked · [game link](m2-integration.md#native-game-target) | Untested · M7 | Untested · M7 |
+| Linux x86 | Blocked · [game link](m2-integration.md#native-game-target) and retail testing | Untested · M7 | Untested · M7 |
 | Android ARM64 | Untested · M8 | Untested · M8 | Untested · M8 |
 
 | Area | Evidence required |

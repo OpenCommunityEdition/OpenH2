@@ -48,6 +48,19 @@ def select_sources(units, host):
     return files
 
 
+def check_abi(directory, flags):
+    subprocess.run([*flags["cpp"], "-fsyntax-only", PORT / "tests/game_layout.cpp"], check=True)
+    source = PORT / "tests/game_abi.cpp"
+    caller = directory / "caller.o"
+    test = directory / ("abi.exe" if WINDOWS else "abi")
+    subprocess.run([*flags["cpp"], "-DGAME_CALLER", "-c", source, "-o", caller], check=True)
+    options = [] if WINDOWS else ["-no-pie"]
+    subprocess.run([*flags["native"], "-fuse-ld=lld", *options, source, caller, "-o", test], check=True)
+    check_image(test, sys.platform)
+    subprocess.run([test], cwd=directory, timeout=15, check=True)
+    print("Verified x86 layout, callback dispatch, stack reuse and floating-point control")
+
+
 def compile_game(directory, units, files, sdl, vulkan):
     (directory / "async_queue.inc").write_text(queue(), encoding="utf-8")
     common = ["-O1", "-msse2", "-DOPENH2_NATIVE", "-ftrivial-auto-var-init=zero",
@@ -66,7 +79,7 @@ def compile_game(directory, units, files, sdl, vulkan):
               "-I", PORT / "src", "-I", directory, "-I", SOURCE]
     flags = {"cpp": cpp, "c": [*compiler(), *game, "-x", "c", "-std=gnu89", "-Werror=implicit-function-declaration"],
              "native": native, "queue": [*native, "-fms-extensions", "-fasm-blocks", *sep27_cpp_flags()]}
-    subprocess.run([*cpp, "-fsyntax-only", PORT / "tests/game_layout.cpp"], check=True)
+    check_abi(directory, flags)
 
     def compile_one(job):
         i, path = job
@@ -109,7 +122,7 @@ def link_game(directory, objects, library):
             unresolved.add(line.split(": error: undefined symbol: ", 1)[1])
         elif "error:" in line and "linker command failed with exit code" not in line:
             errors.append(line)
-    if result.returncode and not errors and not unresolved:
+    if result.returncode not in (0, 1) or (result.returncode and not errors and not unresolved):
         raise RuntimeError(result.stderr[:1000])
     return exe, dict(command=[*command, *objects, library, "-o", exe.name],
                      status="failed" if result.returncode else "linked", errors=errors,
@@ -142,6 +155,22 @@ def link_evidence(directory, objects, units, link):
 
 def blocked_paths(report):
     return {p for p, unit in report["units"].items() if "blocked" in unit}
+
+
+def check_regressions(report):
+    # Never trade one previously working unit for an unrelated recovery.
+    baseline = (PORT / "tests/game_blockers.txt").read_text(encoding="utf-8")
+    known = {path for target, path in (line.split() for line in baseline.splitlines())
+             if target in ("both", TARGET)}
+    unexpected = blocked_paths(report) - known
+    if unexpected:
+        raise SystemExit(f"New native compilation failures: {sorted(unexpected)}")
+    expected = {"write_protect_code", "rasterizer_preinitialize", "shell_platform_run", "main_loop",
+                "main_halt_and_catch_fire", "system_exit", "shell_platform_launch_title", "csstrnzcat"}
+    missing = [key for key, item in report["link"]["unresolved"].items()
+               if ENTRY in item["callers"] and function_name(item["label"]) not in expected]
+    if missing:
+        raise SystemExit(f"New unresolved entry references: {missing}")
 
 
 def changes(before, after):
@@ -217,6 +246,8 @@ def build_game(report_only, previous):
         destination = OUTPUT / "native-game.json"
         destination.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(destination)
+        if report_only:
+            check_regressions(report)
         if not accept_build(report, report_only):
             print("Inventory only. Native game build incomplete.")
             return

@@ -1,68 +1,109 @@
 # M2 engine integration
 
-**The game target is planned.** Today's [driver](../port/build.py) has
-`host` and `memory` targets. The [file check](m2-file-reads.md) links its
-own test executable. Keep these runnable while adding the game. Use
-[the M2 work packages](phase-1.md#m2-work-packages) to track progress.
+**M2.6 reaches the executable link on both desktops.** The original
+[entry](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L89)
+compiles. The link fails on missing providers. No game image has run.
+Use the [work packages](phase-1.md#m2-work-packages) to track integration.
 
 ## Native game target
 
-Start with a clean checkout on both desktops. Keep the [original
-survey](m2-boot-symbols.md#reading-the-report) unchanged in purpose.
-It compiles without `OPENH2_NATIVE` and deliberately omits the host
-and runtime libraries from its link probes. Measure actual integration
-using a second report from the game target itself.
+Use the [desktop prerequisites](m1-desktop-host.md#build-and-run) and LLVM
+tools on PATH, including `llvm-nm`. Use `python3` on Linux. The [driver](../port/build.py)
+builds pinned SDL3 and checks the x86 ABI. Run from the repository root.
 
-| [PR #18 survey](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/51938352184) · test merge `c5d0a6a` | Windows x86 | Linux x86 |
+| Command | Result |
+| --- | --- |
+| `python port/build.py game` | Build the game. Return failure on any blocked unit or failed link. Only a complete, inspected PE32 or ELF32 executable can be installed beside SDL3. |
+| `python port/build.py game --report-only` | Run the same compilation and link. Allow known gaps in CI while checking for regressions. This does not certify a game build. |
+| `python port/build.py game --report-only --previous previous.json` | Compare with a saved copy of a previous native report from the same target, compiler, standard library, linker and flags. |
+
+Read `build/port/windows/native-game.json` or `build/port/linux/native-game.json`.
+CI publishes only the report in `native-game-Windows-x86` or `native-game-Linux-x86`.
+Keep the [original survey](m2-boot-symbols.md#reading-the-report) separate.
+Its probes omit the host, native definitions and runtime libraries.
+
+### Reading the native report
+
+1. Check `revision`, tool versions and `flags`. Use `units` for all 788
+   [Profile paths](../config/halo2_xbox_02.09.27.09809_Sep_27_2004_profile/objects.json).
+   Each contributes a complete object, an explicit replacement or its first
+   blocking diagnostic. `causes` groups first failures. Check the next
+   diagnostic after resolving one.
+2. Follow `objects` from LLD's temporary names to full paths. Both
+   `shell/shell_xbox.cpp` and `shell/xbox/shell_xbox.cpp` must be accounted
+   for. Only the former owns `main`. The [native driver](../port/tools/native_game.py)
+   passes the compiled units, platform services, CRT and SDL3 to LLD. A
+   missing entry prevents the link. Other blocked units leave an incomplete
+   link attempt even if dead code removal hides the gap.
+3. Check `link.status`, `link.diagnostics` and `link.unresolved`. The key is
+   the exact linker symbol. Callers come from object references, including
+   references in discarded sections. Source candidates, subsystem names and
+   stage tags are leads. Confirm the signature, linkage and actual call.
+   Check `indirect` separately for the 68 game systems, eight memory pairs
+   and missing generated inputs. Trace virtual dispatch and executable
+   resources at their consumers. A link cannot prove these paths ran.
+4. With `--previous`, review new, resolved and remaining paths and symbols
+   in `changes`. Losing a caller can make symbols disappear. Recheck its
+   compilation and the corresponding runtime test before closing a gap.
+
+### First desktop results
+
+[PR #19 run](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/51942814690),
+test merge `27fae4c`. Both builds used the same 788 paths plus 12 native
+modules. LLD keeps different sections on the two platforms. Its unresolved
+counts cannot measure gameplay completion or relative progress.
+
+| Evidence | Windows x86 | Linux x86 |
 | --- | ---: | ---: |
-| Compiled / inventoried | 572/788 | 387/788 |
-| Unresolved direct boot probes | 43/93 | 54/93 |
-| First failure at missing `xtl.h` | 122 | 110 |
+| Clang / LLD | 23.1.4 | 18.1.3 |
+| Standard library | MSVC 202609L | libstdc++ 20240904 |
+| Original survey compiled | 572 | 387 |
+| Native complete sep27 units | 592 | 567 |
+| Native partial replacements | 1 | 1 |
+| Native blocked units | 195 | 220 |
+| Unresolved linker names | 1660 | 717 |
 
-Both entry points stopped at [the debug header](../versions/02.09.27.09809/source/cseries/cseries_windows_debug.h#L9).
-Each blocked file records its **first** error. Clearing it may expose another.
-Neither raw symbol totals nor compile counts measure gameplay completion.
+CI rejects newly blocked [source paths](../port/tests/game_blockers.txt),
+new unresolved operations from the entry unit and unexpected linker errors.
+Keep every blocked path in the build. Remove recovered paths from the
+baseline after verification. Compare the full symbol sets separately.
 
-1. **Fix common causes first.** Record compatible Clang, standard library and
-   linker versions. Reproduce the nine Windows toolchain version failures.
-   On Linux start with incomplete `e_user_interface_channel` (120 units),
-   `e_main_menu_entry_point` (41) and `e_arbitration_status` (28).
-   Use original definitions, verify widths and containing structures and
-   test both compilers. Inspect generated changes and retain first diagnostics.
-   Check any Linux compatibility transformation against the matching source.
-2. **Resolve only the interfaces the game uses.** Starting with the entry
-   point, trace required Xbox services, generated data and external libraries
-   through the owning callers. Use independently established declarations
-   and cleared implementations. Keep XDK headers out of the native build.
-   Never silence a missing operation with an empty implementation.
-3. **Add the game target to the existing driver.** Account for each of the
-   [788 Profile units](../config/halo2_xbox_02.09.27.09809_Sep_27_2004_profile/objects.json)
-   by full path, including explicit replacements and blocked providers.
-   Preserve the distinction between `shell/shell_xbox.cpp` and
-   `shell/xbox/shell_xbox.cpp`. Compile whole units with the actual native
-   definitions. Use the original entry point, real libraries and selected
-   platform services. Keep test entry points and test doubles out.
-4. **Share source selection.** Extend [the manifest](../port/port.json)
-   and existing build helpers so tests and game link the same production
-   modules. [Async I/O](../port/src/cseries/async_io.cpp) currently includes
-   `async_queue.inc` generated by [the test driver](../port/tests/check_file_reads.py).
-   Move required generation to the shared build, then use the complete
-   original unit when possible. Keep one queue implementation. Retain
-   isolated extraction for blocked callers and regression tests until
-   the integrated tests exercise the same failure and recovery paths.
-5. **Report real progress.** On both CI targets record revision, compiler,
-   flags, source selection, failed units and actual linker diagnostics.
-   Group by first cause, caller, provider, stage and owner. Compare with
-   the previous native run on like inputs. Track new, resolved and remaining
-   failures, including virtual calls and runtime data outside linker output.
-   Distinguish a link blocked before invocation from a failed link, a
-   verified PE32/ELF32 executable and an observed run. Fail regressions
-   in previously working paths. A successful inventory cannot pass a game check.
+Both desktop links identify the same eight missing operations directly
+referenced by the entry unit. M2.7 starts at `write_protect_code`, then
+`rasterizer_preinitialize` before memory allocation. Also trace
+`shell_platform_run`, `main_halt_and_catch_fire`, `main_loop`, `system_exit`,
+`shell_platform_launch_title` and `csstrnzcat`. The [native shell declarations](../port/include/xbox/shell.h)
+leave page protection, the fault boundary and title launch data unresolved.
+The Xbox debug monitor and XDK allocation callbacks stay in the Xbox build.
+Verify sound and voice allocation routing when their providers come online.
+The entry matched 10/10 sep27 functions locally before and after these hooks.
+The existing `window_globals` data difference remained. Full matching still
+requires the [missing dependencies](m0-retail.md#fresh-xbox-object-matching).
 
-Keep tests for wrong signatures, calling conventions, stack cleanup,
-packing, alignment, enum and bitfield widths, wide characters, exceptions,
-virtual dispatch and floating-point state. Run [fresh matching](phase-1.md#matching-dependencies-and-native-builds)
-for every change affecting Xbox output. Never use native flags in matching.
+### Build boundaries
+
+- [The manifest](../port/port.json) shares production sources with the host,
+  memory and file checks. The [queue generator](../port/tools/native_sources.py)
+  supplies original ordering and priority functions to [the SDL worker](../port/src/cseries/async_io.cpp).
+  This is a partial replacement of `cseries/async.cpp`. Keep the remaining
+  lifecycle calls open. Never link both queues or include the file harness,
+  test callbacks or a test entry in the game.
+- The Windows game uses LLVM 23.1.4 with the MSVC library. The original
+  hosted survey encountered nine Clang 20 version errors. Use `<cmath>`
+  for floating-point `abs` overloads. Verify the resulting arithmetic against
+  retail before accepting gameplay. Compile legacy C as GNU89 and reject
+  undeclared calls.
+- Linux includes the original string IDs and moves exact enum definitions
+  into a temporary prefix. The corresponding temporary headers preserve line
+  numbers. [Tests](../port/tests/test_native_game.py) compare the definitions
+  with sep27. [Layout checks](../port/tests/game_layout.cpp) enforce the
+  sizes and offsets of game options, screen setup and peer properties.
+  Keep two-byte guest text and eight-byte guest long doubles out of
+  incompatible Linux CRT calls.
+- [The ABI check](../port/tests/game_abi.cpp) links only its own game-side
+  and host-side objects. Exercise the shell callback type, stack reuse,
+  virtual dispatch, bitfields, wide text, C++ exception handling and x87/SSE
+  control state. This fixture cannot verify platform fault handling.
 
 ## Ownership and reuse
 
@@ -74,7 +115,7 @@ reference material until reviewed and integrated.
 
 | Boundary | Current implementation | Integration requirement |
 | --- | --- | --- |
-| Desktop | [SDL3 window, Vulkan, input and PCM](m1-desktop-host.md#implementation-and-ownership) | Reuse one host. Separate its `input_dispose` helper from the Xbox symbol. Verify both lifetimes. |
+| Desktop | [SDL3 window, Vulkan, input and PCM](m1-desktop-host.md#implementation-and-ownership) | Reuse one host. Keep `gpu_input_dispose` separate from the Xbox symbol. Verify both lifetimes. |
 | Memory and storage | [Native pages](m2-physical-memory.md), [DVD and utility drives](m2-file-reads.md) | One address service and one Xbox file interface for all consumers. Keep platform handles, paths and page mapping details in their owners. |
 | Rendering, input and media | Device output and event handling only | Review Step 8 draw, program, texture, control and decoder code. Use shared game-facing services and platform-specific device code. |
 | Physics | sep27 callers and [candidate review](m0-havok.md) | Proposed `port/src/havok_adapter/` for the cleared subset. Keep approved upstream files and notices unchanged under `third_party/havok/`. |
@@ -90,7 +131,7 @@ translation and device work until M8.
 
 ## Startup and shutdown
 
-Follow the [entry point](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L35-L68),
+Follow the [entry point](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L89),
 [shell](../versions/02.09.27.09809/source/shell/shell.cpp#L53-L111)
 and [main loop](../versions/02.09.27.09809/source/main/main.cpp).
 Use the [stage tests](m2-boot-symbols.md#first-integration-checks)
