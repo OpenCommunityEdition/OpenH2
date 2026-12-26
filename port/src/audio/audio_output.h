@@ -19,6 +19,7 @@ enum
 
 bool audio_output_start(void);
 void audio_output_stop(void);
+void audio_output_event(SDL_AudioDeviceEvent const &event);
 SDL_AudioDeviceID audio_output_device(void);
 bool audio_output_play(float const *samples, long frame_count);
 

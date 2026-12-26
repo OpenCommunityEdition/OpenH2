@@ -18,6 +18,15 @@ static s_input_pad *input_pad(SDL_JoystickID identifier)
 	return NULL;
 }
 
+static void input_read_pad(s_input_pad &pad)
+{
+	/* Held controls need not send another event when focus returns. */
+	for (long i = 0; i < SDL_GAMEPAD_BUTTON_COUNT; i++)
+		pad.buttons[i] = SDL_GetGamepadButton(pad.handle, SDL_GamepadButton(i));
+	for (long i = 0; i < SDL_GAMEPAD_AXIS_COUNT; i++)
+		pad.axes[i] = SDL_GetGamepadAxis(pad.handle, SDL_GamepadAxis(i));
+}
+
 static void input_clear(void)
 {
 	SDL_zeroa(input.keys);
@@ -44,6 +53,9 @@ void input_event(SDL_Event const &event)
 
 	case SDL_EVENT_WINDOW_FOCUS_GAINED:
 		input.focused = true;
+		for (s_input_pad &connected : input.pads)
+			if (connected.handle)
+				input_read_pad(connected);
 		return;
 
 	case SDL_EVENT_GAMEPAD_ADDED:
@@ -52,7 +64,11 @@ void input_event(SDL_Event const &event)
 		{
 			pad->handle = SDL_OpenGamepad(event.gdevice.which);
 			if (pad->handle)
+			{
 				pad->identifier = event.gdevice.which;
+				if (input.focused)
+					input_read_pad(*pad);
+			}
 			else
 				SDL_Log("SDL_OpenGamepad failed: %s", SDL_GetError());
 		}

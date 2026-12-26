@@ -108,6 +108,9 @@ This does not establish peer interoperability or justify a protocol change.
 
 ## Initial parity matrix
 
+The [M1 review](m1-review.md#parity-audit) adds the native release replay,
+the retail offline identifier comparison and the desktop device results.
+
 Both CI jobs check isolated Profile routines and synthetic disc data. The
 retail comparison above ran locally on Windows. Native game behaviour remains
 untested on both platforms. No hardware or whole-system emulator trace is available.

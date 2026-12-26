@@ -18,9 +18,12 @@ CASES = [(kind, version, minimum) for kind in (3, 4) for version, minimum in
          ((9809, 9809), (9808, 9808), (9810, 9809), (9810, 9810))]
 
 
-def profile_source():
+def build_source(release=False):
     """Compile only the named sep27 definitions, without pulling in SDK headers."""
     network = "networking/network_utilities.cpp"
+    # Change only the local type for the native replay of the Shipping gate.
+    local_type = ("enum { k_network_local_executable_type = _network_executable_type_release };"
+                  if release else section(network, "enum\n{\n\tk_bandwidth_profiler_period_msec", "\n};"))
     return "\n".join([
         """
 #include <assert.h>
@@ -38,7 +41,7 @@ static struct { bool ignore_version_checking; } network_globals = {};
         section("shell/shell.cpp", "bool shell_build_string_is_compatible(", "\n}"),
         section("networking/network_utilities.h", "enum e_network_executable_type", "\n};"),
         section("networking/messages/network_messages.h", "enum\n{\n\tk_network_protocol_version", "\n};"),
-        section(network, "enum\n{\n\tk_bandwidth_profiler_period_msec", "\n};"),
+        local_type,
         section(network, "void network_get_build_identifiers(", "\n}"),
         section(network, "bool network_build_is_compatible(", "\n}"),
         "static long const k_remote_builds[][3] =",
@@ -63,8 +66,8 @@ int main(int argc, char **argv)
 """])
 
 
-def profile_results():
-    return list(map(int, run_probe(profile_source(), *STRINGS).split()))
+def build_results(release=False):
+    return list(map(int, run_probe(build_source(release), *STRINGS).split()))
 
 
 def retail_cpu(path):
@@ -144,11 +147,12 @@ def main():
     mode.add_argument("--image", type=Path, help="also check the pinned retail default.xbe")
     args = parser.parse_args()
     try:
-        profile = profile_results()
+        profile = build_results()
         report = {"Profile": verify("Profile", profile, 3)}
         if args.image:
             shipping = shipping_results(args.image)
             report["Shipping"] = verify("Shipping", shipping, 4)
+            report["Native release replay"] = verify("Native release replay", build_results(release=True), 4)
         print(json.dumps(report, indent=2))
     except (OSError, ImportError, ValueError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f"Build check failed: {exc}\n")

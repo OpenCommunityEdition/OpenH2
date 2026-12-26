@@ -37,6 +37,30 @@ SDL_AudioDeviceID audio_output_device(void)
 	return stream ? SDL_GetAudioStreamDevice(stream) : 0;
 }
 
+void audio_output_event(SDL_AudioDeviceEvent const &event)
+{
+	if (event.recording)
+		return;
+	if (event.type == SDL_EVENT_AUDIO_DEVICE_REMOVED && stream)
+	{
+		if (event.which != audio_output_device())
+		{
+			/* SDL migrates the default stream while another playback device exists. */
+			if (!SDL_IsAudioDevicePhysical(event.which))
+				return;
+			int count;
+			SDL_AudioDeviceID *devices = SDL_GetAudioPlaybackDevices(&count);
+			SDL_free(devices);
+			if (count)
+				return;
+		}
+		audio_output_stop();
+		SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Playback device removed, waiting for a replacement");
+	}
+	else if (event.type == SDL_EVENT_AUDIO_DEVICE_ADDED && !stream && !audio_output_start())
+		SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "Could not reopen playback: %s", SDL_GetError());
+}
+
 bool audio_output_play(float const *samples, long frame_count)
 {
 	if (!stream || !samples || frame_count <= 0 || frame_count > k_output_frames)

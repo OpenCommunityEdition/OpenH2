@@ -68,7 +68,9 @@ fails startup. Use dummy audio only for an explicitly simulated run.
    no detached window or silent playback threads.
 3. [Input](../port/src/gpu/gpu_input.cpp) routes SDL instance IDs to four
    slots, clears held state on focus loss and consumes relative deltas
-   once per update. The [sep27 loop](../versions/02.09.27.09809/source/main/main.cpp#L259-L263)
+   once per update. On connection or focus return, read current gamepad
+   buttons and axes. A held control may produce no new event.
+   The [sep27 loop](../versions/02.09.27.09809/source/main/main.cpp#L259-L263)
    polls before abstraction. Keep host handles on the desktop side when
    connecting that boundary. Game bindings and rumble are still open.
 4. [Vulkan](../port/src/gpu/gpu_vulkan.cpp) loads through SDL, finds a
@@ -79,10 +81,12 @@ fails startup. Use dummy audio only for an explicitly simulated run.
    satisfy the presentation check. This path does not translate NV2A draws.
 5. [Audio](../port/src/audio/audio_output.cpp) accepts stereo float PCM at
    48 kHz in blocks of up to 480 frames. Queued input is limited to four
-   blocks. The test supplies a known marker before SDL conversion, observes
-   the channel relationship in SDL postmix, closes the device, verifies
-   rejection of playback and reopens it. It neither records microphone
-   input nor measures loudspeaker output.
+   blocks. [Window events](../port/src/gpu/gpu_window.cpp) notify the audio
+   module when playback devices change. Leave migration to SDL when another
+   physical device remains. If the logical device or the last output goes
+   away, close the stream, log the loss and reject PCM until a playback
+   device is added and successfully reopened. The [M1 tests](m1-review.md)
+   check the stereo marker on both sides of simulated replacement.
 
 ## Dependency record
 
@@ -105,7 +109,7 @@ notices in the source trees and the licence copies beside the build.
 
 Both automated paths inject keyboard and mouse events and attach a virtual
 gamepad. Repeat with physical devices, simultaneous players and focus changes.
-Verify actual device loss and retry separately from deliberate close and
-reopen. See the [offline startup cases](m1-offline-startup.md).
+Verify actual device loss and retry separately from injected events.
+See the [offline startup cases](m1-offline-startup.md).
 Keep the [MCPX requirements](m0-mcpx.md)
 and [network service tests](m0-network-services.md) open for integration.

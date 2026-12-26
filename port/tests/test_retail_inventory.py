@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from check_retail_build import shipping_results, verify
+from check_retail_build import build_results, shipping_results, verify
 from retail_inventory import SECTOR, inventory
 
 
@@ -108,6 +108,9 @@ class InventoryTests(unittest.TestCase):
             image.write_bytes(fixture())
             with self.assertRaisesRegex(ValueError, "addresses unverified"):
                 shipping_results(image)
+
+    def test_native_release_admission(self):
+        verify("Native release replay", build_results(release=True), 4)
 
     def test_wrong_type_and_boundary(self):
         values = [2, 3, 9809, 9809, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0]
