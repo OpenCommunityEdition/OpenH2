@@ -1,6 +1,7 @@
 /* ---------- headers */
 
 #include "dvd.h"
+#include "xbox/files.h"
 
 /* ---------- constants */
 
@@ -195,6 +196,7 @@ bool dvd_open(char const *image)
 
 void dvd_close(void)
 {
+	xbox::close_dvd_files();
 	if (dvd && dvd->stream)
 		SDL_CloseIO(dvd->stream);
 	SDL_free(dvd);
