@@ -67,7 +67,8 @@ def profile_results():
     return list(map(int, run_probe(profile_source(), *STRINGS).split()))
 
 
-def shipping_results(path):
+def retail_cpu(path):
+    """Map only the audited Shipping executable into a fresh x86 emulator."""
     with path.open("rb") as stream:
         _, files = disc_files(stream, stream.seek(0, os.SEEK_END))
         data = read_executable(stream, files)
@@ -75,7 +76,6 @@ def shipping_results(path):
         raise ValueError("default.xbe differs from the audited revision, addresses unverified")
 
     import unicorn as uc
-    from unicorn import x86_const as x86
 
     cpu = uc.Uc(uc.UC_ARCH_X86, uc.UC_MODE_32)
     base, _, size = struct.unpack_from("<III", data, 0x104)
@@ -85,6 +85,14 @@ def shipping_results(path):
         address, _, raw, length = struct.unpack_from("<4I", data, table - base + 56 * index + 4)
         if length:
             cpu.mem_write(address, data[raw:raw + length])
+    return cpu
+
+
+def shipping_results(path):
+    cpu = retail_cpu(path)
+    import unicorn as uc
+    from unicorn import x86_const as x86
+
     scratch, stack = 0x1000000, 0x1001000
     cpu.mem_map(scratch, 0x2000)
 

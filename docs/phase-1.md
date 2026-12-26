@@ -247,6 +247,9 @@ Start [Windows and Linux CI](#branches-and-continuous-integration) on Day 1.
 Record unavailable checks as blocked. Keep the allocator decision open
 until comparable benchmarks run on both platforms.
 
+The [local networking and social baseline](m0-network-services.md) records
+the verified retail defaults, client decisions and remaining service tests.
+
 Through M6, preserve stock presentation and controller layouts. Keep
 per-player input handling in the port from the start. Defer user-facing
 rebinding, desktop sensitivity controls, the settings file and any launcher

@@ -36,7 +36,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends clang lld g++-multilib
       - name: Compile, link, inspect and run the x86 probe
         run: ${{ matrix.python }} port/tools/check_x86.py
-      - name: Test the retail inventory and all five comparisons with synthetic data
+      - name: Test the retail inventory, comparisons and local network service
         run: ${{ matrix.python }} -m unittest discover -s port/tests -v
       - name: Replay sep27 scoring and random state on x86
         run: ${{ matrix.python }} port/tests/check_sep27_replay.py
