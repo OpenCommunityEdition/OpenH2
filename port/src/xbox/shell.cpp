@@ -1,5 +1,7 @@
 /* ---------- headers */
 
+#include "cseries/cseries.h"
+#include "cseries/runtime_state.h"
 #include "xbox/shell.h"
 
 #include <SDL3/SDL_stdinc.h>
@@ -30,6 +32,14 @@ void shell_platform_run(void (*run)(void), void (*halt)(void))
 	catch (...)
 	{
 		halt();
+	}
+
+	/* A failed start or a returning halt can skip shell_dispose. */
+	long size;
+	if (runtime_state_get_buffer_address(&size))
+	{
+		runtime_state_shell_dispose();
+		cseries_dispose();
 	}
 }
 

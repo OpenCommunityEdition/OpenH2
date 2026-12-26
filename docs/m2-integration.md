@@ -82,13 +82,13 @@ requires the [missing dependencies](m0-retail.md#fresh-xbox-object-matching).
 
 ### Build boundaries
 
-- While the full [cseries unit](../versions/02.09.27.09809/source/cseries/cseries.cpp#L375-L400)
-  is blocked, the driver compiles its unmodified `csstrnzcat` and `csstrnlen`
-  definitions into a separate object from `generated/cseries_strings.cpp`
-  in the temporary build directory. The original diagnostic remains in
-  `units`. When the full unit compiles, it supplies the game instead.
-  The entry test keeps the isolated string functions because it supplies
-  its own cseries startup and disposal callbacks.
+- While the [cseries](../versions/02.09.27.09809/source/cseries/cseries.cpp#L144-L161)
+  and [thread](../versions/02.09.27.09809/source/cseries/threads_windows.cpp#L163-L169)
+  units remain blocked, the driver compiles their initialisers and disposers
+  with `csstrnzcat` and `csstrnlen` in a temporary `generated/cseries_partial.cpp`.
+  Keep both diagnostics. Retire the corresponding definitions as each full
+  unit becomes available. The thread pair is empty in sep27. The async
+  worker has a separate lifecycle.
 - [The manifest](../port/port.json) shares production sources with the host,
   memory and file checks. The [queue generator](../port/tools/native_sources.py)
   supplies original ordering and priority functions to [the SDL worker](../port/src/cseries/async_io.cpp).
@@ -171,8 +171,8 @@ in the compile inventory.
 
 The [entry test](../port/tests/entry.cpp) reuses the production entry,
 shell, adapters, rasterizer globals and memory objects. The [driver](../port/tools/native_game.py)
-recompiles the two host providers under test-only names so the test can
-observe each result before returning it to the adapter.
+recompiles the code page, Vulkan and runtime buffer providers with test-only
+names for the observed calls. The production link never sees those names.
 
 Both jobs check the live code and data mappings, force a rejection in a
 separate process and require an early exit. With dummy video, the entry
@@ -216,6 +216,33 @@ rasterizer initialisation and exceptions during startup, loop and disposal.
 Only the test supplies missing service callbacks, the loop, halt and exit.
 The test halt returns so the entry can pop its stage and release memory.
 Real media playback and a complete shell startup remain unverified.
+
+### Cseries and runtime state
+
+Shipping enters `shell_initialize` at `0x12000`, calls
+`XMountSecondaryUtilityDrive` at `0x2d5d0a` and requests `0x23000` writable
+bytes before `shell_platform_initialize`. The native guard in
+`cseries_initialize` skips Profile counter calibration. The original code
+still clears `profile_global_enable` and ignores the mount result.
+[The secondary drive](m2-file-reads.md#utility-drives-and-persistent-recovery)
+requires a validated DVD and a private directory. The entry test supplies
+both with a synthetic image. Production DVD admission remains open.
+
+The [original runtime state](../versions/02.09.27.09809/source/cseries/runtime_state.cpp#L31-L90)
+owns the buffer, used size, lock and checksum. The [native provider](../port/src/cseries/runtime_state.cpp)
+replaces only `runtime_state_windows.cpp`. It supplies zeroed, page-aligned
+storage outside the physical arena. A failed allocation raises
+`std::bad_alloc` at the shell boundary before platform startup. Normal
+`shell_dispose` releases the buffer. On failed startup or a returning halt,
+the native boundary disposes any live runtime state and cseries before
+the entry pops its memory stage.
+
+The entry test checks that `N:` becomes accessible before allocation,
+forces allocation failure and checks that no buffer survives exit.
+On success it requests one byte then 16 bytes aligned to 16. The original
+allocator charges 32 bytes including padding. Subsequent test callbacks
+check that usage through `async_dispose`. This covers shell lifetime only.
+Map locking, data arrays, pools and actual game allocations remain open.
 
 ### Remaining checks
 

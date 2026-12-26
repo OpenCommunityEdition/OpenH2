@@ -460,6 +460,9 @@ static void mount_drives(char const *directory)
 	}
 	CHECK(utility_drives_mount(directory, slots));
 	CHECK(!utility_drives_mount(directory, slots));
+	unsigned long capacity, size;
+	CHECK(!utility_file_open("n:\\cache004.map", &capacity, &size));
+	CHECK(XMountSecondaryUtilityDrive());
 }
 
 static void open_slots(bool linked)

@@ -6,9 +6,10 @@ The [entry check](m2-integration.md#startup-and-shutdown) runs sep27 `main`,
 `shell_initialize` and `shell_dispose` with test callbacks for unavailable services.
 The full game link remains blocked.
 
-**[In progress · M2.7](#m2-work-packages)** — the [shell boundary and title launch](m2-integration.md#shell-boundary-and-title-launch)
-run in isolation. Next connect the services behind `cseries_initialize` and
-`runtime_state_shell_initialize` in their original order.
+**[In progress · M2.7](#m2-work-packages)** — the entry check now runs
+[cseries and runtime state](m2-integration.md#cseries-and-runtime-state)
+through the original shell, including cleanup on failed startup.
+Next follow `errors_initialize` and `real_math_initialize` before async startup.
 
 | Target | Evidence |
 | --- | --- |

@@ -32,7 +32,8 @@ PREINITIALIZE = "src/rasterizer/rasterizer_preinitialize.cpp"
 CODE_PAGES = f"src/{TARGET}/code_pages.cpp"
 STARTUP = [CODE_PAGES, "src/xbox/shell.cpp", PREINITIALIZE]
 CSERIES = "cseries/cseries.cpp"
-STRINGS = "generated/cseries_strings.cpp"
+RUNTIME_STATE = GAME["replacements"]["cseries/runtime_state_windows.cpp"]
+CSERIES_PARTIAL = "generated/cseries_partial.cpp"
 
 # Unresolved entry references from the first native x86 links. Use the
 # linker spelling so a different overload cannot inherit a known gap.
@@ -78,14 +79,17 @@ def check_abi(directory, flags):
     print("Verified x86 layout, callback dispatch, stack reuse and floating-point control")
 
 
-def compile_strings(directory, cpp):
-    source = directory / STRINGS
+def compile_cseries(directory, cpp):
+    source = directory / CSERIES_PARTIAL
     source.parent.mkdir(exist_ok=True)
     source.write_text("\n".join([
-        '#include "cseries/cseries.h"', *functions(CSERIES, "csstrnzcat csstrnlen"),
+        '#include "cseries/cseries.h"', '#include "cseries/debug_memory.h"',
+        '#include "cseries/profile.h"', '#include "cseries/threads.h"', '#include "files/utility_drive.h"',
+        *functions("cseries/threads_windows.cpp", "threads_initialize threads_dispose"),
+        *functions(CSERIES, "cseries_initialize cseries_dispose csstrnzcat csstrnlen"),
     ]), encoding="utf-8")
-    target = directory / "cseries_strings.o"
-    subprocess.run([*cpp, "-c", source, "-o", target], check=True)
+    target = directory / "cseries_partial.o"
+    subprocess.run([*cpp, "-I", PORT / "src", "-c", source, "-o", target], check=True)
     check_machine(target)
     return target.name
 
@@ -133,10 +137,10 @@ def compile_game(directory, units, files, sdl, vulkan):
     originals = sorted(units.keys() - GAME["replacements"].keys())
     with ThreadPoolExecutor(max_workers=min(6, os.cpu_count() or 1)) as pool:
         objects = dict(item for item in pool.map(compile_one, enumerate(originals + files)) if item)
-    # Keep the full unit's diagnostic. Until it compiles, use the original
-    # bounded append and length functions without importing Xbox services.
+    # Keep diagnostics for both full Xbox units while using their startup
+    # and string functions in the native link.
     if "blocked" in units[CSERIES]:
-        objects[compile_strings(directory, cpp)] = STRINGS
+        objects[compile_cseries(directory, cpp)] = CSERIES_PARTIAL
     return objects, flags
 
 
@@ -147,16 +151,17 @@ def link_command():
 
 
 def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
-    paths = [ENTRY, "shell/shell.cpp", STRINGS, *STARTUP, "src/gpu/gpu_vulkan.cpp", "rasterizer/rasterizer_globals.cpp",
-             "cache/physical_memory_map.cpp", "src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp"]
+    paths = [ENTRY, "shell/shell.cpp", CSERIES_PARTIAL, "cseries/runtime_state.cpp", RUNTIME_STATE,
+             "memory/crc.cpp", *MANIFEST["files"], *STARTUP, "src/gpu/gpu_vulkan.cpp",
+             "rasterizer/rasterizer_globals.cpp", "cache/physical_memory_map.cpp",
+             "src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp"]
     compiled = {path: obj for obj, path in objects.items()}
-    # The test owns cseries_initialize and cseries_dispose. Even when the game
-    # can link the complete unit, the test needs only its string functions.
+    # The isolated link still needs the subset when the full unit comes online.
     if CSERIES in compiled:
-        compiled[STRINGS] = compile_strings(directory, flags["cpp"])
-    # Keep main and the game adapters intact. Give the test its own copies of
-    # the two host providers so it can observe their results and inject failures.
-    for path, name in [(CODE_PAGES, "code_page_is_protected"), ("src/gpu/gpu_vulkan.cpp", "vulkan_preinitialize")]:
+        compiled[CSERIES_PARTIAL] = compile_cseries(directory, flags["cpp"])
+    # Observe host calls and inject failures without changing the game link.
+    for path, name in [(CODE_PAGES, "code_page_is_protected"), ("src/gpu/gpu_vulkan.cpp", "vulkan_preinitialize"),
+                       (RUNTIME_STATE, "SDL_aligned_alloc")]:
         compiled[path] = name + ".o"
         subprocess.run([*flags["native"], f"-D{name}=host_{name}", "-c", PORT / path, "-o", compiled[path]],
                        cwd=directory, check=True)
@@ -171,13 +176,20 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     check_image(exe, sys.platform)
     shutil.copyfile(runtime, directory / runtime.name)
 
-    def run(env, *, command="", last="cseries_dispose", fault=None, vulkan=False):
+    sys.path.insert(0, str(PORT / "tests"))
+    from test_retail_inventory import fixture
+
+    def run(env, *, command="", last="async_dispose", fault=None, vulkan=False):
         if fault:
             env = dict(env, OPENH2_TEST_SHELL_FAULT=fault)
         outcome = f"Halted in {fault}" if fault else f"Returned after {last}"
         video = "and Vulkan presentation" if vulkan else "after device failure"
-        expected = [f"Command line [{command}]", outcome, f"Verified sep27 entry {video}"]
-        result = subprocess.run([exe], cwd=directory, timeout=60, env=env, capture_output=True, text=True)
+        expected = [outcome, f"Verified sep27 entry {video}"]
+        if fault != "runtime_state_allocate_buffer":
+            expected.insert(0, f"Command line [{command}]")
+        with tempfile.TemporaryDirectory(dir=directory) as root:
+            (Path(root) / "entry.iso").write_bytes(fixture())
+            result = subprocess.run([exe], cwd=root, timeout=60, env=env, capture_output=True, text=True)
         actual = result.stdout.splitlines()
         if result.returncode or actual != expected:
             raise SystemExit(f"Entry check failed ({result.returncode}), expected {expected}\n"
@@ -200,9 +212,9 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     demo = dict(dummy, OPENH2_LAUNCH_TITLE="XDEMOS")
     run(demo, command="xdemo ")
     run(dict(demo, OPENH2_TEST_SHELL_FAILURE="1"), command="xdemo ", last="rasterizer_is_initialized")
-    for service in ("errors_initialize", "main_loop", "game_state_dispose"):
+    for service in ("runtime_state_allocate_buffer", "errors_initialize", "main_loop", "game_state_dispose"):
         run(demo, command="xdemo ", fault=service)
-    print("Verified host fault handling and title restart")
+    print("Verified secondary mount, runtime state, host fault handling and title restart")
     if test_vulkan:
         run(env, vulkan=True)
 
@@ -323,8 +335,8 @@ def build_game(report_only, previous, test_vulkan=False):
         compiled = sum(path in units for path in objects.values())
         print(f"{TARGET} x86: {compiled} compiled, {len(GAME['replacements'])} replaced, "
               f"{len(blocked)} blocked, {len(files)} port units")
-        if STRINGS in objects.values():
-            print(f"Partial {CSERIES}: csstrnzcat and csstrnlen in {STRINGS}")
+        if CSERIES_PARTIAL in objects.values():
+            print(f"Partial {CSERIES}: startup, shutdown and strings in {CSERIES_PARTIAL}")
         print("Link:", link["status"], len(link["unresolved"]), "unresolved", link["errors"][:4])
         extra = link_evidence(directory, objects, units, link)
         causes = Counter(b["header"] or b["reason"] for b in blocked.values())
