@@ -2,8 +2,15 @@
 
 #include "cseries/cseries.h"
 #include "cache/physical_memory_map.h"
+#include "cseries/allocation.h"
 #include "cseries/cseries_errors.h"
+#include "cseries/profile.h"
+#include "cseries/runtime_state.h"
+#include "files/dvd.h"
+#include "files/utility_drive.h"
 #include "main/main.h"
+#include "memory/data.h"
+#include "memory/memory_pool.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_preinitialize.h"
 #include "shell/shell.h"
@@ -29,11 +36,14 @@
 static bool checked_code;
 static int attempts;
 static bool device_created;
-static bool entered;
 static bool halted;
+static bool cseries_disposed;
+static void *runtime_buffer;
 static bool masking;
 static bool timer_reset;
 static char const *fault;
+
+bool profile_global_enable = true;
 
 static struct
 {
@@ -44,16 +54,17 @@ static struct
 
 decltype(code_page_is_protected) host_code_page_is_protected;
 decltype(vulkan_preinitialize) host_vulkan_preinitialize;
+decltype(cseries_dispose) host_cseries_dispose;
 
 /* ---------- code */
 
-/* Observe both calls from the original entry without changing the game link. */
+/* Observe calls from the original entry without changing the game link. */
 bool code_page_is_protected(void const *address)
 {
 	CHECK(!checked_code && !attempts && !physical_memory_get_remaining());
 	CHECK(address == (void const *)write_protect_code);
 	CHECK(host_code_page_is_protected(address));
-	CHECK(!host_code_page_is_protected(&entered));
+	CHECK(!host_code_page_is_protected(&checked_code));
 	checked_code = true;
 	return !SDL_getenv("OPENH2_TEST_REJECT_CODE");
 }
@@ -72,7 +83,15 @@ bool vulkan_preinitialize(int width, int height, bool *presented)
 	bool created = host_vulkan_preinitialize(width, height, presented);
 	CHECK(!SDL_WasInit(0) && *presented == created);
 	if (attempts == 1)
+	{
 		device_created = created;
+		CHECK(!XMountSecondaryUtilityDrive() && dvd_open("entry.iso"));
+		s_utility_slot slots[k_utility_slot_count] = { { "n:\\cache004.map", 4096 } };
+		if (!SDL_getenv("OPENH2_TEST_NO_UTILITY"))
+			CHECK(utility_drives_mount(".", slots));
+		unsigned long capacity, size;
+		CHECK(!utility_file_open(slots[0].path, &capacity, &size));
+	}
 	else
 		CHECK(created == device_created);
 	return created;
@@ -104,17 +123,16 @@ void input_abstraction_reset_controller_detection_timer(void)
 #include "startup.inc"
 
 /* The original shell owns ordering. Record its service calls without
-   starting the game, loading files or initialising the real devices. */
+   starting the game or initialising the remaining devices. */
 static char const *const calls[] =
 {
-	"cseries_initialize", "runtime_state_shell_initialize", "errors_initialize",
+	"runtime_state_allocate_buffer", "errors_initialize",
 	"real_math_initialize", "async_initialize", "global_preferences_initialize",
 	"font_initialize", "tag_files_open", "animation_cache_new", "game_state_initialize",
 	"rasterizer_initialize", "rasterizer_is_initialized", "input_initialize",
 	"sound_initialize", "main_loop", "game_state_dispose", "sound_dispose",
 	"input_dispose", "rasterizer_dispose", "animation_cache_delete", "real_math_dispose",
-	"tag_files_close", "errors_dispose", "font_dispose", "async_dispose",
-	"runtime_state_shell_dispose", "cseries_dispose"
+	"tag_files_close", "errors_dispose", "font_dispose", "async_dispose"
 };
 
 static unsigned int next_call;
@@ -122,6 +140,11 @@ static unsigned int next_call;
 static void record_call(char const *name)
 {
 	CHECK(!halted && next_call < NUMBEROF(calls) && !strcmp(calls[next_call], name));
+	if (next_call)
+	{
+		long used;
+		CHECK(runtime_state_get_buffer_address(&used) && used == 32);
+	}
 	next_call++;
 	if (fault && !strcmp(name, fault))
 		throw name;
@@ -134,10 +157,18 @@ void main_halt_and_catch_fire(void)
 	halted = true;
 }
 
-void cseries_initialize(void)
+/* Only the runtime provider sees these hooks. Dirty the pages so the
+   zeroing check is independent of the host allocator. */
+extern "C" void *SDLCALL host_SDL_aligned_alloc(size_t alignment, size_t size)
 {
-	CHECK(!entered && attempts == 1 && !SDL_WasInit(0));
-	entered = true;
+	CHECK(!profile_global_enable && attempts == 1 && !SDL_WasInit(0));
+	CHECK(alignment == k_physical_memory_page_size && size == k_runtime_state_size);
+	unsigned long capacity, length;
+	FILE *file = utility_file_open("n:\\cache004.map", &capacity, &length);
+	if (SDL_getenv("OPENH2_TEST_NO_UTILITY"))
+		CHECK(!file);
+	else
+		CHECK(file && capacity == 4096 && !length && !fclose(file));
 	CHECK(!rasterizer_globals.pal && !rasterizer_globals.vblank_rate);
 	CHECK(!rasterizer_globals.widescreen && !rasterizer_globals.letterbox);
 	CHECK(!rasterizer_globals.progressive && !rasterizer_globals.hdtv);
@@ -145,12 +176,41 @@ void cseries_initialize(void)
 	void *base = _physical_memory_malloc(_memory_stage_game_initialize, "entry", 1, 0, __FILE__, __LINE__);
 	CHECK(base);
 	physical_memory_free(base);
+	record_call("runtime_state_allocate_buffer");
 	fault = SDL_getenv("OPENH2_TEST_SHELL_FAULT");
-	record_call(__func__);
+	if (fault && !strcmp(fault, "runtime_state_allocate_buffer"))
+		return NULL;
+	runtime_buffer = SDL_aligned_alloc(alignment, size);
+	CHECK(runtime_buffer);
+	return SDL_memset(runtime_buffer, 0xA5, size);
+}
+
+extern "C" void SDLCALL host_SDL_aligned_free(void *buffer)
+{
+	CHECK(buffer && buffer == runtime_buffer && !*shell_get_command_line());
+	CHECK(physical_memory_get_remaining() > 0);
+	SDL_aligned_free(buffer);
+	runtime_buffer = NULL;
+}
+
+void cseries_dispose(void)
+{
+	long used;
+	CHECK(!cseries_disposed && !runtime_buffer && !*shell_get_command_line());
+	CHECK(!runtime_state_get_buffer_address(&used) && !used);
+	host_cseries_dispose();
+	cseries_disposed = true;
 }
 
 void errors_initialize(void)
 {
+	long used;
+	byte const *base = (byte const *)runtime_state_get_buffer_address(&used);
+	CHECK(base && base == runtime_buffer && !used && !((uintptr_t)base & k_physical_memory_page_mask));
+	for (long i = 0; i < k_runtime_state_size; i++)
+		CHECK(!base[i]);
+	CHECK(runtime_state_malloc("entry", "byte", 1) == base);
+	CHECK(runtime_state_malloc_aligned("entry", "block", 16, 4) == base + 16);
 	printf("Command line [%s]\n", shell_get_command_line());
 	record_call(__func__);
 }
@@ -177,14 +237,7 @@ void main_loop(void)
 	CHECK(!main_startup_sequence());
 }
 
-void runtime_state_shell_dispose(void)
-{
-	CHECK(!*shell_get_command_line());
-	record_call(__func__);
-}
-
 #define SHELL_SERVICE(name) void name(void) { record_call(#name); }
-SHELL_SERVICE(runtime_state_shell_initialize)
 SHELL_SERVICE(real_math_initialize)
 SHELL_SERVICE(async_initialize)
 SHELL_SERVICE(global_preferences_initialize)
@@ -204,7 +257,6 @@ SHELL_SERVICE(tag_files_close)
 SHELL_SERVICE(errors_dispose)
 SHELL_SERVICE(font_dispose)
 SHELL_SERVICE(async_dispose)
-SHELL_SERVICE(cseries_dispose)
 #undef SHELL_SERVICE
 
 static void check_launch_restart(void)
@@ -256,7 +308,29 @@ static void check_host_fault(void)
 }
 #endif
 
-/* COFF also resolves references from unused pause and screenshot paths. */
+/* COFF also resolves unused data, pool, pause and screenshot paths. */
+c_no_allocation *g_no_allocation;
+
+long data_allocation_size(long, long, long)
+{
+	abort();
+}
+
+void data_initialize(s_data_array *, char const *, long, long, long, c_allocation_base *)
+{
+	abort();
+}
+
+long memory_pool_allocation_size(long)
+{
+	abort();
+}
+
+void memory_pool_initialize(s_memory_pool *, char const *, long, c_allocation_base *)
+{
+	abort();
+}
+
 void main_time_reset(void)
 {
 	abort();
@@ -279,7 +353,10 @@ float screenshot_mipmap_lod_bias(void)
 
 void system_exit(int code)
 {
-	CHECK(entered && code == EXIT_SUCCESS && !physical_memory_get_remaining());
+	CHECK(code == EXIT_SUCCESS && !physical_memory_get_remaining());
+	CHECK(cseries_disposed && !runtime_buffer && !*shell_get_command_line());
+	dvd_close();
+	CHECK(!XMountSecondaryUtilityDrive());
 	CHECK(next_call && halted == (fault != NULL));
 	if (!halted && !SDL_getenv("OPENH2_TEST_SHELL_FAILURE"))
 		CHECK(next_call == NUMBEROF(calls));

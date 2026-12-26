@@ -20,7 +20,6 @@ both cseries/cseries_system_memory.cpp
 both cseries/cseries_windows.cpp
 both cseries/cseries_windows_debug.cpp
 both cseries/profile_fastcap.cpp
-both cseries/runtime_state_windows.cpp
 both cseries/stack_walk_windows.cpp
 both cseries/threads_windows.cpp
 both cseries/upload_debug.cpp

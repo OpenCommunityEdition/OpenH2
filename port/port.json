@@ -19,7 +19,8 @@
     "game": {
         "entry": "shell/shell_xbox.cpp",
         "replacements": {
-            "cseries/async.cpp": "src/cseries/async_io.cpp"
+            "cseries/async.cpp": "src/cseries/async_io.cpp",
+            "cseries/runtime_state_windows.cpp": "src/cseries/runtime_state.cpp"
         }
     }
 }

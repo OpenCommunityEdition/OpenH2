@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from boot_symbols import ENTRY, SOURCE, enum_headers, inputs, read_symbols
 from check_x86 import compiler
-from native_game import ENUMS, accept_build, changes, check_regressions, select_sources
+from native_game import ENUMS, accept_build, changes, check_regressions, cseries_definitions, select_sources
 from native_sources import ASYNC, MANIFEST
 
 
@@ -21,7 +21,8 @@ class NativeGame(unittest.TestCase):
         self.assertIn(ENTRY, units)
         self.assertIn("shell/xbox/shell_xbox.cpp", units)
         self.assertEqual({p: u["replacement"] for p, u in units.items() if "replacement" in u},
-                         {"cseries/async.cpp": ASYNC})
+                         {"cseries/async.cpp": ASYNC,
+                          "cseries/runtime_state_windows.cpp": "src/cseries/runtime_state.cpp"})
         self.assertEqual(files.count(ASYNC), 1)
         self.assertTrue(set(MANIFEST["files"]) <= set(files))
         self.assertTrue(all(p.startswith("src/") for p in files))
@@ -29,6 +30,17 @@ class NativeGame(unittest.TestCase):
             select_sources(units, host + ["tests/desktop_host.cpp"])
         with self.assertRaises(ValueError):
             select_sources(units, host + ["src/../" + host[0]])
+
+    def test_partial_units_retire_independently(self):
+        cseries = "cseries/cseries.cpp"
+        threads = "cseries/threads_windows.cpp"
+        for compiled in ((), (cseries,), (threads,), (cseries, threads)):
+            with self.subTest(compiled=compiled):
+                source = "\n".join(cseries_definitions(compiled))
+                for name in ("cseries_initialize", "cseries_dispose"):
+                    self.assertEqual(source.count(f"void {name}(void)"), int(cseries not in compiled))
+                for name in ("threads_initialize", "threads_dispose"):
+                    self.assertEqual(source.count(f"void {name}(void)"), int(threads not in compiled))
 
     def test_exact_enums_and_line_numbers(self):
         with tempfile.TemporaryDirectory() as temp:

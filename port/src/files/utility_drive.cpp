@@ -25,6 +25,7 @@
 
 static char *root;
 static FILE *drive_lock;
+static bool secondary_mounted;
 static s_utility_slot map_files[k_utility_slot_count];
 
 /* ---------- private code */
@@ -37,7 +38,9 @@ static char *utility_path(char const *path)
 		return NULL;
 
 	int drive = SDL_tolower(path[0]);
-	if ((drive != 'z' && drive != 'n') || path[1] != ':' || (path[2] != '\\' && path[2] != '/') ||
+	if (drive != 'z' && (drive != 'n' || !secondary_mounted))
+		return NULL;
+	if (path[1] != ':' || (path[2] != '\\' && path[2] != '/') ||
 		SDL_strncasecmp(path + 3, "cache0", 6) || (path[9] != '0' && path[9] != '1') ||
 		!SDL_isdigit(path[10]) || SDL_strcasecmp(path + 11, ".map"))
 		return NULL;
@@ -139,8 +142,15 @@ bool utility_drives_mount(char const *directory, s_utility_slot const (&slots)[k
 	return true;
 }
 
+bool XMountSecondaryUtilityDrive(void)
+{
+	secondary_mounted = root != NULL;
+	return secondary_mounted;
+}
+
 void utility_drives_unmount(void)
 {
+	secondary_mounted = false;
 	if (drive_lock)
 		fclose(drive_lock);
 	drive_lock = NULL;

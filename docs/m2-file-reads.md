@@ -87,8 +87,10 @@ the cancellation point.
 1. Start with the [sep27 slot table and paths](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L1749-L1792).
    The [native mount](../port/src/files/utility_drive.cpp) takes an existing
    private directory for one DVD and the six paths and capacities from
-   sep27. Mount after DVD validation and before starting the worker.
-   Hold an exclusive lock until DVD shutdown. Keep profiles and saves
+   sep27. Mount after DVD validation. This enables `Z:` and holds an
+   exclusive lock until DVD shutdown. [cseries_initialize](m2-integration.md#cseries-and-runtime-state)
+   calls `XMountSecondaryUtilityDrive` to enable `N:` before the worker
+   starts. Closing the DVD resets both drives. Keep profiles and saves
    outside this directory.
 2. [tag_files_open](../versions/02.09.27.09809/source/cache/cache_files.cpp#L527-L537)
    calls [cache_files_initialize](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L251-L268).

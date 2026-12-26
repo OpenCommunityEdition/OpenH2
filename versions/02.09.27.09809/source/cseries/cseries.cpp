@@ -146,7 +146,10 @@ void cseries_initialize(void)
 	stack_check_initialize();
 	debug_memory_manager_initialize();
 	threads_initialize();
+#ifndef OPENH2_NATIVE
+	/* port: Shipping skips Profile counter calibration. */
 	profile_initialize();
+#endif
 	profile_global_enable = false;
 	XMountSecondaryUtilityDrive();
 }

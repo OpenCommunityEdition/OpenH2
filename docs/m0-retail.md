@@ -73,12 +73,60 @@ where several symbols share one address.
 
 ## Fresh Xbox object matching
 
-All six original inputs passed the [project checks](../bootstrap.py).
-On Windows, XDK 5849 supplied the headers and VC++ 13.10.3077. The compiler
-and its three compiler DLLs matched the pinned toolchain by SHA-256.
-Bootstrap prepared 800 Symbols, 787 Profile and 788 sep27 source units.
-Those counts describe the build lists. The following units were actually
-recompiled and compared locally at `9689689`.
+At `1a09b55` on Windows, all three original executable and linker map pairs
+passed [bootstrap](../bootstrap.py). XDK 5849 supplied VC++ 13.10.3077. The
+compiler and its three compiler DLLs matched the pinned toolchain by SHA-256.
+The local [SDK setup](setup.md) used Havok 2.3.0 build `20040519` and the
+WinHTTP v5.1 Rockall headers. All 112 Rockall files matched the pinned Git
+objects at `daad8a087a4e75422ec96b7911f1df4669989611`. The v5 tree lacks
+the separate front-end and back-end headers required by the game.
+
+The uncached build compiled 2,375 objects with 269 warnings. The source
+lists agreed with the compile log and reports. Every object had a target
+and a valid Ninja dependency record. All three configurations reached
+100.000% code.
+
+| Configuration | Matched functions | Complete files | Matched code bytes | Files with data differences |
+| --- | ---: | ---: | ---: | ---: |
+| September 15 `symbols` | 26,951 / 26,951 | 800 / 800 | 7,095,207 | 165 |
+| September 15 `profile` | 19,288 / 19,288 | 787 / 787 | 3,398,024 | 166 |
+| September 27 `sep27` | 19,368 / 19,368 | 788 / 788 | 3,403,492 | 179 |
+
+Symbols used Havok headers in 52 objects and matched 1,966/1,966 physics
+functions and 54/54 Rockall wrapper functions. Each Profile build used
+Havok headers in 51 objects and matched 997/997 physics functions and
+22/22 Rockall wrapper functions.
+
+[Progress](../tools/progress.py) counts a file by its functions when it has
+any, otherwise by its data. Five Symbols files and seven in each Profile
+build had no measured functions. Global data can include padding and unnamed
+statics. Review data differences separately. The [comparison limits](project.md#known-limits)
+exclude unsplit libraries, including Havok and Rockall. These results cover
+the game's callers and wrappers. They establish neither a linked XBE nor
+runtime parity with Shipping.
+
+### Phase 1 coverage
+
+From `9a07a07` through `1a09b55`, only three sep27 files changed among the
+tracked Xbox build inputs. The September 15 trees, matching tools and
+configuration were unchanged. Recompiling the original and each edited
+version against the sep27 Profile objects gave the same results at every step.
+
+| Source | Edited revisions | Functions at each revision |
+| --- | --- | ---: |
+| [Physical memory](../versions/02.09.27.09809/source/cache/physical_memory_map.cpp) | `953b9e8` | 10 / 10 |
+| [Entry and shell](../versions/02.09.27.09809/source/shell/shell_xbox.cpp) | `dfd4687`, `3dd7815` | 10 / 10 |
+| [Cseries](../versions/02.09.27.09809/source/cseries/cseries.cpp) | `1a09b55` | 26 / 26 |
+
+The standalone `window_globals` data comparison stayed at 50% from the
+original revision onward. The full run covers the combined Phase 1 changes
+through `1a09b55`. Earlier milestone reviews describe the inputs available
+at the time.
+
+### Standalone checks
+
+The original sample at `9689689` used [the per-unit tool](../tools/match.py).
+Keep it separate from the project totals.
 
 | Unit | Matched / compared functions |
 | --- | --- |
@@ -89,22 +137,36 @@ recompiled and compared locally at `9689689`.
 | sep27 `cseries/threads_windows.cpp`, `cseries/async.cpp` | 26/26 and 31/33 |
 | sep27 `tag_files/windows_file_wrappers.cpp` | 0/0, no functions compared |
 
-The remaining two function differences in `async.cpp` are relocation
-expressions. The alternate references resolve to the same Profile addresses
-in `async_initialize` (99.93%) and `async_statistics_display` (99.98%).
-Count both as unmatched. The tool also reported global data differences
-in the two cache units, `files.cpp` and `async.cpp`. Preserve those reports
-separately from function totals. Havok 2.3.0 and Rockall are missing, so
-this sample does not establish full `ninja progress` or linked game parity.
+At `1a09b55`, the project report counted 33/33 functions for sep27
+`cseries/async.cpp`. Both the standalone check and a direct comparison of
+the Ninja object still flag two relocation expressions. The Profile map,
+section base and [static symbols](../config/halo2_xbox_02.09.27.09809_Sep_27_2004_profile/symbols.txt)
+put both forms at `0x00C59A94` in `async_initialize` (99.93%) and
+`0x00C5E468` in `async_statistics_display` (99.98%). Keep both unmatched
+in standalone results. The sample also reported data differences in both
+cache units, `files.cpp` and `async.cpp`.
 
-Follow the [Phase 1 before and after checks](phase-1.md#matching-dependencies-and-native-builds).
-With Python 3.12 or newer, the [local SDK setup](setup.md) and verified
-inputs, run from the repository root. Repeat the last command with each
-affected unit in its configuration.
+### Reproduce the complete check
 
-```sh
+Follow the [Phase 1 requirements](phase-1.md#matching-dependencies-and-native-builds).
+Start in a clean local build with Python 3.12 or newer, Ninja on PATH,
+the private inputs and all three SDKs. In PowerShell, run from the root.
+
+```powershell
 python -m pip install -r requirements.txt
 python bootstrap.py
+$env:HALO2_CACHE = "0"
+ninja -j 12 -k 0 progress
+```
+
+Use a dedicated shell so the cache setting ends with the session.
+`HALO2_CACHE=0` disables the compiler wrapper cache. Ninja can still reuse
+up-to-date objects. Check the compile log and `ninja -t deps` against each
+generated `build/<build>/objdiff.json` and `report.json`. A second run that
+only prints totals confirms the report without recompiling objects.
+These [per-unit checks](matching.md) illustrate how to test affected files.
+
+```sh
 python tools/match.py -v symbols math/integer_math.cpp
 python tools/match.py -v profile math/integer_math.cpp
 python tools/match.py -v sep27 cache/physical_memory_map.cpp
@@ -196,6 +258,7 @@ probes. No whole-system trace or physical Xbox measurement is available.
 | Area and owner | M2 evidence | Next check |
 | --- | --- | --- |
 | Build and data · cache and saved games | Both binaries agree on the [header and save checks](#map-and-save-evidence). The [native file tests](m2-file-reads.md#utility-drives-and-persistent-recovery) exercise utility slots separately. | Load the menu, save and restore a checkpoint. Check interruption and recovery. |
+| Shell · startup | [Cseries and runtime state](m2-integration.md#cseries-and-runtime-state) follow Shipping at `0x12000`. Shipping skips Profile counter calibration, mounts the secondary utility drive and allocates `0x23000` bytes before platform startup. | Verify the full start and shutdown sequence with the retail DVD mounted. |
 | Memory · platform | [Physical allocation](m2-physical-memory.md) at Profile `0x1856A0` and retail `0x12B400` requests the same size, base and alignment. Profile requests read-only protection (2), Shipping read/write (4). The native hook follows Shipping. | Verify the complete shell and map lifecycle under real allocation pressure. |
 | Campaign and simulation · physics | Eleven `game_seconds_to_ticks_round` cases agreed at an injected 30 Hz. Both [game ticks](../versions/02.09.27.09809/source/game/game.cpp#L589-L606) call `havok_update` between object update and movement. Mapped `hkWorld::simulate` calls collision then integration with the same step argument (Profile `0x392F70`, retail `0x311100`). | Compare contact order, FPU state and body state after one tick and after checkpoint restore. |
 | Presentation · audio | Both binaries agree on [DirectSound initialisation](#directsound-initialisation). | Trace listener commits and compare PCM, pitch, levels and arrival times for a moving source. |
