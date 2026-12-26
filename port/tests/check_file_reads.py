@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 from test_retail_inventory import SECTOR, fixture
-from check_x86 import check_image, compiler, sep27_section as section
+from check_x86 import check_image, compiler, sep27_cpp_flags, sep27_section as section
 from libraries import BUILD
 
 
@@ -50,12 +50,7 @@ def callers():
     cache = "cache/cache_files.cpp"
     maps = "cache/cache_files_windows.cpp"
     helpers = "cseries/async_helpers.cpp"
-    textures = "cache/texture_cache.h"
     return "\n".join([
-        # The copy buffer uses this interface without the bitmap renderer.
-        section(textures, "enum e_texture_cache_allocation", "\n};"),
-        section(textures, "#ifndef DEBUG", "\n#endif"),
-        section(textures, "void *texture_cache_malloc(long", "void texture_cache_free(void *pointer, char const *source_file, long source_line);"),
         *functions("cseries/cseries.cpp", "csstricmp csstrnzcpy csstrnzcat csstrnlen csstrnlwr csstrtok csnzprintf"),
         *functions("tag_files/tag_files.cpp", "tag_name_strip_path"),
         *functions("tag_files/files.cpp", "file_reference_create file_reference_create_from_path "
@@ -136,7 +131,7 @@ def check(directory, image):
     exe = directory / ("file_reads.exe" if windows else "file_reads")
     flags = ["-D_CRT_SECURE_NO_WARNINGS"] if windows else ["-Wl,-rpath,$ORIGIN"]
     subprocess.run([*compiler(), "-std=c++17", "-O2", "-msse2", "-fms-extensions", "-fasm-blocks",
-                    "-DOPENH2_TEST_ASYNC", "-fno-operator-names", "-fdelayed-template-parsing",
+                    "-DOPENH2_TEST_ASYNC", *sep27_cpp_flags(),
                     "-fuse-ld=lld", *flags, "-I", directory, "-I", BUILD / "source/SDL/include", "-I", "src",
                     "-I", SOURCE, "src/files/dvd.cpp", "src/xbox/files.cpp",
                     "src/cache/retail.cpp", "src/cseries/async_io.cpp", "tests/file_reads.cpp", library, "-o", exe],
