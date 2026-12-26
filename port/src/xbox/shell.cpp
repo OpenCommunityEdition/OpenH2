@@ -3,6 +3,7 @@
 #include "cseries/cseries.h"
 #include "cseries/async.h"
 #include "cseries/runtime_state.h"
+#include "audio/sound_startup.h"
 #include "cache/animation_cache.h"
 #include "cache/retail.h"
 #include "files/dvd.h"
@@ -94,6 +95,7 @@ void shell_platform_run(void (*run)(void), void (*halt)(void))
 	{
 		/* Game state closes its temporary files through the worker. */
 		game_state_dispose();
+		sound_dispose_after_fault();
 		input_dispose();
 		rasterizer_dispose();
 		async_dispose();

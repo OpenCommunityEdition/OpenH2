@@ -132,6 +132,59 @@ def check(image):
         raise ValueError("Shipping retained a gamepad handle")
     print("Verified Shipping input globals, first four gamepad samples and close order")
 
+    # Use the same 32-byte runtime prefix as the native entry check.
+    runtime = 0x2000000
+    cpu.mem_map(runtime, 0x23000)
+    manager = runtime + 32
+    cpu.mem_write(0x510800, struct.pack("<3I", runtime, 32, 0))
+    cpu.mem_write(manager, b"\xA5" * 0x20C)
+    run(0x12070, 0x125438, limit=2000)
+    if words(0x4E6380, 1)[0] != manager or cpu.mem_read(manager + 0x78, 2) != b"\0\1":
+        raise ValueError("Shipping sound manager startup differs")
+
+    # Skip heap allocation and supply an empty LRU for the physical request.
+    run(0x2185DA, 0x2185E1, 0x208C)
+    run(0x21860F, 0x21861C, 0x30FC)
+    cpu.reg_write(x86.UC_X86_REG_ESI, stack + 0x100)
+    high -= 0x300000
+    run(0x218644, 0x21868E, high | 0x80000000, 0x300000, 4)
+    stage(1, low, high)
+    run(0x218693, 0x21869B)
+
+    # Run the data array allocations with fixed time, rand and tick results.
+    run(0x12543D, 0x219BBA, limit=50000)
+    cpu.reg_write(x86.UC_X86_REG_EDI, 1)
+    cpu.reg_write(x86.UC_X86_REG_ESI, 2)
+    cpu.reg_write(x86.UC_X86_REG_EAX, 4)
+    run(0x219BD0, 0x219C15)
+    controller = words(0x51EBDC, 1)[0]
+    if words(controller, 7) != (0x80800000, 0xFFFFFFFF, 7, 0, 0, 0, 0):
+        raise ValueError("Shipping default playback controller differs")
+    cpu.reg_write(x86.UC_X86_REG_EBX, 0)
+    cpu.reg_write(x86.UC_X86_REG_EAX, 1)
+    run(0x125507, 0x125540, 0x44A0C8, limit=50000)
+    preferences = struct.unpack("<7h", cpu.mem_read(0x44A0C8, 14))
+    if words(0x510804, 1)[0] != 0x1B7DC or preferences != (40, 41, 1, 36, 36, 1, 51):
+        raise ValueError("Shipping sound allocations or preferences differ")
+    channels, sources = words(0x4E6378, 2)
+    if words(sources + 32, 2) != (384, 0xBC) or words(manager + 0x1B0, 3) != (0xFFFFFFFF, 0, 0x40C90FDB):
+        raise ValueError("Shipping sound sources or initial reverb differ")
+    # Resume after platform_sound_initialize with each possible return value.
+    for success in (0, 1):
+        cpu.reg_write(x86.UC_X86_REG_EAX, success)
+        run(0x125545, 0x1255F4, limit=4000)
+        expected = bytearray(0x1200)
+        if success:
+            for index in range(73):
+                struct.pack_into("<iiB3xhh", expected, index * 36, -1, -1, index // 36, -1, -1)
+        if cpu.mem_read(channels, len(expected)) != expected or cpu.mem_read(manager + 0x78, 1)[0] != success:
+            raise ValueError("Shipping sound channel setup differs")
+        if struct.unpack("<hh", cpu.mem_read(manager + 0x208, 4)) != (73 * success, 51 * success):
+            raise ValueError("Shipping sound counts differ")
+        if not success:
+            cpu.mem_write(0x4E6374, bytes(4))
+    run(0x12070, 0x1255F4)
+
     # Push map and level bounds, allocate 4,097 bytes of tags from the
     # low end, unload the level and switch map configurations.
     run(0x18EF41, 0x18EF70)
@@ -150,6 +203,15 @@ def check(image):
     run(0x12096, 0x120A4, limit=0x960)
     if any(cpu.mem_read(0x4E3B60, 0x2540)):
         raise ValueError("Shipping retained game state globals after disposal")
+    run(0x120A4, 0x12568C)
+    if words(0x4E6374, 4) != (1, channels, sources, manager):
+        raise ValueError("Shipping released a shared sound manager")
+    run(0x120A4, 0x12560C)
+    # Skip the cache allocator and DirectSound releases.
+    run(0x125616, 0x12568C)
+    if any(words(0x4E6374, 4)) or cpu.mem_read(sources + 0x29, 1)[0]:
+        raise ValueError("Shipping sound disposal differs")
+    print("Verified Shipping sound cache, preferences, channel setup, reference count and release")
     run(0x121DC, 0x121F0, 0x80061000)
     if any(words(0x4E6420, 13)):
         raise ValueError("Shipping retained physical memory bounds at shutdown")

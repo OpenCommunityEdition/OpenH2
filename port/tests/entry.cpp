@@ -79,6 +79,9 @@ decltype(rasterizer_is_initialized) host_rasterizer_is_initialized;
 decltype(rasterizer_dispose) host_rasterizer_dispose;
 void check_input_initialize(SDL_Window *window, bool fail);
 void check_input_dispose(void);
+void check_sound_initialize(void);
+void check_sound_disposed(void);
+void host_sound_dispose(void);
 decltype(cseries_dispose) host_cseries_dispose;
 decltype(async_initialize) host_async_initialize;
 decltype(async_dispose) host_async_dispose;
@@ -140,8 +143,9 @@ bool vulkan_preinitialize(int width, int height, bool *presented)
 	return created;
 }
 
-void error(e_error_priority, char const *, ...)
+void error(e_error_priority, char const *format, ...)
 {
+	fprintf(stderr, "Unexpected engine error: %s\n", format);
 	CHECK(false);
 }
 
@@ -178,6 +182,7 @@ static char const *const calls[] =
 };
 
 static unsigned int next_call;
+static long runtime_bytes = 32;
 
 static void record_call(char const *name, bool inject_fault = true)
 {
@@ -185,7 +190,7 @@ static void record_call(char const *name, bool inject_fault = true)
 	if (next_call)
 	{
 		long used;
-		CHECK(runtime_state_get_buffer_address(&used) && used == 32);
+		CHECK(runtime_state_get_buffer_address(&used) && used == runtime_bytes);
 	}
 	next_call++;
 	if (inject_fault && fault && !strcmp(name, fault))
@@ -422,6 +427,7 @@ bool input_initialize(void)
 
 void input_dispose(void)
 {
+	check_sound_disposed();
 	if (!halted && !SDL_getenv("OPENH2_TEST_SHELL_FAILURE"))
 		record_call(__func__);
 	CHECK(host_rasterizer_is_initialized() == (device_window != NULL));
@@ -692,10 +698,21 @@ void game_state_dispose(void)
 	check_game_state(false);
 }
 
-#define SHELL_SERVICE(name) void name(void) { record_call(#name); }
-SHELL_SERVICE(sound_initialize)
-SHELL_SERVICE(sound_dispose)
-#undef SHELL_SERVICE
+void sound_initialize(void)
+{
+	record_call(__func__, false);
+	check_sound_initialize();
+	runtime_bytes = 0x1B7DC;
+	if (fault && !strcmp(fault, __func__))
+		throw __func__;
+}
+
+void sound_dispose(void)
+{
+	record_call(__func__);
+	host_sound_dispose();
+	check_sound_disposed();
+}
 
 static void check_launch_restart(void)
 {

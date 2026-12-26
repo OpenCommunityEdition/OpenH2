@@ -17,7 +17,7 @@ from boot_symbols import (ENTRY, ROOT, TARGET, WINDOWS, check_machine, diagnosti
 from check_x86 import check_image, compiler, sep27_cpp_flags
 from libraries import BUILD, make
 from native_sources import (ASYNC, ASYNC_HELPERS, MANIFEST, PORT, SOURCE, cache_startup,
-                            file_paths, functions, input_startup, queue, section)
+                            file_paths, functions, input_startup, queue, section, sound_startup)
 
 
 ENUMS = [
@@ -33,6 +33,8 @@ GAME = MANIFEST["game"]
 OUTPUT = BUILD / TARGET
 PREINITIALIZE = "src/rasterizer/rasterizer_preinitialize.cpp"
 INPUT = "src/input/input.cpp"
+SOUND = "src/audio/sound_startup.cpp"
+SYSTEM_TIME = "src/cseries/system_time.cpp"
 GPU_INPUT = "src/gpu/gpu_input.cpp"
 PERIODIC = "math/periodic_functions.cpp"
 CODE_PAGES = f"src/{TARGET}/code_pages.cpp"
@@ -43,7 +45,8 @@ SYSTEM_MEMORY = "src/cseries/system_memory.cpp"
 FILE_REFERENCES = "src/files/file_references.cpp"
 FONT_FILES = "src/files/font_files.cpp"
 LANGUAGE = "src/cseries/language.cpp"
-STARTUP = [CODE_PAGES, SHELL, PREINITIALIZE, INPUT, PRECISION, FILE_REFERENCES, FONT_FILES, LANGUAGE, SYSTEM_MEMORY]
+STARTUP = [CODE_PAGES, SHELL, PREINITIALIZE, INPUT, SOUND, SYSTEM_TIME, PRECISION, FILE_REFERENCES,
+           FONT_FILES, LANGUAGE, SYSTEM_MEMORY]
 CSERIES = "cseries/cseries.cpp"
 RUNTIME_STATE = GAME["replacements"]["cseries/runtime_state_windows.cpp"]
 CSERIES_PARTIAL = "generated/cseries_partial.cpp"
@@ -145,6 +148,7 @@ def compile_cseries(directory, cpp, definitions, name=CSERIES_PARTIAL):
 def compile_game(directory, units, files, sdl, vulkan):
     (directory / "async_queue.inc").write_text(queue(), encoding="utf-8")
     (directory / "input_startup.inc").write_text(input_startup(), encoding="utf-8")
+    (directory / "sound_startup.inc").write_text(sound_startup(), encoding="utf-8")
     common = ["-O1", "-msse2", "-DOPENH2_NATIVE", "-ftrivial-auto-var-init=zero",
               "-fno-color-diagnostics", "-I", PORT / "include"]
     game = [*common, "-fms-extensions", "-fasm-blocks", "-fshort-wchar", "-ffunction-sections",
@@ -159,7 +163,8 @@ def compile_game(directory, units, files, sdl, vulkan):
         cpp += ["-include", "cmath"]
     native = [*compiler(), *common, "-std=c++17", "-I", sdl / "include", "-I", vulkan / "include",
               "-I", PORT / "src", "-I", SOURCE]
-    flags = {"cpp": cpp, "c": [*compiler(), *game, "-x", "c", "-std=gnu89", "-Werror=implicit-function-declaration"],
+    flags = {"cpp": cpp, "startup": [*cpp, "-I", directory],
+             "c": [*compiler(), *game, "-x", "c", "-std=gnu89", "-Werror=implicit-function-declaration"],
              "native": native, "queue": [*native, "-I", directory, "-fms-extensions", "-fasm-blocks",
                                           *sep27_cpp_flags()]}
     check_abi(directory, flags)
@@ -173,7 +178,7 @@ def compile_game(directory, units, files, sdl, vulkan):
         else:
             source = PORT / path
             kind = {ASYNC: "queue", SHELL: "queue", INPUT: "queue", FILE_REFERENCES: "queue", FONT_FILES: "queue",
-                    LANGUAGE: "queue", PREINITIALIZE: "cpp", PRECISION: "cpp"}.get(path, "native")
+                    LANGUAGE: "queue", SOUND: "startup", PREINITIALIZE: "cpp", PRECISION: "cpp"}.get(path, "native")
         result = subprocess.run([*flags[kind], "-c", source, "-o", target], capture_output=True,
                                 text=True, errors="replace")
         if result.returncode:
@@ -225,6 +230,30 @@ def entry_cache():
     ])
 
 
+def entry_sound():
+    # Isolate the original startup calls from map loads, rendering and mixing.
+    cache = "cache/xbox_sound_cache.cpp"
+    loops = "sound/looping_sound_manager.cpp"
+    effects = "sound/sound_effect_manager.cpp"
+    voices = "sound/sound_voice_manager.cpp"
+    return "\n".join([
+        section(cache, "/* ---------- headers */", "static s_xbox_sound_cache_globals xbox_sound_cache_globals;"),
+        *functions(cache, "sound_cache_new sound_cache_delete sound_cache_locked_block_proc sound_cache_delete_block_proc"),
+        "#undef THIS_FILE",
+        section(loops, "/* ---------- headers */", "bool can_play_details() const;\n};"),
+        "s_data_array *g_looping_sound_data;",
+        *functions(loops, "looping_sound_initialize looping_sound_dispose"),
+        "#undef THIS_FILE",
+        section(effects, "/* ---------- headers */", "s_sound_effect_definition const *sound_effect_definition;\n};"),
+        "s_data_array *g_sound_effect_data;",
+        *functions(effects, "sound_effect_manager_initialize sound_effect_manager_dispose"),
+        "#undef THIS_FILE",
+        section(voices, "/* ---------- headers */", "s_data_array *g_voice_data;"),
+        *functions(voices, "sound_voice_manager_initialize sound_voice_manager_dispose"),
+        *functions("math/random_math.cpp", "generate_random_seed"),
+    ])
+
+
 def entry_game_state():
     # Leave persistent storage and map callbacks out of the isolated shell link.
     state = "saved_games/game_state.cpp"
@@ -252,6 +281,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
              "memory/data.cpp", "memory/hashtable.cpp", "cache/cache_file_dynamic.cpp", "tag_files/tag_files.cpp",
              "memory/crc.cpp", *MANIFEST["files"], *STARTUP, "src/gpu/gpu_vulkan.cpp",
              "rasterizer/rasterizer_globals.cpp", GPU_INPUT, "input/input.cpp", "cache/physical_memory_map.cpp",
+             "sound/sound_preferences.cpp", "src/audio/audio_output.cpp",
              "src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp"]
     # Observe shutdown and host calls without changing the game link.
     cpp = [*flags["cpp"], "-Dcseries_dispose=host_cseries_dispose"]
@@ -273,6 +303,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                                                       "rasterizer_dispose"]),
                               ("src/gpu/gpu_vulkan.cpp", "native", ["vulkan_preinitialize", "vulkan_window_new"]),
                               (INPUT, "queue", ["input_initialize", "input_dispose", "SDL_GetTicks"]),
+                              (SOUND, "startup", ["sound_initialize", "sound_dispose"]),
                               (GPU_INPUT, "native", ["SDL_GetGamepads", "SDL_GetKeyboardFocus"]),
                               (RUNTIME_STATE, "native", ["SDL_aligned_alloc", "SDL_aligned_free"]),
                               (PERIODIC, "cpp", ["periodic_functions_initialize", "periodic_functions_dispose"]),
@@ -289,11 +320,13 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     (directory / "startup.inc").write_text("\n".join(functions("main/main.cpp", "main_startup_sequence")),
                                          encoding="utf-8")
     (directory / "entry_cache.inc").write_text(entry_cache(), encoding="utf-8")
+    (directory / "entry_sound.inc").write_text(entry_sound(), encoding="utf-8")
     (directory / "entry_maps.inc").write_text("\n".join(cache_startup()), encoding="utf-8")
     (directory / "entry_game_state.inc").write_text(entry_game_state(), encoding="utf-8")
     test = [*flags["cpp"], "-I", PORT / "src", "-I", sdl / "include", "-I", directory]
     subprocess.run([*test, "-c", PORT / "tests/entry.cpp", "-o", "entry.o"], cwd=directory, check=True)
     subprocess.run([*test, "-c", PORT / "tests/entry_input.cpp", "-o", "entry_input.o"], cwd=directory, check=True)
+    subprocess.run([*test, "-c", PORT / "tests/entry_sound.cpp", "-o", "entry_sound.o"], cwd=directory, check=True)
     subprocess.run([*test, "-Dfont_cache_new=host_font_cache_new", "-Dfont_cache_delete=host_font_cache_delete",
                     "-Danimation_cache_new=host_animation_cache_new", "-Danimation_cache_delete=host_animation_cache_delete",
                     "-c", PORT / "tests/entry_cache.cpp",
@@ -304,7 +337,8 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                     "-Dgame_state_dispose=host_game_state_dispose", "-c", PORT / "tests/entry_game_state.cpp",
                     "-o", "entry_game_state.o"], cwd=directory, check=True)
     subprocess.run([*link_command(), *(compiled[path] for path in paths),
-                    "entry.o", "entry_input.o", "entry_cache.o", "entry_maps.o", "entry_game_state.o", library, "-o", exe],
+                    "entry.o", "entry_input.o", "entry_sound.o", "entry_cache.o", "entry_maps.o", "entry_game_state.o",
+                    library, "-o", exe],
                    cwd=directory, check=True)
     check_image(exe, sys.platform)
     shutil.copyfile(runtime, directory / runtime.name)
@@ -342,7 +376,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
             print(result.stderr, end="")
         print(" | ".join(actual))
 
-    env = dict(os.environ, SDL_PREFERRED_LOCALES="en")
+    env = dict(os.environ, SDL_PREFERRED_LOCALES="en", SDL_AUDIO_DRIVER="dummy")
     retail_image = env.pop("OPENH2_RETAIL_ISO", None)
     if retail_image:
         # Each entry runs in a different temporary directory.
@@ -355,7 +389,8 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                  "OPENH2_TEST_DAMAGED_MEDIA", "OPENH2_TEST_CACHE_FAILURE", "OPENH2_TEST_MAP_SLOTS",
                  "OPENH2_TEST_MAP_SAVE", "OPENH2_TEST_MAP_WARM", "OPENH2_TEST_ANIMATION_EVICTION",
                  "OPENH2_TEST_STATE_MEMORY", "OPENH2_TEST_STATE_REJECT", "OPENH2_TEST_STATE_WARM",
-                 "OPENH2_TEST_STATE_WRITE", "OPENH2_TEST_STATE_RESIZE", "OPENH2_TEST_GAMEPADS"):
+                 "OPENH2_TEST_STATE_WRITE", "OPENH2_TEST_STATE_RESIZE", "OPENH2_TEST_GAMEPADS",
+                 "OPENH2_TEST_SOUND_MEMORY"):
         env.pop(name, None)
     rejected = subprocess.run([exe], cwd=directory, timeout=15, capture_output=True, text=True,
                               env=dict(env, OPENH2_TEST_REJECT_CODE="1", SDL_VIDEO_DRIVER="dummy"))
@@ -438,6 +473,10 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     pads = dict(dummy, OPENH2_TEST_GAMEPADS="1")
     run(pads)
     run(pads, fault="sound_initialize")
+    run(pads, fault="sound_dispose")
+    run(dict(pads, OPENH2_TEST_SOUND_MEMORY="1"), fault="sound_initialize")
+    run(dict(pads, SDL_AUDIO_DRIVER="invalid"), diagnostic="Sound output unavailable")
+    print("Verified sound cache, playback controllers, channels, voices, output failure and disposal")
     run(pads, fault="input_dispose")
     print("Verified first input sample, four gamepads, enumeration failure, shutdown and restart")
     run(demo, command="xdemo ", fault="async_initialize", diagnostic="Mount the DVD before starting file I/O")
@@ -449,10 +488,10 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                     "main_loop", "game_state_dispose", "rasterizer_dispose",
                     "animation_cache_delete", "tag_files_close"):
         run(demo, command="xdemo ", fault=service)
-    for index in range(1, 10):
+    for index in range(1, 12):
         run(dict(dummy, OPENH2_TEST_CACHE_FAILURE=str(index)),
-            fault="font_cache_new" if index <= 6 else "animation_cache_new")
-    print("Verified font and animation caches, pending reads at disposal and recovery from nine allocation failures")
+            fault="font_cache_new" if index <= 6 else "animation_cache_new" if index <= 9 else "sound_initialize")
+    print("Verified font, animation and sound caches, pending reads at disposal and recovery from 11 allocation failures")
     print("Verified secondary mount, runtime state, x87 precision, async I/O, host fault handling and title restart")
     if test_vulkan:
         run(env, vulkan=True, image=retail_image)
@@ -486,6 +525,8 @@ def link_evidence(directory, objects, units, link):
     if link["status"] != "blocked" and defined.get("_main" if WINDOWS else "main") != {ENTRY}:
         raise ValueError(f"Missing or ambiguous game entry: {units[ENTRY]}")
     for windows, linux, owner in (
+            ("?sound_initialize@@YAXXZ", "_Z16sound_initializev", SOUND),
+            ("?sound_dispose@@YAXXZ", "_Z13sound_disposev", SOUND),
             ("?input_initialize@@YA_NXZ", "_Z16input_initializev", INPUT),
             ("?input_dispose@@YAXXZ", "_Z13input_disposev", INPUT),
             ("?gpu_input_dispose@@YAXXZ", "_Z17gpu_input_disposev", GPU_INPUT)):

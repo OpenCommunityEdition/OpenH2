@@ -8,7 +8,6 @@ both animations/codecs/uncompressed_animated_data_codec.cpp
 both bink/bink_playback.cpp
 both cache/predicted_resources.cpp
 both cache/xbox_geometry_cache.cpp
-both cache/xbox_sound_cache.cpp
 both cache/xbox_texture_cache.cpp
 both creatures/creatures.cpp
 both cseries/cseries.cpp
@@ -183,19 +182,15 @@ both shell/xbox/shell_xbox.cpp
 both simulation/game_interface/simulation_game_internal.cpp
 both sound/game_sound.cpp
 both sound/game_sound_player_effects.cpp
-linux sound/looping_sound_manager.cpp
 both sound/platform_sound_effect_postprocess_xbox.cpp
 both sound/platform_sound_effects_xbox.cpp
-linux sound/sound_cache_file_definitions.cpp
 both sound/sound_dsound_xbox.cpp
 both sound/sound_dsound_xbox_default_mixbin_config.cpp
 both sound/sound_dsound_xbox_packet_controller_default.cpp
 both sound/sound_dsound_xbox_packet_controller_wma.cpp
 both sound/sound_dsound_xbox_source.cpp
-linux sound/sound_effect_manager.cpp
 both sound/sound_manager.cpp
 both sound/sound_playback_controller.cpp
-linux sound/sound_voice_manager.cpp
 both sound/sound_xbox_shell.cpp
 both structures/structure_bsp_definitions.cpp
 both structures/structure_lightmap_definitions.cpp

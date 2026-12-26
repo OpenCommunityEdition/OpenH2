@@ -12,9 +12,11 @@ The full game link remains blocked.
 [tag files](m2-integration.md#tag-file-startup-and-shutdown),
 [animation cache](m2-integration.md#animation-cache-lifetime),
 [game state](m2-integration.md#game-state-startup-and-shutdown),
-[the rasterizer device](m2-integration.md#rasterizer-device-lifetime) and
-[the first input sample](m2-integration.md#input-startup-and-disposal).
-Next connect sound startup and disposal through the original shell.
+[the rasterizer device](m2-integration.md#rasterizer-device-lifetime),
+[the first input sample](m2-integration.md#input-startup-and-disposal) and
+[sound manager startup and disposal](m2-integration.md#sound-manager-startup-and-disposal).
+Next review the combined M2.7 startup and shutdown paths, including faults and restart.
+The DirectSound and MCPX implementation remains in M2.10.
 NV2A draws and render targets remain in M2.9.
 
 | Target | Evidence |

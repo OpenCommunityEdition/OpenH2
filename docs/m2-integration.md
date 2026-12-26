@@ -178,7 +178,7 @@ in the compile inventory.
 The [entry test](../port/tests/entry.cpp) reuses the production entry,
 shell, adapters, rasterizer globals and memory objects. The [driver](../port/tools/native_game.py)
 recompiles the code page, Vulkan, runtime buffer, cseries, periodic functions,
-file, preferences, font group and async providers
+file, preferences, font group, input, sound and async providers
 with test-only names for observed calls. The production link never sees
 those names.
 
@@ -253,9 +253,9 @@ The entry test checks secondary access before allocation and forces a
 separate allocation failure. On success the test supplies nonzero storage,
 checks that the provider clears it and requests one byte then 16 bytes
 aligned to 16. The original allocator charges 32 bytes including padding.
-The test checks that usage through `async_dispose`, observes the actual
-free and verifies cseries disposal exactly once, including on failure.
-Map locking, runtime state data arrays and pools remain open.
+The test checks that usage until sound starts and the increased size
+through `async_dispose`. It observes the actual free and verifies cseries
+disposal exactly once, including on failure. Map locking and pools remain open.
 
 ### Real math and async startup
 
@@ -649,6 +649,49 @@ device change notifications, rumble and physical device checks. Check
 whether each driver reports a trigger held across restart before it moves.
 Voice devices and MCPX routing still need their own tests.
 
+### Sound manager startup and disposal
+
+The [sep27 shell](../versions/02.09.27.09809/source/shell/shell.cpp#L86-L108)
+calls [sound_initialize](../versions/02.09.27.09809/source/sound/sound_manager.cpp#L224-L339)
+after input. The final `sound_dispose` follows game state disposal and
+precedes input and video shutdown. The [native startup unit](../port/src/audio/sound_startup.cpp)
+uses [complete sep27 functions](../port/tools/native_sources.py) from the
+manager and playback controller. Both full units still require Xbox
+DirectSound types. The production link checks the owner of each shell call.
+
+1. The manager takes 528 bytes of runtime state. The [sound cache](../versions/02.09.27.09809/source/cache/xbox_sound_cache.cpp)
+   allocates 512 records, a least-recently-used cache and 192 physical
+   pages of 16 KiB. Shipping requests writable pages and omits Profile's
+   subsequent read-only protection and status lines. Native shutdown
+   retires the physical memory journal entry before the stage pops.
+2. The original routines allocate 384 sounds, 128 channels, 64 playback
+   controllers and a default controller, 128 looping sounds, 16 effects
+   and 51 voices. With the test's 32-byte prefix this uses `0x1B7DC`
+   bytes before the platform call. [The clock services](../port/src/cseries/system_time.cpp)
+   supply wrapping milliseconds and epoch seconds to `generate_random_seed`.
+   The native [effect declaration](../versions/02.09.27.09809/source/sound/platform_sound_effect_definitions.h)
+   fixes the field width for Linux without assigning DSP effect values.
+3. On platform success the manager sets up 36 mono, 36 stereo and one
+   codec channel. Failure leaves the manager incomplete with zero active
+   channels. Both paths take a reference. A second reference preserves
+   the arrays and device until the last release. A [shell fault](../port/src/xbox/shell.cpp)
+   during cache allocation instead releases the partial cache before
+   the first reference exists.
+
+Run `python port/build.py game --report-only`. The [entry check](../port/tests/entry_sound.cpp)
+supplies **test-only** platform callbacks, using SDL dummy output for
+success and an unavailable driver for failure. It checks all channel
+records, both cache metadata failures, a physical allocation one page
+short, nested references and shutdown faults. The local
+[Shipping replay](../port/tests/check_retail_memory.py) starts at `0x12070`
+and checks disposal at `0x120A4`. It supplies the heap, clock and random
+inputs and both platform results. It does not execute DirectSound.
+
+The game link still needs `platform_sound_initialize` and
+`platform_sound_dispose`. M2.10 owns those calls, real packet and voice
+lifetimes and the [MCPX comparisons](m0-mcpx.md). SDL output alone cannot
+verify the mixer, light four-channel HRTF, Doppler or effects.
+
 ### Remaining checks
 
 Follow the [entry point](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L98),
@@ -660,8 +703,8 @@ and stop at the first missing behaviour. Report the caller and input.
 1. Exercise launch data, code protection and kernel services. Preserve
    rasterizer preinitialisation, presentation and device release **before**
    physical memory allocation. Check the stage push and startup failure.
-2. Connect sound after input starts. Verify sound shuts down before input
-   and the rasterizer.
+2. Repeat sound shutdown with pending packets and a real platform
+   provider before closing M2.10.
 3. Run cold and warm starts using actual preferences, isolated saves and
    utility slots. Repeat cancellation, damaged input, short reads, worker
    shutdown, failed loads and remount under texture pressure. Verify the
