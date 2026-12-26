@@ -156,9 +156,10 @@ starting point. Every milestone still needs evidence from our integration.
 
 The reviewed archive is `OpenH2-native-port-step8-2026-12-25.zip` (SHA-256
 `5ded96963b605d0f274beda0bebf34c934b5017c2523e9a943069e9427fb5eb3`).
-After filtering out physics paths, `git apply --check` passed at `0d162c3`
-for 142 entries, including 13 edits to sep27. This checks patch applicability
-only. Shared files still need review for physics dependencies.
+The [M0 Step 8 review](m0-step8.md) records the patch conflict with our
+CI workflow, all 13 sep27 edits and the 51 game files blocked after removing
+the replacement Havok headers. The [MCPX gap analysis](m0-mcpx.md) includes
+a repeatable mixer probe and the retail evidence still needed.
 
 ## Establish the reference
 
