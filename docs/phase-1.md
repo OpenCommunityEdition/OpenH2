@@ -32,6 +32,14 @@ desktop addition. Preserve the original actions, game rules and controller feel.
 
 ## Day-one player experience
 
+**Bring your own disc.** Players supply a local ISO of their original Xbox
+Halo 2 retail disc. Explain this before download and show how to select the
+image on first launch. If it is missing or incompatible, explain the problem
+and let the player choose another image. OpenH2 reads the ISO without
+modifying it. Keep [map copies](m2-file-reads.md#threaded-map-copies) local
+and separate from the installation. OpenH2 never bundles or downloads the
+retail game files.
+
 **Phase 1 requires 1:1 Halo 2 ranking, matchmaking and every original
 networking and social feature on both desktops.** Start in M0 with the
 [sep27 defaults](#m0-networking-and-social-baseline). Use the
@@ -921,11 +929,13 @@ unexplained differences remain release blockers.
    demonstrate monitoring, backup restoration and rollback without losing
    profiles or counting results twice.
 4. **Verify distribution.** Install, upgrade and uninstall both x86 packages.
-   Verify startup with only the player's original Xbox retail image as game
-   data. Test missing or incompatible data, save preservation,
-   licence notices, credits, corresponding source, setup instructions,
-   support contacts and recovery steps. Exclude game assets, SDKs, service
-   credentials and private test data.
+   Inspect both packages and updates for retail files, including the XBE,
+   extracted assets and populated map caches. Reject any that contain them.
+   On a clean offline install, test missing and incompatible images, then
+   select a valid player-supplied ISO and verify startup. Check that the ISO
+   remains unchanged and saves survive upgrades. Verify licence notices,
+   credits, corresponding source, setup instructions, support contacts and
+   recovery steps. Exclude SDKs, service credentials and private test data.
 
 **M6 sign-off.** Require evidence for every M0–M6 milestone on both desktops.
 Any blocked, unverified or differing retail case keeps M7 closed, including
