@@ -107,8 +107,8 @@ must deliver the complete running executable and interactive menu.
 
 Branch from and target `phase1` in `OpenCommunityEdition/OpenH2`. Apply the
 [PR and cleanup rules](../AGENTS.md#contributions-and-review). Keep `main` stable until
-final sign-off. Require review, fresh matching for affected Xbox units and passing desktop
-jobs on the latest revision before merge. Require Android CI from M8.
+final sign-off. Before merge, require review, [complete Xbox matching](#matching-dependencies-and-native-builds)
+and passing desktop jobs on the latest revision. Require Android CI from M8.
 
 The [workflow](../.github/workflows/port.yml) runs on PRs to `phase1` and `main` and pushes
 to `phase1`. Keep clean, SDK-free builds and asset-free tests on both hosts, including
@@ -143,7 +143,7 @@ Use the same three results in every PR and milestone review.
 
 | Result | Record separately |
 | --- | --- |
-| Xbox matching | Before and after results for affected units, or why Xbox compilation is unaffected. |
+| Xbox matching | All three local reports, affected unit checks and data differences. Identify unchanged inputs when reusing objects. |
 | Native build | Per target, revision, toolchain, compilation, link, executable format and CI result. |
 | Runtime parity | Input, reference, observed behaviour, first difference and next test. Distinguish fixtures, isolated callers, full gameplay and deployed services. |
 
@@ -177,33 +177,36 @@ matrix](#parity-review) through M8.
 
 ### Matching dependencies and native builds
 
-**Fresh Xbox object matching is required throughout Phase 1.** All three original executable
-and linker map pairs passed [bootstrap](../bootstrap.py). The [M2
-baseline](m0-retail.md#fresh-xbox-object-matching) records the first local comparisons and
-remaining gaps. Follow these steps for changes to matching sources, included headers, port
-hooks or build inputs that can affect Xbox output.
+**Require complete local Xbox matching for all three configurations before merging
+a Phase 1 PR or closing a milestone.** Run `ninja progress` and check each row
+against the [verified baseline](m0-retail.md#fresh-xbox-object-matching).
+Require 100% code, every expected function and every file complete in `symbols`,
+`profile` and `sep27`. A successful command alone does not establish coverage.
 
-1. Identify the affected units, including callers that compile changed
-   headers. Before editing, run [the matching tool](matching.md) on each
-   unit with its original configuration. Use `-v sep27` for September 27
-   Profile and both `-v symbols` and `-v profile` for shared September 15
-   code. Never substitute Shipping, Debug or a level map for matching inputs.
-2. Repeat on the final revision and compare `ninja progress` before and
-   after where the complete dependencies are available. If the aggregate
-   build is blocked, still compile and compare every supported affected
-   unit. Preprocessing, existing reports and green native CI cannot
-   establish a fresh match.
-3. Record revision, configuration, units, matched and total functions,
-   data differences and blocked checks in the PR. Inspect the comparison
-   output even on a successful exit. Zero compared functions give no
-   function coverage. Resolve regressions before merge and preserve
-   the original flags, mappings and comparison rules. Keep blocked units
-   open with the missing dependency and a repeatable check.
+1. Identify the affected units and callers before changing matching sources, headers,
+   port hooks, dependencies or build inputs. Record all three results before and after
+   the change. Also run [the matching tool](matching.md) on each affected unit in its
+   own configuration. Check shared September 15 code with `-v symbols` and `-v profile`.
+   Check September 27 with `-v sep27`. Use each original executable and linker map.
+   Never substitute Shipping, Debug or a level map for the matching inputs.
+2. Recompile affected objects with the compiler cache disabled. Verify the source lists,
+   dependency records and rebuilt objects. Use a clean three-configuration build at
+   milestone sign-off and whenever input coverage is uncertain. For documentation
+   or native-only changes, verify that Xbox inputs are unchanged before reusing
+   built objects for the complete report.
+3. Record the revision, toolchain, build scope, function and file counts, code percentage,
+   data differences and standalone results. Investigate any change in coverage or
+   disagreement between tools. Keep [known differences](m0-retail.md#standalone-checks)
+   visible. Zero compared functions give no function coverage.
+4. Missing inputs, skipped configurations or regressions block approval. Run all
+   supported unit checks, record the blocker and reproduction steps in the PR, then
+   repeat the complete check once resolved. Preserve compiler flags, object lists,
+   symbol mappings and comparison rules.
 
-Keep originals, [SDKs](setup.md), objects, maps and private reports local. Implement native
-interfaces independently without proprietary SDK headers or derivatives. Missing Havok 2.3.0
-and Rockall limit full Xbox matching. Report [matching limits](project.md#known-limits)
-separately from native dependency decisions.
+Keep original inputs, [SDKs](setup.md), objects and private reports local. Share
+summary counts in the PR. Keep hosted CI SDK-free. Implement native services
+independently of proprietary SDK headers and derivatives. The matching results
+do not establish [native Havok](#m0-havok-review) or allocator compatibility.
 
 ## Step 8 foundation
 

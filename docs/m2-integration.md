@@ -77,8 +77,8 @@ direct gaps remain. Trace `main_halt_and_catch_fire`, `main_loop` and `system_ex
 The Xbox debug monitor and XDK allocation callbacks stay in the Xbox build.
 Verify sound and voice allocation routing when their providers come online.
 The entry matched 10/10 sep27 functions locally before and after these hooks.
-The existing `window_globals` data difference remained. Full matching still
-requires the [missing dependencies](m0-retail.md#fresh-xbox-object-matching).
+The [complete Xbox comparison](m0-retail.md#phase-1-coverage) confirmed the
+existing `window_globals` data difference predates the native hooks.
 
 ### Build boundaries
 
