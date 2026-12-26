@@ -11,7 +11,7 @@ from pathlib import Path
 from test_retail_inventory import SECTOR, fixture
 from check_x86 import check_image, compiler, sep27_cpp_flags, sep27_section as section
 from libraries import BUILD
-from native_sources import ASYNC, ASYNC_HELPERS, MANIFEST, PORT, SOURCE, async_reads, functions, queue
+from native_sources import ASYNC, ASYNC_HELPERS, MANIFEST, PORT, SOURCE, async_file_operations, functions, queue
 
 
 def callers():
@@ -60,17 +60,12 @@ def callers():
         section("main/loading.cpp", "struct s_main_loading_action\n{", "\n};"),
         *functions("main/loading.cpp", "main_loading_get_action main_loading_idle main_loading_is_idle"),
         section(helpers, "enum e_copy_position_state", "\n};"),
-        section(helpers, "struct s_create_file_task\n{", "\n};"),
-        async_reads(),
-        section(helpers, "struct s_write_position_task\n{", "\n\tlong unused;\n};"),
+        section(helpers, "struct s_copy_position_task\n{", "\n};"),
+        async_file_operations(),
         section(helpers, "struct s_close_file_task\n{", "\n};"),
-        section(helpers, "struct s_set_file_size_task\n{", "\n};"),
         section(helpers, "struct s_get_file_size_task\n{", "\n};"),
-        section(helpers, "struct s_async_flush_file_task\n{", "\n};"),
-        section(helpers, "unsigned long k_maximum_async_write_size =", ";"),
-        *functions(helpers, "async_create_file_callback async_create_file async_write_position_callback async_write_position_ex "
-                   "async_write_position async_copy_position_callback async_copy_position close_file_callback "
-                   "async_close_file set_file_size_callback async_set_file_size get_file_size_callback async_get_file_size async_flush_file_callback async_flush_file"),
+        *functions(helpers, "async_write_position async_copy_position_callback async_copy_position close_file_callback "
+                   "async_close_file get_file_size_callback async_get_file_size"),
     ])
 
 
@@ -194,7 +189,7 @@ def check(directory, image):
     # Keep uninitialised stack bytes out of persistent files.
     subprocess.run([*compiler(), "-ftrivial-auto-var-init=zero", "-std=c++17", "-O2", "-msse2", "-fms-extensions", "-fasm-blocks",
                     "-DOPENH2_TEST_ASYNC", *sep27_cpp_flags(),
-                    "-fuse-ld=lld", *flags, "-I", directory, "-I", BUILD / "source/SDL/include", "-I", "src",
+                    "-fuse-ld=lld", *flags, "-I", directory, "-I", BUILD / "source/SDL/include", "-I", "src", "-I", "include",
                     "-I", SOURCE, *MANIFEST["files"], ASYNC, SOURCE / "cseries/async_task_buffer.cpp",
                     "tests/file_reads.cpp", library, "-o", exe],
                    cwd=PORT, check=True)

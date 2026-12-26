@@ -7,7 +7,8 @@ Use the [work packages](phase-1.md#m2-work-packages) to track integration.
 ## Native game target
 
 Use the [desktop prerequisites](m1-desktop-host.md#build-and-run) and LLVM
-tools on PATH, including `llvm-nm`. Use `python3` on Linux. The [driver](../port/build.py)
+tools on PATH, including `llvm-nm`. Use `python3` and OpenSSL 3 development
+files for i386 (`libssl-dev:i386`) on Linux. The [driver](../port/build.py)
 builds pinned SDL3 and checks the x86 ABI. Run from the repository root.
 
 | Command | Result |
@@ -85,7 +86,7 @@ existing `window_globals` data difference predates the native hooks.
 - While the [cseries](../versions/02.09.27.09809/source/cseries/cseries.cpp#L144-L161)
   and [thread](../versions/02.09.27.09809/source/cseries/threads_windows.cpp#L163-L169)
   units remain blocked, the driver compiles their initialisers and disposers
-  with `csstrnzcat` and `csstrnlen` in a temporary `generated/cseries_partial.cpp`.
+  with `csstrnzcat`, `csstrnlen`, `csstrnzcpy` and `csstrtok` in a temporary `generated/cseries_partial.cpp`.
   The driver retains each failure diagnostic and stops generating that
   unit's definitions once it compiles. The thread pair is empty in sep27.
   The async worker has a separate lifecycle.
@@ -93,8 +94,8 @@ existing `window_globals` data difference predates the native hooks.
   memory and file checks. The [queue generator](../port/tools/native_sources.py)
   supplies original ordering and priority functions to [the SDL worker](../port/src/cseries/async_io.cpp).
   This is a partial replacement of `cseries/async.cpp`. While `cseries/async_helpers.cpp`
-  is blocked, `generated/async_reads.cpp` supplies the original positional read
-  callback and comparator together. They must share the same callback address.
+  is blocked, `generated/async_files.cpp` supplies the original create, read,
+  write, flush and resize operations. The comparator must see the same read callback address.
   Never link both queues or include the file harness,
   test callbacks or a test entry in the game.
 - The Windows game uses LLVM 23.1.4 with the MSVC library. The original
@@ -173,7 +174,7 @@ in the compile inventory.
 
 The [entry test](../port/tests/entry.cpp) reuses the production entry,
 shell, adapters, rasterizer globals and memory objects. The [driver](../port/tools/native_game.py)
-recompiles the code page, Vulkan, runtime buffer, cseries, periodic functions and async providers
+recompiles the code page, Vulkan, runtime buffer, cseries, periodic functions, preferences and async providers
 with test-only names for observed calls. The production link never sees
 those names.
 
@@ -231,7 +232,7 @@ still clears `profile_global_enable` and ignores the mount result.
 [The secondary drive](m2-file-reads.md#utility-drives-and-persistent-recovery)
 requires a validated DVD and a private directory. The entry test supplies
 a synthetic image and tests startup with and without the directory.
-Production DVD admission remains open.
+The [native shell](#dvd-and-global-preferences) owns both mounts.
 
 The [original runtime state](../versions/02.09.27.09809/source/cseries/runtime_state.cpp#L31-L90)
 owns the buffer, used size, lock and checksum. The [native provider](../port/src/cseries/runtime_state.cpp)
@@ -291,8 +292,44 @@ failure must each report their cause and stop before preferences. A fault in
 the preferences callback skips the wait. Both the normal
 shell and failure cleanup must drain work and join the thread before freeing
 runtime storage. The file test verifies the default buffer immediately after
-shutdown and again on restart. Production DVD admission, preferences, the remaining
-async helpers and scheduling under gameplay load remain open.
+shutdown and again on restart. The remaining async helpers, waits that idle
+sound and scheduling under gameplay load remain open.
+
+### DVD and global preferences
+
+After code protection, [sep27 main](../versions/02.09.27.09809/source/shell/shell_xbox.cpp)
+calls [shell_platform_mount](../port/src/xbox/shell.cpp) on desktop. It opens the
+image read-only and checks the title, map headers and shared references with
+[retail_verify](../port/src/cache/retail.cpp) before opening writable storage or
+starting a worker. Use the [inventory](m0-retail.md#disc-inventory) for exact
+disc identity. The original cseries caller enables the secondary drive.
+
+For development, set `OPENH2_RETAIL_ISO` to a local image. The report-only
+command then adds a private entry run to the synthetic tests. All tests supply
+isolated storage independently of the user's `OPENH2_UTILITY_ROOT`. The native
+shell accepts an existing private directory there. Without one it reports
+session-only preferences. The player-facing [source picker](phase-1.md#day-one-player-experience)
+remains future work.
+
+Shipping `global_preferences_init` at `0x121350` opens `z:\preferences.dat`
+for exclusive sequential reads and writes. At `0x121446` it requests 508 bytes.
+The [original preferences code](../versions/02.09.27.09809/source/main/game_preferences.cpp)
+checks version 8, the signature over 488 bytes and the read count. Invalid records
+take the default path at `0x121528`. With a valid handle it flushes and resizes.
+The native worker drains queued operations before unmount clears the process globals.
+
+The [native signature service](../port/src/xbox/secure_signature.cpp) handles the
+single update used by preferences. Windows CNG and Linux OpenSSL compute HMAC-SHA256
+with a random local key and store the first 20 bytes in the original field.
+Keep `z-preferences.dat` and `preferences.key` together in the private directory.
+Anyone controlling that directory can replace both files. Xbox-signed records
+and console save interchange are unsupported.
+
+The entry tests check normal solo and co-op difficulty, unset languages and build
+zero, then change language, solo difficulty and build through the original setters.
+They flush, restart, verify the saved values and exercise a short read, bad signature,
+old version and missing key. Invalid volumes, titles and map headers must stop before
+the utility lock. The first remaining test callback after preferences is `font_initialize`.
 
 ### Remaining checks
 
@@ -305,7 +342,7 @@ and stop at the first missing behaviour. Report the caller and input.
 1. Exercise launch data, code protection and kernel services. Preserve
    rasterizer preinitialisation, presentation and device release **before**
    physical memory allocation. Check the stage push and startup failure.
-2. Continue from the worker through preferences, fonts, tags, animation cache,
+2. Continue from preferences through fonts, tags, animation cache,
    game state and rasterizer.
    Verify input and sound initialisation after the rasterizer is ready.
 3. Run cold and warm starts using actual preferences, isolated saves and

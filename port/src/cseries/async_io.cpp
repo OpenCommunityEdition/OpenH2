@@ -155,6 +155,13 @@ void async_io_wait(bool volatile const *done)
 	SDL_UnlockMutex(queue_mutex);
 }
 
+void async_yield_until_done(bool volatile *done, bool idle_sound)
+{
+	if (idle_sound)
+		throw std::logic_error("Async wait requires sound idle processing");
+	async_io_wait(done);
+}
+
 void async_dispose(void)
 {
 	if (worker)

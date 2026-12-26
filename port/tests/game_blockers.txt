@@ -64,7 +64,6 @@ both libtiff/tif_lzw.c
 both libtiff/tif_open.c
 both libtiff/tif_packbits.c
 both libtiff/tif_write.c
-linux main/game_preferences.cpp
 both main/loading.cpp
 both main/main.cpp
 both main/main_game.cpp
@@ -72,7 +71,6 @@ both main/main_time.cpp
 both math/color_math.cpp
 linux memory/lruv_cache.cpp
 both memory/rockall_heap.cpp
-both memory/secure_signature.cpp
 both networking/logic/player_configuration_cache.cpp
 linux networking/online/online_account_xbox.cpp
 windows networking/online/online_error.cpp

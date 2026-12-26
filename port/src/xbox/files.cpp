@@ -2,6 +2,7 @@
 
 #include "xbox/files.h"
 #include "files/dvd.h"
+#include "xbox/preferences.h"
 #include "files/utility_drive.h"
 #include "cache/retail.h"
 
@@ -74,11 +75,18 @@ HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share_m
 	unsigned long disposition, unsigned long flags, HANDLE template_file)
 {
 	if (access == (GENERIC_READ | GENERIC_WRITE) && disposition == OPEN_ALWAYS &&
-		!share_mode && !security && !template_file && flags == FILE_FLAG_NO_BUFFERING)
+		!share_mode && !security && !template_file)
 	{
 		c_dvd_lock lock;
 		unsigned long capacity, size;
-		FILE *cache = utility_file_open(path, &capacity, &size);
+		FILE *cache = NULL;
+		if (flags == FILE_FLAG_NO_BUFFERING)
+			cache = utility_file_open(path, &capacity, &size);
+		else if (flags == FILE_FLAG_SEQUENTIAL_SCAN && path && !SDL_strcasecmp(path, "z:\\preferences.dat"))
+		{
+			capacity = k_global_preferences_file_size;
+			cache = utility_preferences_open(&size);
+		}
 		if (!cache)
 		{
 			SetLastError(ERROR_ACCESS_DENIED);
@@ -124,6 +132,13 @@ HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share_m
 	}
 
 	return add_file(file, NULL, file->size, file->size, share_mode != 0);
+}
+
+BOOL CreateDirectoryA(char const *, void *)
+{
+	/* The utility drive is flat. Guest paths cannot create host directories. */
+	SetLastError(ERROR_ACCESS_DENIED);
+	return false;
 }
 
 BOOL DeleteFileA(char const *path)

@@ -22,6 +22,8 @@ bool utility_drives_mount(char const *directory, s_utility_slot const (&slots)[k
 bool XMountSecondaryUtilityDrive(void);
 void utility_drives_unmount(void);
 FILE *utility_file_open(char const *path, unsigned long *capacity, unsigned long *size);
+FILE *utility_preferences_open(unsigned long *size);
+FILE *utility_key_open(void);
 bool utility_file_delete(char const *path);
 bool utility_file_resize(FILE *file, unsigned long size);
 bool utility_file_flush(FILE *file);

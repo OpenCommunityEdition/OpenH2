@@ -10,12 +10,15 @@
 #include "cseries/runtime_state.h"
 #include "files/dvd.h"
 #include "files/utility_drive.h"
+#include "game/campaign.h"
+#include "main/game_preferences.h"
 #include "main/main.h"
 #include "math/periodic_functions.h"
 #include "memory/data.h"
 #include "memory/memory_pool.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_preinitialize.h"
+#include "saved_games/game_variant.h"
 #include "shell/shell.h"
 #include "shell/shell_xbox.h"
 #include "xbox/shell.h"
@@ -64,6 +67,7 @@ decltype(vulkan_preinitialize) host_vulkan_preinitialize;
 decltype(cseries_dispose) host_cseries_dispose;
 decltype(async_initialize) host_async_initialize;
 decltype(async_dispose) host_async_dispose;
+decltype(global_preferences_initialize) host_global_preferences_initialize;
 decltype(periodic_functions_initialize) host_periodic_functions_initialize;
 decltype(periodic_functions_dispose) host_periodic_functions_dispose;
 
@@ -96,12 +100,9 @@ bool vulkan_preinitialize(int width, int height, bool *presented)
 	if (attempts == 1)
 	{
 		device_created = created;
-		CHECK(!XMountSecondaryUtilityDrive() && dvd_open("entry.iso"));
-		s_utility_slot slots[k_utility_slot_count] = { { "n:\\cache004.map", 4096 } };
-		if (!SDL_getenv("OPENH2_TEST_NO_UTILITY"))
-			CHECK(utility_drives_mount(".", slots));
+		CHECK(dvd_file_count() > 0);
 		unsigned long capacity, size;
-		CHECK(!utility_file_open(slots[0].path, &capacity, &size));
+		CHECK(!utility_file_open("n:\\cache004.map", &capacity, &size));
 	}
 	else
 		CHECK(created == device_created);
@@ -178,7 +179,7 @@ extern "C" void *SDLCALL host_SDL_aligned_alloc(size_t alignment, size_t size)
 	if (SDL_getenv("OPENH2_TEST_NO_UTILITY"))
 		CHECK(!file);
 	else
-		CHECK(file && capacity == 4096 && !length && !fclose(file));
+		CHECK(file && capacity == 0x11800000 && !length && !fclose(file));
 	CHECK(!rasterizer_globals.pal && !rasterizer_globals.vblank_rate);
 	CHECK(!rasterizer_globals.widescreen && !rasterizer_globals.letterbox);
 	CHECK(!rasterizer_globals.progressive && !rasterizer_globals.hdtv);
@@ -319,6 +320,25 @@ void global_preferences_initialize(void)
 	record_call(__func__);
 	async_io_wait(&read_done);
 	CHECK(read_done && !async_tasks_in_queue());
+	host_global_preferences_initialize();
+	bool warm = SDL_getenv("OPENH2_TEST_WARM") != NULL;
+	long solo, coop;
+	global_preferences_get_last_campaign_difficulty(&solo);
+	global_preferences_get_last_campaign_difficulty_coop(&coop);
+	CHECK(solo == (warm ? _campaign_difficulty_level_hard : _campaign_difficulty_level_normal));
+	CHECK(coop == _campaign_difficulty_level_normal);
+	CHECK(global_preferences_get_last_language() == (warm ? _language_german : _language_invalid));
+	CHECK(global_preferences_get_last_font_language() == _language_invalid);
+	CHECK(global_preferences_get_build_number() == (warm ? BUILD_NUMBER : 0));
+	if (SDL_getenv("OPENH2_TEST_SAVE"))
+	{
+		global_preferences_set_last_language(_language_german);
+		global_preferences_set_last_campaign_difficulty(_campaign_difficulty_level_hard);
+		global_preferences_set_build_number(BUILD_NUMBER);
+		host_global_preferences_initialize();
+		CHECK(global_preferences_get_last_language() == _language_german);
+		global_preferences_flush();
+	}
 }
 
 #define SHELL_SERVICE(name) void name(void) { record_call(#name); }
@@ -386,7 +406,12 @@ static void check_host_fault(void)
 }
 #endif
 
-/* COFF also resolves unused data, pool, pause and screenshot paths. */
+/* COFF also resolves unused profile, variant, data, pool, pause and screenshot paths. */
+bool player_profile_get_by_name(wchar_t const *, struct s_player_profile *, long *) { abort(); }
+bool game_variant_get_by_name(wchar_t const *, s_game_variant *, long *) { abort(); }
+s_game_variant *build_default_game_variant(s_game_variant *, e_game_variant_type) { abort(); }
+wchar_t *ustrnzcpy(wchar_t *, wchar_t const *, long) { abort(); }
+
 c_no_allocation *g_no_allocation;
 
 long data_allocation_size(long, long, long)
@@ -433,8 +458,8 @@ void system_exit(int code)
 {
 	CHECK(code == EXIT_SUCCESS && !physical_memory_get_remaining());
 	CHECK(cseries_disposed && !runtime_buffer && !*shell_get_command_line());
-	dvd_close();
-	CHECK(!XMountSecondaryUtilityDrive());
+	CHECK(!dvd_file_count() && !XMountSecondaryUtilityDrive());
+	CHECK(!global_preferences_get_build_number());
 	CHECK(next_call && halted == (fault != NULL));
 	if (!halted && !SDL_getenv("OPENH2_TEST_SHELL_FAILURE"))
 		CHECK(next_call == NUMBEROF(calls));

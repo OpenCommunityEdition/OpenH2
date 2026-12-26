@@ -3,8 +3,11 @@
 #include "cseries/cseries.h"
 #include "cseries/async.h"
 #include "cseries/runtime_state.h"
+#include "cache/retail.h"
+#include "files/dvd.h"
 #include "shell/shell.h"
 #include "xbox/shell.h"
+#include "xbox/preferences.h"
 
 #include <SDL3/SDL_stdinc.h>
 #include <exception>
@@ -22,6 +25,38 @@ void write_protect_code(void)
 		fprintf(stderr, "OpenH2 could not verify read-only executable code at startup\n");
 		exit(EXIT_FAILURE);
 	}
+}
+
+bool shell_platform_mount(void)
+{
+	char const *image = SDL_getenv("OPENH2_RETAIL_ISO");
+	char const *directory = SDL_getenv("OPENH2_UTILITY_ROOT");
+	long caches, references;
+	if (!dvd_open(image))
+	{
+		fprintf(stderr, "OpenH2 cannot open OPENH2_RETAIL_ISO: %s\n", SDL_GetError());
+		return false;
+	}
+	if (retail_verify(&caches, &references))
+	{
+		if (!directory || !*directory)
+		{
+			fprintf(stderr, "OpenH2: no OPENH2_UTILITY_ROOT, preferences will not persist\n");
+			return true;
+		}
+		if (retail_mount_utility_drives(directory) && preferences_key_initialize())
+			return true;
+	}
+	fprintf(stderr, "OpenH2 mount failed: %s\n", SDL_GetError());
+	dvd_close();
+	return false;
+}
+
+void shell_platform_unmount(void)
+{
+	global_preferences_reset();
+	preferences_key_dispose();
+	dvd_close();
 }
 
 void shell_platform_run(void (*run)(void), void (*halt)(void))

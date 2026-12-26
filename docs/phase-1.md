@@ -6,10 +6,10 @@ The [entry check](m2-integration.md#startup-and-shutdown) runs sep27 `main`,
 `shell_initialize` and `shell_dispose` with test callbacks for unavailable services.
 The full game link remains blocked.
 
-**[In progress · M2.7](#m2-work-packages)** — the entry check now follows
-[Shipping through real math and async startup](m2-integration.md#real-math-and-async-startup).
-Next connect `global_preferences_initialize` through the original shell and
-verify the DVD mount before starting the worker outside the test.
+**[In progress · M2.7](#m2-work-packages)** — the entry check verifies the
+[retail DVD and global preferences](m2-integration.md#dvd-and-global-preferences)
+through the original shell. Next connect `font_initialize` and trace its
+language, file and cache dependencies before `tag_files_open`.
 
 | Target | Evidence |
 | --- | --- |
@@ -28,8 +28,10 @@ forecast. All builds stay internal until the [release gates](#public-release-dec
 
 **Bring your own game.** Each package must run with any one of the original Xbox retail ISO,
 local Halo 2 data from The Master Chief Collection (MCC) or a local Halo 2 for Windows Vista
-installation. Explain this before download. On first launch let the player choose a source
-and recover from missing or incompatible files. Read it without modification. Isolate [map
+installation. Explain this before download. Follow OpenCE's first-run flow in the executable.
+Reuse verified local data or a remembered source. If neither is usable, prompt for the
+Xbox ISO, validate it read-only and remember a successful choice. Let players retry a bad
+selection or cancel cleanly. Keep any extracted files in private local storage. Isolate [map
 copies](m2-file-reads.md#threaded-map-copies) from the installation. Never bundle or download
 the game files.
 
@@ -403,7 +405,9 @@ reference change independently before accepting new results.
 ### M7 essential desktop enhancements
 
 Start only after M6 sign-off. Verify **MCC first, then Vista**, independently on both
-desktops with empty caches and both other sources absent. Inventory maps, shared resources,
+desktops with empty caches and both other sources absent. Extend the source picker to cover
+the MCC Halo 2 install folder, a Vista ISO and existing Vista or Project Cartographer installs.
+Check each layout independently. Inventory maps, shared resources,
 UI, audio, cinematics and executable data. Keep each reader and conversion separate from the
 Xbox path. Share decoding only where layouts, references and results agree. Isolate caches
 and switch in both directions. Repeat M6 for each source, including mixed-source System Link

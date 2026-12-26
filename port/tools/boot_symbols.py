@@ -129,7 +129,7 @@ def compile_units(directory, units, host):
     for i, name in enumerate(host):
         target = directory / f"h{i}.o"
         subprocess.run([*compiler(), "-std=c++17", "-O2", "-msse2", "-I", ROOT / "port/src",
-                        "-I", BUILD / "source/SDL/include", "-I", BUILD / "source/Vulkan-Headers/include",
+                        "-I", ROOT / "port/include", "-I", BUILD / "source/SDL/include", "-I", BUILD / "source/Vulkan-Headers/include",
                         "-c", ROOT / "port" / name, "-o", target], check=True)
         check_machine(target)
         port[target.name] = "port/" + name

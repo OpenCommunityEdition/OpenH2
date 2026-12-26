@@ -16,6 +16,10 @@
 #include "saved_games/player_profile.h"
 #include "tag_files/files.h"
 #include "text/unicode.h"
+#ifdef OPENH2_NATIVE
+/* port: share the record size and title lifetime with the native drive. */
+#include "xbox/preferences.h"
+#endif
 
 /* ---------- constants */
 
@@ -79,6 +83,17 @@ static void global_preferences_make_safe(s_global_preferences *preferences);
 char const *k_global_preferences_path = "z:\\preferences.dat";
 
 static s_global_preferences_globals g_global_preferences;
+
+#ifdef OPENH2_NATIVE
+/* port: a new title can start in the same process after the worker stops. */
+static_assert(sizeof(s_global_preferences_data) == 0x1E8);
+static_assert(sizeof(s_global_preferences) == k_global_preferences_file_size);
+
+void global_preferences_reset(void)
+{
+	csmemset(&g_global_preferences, 0, sizeof(g_global_preferences));
+}
+#endif
 
 /* ---------- code */
 

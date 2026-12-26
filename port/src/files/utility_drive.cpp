@@ -117,11 +117,11 @@ bool utility_drives_mount(char const *directory, s_utility_slot const (&slots)[k
 	DWORD attributes = GetFileAttributesW(path);
 	SDL_free(path);
 	if (!(attributes & FILE_ATTRIBUTE_DIRECTORY) || (attributes & FILE_ATTRIBUTE_REPARSE_POINT))
-		return false;
+		return SDL_SetError("Expected a private utility directory");
 #else
 	struct stat info;
 	if (lstat(directory, &info) || !S_ISDIR(info.st_mode))
-		return false;
+		return SDL_SetError("Expected a private utility directory");
 #endif
 
 	char *name = NULL;
@@ -158,6 +158,41 @@ void utility_drives_unmount(void)
 	root = NULL;
 }
 
+static FILE *open_utility_file(char const *leaf)
+{
+	char *name = NULL;
+	if (!root || SDL_asprintf(&name, "%s/%s", root, leaf) < 0)
+		return NULL;
+	FILE *file = open_private_file(name, true);
+	SDL_free(name);
+	return file;
+}
+
+FILE *utility_key_open(void)
+{
+	return open_utility_file("preferences.key");
+}
+
+static FILE *measure_file(FILE *file, unsigned long *size)
+{
+	if (file)
+	{
+		long length = fseek(file, 0, SEEK_END) ? -1 : ftell(file);
+		if (length < 0)
+		{
+			fclose(file);
+			return NULL;
+		}
+		*size = length;
+	}
+	return file;
+}
+
+FILE *utility_preferences_open(unsigned long *size)
+{
+	return measure_file(open_utility_file("z-preferences.dat"), size);
+}
+
 FILE *utility_file_open(char const *path, unsigned long *capacity, unsigned long *size)
 {
 	char *name = utility_path(path);
@@ -175,17 +210,7 @@ FILE *utility_file_open(char const *path, unsigned long *capacity, unsigned long
 		}
 	}
 	SDL_free(name);
-	if (file)
-	{
-		long length = fseek(file, 0, SEEK_END) ? -1 : ftell(file);
-		if (length < 0)
-		{
-			fclose(file);
-			return NULL;
-		}
-		*size = length;
-	}
-	return file;
+	return measure_file(file, size);
 }
 
 bool utility_file_delete(char const *path)

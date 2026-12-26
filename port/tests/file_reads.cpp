@@ -53,12 +53,6 @@ static void SwitchToThread(void)
 	SDL_Delay(0);
 }
 
-void async_yield_until_done(bool volatile *done, bool idle_sound)
-{
-	CHECK(!idle_sound);
-	async_io_wait(done);
-}
-
 bool profile_global_enable = false;
 void profile_enter_private(profile_section *) { abort(); }
 void profile_exit_private(profile_section *) { abort(); }
@@ -162,7 +156,6 @@ static char const *get_next_scenario_path(void) { abort(); }
 char const *user_interface_get_last_campaign_level_path(void) { abort(); }
 bool bink_playback_active(void) { abort(); }
 
-static void CreateDirectoryA(char const *, void *) { abort(); }
 #define NETWORK_EVENT(level, message) SDL_Log message
 #include "file_callers.inc"
 
