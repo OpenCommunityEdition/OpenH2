@@ -22,11 +22,16 @@ def check_game_state(run, directory, env):
             if path.stat().st_size != 0x40B000:
                 raise ValueError("Unexpected temporary game state file size")
             path.write_bytes(bytes([0xA0 + i]) * 2048)
-        run(dict(env, OPENH2_TEST_STATE_WARM="1"), storage=storage)
+        warm = dict(env, OPENH2_TEST_STATE_WARM="1")
+        run(dict(warm, OPENH2_TEST_STATE_RESIZE="1"), storage=storage,
+            diagnostic="Cannot resize temporary game state file")
+        if first.read_bytes() != b"\xA0" * 2048:
+            raise ValueError("A failed resize damaged the first temporary slot")
+        run(warm, storage=storage)
         with first.open("r+b") as f:
             f.seek(0, 2)
             f.write(b"!")
-        rejected = dict(env, OPENH2_TEST_STATE_REJECT="1", OPENH2_TEST_STATE_WARM="1")
+        rejected = dict(warm, OPENH2_TEST_STATE_REJECT="1")
         diagnostic = "Cannot open temporary game state file n-savegame0.bin"
         run(rejected, storage=storage, diagnostic=diagnostic)
         if first.stat().st_size != 0x40B001:

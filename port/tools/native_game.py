@@ -235,7 +235,7 @@ def entry_game_state():
         section(xbox, "/* ---------- headers */", "enum\n{"),
         section(xbox, "k_game_state_temporary_storage_file_size =", "static s_xbox_game_state_globals xbox_game_state_globals;"),
         *functions(xbox, "game_state_allocate_buffer game_state_free_buffer game_state_create_or_open_file "
-                   "game_state_close_file game_state_write_to_file game_state_yield_until_done "
+                   "game_state_close_file game_state_write_to_file game_state_file_is_valid game_state_yield_until_done "
                    "game_state_idle_save_game_block game_state_terminate_save_game_block"),
     ])
 
@@ -265,7 +265,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                               (PREFERENCES, "cpp", ["global_preferences_initialize"]),
                               (FONT_GROUP, "cpp", ["font_initialize", "font_dispose"]),
                               (SYSTEM_MEMORY, "native", ["system_malloc", "SDL_aligned_alloc", "SDL_aligned_free"]),
-                              ("src/xbox/files.cpp", "native", ["utility_preferences_open", "ReadFile"]),
+                              ("src/xbox/files.cpp", "native", ["utility_preferences_open", "utility_file_resize", "ReadFile"]),
                               ("src/gpu/gpu_vulkan.cpp", "native", ["vulkan_preinitialize"]),
                               (RUNTIME_STATE, "native", ["SDL_aligned_alloc", "SDL_aligned_free"]),
                               (PERIODIC, "cpp", ["periodic_functions_initialize", "periodic_functions_dispose"]),
@@ -344,7 +344,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                  "OPENH2_TEST_DAMAGED_MEDIA", "OPENH2_TEST_CACHE_FAILURE", "OPENH2_TEST_MAP_SLOTS",
                  "OPENH2_TEST_MAP_SAVE", "OPENH2_TEST_MAP_WARM", "OPENH2_TEST_ANIMATION_EVICTION",
                  "OPENH2_TEST_STATE_MEMORY", "OPENH2_TEST_STATE_REJECT", "OPENH2_TEST_STATE_WARM",
-                 "OPENH2_TEST_STATE_WRITE"):
+                 "OPENH2_TEST_STATE_WRITE", "OPENH2_TEST_STATE_RESIZE"):
         env.pop(name, None)
     rejected = subprocess.run([exe], cwd=directory, timeout=15, capture_output=True, text=True,
                               env=dict(env, OPENH2_TEST_REJECT_CODE="1", SDL_VIDEO_DRIVER="dummy"))

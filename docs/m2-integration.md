@@ -551,8 +551,11 @@ definitions through those shell calls.
 
 Run `python port/build.py game --report-only` for allocation failure, repeat
 initialisation, CPU and GPU allocation, slot reuse, rejected storage and
-cleanup. The test supplies a texture buffer for one temporary write and
-checks the last byte after a simulated rasterizer startup fault. M2.8 still
+cleanup. The test supplies a texture buffer and holds a temporary write
+in the queue until disposal waits for it after a simulated rasterizer fault.
+It checks the last byte on disk. A separate [resize failure](../port/tests/game_state.py)
+must leave the first slot unchanged and invalid for reads, let the second
+slot open and allow both files to reopen on the next start. M2.8 still
 needs persistent save discovery (`xbox::GetFileAttributes`), real texture
 cache callbacks and checkpoint save and restore. The full game link and
 campaign behaviour remain unverified.

@@ -49,7 +49,7 @@ static bool device_created;
 static bool halted;
 static bool damaged_media;
 static bool short_font_read;
-static SDL_Semaphore *resume_cache_read;
+static SDL_Semaphore *resume_io;
 static bool cseries_disposed;
 static void *runtime_buffer;
 static SDL_ThreadID main_thread;
@@ -381,12 +381,45 @@ void global_preferences_initialize(void)
 	}
 }
 
-/* Hold the final read until cache teardown waits on the worker. */
+/* Hold the final transfer until teardown waits on the worker. */
 extern "C" void SDLCALL host_SDL_WaitCondition(SDL_Condition *condition, SDL_Mutex *mutex)
 {
-	if (resume_cache_read)
-		SDL_SignalSemaphore(resume_cache_read);
+	if (resume_io)
+		SDL_SignalSemaphore(resume_io);
 	SDL_WaitCondition(condition, mutex);
+}
+
+static void hold_io(void)
+{
+	CHECK(!resume_io);
+	resume_io = SDL_CreateSemaphore(0);
+	CHECK(resume_io);
+}
+
+static void finish_held_io(void)
+{
+	if (resume_io)
+	{
+		SDL_DestroySemaphore(resume_io);
+		resume_io = NULL;
+	}
+}
+
+static e_async_completion wait_for_disposal(s_async_task *)
+{
+	CHECK(SDL_GetCurrentThreadID() != main_thread);
+	CHECK(SDL_WaitSemaphoreTimeout(resume_io, 5000));
+	return _async_completion_done;
+}
+
+void hold_game_state_write(void)
+{
+	/* A higher priority task keeps the write queued even on a fast disk. */
+	static bool volatile done;
+	s_async_task task = {};
+	hold_io();
+	CHECK(async_task_add(_async_priority_blocking_generic, &task, _async_category_cache_misc,
+		wait_for_disposal, &done) != INVALID_ASYNC_TASK_ID);
 }
 
 /* Fail a worker read after the cache has passed its startup checks. */
@@ -396,8 +429,8 @@ decltype(ReadFile) host_ReadFile;
 
 BOOL ReadFile(HANDLE handle, void *buffer, unsigned long count, unsigned long *bytes_read, void *overlapped)
 {
-	if (resume_cache_read)
-		CHECK(SDL_WaitSemaphoreTimeout(resume_cache_read, 5000));
+	if (resume_io)
+		CHECK(SDL_WaitSemaphoreTimeout(resume_io, 5000));
 	char const *failure = SDL_getenv("OPENH2_TEST_FONT_READ");
 	if (failure && count && ((!strcmp(failure, "table") && count == utility_fonts[0].capacity) ||
 		(!strcmp(failure, "header") && count == sizeof(s_font_header))))
@@ -474,16 +507,11 @@ static void dispose_cache(void (*dispose)(void), e_async_category category)
 	CHECK(worker_joined == (halted || SDL_getenv("OPENH2_TEST_SHELL_FAILURE")));
 	if (!worker_joined && !damaged_media)
 	{
-		resume_cache_read = SDL_CreateSemaphore(0);
-		CHECK(resume_cache_read);
+		hold_io();
 		queue_cache_read(category);
 	}
 	dispose();
-	if (resume_cache_read)
-	{
-		SDL_DestroySemaphore(resume_cache_read);
-		resume_cache_read = NULL;
-	}
+	finish_held_io();
 }
 
 void font_cache_delete(void)
@@ -561,7 +589,10 @@ void game_state_dispose(void)
 	if (!halted && !SDL_getenv("OPENH2_TEST_SHELL_FAILURE"))
 		record_call(__func__);
 	CHECK(!worker_joined);
+	if (SDL_getenv("OPENH2_TEST_STATE_WRITE"))
+		CHECK(halted && resume_io && async_category_in_queue(_async_category_saved_games));
 	host_game_state_dispose();
+	finish_held_io();
 	check_game_state(false);
 }
 
