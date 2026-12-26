@@ -283,10 +283,11 @@ int main(int argc, char **argv)
 	test_cache_reads(test_headers(caches));
 
 	HANDLE stale = open_map("D:\\maps\\mainmenu.map");
+	HANDLE other = open_map("D:\\maps\\shared.map");
 	dvd_close();
 	CHECK(dvd_open(argv[1]));
 	HANDLE current = open_map("D:\\maps\\mainmenu.map");
-	CHECK(!CloseHandle(stale) && CloseHandle(current));
+	CHECK(!CloseHandle(stale) && !CloseHandle(other) && CloseHandle(current));
 	dvd_close();
 	return 0;
 }

@@ -3,14 +3,14 @@
 #include "xbox/files.h"
 #include "files/dvd.h"
 
-#include <map>
-
 /* ---------- types */
 
 namespace xbox
 {
 struct s_open_file
 {
+	s_open_file *next;
+	HANDLE handle;
 	s_dvd_file const *file;
 	unsigned long position;
 	bool shared;
@@ -19,7 +19,7 @@ struct s_open_file
 /* ---------- globals */
 
 /* The game holds a four-byte token. Never reuse it on close or remount. */
-static std::map<unsigned long, s_open_file> open_files;
+static s_open_file *open_files;
 static unsigned long next_handle = 1;
 static thread_local unsigned long last_error;
 
@@ -27,9 +27,9 @@ static thread_local unsigned long last_error;
 
 static s_open_file *get_file(HANDLE handle)
 {
-	auto entry = open_files.find((unsigned long)handle);
-	if (entry != open_files.end())
-		return &entry->second;
+	for (s_open_file *entry = open_files; entry; entry = entry->next)
+		if (entry->handle == handle)
+			return entry;
 	SetLastError(ERROR_INVALID_HANDLE);
 	return NULL;
 }
@@ -73,9 +73,9 @@ HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share_m
 		SetLastError(ERROR_FILE_NOT_FOUND);
 		return INVALID_HANDLE_VALUE;
 	}
-	for (auto const &entry : open_files)
+	for (s_open_file *entry = open_files; entry; entry = entry->next)
 	{
-		if (entry.second.file == file && (!entry.second.shared || !share_mode))
+		if (entry->file == file && (!entry->shared || !share_mode))
 		{
 			SetLastError(ERROR_SHARING_VIOLATION);
 			return INVALID_HANDLE_VALUE;
@@ -87,20 +87,35 @@ HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share_m
 		SetLastError(ERROR_INVALID_HANDLE);
 		return INVALID_HANDLE_VALUE;
 	}
-	unsigned long handle = next_handle++;
-	open_files.emplace(handle, s_open_file{file, 0, share_mode != 0});
-	return (HANDLE)handle;
+	s_open_file *entry = (s_open_file *)SDL_malloc(sizeof(*entry));
+	if (!entry)
+	{
+		SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+		return INVALID_HANDLE_VALUE;
+	}
+	*entry = { open_files, (HANDLE)next_handle++, file, 0, share_mode != 0 };
+	open_files = entry;
+	return entry->handle;
 }
 
 void close_dvd_files(void)
 {
-	open_files.clear();
+	while (open_files)
+		CloseHandle(open_files->handle);
 }
 
 BOOL CloseHandle(HANDLE handle)
 {
-	if (open_files.erase((unsigned long)handle))
-		return true;
+	for (s_open_file **link = &open_files; *link; link = &(*link)->next)
+	{
+		s_open_file *entry = *link;
+		if (entry->handle == handle)
+		{
+			*link = entry->next;
+			SDL_free(entry);
+			return true;
+		}
+	}
 	SetLastError(ERROR_INVALID_HANDLE);
 	return false;
 }
