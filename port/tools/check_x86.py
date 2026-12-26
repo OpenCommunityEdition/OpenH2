@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build and run the asset-free x86 probe with the native port toolchain."""
 
+import contextlib
 import struct
 import subprocess
 import sys
@@ -30,22 +31,42 @@ def check_image(path, platform):
         print("Verified ELF32 (i386)", flush=True)
 
 
-def main():
-    if sys.platform == "win32":
-        target = "--target=i686-pc-windows-msvc"
-    elif sys.platform == "linux":
-        target = "-m32"
-    else:
-        raise SystemExit("Run on Windows or Linux")
+def sep27_section(path, start, end):
+    """Isolate a named definition for an SDK-free probe."""
+    source = Path(__file__).resolve().parents[2] / "versions/02.09.27.09809/source"
+    text = (source / path).read_text(encoding="utf-8")
+    first = text.index(start)
+    return text[first:text.index(end, first) + len(end)]
 
+
+def compiler():
+    if sys.platform == "win32":
+        return ["clang++", "--target=i686-pc-windows-msvc"]
+    if sys.platform == "linux":
+        return ["clang++", "-m32"]
+    raise SystemExit("Run on Windows or Linux")
+
+
+def run_probe(code, *args):
+    with tempfile.TemporaryDirectory() as directory:
+        source = Path(directory) / "probe.cpp"
+        source.write_text(code, encoding="utf-8")
+        exe = source.with_suffix(".exe" if sys.platform == "win32" else "")
+        subprocess.run([*compiler(), "-std=c++17", "-fuse-ld=lld", source, "-o", exe], check=True)
+        with contextlib.redirect_stdout(sys.stderr):
+            check_image(exe, sys.platform)
+        return subprocess.check_output([exe, *args], text=True)
+
+
+def main():
     source = Path(__file__).resolve().with_suffix(".cpp")
     with tempfile.TemporaryDirectory() as directory:
         obj = Path(directory) / "probe.o"
         exe = Path(directory) / ("probe.exe" if sys.platform == "win32" else "probe")
-        compiler = ["clang++", target]
-        subprocess.run([*compiler, "--version"], check=True)
-        subprocess.run([*compiler, "-std=c++17", "-c", source, "-o", obj], check=True)
-        subprocess.run([*compiler, "-fuse-ld=lld", obj, "-o", exe], check=True)
+        command = compiler()
+        subprocess.run([*command, "--version"], check=True)
+        subprocess.run([*command, "-std=c++17", "-c", source, "-o", obj], check=True)
+        subprocess.run([*command, "-fuse-ld=lld", obj, "-o", exe], check=True)
         check_image(exe, sys.platform)
         subprocess.run([exe], check=True)
 

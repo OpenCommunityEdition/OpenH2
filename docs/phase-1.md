@@ -97,6 +97,9 @@ Expect `Verified PE32 (i386)` or `Verified ELF32 (i386)`, then
 `Pointer size: 4 bytes`. This checks the host toolchain and runtime.
 Xbox object matching, the game build and gameplay need separate checks.
 
+Follow the [M0 comparison guide](m0-comparisons.md) to run the five
+asset-free cases and the isolated sep27 scoring and random state checks.
+
 ## Code review at every milestone
 
 **Every Phase 1 change must follow [AGENTS.md](../AGENTS.md) and
