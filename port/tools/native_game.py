@@ -189,7 +189,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                               ("src/gpu/gpu_vulkan.cpp", "native", ["vulkan_preinitialize"]),
                               (RUNTIME_STATE, "native", ["SDL_aligned_alloc", "SDL_aligned_free"]),
                               (PERIODIC, "cpp", ["periodic_functions_initialize", "periodic_functions_dispose"]),
-                              (ASYNC, "queue", ["async_initialize", "async_dispose"])]:
+                              (ASYNC, "queue", ["async_initialize", "async_dispose", "SDL_CreateSemaphore"])]:
         compiled[path] = names[0] + ".o"
         defines = [f"-D{name}=host_{name}" for name in names]
         source = (SOURCE if kind == "cpp" else PORT) / path
@@ -209,7 +209,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     sys.path.insert(0, str(PORT / "tests"))
     from test_retail_inventory import fixture
 
-    def run(env, *, command="", last="async_dispose", fault=None, vulkan=False):
+    def run(env, *, command="", last="async_dispose", fault=None, diagnostic=None, vulkan=False):
         if fault:
             env = dict(env, OPENH2_TEST_SHELL_FAULT=fault)
         outcome = f"Halted in {fault}" if fault else f"Returned after {last}"
@@ -224,12 +224,15 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         if result.returncode or actual != expected:
             raise SystemExit(f"Entry check failed ({result.returncode}), expected {expected}\n"
                              f"{result.stdout}{result.stderr}")
+        if diagnostic and diagnostic not in result.stderr:
+            raise SystemExit(f"Missing shell diagnostic {diagnostic!r}\n{result.stderr}")
         if vulkan:
             print(result.stderr, end="")
         print(" | ".join(actual))
 
     env = os.environ.copy()
     for name in ("OPENH2_TEST_REJECT_CODE", "OPENH2_LAUNCH_TITLE", "OPENH2_TEST_NO_UTILITY",
+                 "OPENH2_TEST_SEMAPHORE_FAILURE",
                  "OPENH2_TEST_SHELL_FAULT", "OPENH2_TEST_SHELL_FAILURE"):
         env.pop(name, None)
     rejected = subprocess.run([exe], cwd=directory, timeout=15, capture_output=True, text=True,
@@ -243,7 +246,10 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     demo = dict(dummy, OPENH2_LAUNCH_TITLE="XDEMOS")
     run(demo, command="xdemo ")
     run(dict(demo, OPENH2_TEST_SHELL_FAILURE="1"), command="xdemo ", last="rasterizer_is_initialized")
-    for service in ("runtime_state_allocate_buffer", "periodic_functions_initialize", "async_initialize",
+    run(demo, command="xdemo ", fault="async_initialize", diagnostic="Mount the DVD before starting file I/O")
+    run(dict(demo, OPENH2_TEST_SEMAPHORE_FAILURE="1"), command="xdemo ", fault="async_initialize",
+        diagnostic="Failed to create test semaphore")
+    for service in ("runtime_state_allocate_buffer", "periodic_functions_initialize",
                     "global_preferences_initialize", "main_loop", "game_state_dispose"):
         run(demo, command="xdemo ", fault=service)
     print("Verified secondary mount, runtime state, x87 precision, async I/O, host fault handling and title restart")

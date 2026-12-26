@@ -193,7 +193,8 @@ return before entering the loop and disposing the shell. The [Profile
 filter](../versions/02.09.27.09809/source/cseries/cseries_windows_debug.cpp#L88-L178)
 includes debugger and crash reporting paths absent from this retail entry.
 The [native boundary](../port/src/xbox/shell.cpp) routes a C++ exception
-escaping any of the three calls to the original halt callback once. Windows
+escaping any of the three calls to the original halt callback once. For
+standard C++ exceptions it first writes the diagnostic to stderr. Windows
 structured faults and Linux signals stay with the host. The checks use a
 synthetic structured exception and a raised signal under temporary test
 handlers. They establish routing only. Actual crash reporting remains open.
@@ -274,17 +275,23 @@ The native periodic header uses the host's `FILE` type for the table writer.
 Shipping calls `async_initialize` at `0x120a90` before preferences. The
 [worker](m2-file-reads.md#threaded-map-copies) prepares all 150 entries and
 the [sep27 task buffer](../versions/02.09.27.09809/source/cseries/async_task_buffer.cpp#L35-L49)
-before launching the SDL thread. The default buffer is 32 KiB. The host
-controls scheduling and may deny the request for higher priority. The native
+before launching the SDL thread. The default buffer is 32 KiB. The native
 worker shares one recursive queue mutex and uses the host thread stack.
 Shipping creates two mutexes and requests a 16 KiB stack.
 
+At `0x120b42` Shipping passes priority 1 to `SetThreadPriority`. Windows
+requests `THREAD_PRIORITY_ABOVE_NORMAL` directly because SDL's high setting
+selects `THREAD_PRIORITY_HIGHEST`. The test reads the priority inside the
+worker. Linux requests SDL high priority and logs a warning if the host
+denies it. Queue ordering still applies at the available priority.
+
 The entry test queues a synthetic DVD header read and waits for completion at
-the preferences callback. A missing mount stops startup at the shell fault
-boundary. A fault in the preferences callback skips the wait. Both the normal
+the preferences callback. A missing mount and a forced semaphore allocation
+failure must each report their cause and stop before preferences. A fault in
+the preferences callback skips the wait. Both the normal
 shell and failure cleanup must drain work and join the thread before freeing
-runtime storage. The file test restarts with the default buffer after a
-temporary replacement. Production DVD admission, preferences, the remaining
+runtime storage. The file test verifies the default buffer immediately after
+shutdown and again on restart. Production DVD admission, preferences, the remaining
 async helpers and scheduling under gameplay load remain open.
 
 ### Remaining checks

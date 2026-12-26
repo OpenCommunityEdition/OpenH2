@@ -7,6 +7,7 @@
 #include "xbox/shell.h"
 
 #include <SDL3/SDL_stdinc.h>
+#include <exception>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -32,11 +33,17 @@ void shell_platform_run(void (*run)(void), void (*halt)(void))
 	{
 		run();
 	}
-	catch (...)
+	catch (std::exception const &exception)
 	{
-		halt();
+		fprintf(stderr, "OpenH2 shell failure: %s\n", exception.what());
 		halted = true;
 	}
+	catch (...)
+	{
+		halted = true;
+	}
+	if (halted)
+		halt();
 
 	/* A false return from shell_initialize leaves a live buffer. A halt
 	   can also return after cseries starts but before allocation succeeds. */

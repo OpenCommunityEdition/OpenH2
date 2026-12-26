@@ -224,6 +224,9 @@ void profile_exit_private(profile_section *) { abort(); }
 static e_async_completion read_header(s_async_task *task)
 {
 	CHECK(SDL_GetCurrentThreadID() != main_thread);
+#ifdef _WIN32
+	CHECK(GetThreadPriority(GetCurrentThread()) == THREAD_PRIORITY_ABOVE_NORMAL);
+#endif
 	CHECK(async_get_buffer_size() == 0x8000);
 	void *buffer = async_get_buffer(task, NULL);
 	CHECK(buffer && dvd_read("D:\\default.xbe", 0, buffer, 4) && !memcmp(buffer, "XBEH", 4));
@@ -255,10 +258,21 @@ void periodic_functions_dispose(void)
 	host_periodic_functions_dispose();
 }
 
+extern "C" SDL_Semaphore *SDLCALL host_SDL_CreateSemaphore(Uint32 initial_value)
+{
+	CHECK(!initial_value);
+	if (SDL_getenv("OPENH2_TEST_SEMAPHORE_FAILURE"))
+	{
+		SDL_SetError("Failed to create test semaphore");
+		return NULL;
+	}
+	return SDL_CreateSemaphore(initial_value);
+}
+
 void async_initialize(void)
 {
 	record_call(__func__);
-	if (fault && !strcmp(fault, __func__))
+	if (fault && !strcmp(fault, __func__) && !SDL_getenv("OPENH2_TEST_SEMAPHORE_FAILURE"))
 		dvd_close();
 	host_async_initialize();
 	worker_started = true;

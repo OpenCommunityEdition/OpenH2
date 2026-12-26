@@ -636,10 +636,14 @@ static void test_shutdown(s_dvd_file const *file)
 	byte results[count][4] = {};
 	bool volatile done[count] = {};
 	s_file_handle source = { open_map(file->path) };
-	/* The worker must restore its default buffer on restart. */
+	/* Shutdown must release the caller's scratch storage before it goes out of scope. */
+	s_async_task task = {};
+	void *default_buffer = async_get_buffer(&task, NULL);
+	async_release_buffer();
 	byte scratch[CACHE_FILE_PAGE_SIZE];
 	async_set_buffer(scratch, sizeof(scratch));
-	CHECK(async_get_buffer_size() == sizeof(scratch));
+	CHECK(async_get_buffer_size() == sizeof(scratch) && async_get_buffer(&task, NULL) == scratch);
+	async_release_buffer();
 	SDL_SetAtomicInt(&pause_result, _async_completion_retry + 1);
 	long first = async_read_position(source, data, sizeof(data), 0, _async_category_cache_misc,
 		_async_priority_predicted, NULL, done);
@@ -654,6 +658,8 @@ static void test_shutdown(s_dvd_file const *file)
 	byte header[sizeof(s_cache_file_header)];
 	CHECK(dvd_read(file->path, 0, header, sizeof(header)));
 	async_dispose();
+	CHECK(async_get_buffer_size() == 0x8000 && async_get_buffer(&task, NULL) == default_buffer);
+	async_release_buffer();
 	CHECK(done[0] && observed[0] == last && observed[1] == first);
 	for (long i = 1; i < count; i++)
 		CHECK(done[i] && !memcmp(header + i * 4, results[i], 4));

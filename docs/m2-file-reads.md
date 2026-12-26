@@ -67,7 +67,9 @@ accept writes. No Xbox path selects an arbitrary writable host file.
 Wait for completion with `async_io_wait` before consuming results or advancing
 the copy state. A volatile flag alone cannot synchronise the two threads.
 Finish the copy state machine and join the worker with `async_dispose` before
-releasing outstanding buffers or unmounting the DVD.
+releasing outstanding buffers or unmounting the DVD. After the last callback,
+the worker's owner restores the default task buffer. This lets the caller free
+its temporary buffer even if another worker never starts.
 
 Follow [main_load_map](../versions/02.09.27.09809/source/main/loading.cpp#L240-L299)
 to the [request and stop logic](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L582-L691).
