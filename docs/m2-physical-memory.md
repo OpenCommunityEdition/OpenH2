@@ -11,7 +11,8 @@ removes the temporary build. Both CI jobs run this without game data or SDKs.
 1. Follow the [shell order](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L89).
    The [sep27 allocator](../versions/02.09.27.09809/source/cache/physical_memory_map.cpp)
    owns stage bounds, the 64-entry journal and minidump selection.
-   Only the memory target defines `OPENH2_NATIVE`. Its [page service](../port/src/xbox/physical_memory.cpp)
+   Both the memory check and the [game target](m2-integration.md#native-game-target)
+   define `OPENH2_NATIVE`. Their shared [page service](../port/src/xbox/physical_memory.cpp)
    owns the mapping and page flags outside game state.
 2. The engine sets the cached bit before dereferencing a physical address.
    Reserve `[0x80061000, 0x83145000)` at those exact addresses.

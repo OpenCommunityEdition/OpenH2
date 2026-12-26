@@ -1,12 +1,14 @@
 """Guard the distinction between a working inventory and a working game."""
 
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from boot_symbols import ENTRY, SOURCE, enum_headers, inputs
+from boot_symbols import ENTRY, SOURCE, enum_headers, inputs, read_symbols
+from check_x86 import compiler
 from native_game import ENUMS, accept_build, changes, check_regressions, select_sources
 from native_sources import ASYNC, MANIFEST
 
@@ -25,6 +27,8 @@ class NativeGame(unittest.TestCase):
         self.assertTrue(all(p.startswith("src/") for p in files))
         with self.assertRaises(ValueError):
             select_sources(units, host + ["tests/desktop_host.cpp"])
+        with self.assertRaises(ValueError):
+            select_sources(units, host + ["src/../" + host[0]])
 
     def test_exact_enums_and_line_numbers(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -49,6 +53,7 @@ class NativeGame(unittest.TestCase):
             accept_build(report, True)
         report["link"] = dict(status="linked", errors=[], unresolved={})
         self.assertTrue(accept_build(report, False))
+        self.assertFalse(accept_build(report, True))
         report["units"][ENTRY] = {"blocked": {}}
         with self.assertRaises(SystemExit):
             accept_build(report, False)
@@ -63,6 +68,24 @@ class NativeGame(unittest.TestCase):
         report["units"]["cache/physical_memory_map.cpp"] = {"blocked": {}}
         with self.assertRaises(SystemExit):
             check_regressions(report)
+
+    def test_entry_overload_is_a_new_link_failure(self):
+        # Keep the name, change the argument list and check the actual x86 symbols.
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            for signature, argument in (("void", ""), ("long", "1")):
+                code = f"void main_loop({signature}); int main() {{ main_loop({argument}); }}"
+                subprocess.run([*compiler(), "-x", "c++", "-c", "-", "-o", "entry.o"],
+                               input=code, text=True, cwd=directory, check=True)
+                _, required, labels = read_symbols(directory, {"entry.o": ENTRY})
+                symbol, = [key for key in required if "main_loop" in key]
+                failure = {symbol: dict(label=labels[symbol], callers=[ENTRY])}
+                report = dict(units={}, link=dict(unresolved=failure))
+                if argument:
+                    with self.assertRaises(SystemExit):
+                        check_regressions(report)
+                else:
+                    check_regressions(report)
 
     def test_regressions_are_by_path_and_exact_symbol(self):
         before = dict(revision="old", compiler="clang", linker="lld", stdlib="stl", flags={}, schema=1,

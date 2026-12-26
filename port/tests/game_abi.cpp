@@ -27,9 +27,9 @@ void run(void);
 void halt(void);
 long __stdcall dispatch(c_receiver *receiver, s_callback_data const *data, decltype(shell_platform_run) *invoke);
 
-/* ---------- public code */
-
 #ifdef GAME_CALLER
+/* ---------- classes */
+
 class c_test_receiver : public c_receiver
 {
 public:
@@ -39,17 +39,22 @@ public:
 	}
 };
 
-static unsigned long calls;
+/* ---------- globals */
+
+static int run_count;
+static int halt_count;
+
+/* ---------- public code */
 
 void run(void)
 {
-	++calls;
+	++run_count;
 	throw 17;
 }
 
 void halt(void)
 {
-	++calls;
+	++halt_count;
 }
 
 static unsigned long control(void)
@@ -79,12 +84,14 @@ int main(void)
 					stop();
 			}
 		});
-		if (result != 31 || control() != initial)
+		if (run_count != i + 1 || halt_count != i + 1 || result != 31 || control() != initial)
 			return 1;
 	}
-	return calls == 128 ? 0 : 1;
+	return 0;
 }
 #else
+/* ---------- public code */
+
 long __stdcall dispatch(c_receiver *receiver, s_callback_data const *data, decltype(shell_platform_run) *invoke)
 {
 	static unsigned long frame;

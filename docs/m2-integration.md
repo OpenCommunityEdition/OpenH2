@@ -14,7 +14,7 @@ builds pinned SDL3 and checks the x86 ABI. Run from the repository root.
 | Command | Result |
 | --- | --- |
 | `python port/build.py game` | Build the game. Return failure on any blocked unit or failed link. Only a complete, inspected PE32 or ELF32 executable can be installed beside SDL3. |
-| `python port/build.py game --report-only` | Run the same compilation and link. Allow known gaps in CI while checking for regressions. This does not certify a game build. |
+| `python port/build.py game --report-only` | Run the same compilation and link. Check for regressions without installing a game executable, even if the link succeeds. |
 | `python port/build.py game --report-only --previous previous.json` | Compare with a saved copy of a previous native report from the same target, compiler, standard library, linker and flags. |
 
 Read `build/port/windows/native-game.json` or `build/port/linux/native-game.json`.
@@ -64,7 +64,9 @@ counts cannot measure gameplay completion or relative progress.
 | Unresolved linker names | 1660 | 717 |
 
 CI rejects newly blocked [source paths](../port/tests/game_blockers.txt),
-new unresolved operations from the entry unit and unexpected linker errors.
+new unresolved entry symbols and unexpected linker errors. The driver checks
+the raw names from these two native links. For example, a missing
+`main_loop(long)` cannot inherit the known gap for `main_loop(void)`.
 Keep every blocked path in the build. Remove recovered paths from the
 baseline after verification. Compare the full symbol sets separately.
 
@@ -98,6 +100,8 @@ requires the [missing dependencies](m0-retail.md#fresh-xbox-object-matching).
   numbers. [Tests](../port/tests/test_native_game.py) compare the definitions
   with sep27. [Layout checks](../port/tests/game_layout.cpp) enforce the
   sizes and offsets of game options, screen setup and peer properties.
+  A local compile with the sep27 entry flags and original Xbox compiler
+  confirmed the 12 assertions using equivalent array bounds and `offsetof`.
   Keep two-byte guest text and eight-byte guest long doubles out of
   incompatible Linux CRT calls.
 - [The ABI check](../port/tests/game_abi.cpp) links only its own game-side

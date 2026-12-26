@@ -29,6 +29,23 @@ ENUMS = [
 GAME = MANIFEST["game"]
 OUTPUT = BUILD / TARGET
 
+# Unresolved entry references from the first native x86 links. Use the
+# linker spelling so a different overload cannot inherit a known gap.
+ENTRY_GAPS = {
+    "windows": {
+        "?csstrnzcat@@YAPADPADPBDI@Z", "?main_halt_and_catch_fire@@YAXXZ",
+        "?main_loop@@YAXXZ", "?rasterizer_preinitialize@@YA_NXZ",
+        "?shell_platform_launch_title@@YAPBDXZ", "?shell_platform_run@@YAXP6AXXZ0@Z",
+        "?system_exit@@YAXH@Z", "?write_protect_code@@YAXXZ",
+    },
+    "linux": {
+        "_Z10csstrnzcatPcPKcj", "_Z24main_halt_and_catch_firev",
+        "_Z9main_loopv", "_Z24rasterizer_preinitializev",
+        "_Z27shell_platform_launch_titlev", "_Z18shell_platform_runPFvvES0_",
+        "_Z11system_exiti", "_Z18write_protect_codev",
+    },
+}
+
 
 def select_sources(units, host):
     if GAME["entry"] != ENTRY or ENTRY not in units:
@@ -41,10 +58,11 @@ def select_sources(units, host):
                 raise ValueError(name)
         else:
             files.append(name)
+    paths = {(PORT / name).resolve() for name in files}
+    if len(paths) != len(files) or any(not path.is_relative_to(PORT / "src") for path in paths):
+        raise ValueError("Expected unique production sources")
     for path, replacement in GAME["replacements"].items():
         units[path]["replacement"] = replacement
-    if len(set(files)) != len(files) or any(not (PORT / p).resolve().is_relative_to(PORT / "src") for p in files):
-        raise ValueError("Expected unique production sources")
     return files
 
 
@@ -70,15 +88,16 @@ def compile_game(directory, units, files, sdl, vulkan):
     if not WINDOWS:
         game += ["-malign-double", "-mlong-double-64", "-fno-pic", "-fno-pie"]
     # Include the moved definitions before the game's own include directory.
-    enums = [] if WINDOWS else enum_headers(directory, ENUMS)
+    enums = [] if WINDOWS else enum_headers(directory / "enums", ENUMS)
     cpp = [*compiler(), *enums, *game, "-x", "c++", "-std=c++17", *sep27_cpp_flags()]
     if WINDOWS:
         # The UCRT header alone only declares integer abs overloads.
         cpp += ["-include", "cmath"]
     native = [*compiler(), *common, "-std=c++17", "-I", sdl / "include", "-I", vulkan / "include",
-              "-I", PORT / "src", "-I", directory, "-I", SOURCE]
+              "-I", PORT / "src", "-I", SOURCE]
     flags = {"cpp": cpp, "c": [*compiler(), *game, "-x", "c", "-std=gnu89", "-Werror=implicit-function-declaration"],
-             "native": native, "queue": [*native, "-fms-extensions", "-fasm-blocks", *sep27_cpp_flags()]}
+             "native": native, "queue": [*native, "-I", directory, "-fms-extensions", "-fasm-blocks",
+                                          *sep27_cpp_flags()]}
     check_abi(directory, flags)
 
     def compile_one(job):
@@ -111,7 +130,8 @@ def link_game(directory, objects, library):
     options = (["-Wl,/subsystem:console,/largeaddressaware,/errorlimit:0,/demangle:no,/opt:ref"] if WINDOWS else
                ["-no-pie", "-Wl,--gc-sections,--no-demangle,--error-limit=0,-rpath,$ORIGIN"])
     command = [*compiler(), "-fuse-ld=lld", *options]
-    result = subprocess.run([*command, *objects, library, "-o", exe.name], cwd=directory,
+    command += [*objects, library, "-o", exe.name]
+    result = subprocess.run(command, cwd=directory,
                             capture_output=True, text=True, errors="replace")
     if result.returncode == 0:
         check_image(exe, sys.platform)
@@ -124,7 +144,7 @@ def link_game(directory, objects, library):
             errors.append(line)
     if result.returncode not in (0, 1) or (result.returncode and not errors and not unresolved):
         raise RuntimeError(result.stderr[:1000])
-    return exe, dict(command=[*command, *objects, library, "-o", exe.name],
+    return exe, dict(command=command,
                      status="failed" if result.returncode else "linked", errors=errors,
                      unresolved=sorted(unresolved), diagnostics=result.stderr.splitlines())
 
@@ -165,10 +185,8 @@ def check_regressions(report):
     unexpected = blocked_paths(report) - known
     if unexpected:
         raise SystemExit(f"New native compilation failures: {sorted(unexpected)}")
-    expected = {"write_protect_code", "rasterizer_preinitialize", "shell_platform_run", "main_loop",
-                "main_halt_and_catch_fire", "system_exit", "shell_platform_launch_title", "csstrnzcat"}
     missing = [key for key, item in report["link"]["unresolved"].items()
-               if ENTRY in item["callers"] and function_name(item["label"]) not in expected]
+               if ENTRY in item["callers"] and key not in ENTRY_GAPS[TARGET]]
     if missing:
         raise SystemExit(f"New unresolved entry references: {missing}")
 
@@ -203,10 +221,10 @@ def accept_build(report, report_only):
         raise SystemExit("Unexpected game build failure")
     if "changes" in report and report["changes"]["blocked"]["new"]:
         raise SystemExit("Previously compiled units are blocked")
-    if blocked or link["status"] != "linked":
-        if not report_only:
-            raise SystemExit("Incomplete game")
+    if report_only:
         return False
+    if blocked or link["status"] != "linked":
+        raise SystemExit("Incomplete game")
     return True
 
 
@@ -249,7 +267,7 @@ def build_game(report_only, previous):
         if report_only:
             check_regressions(report)
         if not accept_build(report, report_only):
-            print("Inventory only. Native game build incomplete.")
+            print("Inventory only. No game executable installed.")
             return
         shutil.copyfile(runtime, OUTPUT / runtime.name)
         shutil.copy2(exe, OUTPUT / exe.name)
