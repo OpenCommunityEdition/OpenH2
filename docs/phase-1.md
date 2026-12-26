@@ -66,8 +66,8 @@ review and GitHub Actions throughout Phase 1.
 
 **Day 1 of M0.** The [native port workflow](../.github/workflows/port.yml)
 runs **Windows x86** and **Linux x86** on pull requests targeting `phase1`
-or `main` and on pushes to `phase1`. Record both results for the first
-merged revision.
+or `main` and on pushes to `phase1`. Both x86 probes passed on the
+[first merged revision, `dc5d4de`](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/51868344523).
 
 | When | Required work on each hosted runner |
 | --- | --- |
@@ -172,8 +172,10 @@ RockAll, Bink, Xbox libraries and XCR. Global data also needs separate checks.
 | Runtime testing | Run the native port with retail data. For comparison, run that disc's `default.xbe` under an Xbox emulator where supported. Label captures as emulated retail. |
 | Xbox object matching | Use only the matching revision's verified executable and linker map. September 15 `symbols` and `profile` remain for code verification only. Exclude both from native builds. |
 
-**M0 retail check.** Accept an existing local image path or use the Git-ignored
-`orig/retail/Halo 2.iso`. Record separate SHA-256 hashes for the ISO and
+**M0 retail check.** See the [disc inventory and initial parity matrix](m0-retail.md)
+for repeatable checks and outstanding evidence. Accept an existing local
+image path or use the Git-ignored `orig/retail/Halo 2.iso`. Record separate
+SHA-256 hashes for the ISO and
 its `default.xbe`, plus build, region, language and title update state.
 Check the image against a trusted reference for that release where available.
 Compare the executable hash with [Kirk's retail target](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/README.md#L240-L250)
