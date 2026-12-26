@@ -65,7 +65,7 @@ Budget M7 and M8 separately after stock sign-off.
 | [M0 · References](m0-review.md) · reviewed | Both CI jobs, disc inventory, Profile/Shipping audit, five comparisons, Step 8 and MCPX review, Havok and heap assessments and local network cases. | Carry unresolved adoption and runtime decisions forward. |
 | [M1 · Desktop host](m1-review.md) · reviewed | Standalone SDL3 host, Vulkan presentation and resize, PCM capture, input events, offline identity, read-only DVD access and restart. | Keep [physical device checks](m1-desktop-host.md#evidence-and-open-checks) open. |
 | [M2 · Engine integration](#m2-work-packages) · active | Account for boot dependencies and prove each required service through real sep27 callers. | Shared ownership, ABI, order and work per draw, voice and tick. |
-| M3 · Integrated boot | Link and run the actual game with cleared Havok and the MCPX mixer. Play startup media, capture the visible and audible menu, create and reload a profile, change settings and exit. Repeat with each input method alone. | Remove obsolete workarounds and temporary tracing. Verify a visible response to input. |
+| M3 · Integrated boot | Link and run the actual game with the [M2.12 Havok adapter](#native-havok-adapter) and the MCPX mixer. Play startup media, capture the visible and audible menu, create and reload a profile, change settings and exit. Repeat with each input method alone. | Remove obsolete workarounds and temporary tracing. Verify a visible response to input. |
 | M4 · First playable mission | Compare one complete mission on both desktops and emulated retail where supported. Include combat, driving, scripts, a BSP transition, death, checkpoint restore and return to menu. | Record repeatable inputs, timing and captures. Verify tick order after optimisation. |
 | M5 · Full coverage | Complete the campaign and all multiplayer cases in the [matrix](#parity-review). Run solo and co-op, local multiplayer, System Link and online coverage concurrently where independent. | Resource lifetime, shared paths and distinct regression cases. |
 | [M6 · Stock parity](#m6-release-rehearsal) | Close every M0–M6 case on clean desktop packages and rehearse release. Freeze the verified stock baseline. | Combined diff, fixes, distribution and service recovery. |
@@ -93,7 +93,7 @@ blocked.
 | M2.9 · [NV2A](#nv2a-graphics-through-vulkan) | Planned | Compare the same textured quad through indexed and push-buffer submissions. |
 | M2.10 · [MCPX](#mcpx-audio-through-sdl3) | Reference gaps | Verify spatial PCM from DirectSound through the mixer and SDL3. |
 | M2.11 · [Input](#native-input-from-startup-to-gameplay) | Host only | Exercise independent controllers and native mouse and keyboard through the original UI and gameplay callers. |
-| M2.12 · [Havok](#native-havok-adapter) | Clearance blocked | Verify world creation, a real simulation step, callbacks and teardown. |
+| M2.12 · [Havok](#native-havok-adapter) | Selected — integration pending | Connect [Kirklandsig's reconstruction](m0-havok.md) to sep27. Verify world creation, a real simulation step, callbacks and teardown on both desktops. |
 | M2.13 · [Networking](#networking-by-milestone) | Partial | Decide the heap from real allocations. Exercise transport, separate-machine LAN and local online tasks. |
 | M2.14 · [Media and timing](m2-integration.md#time-and-media) | Planned | Exercise video and audio together. Trace startup as far as it runs. Identify the first unresolved operation and verify its caller. |
 | M2.15 · Combined review | Pending | Review the full M2 diff, matching evidence, native link results, five comparisons and parity gaps. |
@@ -113,7 +113,7 @@ and passing desktop jobs on the latest revision. Require Android CI from M8.
 The [workflow](../.github/workflows/port.yml) runs on PRs to `phase1` and `main` and pushes
 to `phase1`. Keep clean, SDK-free builds and asset-free tests on both hosts, including
 deliberate comparison failures, ABI checks, allocator correctness and the boot survey. Retain
-the native game diagnostics and add Havok tests as implementations clear review. Keep all private inputs
+the native game diagnostics and add Havok tests as each group of functions is integrated. Keep all private inputs
 out of CI. Publish diagnostic results only. Arrange real Linux GPU, audio, controller, retail
 data and mixed-machine tests alongside hosted Linux checks.
 
@@ -235,16 +235,16 @@ emulator version, settings and gaps. A fixture verifies the comparator only.
 
 ### M0 Havok review
 
-[Kirklandsig's Havok](m0-havok.md) remains preferred. Integration is blocked on provenance,
-licensing, startup data and interface coverage. Follow the [dependency
-order](m0-havok.md#integration-order) starting with world creation and the first step.
-Require clearance of each complete dependency chain before adopting it. Exclude custom or
-stub physics.
+**OpenH2 selected [Kirklandsig's Havok reconstruction](m0-havok.md) for M2.12.**
+Follow the [integration order](m0-havok.md#integration-order) from allocation
+and startup data through world creation and the first simulation step. For each group,
+verify the origin, licence and notices of the files and dependencies being imported.
+Keep proprietary SDKs local to Xbox matching. Exclude custom and stub physics.
 
 #### Native Havok adapter
 
-Keep Bungie's sep27 callers, names and signatures. Use one shared adapter outside the
-matching trees. Forward verified compatible calls and translate incompatible layouts
+Keep Bungie's sep27 callers, names and signatures. Use one shared adapter under
+`port/`. Forward verified compatible calls and translate incompatible layouts
 explicitly. Keep one authoritative simulation state. Require a real world step, activation,
 contacts, callbacks and cleanup on both desktops in M2. Verify determinism through checkpoint
 restore.
