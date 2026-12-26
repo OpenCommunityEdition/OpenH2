@@ -36,7 +36,7 @@ jobs:
         run: |
           sudo dpkg --add-architecture i386
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang lld g++-multilib cmake pkg-config \
+          sudo apt-get install -y --no-install-recommends clang lld llvm g++-multilib cmake pkg-config \
             libasound2-dev:i386 libx11-dev:i386 libxext-dev:i386 libxrandr-dev:i386 libxcursor-dev:i386 \
             libxi-dev:i386 libxfixes-dev:i386 libxss-dev:i386 libxtst-dev:i386 libvulkan1:i386 \
             mesa-vulkan-drivers:i386 xvfb xauth
@@ -63,6 +63,14 @@ jobs:
         run: ${{ matrix.python }} port/benchmarks/network_heap/run.py build/allocator-reference
       - name: Build and inspect the standalone desktop host and SDL3
         run: ${{ matrix.python }} port/build.py host
+      - name: Inventory sep27 compile blockers and x86 boot symbols
+        run: ${{ matrix.python }} port/tools/boot_symbols.py
+      - name: Retain the symbol inventory only
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: boot-symbols-${{ matrix.platform }}-x86
+          path: build/port/*/boot-symbols.json
+          if-no-files-found: error
       - name: Check offline startup and read-only DVD access with synthetic images
         run: ${{ matrix.python }} port/tests/check_offline.py ./build/port/${{ matrix.host }}
       - name: Exercise SDL input, audio and restart without a GPU
