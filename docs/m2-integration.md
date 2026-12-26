@@ -86,7 +86,9 @@ requires the [missing dependencies](m0-retail.md#fresh-xbox-object-matching).
   is blocked, the driver compiles its unmodified `csstrnzcat` and `csstrnlen`
   definitions into a separate object from `generated/cseries_strings.cpp`
   in the temporary build directory. The original diagnostic remains in
-  `units`. The full game link uses only one provider for these functions.
+  `units`. When the full unit compiles, it supplies the game instead.
+  The entry test keeps the isolated string functions because it supplies
+  its own cseries startup and disposal callbacks.
 - [The manifest](../port/port.json) shares production sources with the host,
   memory and file checks. The [queue generator](../port/tools/native_sources.py)
   supplies original ordering and priority functions to [the SDL worker](../port/src/cseries/async_io.cpp).
@@ -206,9 +208,10 @@ seven bytes of `XDEMOS` including the terminator. An exact match appends
 at `0x12bf90` compares against `xdemo` without that space. Preserve the
 resulting masking sequence when playback is initially inactive.
 
-Run `game --report-only` as above. The test links both original shell
-functions, checks service order and exercises that startup decision in
-isolation. It covers normal, repeated and near-match launches, failed
+Run `python port/build.py game --report-only`. The test links both original
+shell functions and exercises the startup decision in isolation. The driver
+checks the observed command line, final service and whether the shell
+returned or halted. It covers normal, repeated and near-match launches, failed
 rasterizer initialisation and exceptions during startup, loop and disposal.
 Only the test supplies missing service callbacks, the loop, halt and exit.
 The test halt returns so the entry can pop its stage and release memory.

@@ -78,6 +78,18 @@ def check_abi(directory, flags):
     print("Verified x86 layout, callback dispatch, stack reuse and floating-point control")
 
 
+def compile_strings(directory, cpp):
+    source = directory / STRINGS
+    source.parent.mkdir(exist_ok=True)
+    source.write_text("\n".join([
+        '#include "cseries/cseries.h"', *functions(CSERIES, "csstrnzcat csstrnlen"),
+    ]), encoding="utf-8")
+    target = directory / "cseries_strings.o"
+    subprocess.run([*cpp, "-c", source, "-o", target], check=True)
+    check_machine(target)
+    return target.name
+
+
 def compile_game(directory, units, files, sdl, vulkan):
     (directory / "async_queue.inc").write_text(queue(), encoding="utf-8")
     common = ["-O1", "-msse2", "-DOPENH2_NATIVE", "-ftrivial-auto-var-init=zero",
@@ -124,15 +136,7 @@ def compile_game(directory, units, files, sdl, vulkan):
     # Keep the full unit's diagnostic. Until it compiles, use the original
     # bounded append and length functions without importing Xbox services.
     if "blocked" in units[CSERIES]:
-        source = directory / STRINGS
-        source.parent.mkdir(exist_ok=True)
-        source.write_text("\n".join([
-            '#include "cseries/cseries.h"', *functions(CSERIES, "csstrnzcat csstrnlen"),
-        ]), encoding="utf-8")
-        target = directory / "cseries_strings.o"
-        subprocess.run([*cpp, "-c", source, "-o", target], check=True)
-        check_machine(target)
-        objects[target.name] = STRINGS
+        objects[compile_strings(directory, cpp)] = STRINGS
     return objects, flags
 
 
@@ -143,10 +147,13 @@ def link_command():
 
 
 def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
-    paths = [ENTRY, "shell/shell.cpp", *STARTUP, "src/gpu/gpu_vulkan.cpp", "rasterizer/rasterizer_globals.cpp",
+    paths = [ENTRY, "shell/shell.cpp", STRINGS, *STARTUP, "src/gpu/gpu_vulkan.cpp", "rasterizer/rasterizer_globals.cpp",
              "cache/physical_memory_map.cpp", "src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp"]
     compiled = {path: obj for obj, path in objects.items()}
-    paths.append(STRINGS if STRINGS in compiled else CSERIES)
+    # The test owns cseries_initialize and cseries_dispose. Even when the game
+    # can link the complete unit, the test needs only its string functions.
+    if CSERIES in compiled:
+        compiled[STRINGS] = compile_strings(directory, flags["cpp"])
     # Keep main and the game adapters intact. Give the test its own copies of
     # the two host providers so it can observe their results and inject failures.
     for path, name in [(CODE_PAGES, "code_page_is_protected"), ("src/gpu/gpu_vulkan.cpp", "vulkan_preinitialize")]:
@@ -164,17 +171,23 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     check_image(exe, sys.platform)
     shutil.copyfile(runtime, directory / runtime.name)
 
-    def run(env, expected, case):
+    def run(env, *, command="", last="cseries_dispose", fault=None, vulkan=False):
+        if fault:
+            env = dict(env, OPENH2_TEST_SHELL_FAULT=fault)
+        outcome = f"Halted in {fault}" if fault else f"Returned after {last}"
+        video = "and Vulkan presentation" if vulkan else "after device failure"
+        expected = [f"Command line [{command}]", outcome, f"Verified sep27 entry {video}"]
         result = subprocess.run([exe], cwd=directory, timeout=60, env=env, capture_output=True, text=True)
-        if result.returncode or expected not in result.stdout.splitlines():
-            raise SystemExit(f"Entry check failed during {case} ({result.returncode})\n"
+        actual = result.stdout.splitlines()
+        if result.returncode or actual != expected:
+            raise SystemExit(f"Entry check failed ({result.returncode}), expected {expected}\n"
                              f"{result.stdout}{result.stderr}")
-        if env.get("SDL_VIDEO_DRIVER") != "dummy":
+        if vulkan:
             print(result.stderr, end="")
-        print(f"{expected} ({case})")
+        print(" | ".join(actual))
 
     env = os.environ.copy()
-    for name in ("OPENH2_TEST_REJECT_CODE", "OPENH2_LAUNCH_TITLE", "OPENH2_TEST_COMMAND_LINE",
+    for name in ("OPENH2_TEST_REJECT_CODE", "OPENH2_LAUNCH_TITLE",
                  "OPENH2_TEST_SHELL_FAULT", "OPENH2_TEST_SHELL_FAILURE"):
         env.pop(name, None)
     rejected = subprocess.run([exe], cwd=directory, timeout=15, capture_output=True, text=True,
@@ -183,16 +196,15 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         raise SystemExit(f"Expected code protection to stop startup: {rejected.stderr}")
     print("Verified early exit on rejected code mapping")
     dummy = dict(env, SDL_VIDEO_DRIVER="dummy")
-    expected = "Verified sep27 entry after device failure"
-    run(dummy, expected, "normal launch")
-    demo = dict(dummy, OPENH2_LAUNCH_TITLE="XDEMOS", OPENH2_TEST_COMMAND_LINE="xdemo ")
-    run(demo, expected, "XDEMOS")
-    run(dict(demo, OPENH2_TEST_SHELL_FAILURE="1"), expected, "shell initialisation failure")
+    run(dummy)
+    demo = dict(dummy, OPENH2_LAUNCH_TITLE="XDEMOS")
+    run(demo, command="xdemo ")
+    run(dict(demo, OPENH2_TEST_SHELL_FAILURE="1"), command="xdemo ", last="rasterizer_is_initialized")
     for service in ("errors_initialize", "main_loop", "game_state_dispose"):
-        run(dict(demo, OPENH2_TEST_SHELL_FAULT=service), expected, f"exception in {service}")
+        run(demo, command="xdemo ", fault=service)
     print("Verified host fault handling and title restart")
     if test_vulkan:
-        run(env, "Verified sep27 entry and Vulkan presentation", "normal launch")
+        run(env, vulkan=True)
 
 
 def link_game(directory, objects, library):

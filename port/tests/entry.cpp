@@ -151,8 +151,7 @@ void cseries_initialize(void)
 
 void errors_initialize(void)
 {
-	char const *expected = SDL_getenv("OPENH2_TEST_COMMAND_LINE");
-	CHECK(!strcmp(shell_get_command_line(), expected ? expected : ""));
+	printf("Command line [%s]\n", shell_get_command_line());
 	record_call(__func__);
 }
 
@@ -218,6 +217,8 @@ static void check_launch_restart(void)
 	for (char const *title : near_misses)
 	{
 		CHECK(SDL_SetEnvironmentVariable(environment, "OPENH2_LAUNCH_TITLE", title, true));
+		char const *launch = shell_platform_launch_title();
+		CHECK(*title ? launch && !strcmp(launch, title) : !launch);
 		CHECK(shell_platform_initialize() && !*shell_get_command_line());
 	}
 	CHECK(SDL_UnsetEnvironmentVariable(environment, "OPENH2_LAUNCH_TITLE"));
@@ -279,11 +280,10 @@ float screenshot_mipmap_lod_bias(void)
 void system_exit(int code)
 {
 	CHECK(entered && code == EXIT_SUCCESS && !physical_memory_get_remaining());
-	CHECK(halted == (fault != NULL));
-	if (SDL_getenv("OPENH2_TEST_SHELL_FAILURE"))
-		CHECK(next_call && !strcmp(calls[next_call - 1], "rasterizer_is_initialized"));
-	else if (!halted)
+	CHECK(next_call && halted == (fault != NULL));
+	if (!halted && !SDL_getenv("OPENH2_TEST_SHELL_FAILURE"))
 		CHECK(next_call == NUMBEROF(calls));
+	printf(halted ? "Halted in %s\n" : "Returned after %s\n", calls[next_call - 1]);
 	check_launch_restart();
 	check_host_fault();
 	rasterizer_determine_display_parameters(3, 0x01);
