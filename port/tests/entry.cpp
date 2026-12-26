@@ -3,12 +3,15 @@
 #include "cseries/cseries.h"
 #include "cache/physical_memory_map.h"
 #include "cseries/allocation.h"
+#include "cseries/async.h"
+#include "cseries/async_io.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/profile.h"
 #include "cseries/runtime_state.h"
 #include "files/dvd.h"
 #include "files/utility_drive.h"
 #include "main/main.h"
+#include "math/periodic_functions.h"
 #include "memory/data.h"
 #include "memory/memory_pool.h"
 #include "rasterizer/rasterizer_globals.h"
@@ -39,6 +42,10 @@ static bool device_created;
 static bool halted;
 static bool cseries_disposed;
 static void *runtime_buffer;
+static SDL_ThreadID main_thread;
+static bool worker_started;
+static bool worker_joined;
+static bool volatile read_done;
 static bool masking;
 static bool timer_reset;
 static char const *fault;
@@ -55,6 +62,10 @@ static struct
 decltype(code_page_is_protected) host_code_page_is_protected;
 decltype(vulkan_preinitialize) host_vulkan_preinitialize;
 decltype(cseries_dispose) host_cseries_dispose;
+decltype(async_initialize) host_async_initialize;
+decltype(async_dispose) host_async_dispose;
+decltype(periodic_functions_initialize) host_periodic_functions_initialize;
+decltype(periodic_functions_dispose) host_periodic_functions_dispose;
 
 /* ---------- code */
 
@@ -126,13 +137,12 @@ void input_abstraction_reset_controller_detection_timer(void)
    starting the game or initialising the remaining devices. */
 static char const *const calls[] =
 {
-	"runtime_state_allocate_buffer", "errors_initialize",
-	"real_math_initialize", "async_initialize", "global_preferences_initialize",
+	"runtime_state_allocate_buffer", "periodic_functions_initialize", "async_initialize", "global_preferences_initialize",
 	"font_initialize", "tag_files_open", "animation_cache_new", "game_state_initialize",
 	"rasterizer_initialize", "rasterizer_is_initialized", "input_initialize",
 	"sound_initialize", "main_loop", "game_state_dispose", "sound_dispose",
-	"input_dispose", "rasterizer_dispose", "animation_cache_delete", "real_math_dispose",
-	"tag_files_close", "errors_dispose", "font_dispose", "async_dispose"
+	"input_dispose", "rasterizer_dispose", "animation_cache_delete",
+	"periodic_functions_dispose", "tag_files_close", "font_dispose", "async_dispose"
 };
 
 static unsigned int next_call;
@@ -146,7 +156,7 @@ static void record_call(char const *name)
 		CHECK(runtime_state_get_buffer_address(&used) && used == 32);
 	}
 	next_call++;
-	if (fault && !strcmp(name, fault))
+	if (fault && !strcmp(name, fault) && strcmp(name, "async_initialize"))
 		throw name;
 }
 
@@ -182,12 +192,18 @@ extern "C" void *SDLCALL host_SDL_aligned_alloc(size_t alignment, size_t size)
 		return NULL;
 	runtime_buffer = SDL_aligned_alloc(alignment, size);
 	CHECK(runtime_buffer);
+	/* Enter real_math_initialize with downward x87 rounding and upward
+	   SSE rounding. Only the x87 control word should change. */
+	unsigned short const control = 0x077F;
+	__asm__ volatile("fldcw %0" : : "m"(control));
+	__builtin_ia32_ldmxcsr(0x5F80);
 	return SDL_memset(runtime_buffer, 0xA5, size);
 }
 
 extern "C" void SDLCALL host_SDL_aligned_free(void *buffer)
 {
 	CHECK(buffer && buffer == runtime_buffer && !*shell_get_command_line());
+	CHECK(!worker_started || (worker_joined && read_done));
 	CHECK(physical_memory_get_remaining() > 0);
 	SDL_aligned_free(buffer);
 	runtime_buffer = NULL;
@@ -202,8 +218,25 @@ void cseries_dispose(void)
 	cseries_disposed = true;
 }
 
-void errors_initialize(void)
+void profile_enter_private(profile_section *) { abort(); }
+void profile_exit_private(profile_section *) { abort(); }
+
+static e_async_completion read_header(s_async_task *task)
 {
+	CHECK(SDL_GetCurrentThreadID() != main_thread);
+	CHECK(async_get_buffer_size() == 0x8000);
+	void *buffer = async_get_buffer(task, NULL);
+	CHECK(buffer && dvd_read("D:\\default.xbe", 0, buffer, 4) && !memcmp(buffer, "XBEH", 4));
+	async_release_buffer();
+	return _async_completion_done;
+}
+
+void periodic_functions_initialize(void)
+{
+	unsigned short control;
+	__asm__ volatile("fnstcw %0" : "=m"(control));
+	CHECK(control == 0x027F && (__builtin_ia32_stmxcsr() & 0xFFC0) == 0x5F80);
+	__builtin_ia32_ldmxcsr(0x1F80);
 	long used;
 	byte const *base = (byte const *)runtime_state_get_buffer_address(&used);
 	CHECK(base && base == runtime_buffer && !used && !((uintptr_t)base & k_physical_memory_page_mask));
@@ -213,6 +246,36 @@ void errors_initialize(void)
 	CHECK(runtime_state_malloc_aligned("entry", "block", 16, 4) == base + 16);
 	printf("Command line [%s]\n", shell_get_command_line());
 	record_call(__func__);
+	host_periodic_functions_initialize();
+}
+
+void periodic_functions_dispose(void)
+{
+	record_call(__func__);
+	host_periodic_functions_dispose();
+}
+
+void async_initialize(void)
+{
+	record_call(__func__);
+	if (fault && !strcmp(fault, __func__))
+		dvd_close();
+	host_async_initialize();
+	worker_started = true;
+	main_thread = SDL_GetCurrentThreadID();
+	s_async_task task = {};
+	CHECK(async_task_add(_async_priority_blocking_generic, &task, _async_category_cache_misc,
+		read_header, &read_done) != NONE);
+}
+
+void async_dispose(void)
+{
+	CHECK(!worker_joined);
+	if (!halted && !SDL_getenv("OPENH2_TEST_SHELL_FAILURE"))
+		record_call(__func__);
+	host_async_dispose();
+	worker_joined = true;
+	CHECK(!worker_started || read_done);
 }
 
 bool rasterizer_is_initialized(void)
@@ -237,10 +300,14 @@ void main_loop(void)
 	CHECK(!main_startup_sequence());
 }
 
+void global_preferences_initialize(void)
+{
+	record_call(__func__);
+	async_io_wait(&read_done);
+	CHECK(read_done && !async_tasks_in_queue());
+}
+
 #define SHELL_SERVICE(name) void name(void) { record_call(#name); }
-SHELL_SERVICE(real_math_initialize)
-SHELL_SERVICE(async_initialize)
-SHELL_SERVICE(global_preferences_initialize)
 SHELL_SERVICE(font_initialize)
 SHELL_SERVICE(tag_files_open)
 SHELL_SERVICE(animation_cache_new)
@@ -252,11 +319,8 @@ SHELL_SERVICE(sound_dispose)
 SHELL_SERVICE(input_dispose)
 SHELL_SERVICE(rasterizer_dispose)
 SHELL_SERVICE(animation_cache_delete)
-SHELL_SERVICE(real_math_dispose)
 SHELL_SERVICE(tag_files_close)
-SHELL_SERVICE(errors_dispose)
 SHELL_SERVICE(font_dispose)
-SHELL_SERVICE(async_dispose)
 #undef SHELL_SERVICE
 
 static void check_launch_restart(void)

@@ -5,6 +5,8 @@
 #include "cseries/async_helpers.h"
 #include "cseries/profile.h"
 
+#include <stdexcept>
+
 /* ---------- globals */
 
 static SDL_Thread *worker;
@@ -49,6 +51,9 @@ void async_io_observe(e_async_completion result, long id);
 
 static int SDLCALL async_io_worker(void *)
 {
+	/* Shipping requests above-normal priority. The host may deny it. */
+	if (!SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_HIGH))
+		SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Async thread priority: %s", SDL_GetError());
 	for (;;)
 	{
 		SDL_WaitSemaphore((SDL_Semaphore *)async_globals.work_semaphore.handle);
@@ -95,12 +100,12 @@ static int SDLCALL async_io_worker(void *)
 
 /* ---------- public code */
 
-bool async_io_start(void)
+void async_initialize(void)
 {
 	if (worker)
-		return SDL_SetError("Async file worker already running");
+		throw std::logic_error("Async file worker already running");
 	if (!dvd_file_count())
-		return SDL_SetError("Mount the DVD before starting file I/O");
+		throw std::runtime_error("Mount the DVD before starting file I/O");
 
 	stopping = false;
 	queue_mutex = SDL_CreateMutex();
@@ -118,13 +123,14 @@ bool async_io_start(void)
 		element->next = async_globals.free_list;
 		async_globals.free_list = element;
 	}
+	async_task_buffer_initialize();
 	if (queue_mutex && completed && async_globals.work_semaphore.handle)
 		worker = SDL_CreateThread(async_io_worker, "async_io", NULL);
-	if (worker)
-		return true;
-
-	async_io_stop();
-	return false;
+	if (!worker)
+	{
+		async_dispose();
+		throw std::runtime_error(SDL_GetError());
+	}
 }
 
 void async_io_wait(bool volatile const *done)
@@ -135,7 +141,7 @@ void async_io_wait(bool volatile const *done)
 	SDL_UnlockMutex(queue_mutex);
 }
 
-void async_io_stop(void)
+void async_dispose(void)
 {
 	if (worker)
 	{
@@ -147,7 +153,9 @@ void async_io_stop(void)
 		worker = NULL;
 	}
 
-	SDL_DestroySemaphore((SDL_Semaphore *)async_globals.work_semaphore.handle);
+	/* The shell can halt before SDL selects a semaphore implementation. */
+	if (async_globals.work_semaphore.handle)
+		SDL_DestroySemaphore((SDL_Semaphore *)async_globals.work_semaphore.handle);
 	/* Preserve the ID generation across restarts, never task pointers. */
 	long global_id = async_globals.global_id;
 	csmemset(&async_globals, 0, sizeof(async_globals));
@@ -156,4 +164,5 @@ void async_io_stop(void)
 	completed = NULL;
 	SDL_DestroyMutex(queue_mutex);
 	queue_mutex = NULL;
+	async_task_buffer_dispose();
 }

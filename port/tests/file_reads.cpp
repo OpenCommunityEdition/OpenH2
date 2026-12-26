@@ -636,6 +636,10 @@ static void test_shutdown(s_dvd_file const *file)
 	byte results[count][4] = {};
 	bool volatile done[count] = {};
 	s_file_handle source = { open_map(file->path) };
+	/* The worker must restore its default buffer on restart. */
+	byte scratch[CACHE_FILE_PAGE_SIZE];
+	async_set_buffer(scratch, sizeof(scratch));
+	CHECK(async_get_buffer_size() == sizeof(scratch));
 	SDL_SetAtomicInt(&pause_result, _async_completion_retry + 1);
 	long first = async_read_position(source, data, sizeof(data), 0, _async_category_cache_misc,
 		_async_priority_predicted, NULL, done);
@@ -649,14 +653,15 @@ static void test_shutdown(s_dvd_file const *file)
 	SDL_SignalSemaphore(resume);
 	byte header[sizeof(s_cache_file_header)];
 	CHECK(dvd_read(file->path, 0, header, sizeof(header)));
-	async_io_stop();
+	async_dispose();
 	CHECK(done[0] && observed[0] == last && observed[1] == first);
 	for (long i = 1; i < count; i++)
 		CHECK(done[i] && !memcmp(header + i * 4, results[i], 4));
-	CHECK(async_io_start() && !async_tasks_in_queue());
+	async_initialize();
+	CHECK(!async_tasks_in_queue() && async_get_buffer_size() == 0x8000);
 	CHECK(!async_task_change_priority(last, _async_priority_sound));
 	CHECK(async_close_file(source, _async_category_none, _async_priority_blocking_generic, done) != NONE);
-	async_io_stop();
+	async_dispose();
 	CHECK(done[0] && !CloseHandle(source.handle));
 	puts("Verified full queue, reprioritisation, drain on shutdown and worker restart");
 }
@@ -683,7 +688,8 @@ int main(int argc, char **argv)
 	main_thread = SDL_GetCurrentThreadID();
 	paused = SDL_CreateSemaphore(0);
 	resume = SDL_CreateSemaphore(0);
-	CHECK(paused && resume && async_io_start());
+	CHECK(paused && resume);
+	async_initialize();
 	s_dvd_file const *scenarios[2] = {};
 	test_headers(caches, scenarios);
 	test_cache_reads(scenarios[0]->path);

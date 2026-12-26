@@ -70,8 +70,6 @@ both main/main.cpp
 both main/main_game.cpp
 both main/main_time.cpp
 both math/color_math.cpp
-linux math/periodic_functions.cpp
-linux math/real_math.cpp
 linux memory/lruv_cache.cpp
 both memory/rockall_heap.cpp
 both memory/secure_signature.cpp

@@ -1,6 +1,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "cseries/async.h"
 #include "cseries/runtime_state.h"
 #include "shell/shell.h"
 #include "xbox/shell.h"
@@ -42,6 +43,7 @@ void shell_platform_run(void (*run)(void), void (*halt)(void))
 	long size;
 	if (halted || runtime_state_get_buffer_address(&size))
 	{
+		async_dispose();
 		shell_platform_dispose();
 		runtime_state_shell_dispose();
 		cseries_dispose();

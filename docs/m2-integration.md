@@ -92,8 +92,10 @@ existing `window_globals` data difference predates the native hooks.
 - [The manifest](../port/port.json) shares production sources with the host,
   memory and file checks. The [queue generator](../port/tools/native_sources.py)
   supplies original ordering and priority functions to [the SDL worker](../port/src/cseries/async_io.cpp).
-  This is a partial replacement of `cseries/async.cpp`. Keep the remaining
-  lifecycle calls open. Never link both queues or include the file harness,
+  This is a partial replacement of `cseries/async.cpp`. While `cseries/async_helpers.cpp`
+  is blocked, `generated/async_reads.cpp` supplies the original positional read
+  callback and comparator together. They must share the same callback address.
+  Never link both queues or include the file harness,
   test callbacks or a test entry in the game.
 - The Windows game uses LLVM 23.1.4 with the MSVC library. The original
   hosted survey encountered nine Clang 20 version errors. Use `<cmath>`
@@ -163,15 +165,15 @@ window, requests immediate presentation when available (FIFO otherwise),
 attempts one black clear and present, then releases the device, window and
 video reference before memory allocation. Device creation determines the
 return value. Shipping returns directly on creation failure and discards
-the presentation result. Keep diagnostics in SDL until the [shell](../versions/02.09.27.09809/source/shell/shell.cpp#L53-L65)
-initialises the game's error service. The clear is a port
+the presentation result. Keep diagnostics in SDL because Shipping omits the
+Profile error service. The clear is a port
 choice. Persistent Xbox buffers, device caps, depth targets and rendered
 frame parity still need verification. The Xbox rasterizer unit remains
 in the compile inventory.
 
 The [entry test](../port/tests/entry.cpp) reuses the production entry,
 shell, adapters, rasterizer globals and memory objects. The [driver](../port/tools/native_game.py)
-recompiles the code page, Vulkan, runtime buffer and cseries providers
+recompiles the code page, Vulkan, runtime buffer, cseries, periodic functions and async providers
 with test-only names for observed calls. The production link never sees
 those names.
 
@@ -249,10 +251,46 @@ The test checks that usage through `async_dispose`, observes the actual
 free and verifies cseries disposal exactly once, including on failure.
 Map locking, data arrays, pools and actual game allocations remain open.
 
+### Real math and async startup
+
+After platform setup, sep27 Profile calls
+[`errors_initialize`](../versions/02.09.27.09809/source/cseries/cseries_errors.cpp#L342-L372).
+The [retail executable](m0-retail.md#disc-inventory) goes directly to
+`_control87(0x9001f, 0xfffff)` at `0x1202e`. Shutdown at `0x12080` also
+omits `errors_dispose`. Two native guards in the
+[shell](../versions/02.09.27.09809/source/shell/shell.cpp#L53-L120) keep
+Profile's report cache, mutex, stack walker and exit handler out of this path.
+Other calls to `error` still need individual review.
+
+The [original math initialiser](../versions/02.09.27.09809/source/math/real_math.cpp#L118-L127)
+resets precision before periodic functions start. Replaying the retail routine
+at `0x3212d6` in Unicorn x86 with five initial control words selected 53-bit
+precision, round-to-nearest and masked x87 exceptions every time. MXCSR stayed
+at `0x5f80`. The [native reset](../port/src/math/real_math.cpp) uses `fldcw`
+so the desktop CRT cannot change SSE rounding. The entry test starts with
+downward x87 and upward SSE rounding and checks both at periodic startup.
+The native periodic header uses the host's `FILE` type for the table writer.
+
+Shipping calls `async_initialize` at `0x120a90` before preferences. The
+[worker](m2-file-reads.md#threaded-map-copies) prepares all 150 entries and
+the [sep27 task buffer](../versions/02.09.27.09809/source/cseries/async_task_buffer.cpp#L35-L49)
+before launching the SDL thread. The default buffer is 32 KiB. The host
+controls scheduling and may deny the request for higher priority. The native
+worker shares one recursive queue mutex and uses the host thread stack.
+Shipping creates two mutexes and requests a 16 KiB stack.
+
+The entry test queues a synthetic DVD header read and waits for completion at
+the preferences callback. A missing mount stops startup at the shell fault
+boundary. A fault in the preferences callback skips the wait. Both the normal
+shell and failure cleanup must drain work and join the thread before freeing
+runtime storage. The file test restarts with the default buffer after a
+temporary replacement. Production DVD admission, preferences, the remaining
+async helpers and scheduling under gameplay load remain open.
+
 ### Remaining checks
 
 Follow the [entry point](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L89),
-[shell](../versions/02.09.27.09809/source/shell/shell.cpp#L53-L111)
+[shell](../versions/02.09.27.09809/source/shell/shell.cpp#L53-L120)
 and [main loop](../versions/02.09.27.09809/source/main/main.cpp).
 Use the [stage tests](m2-boot-symbols.md#first-integration-checks)
 and stop at the first missing behaviour. Report the caller and input.
@@ -260,8 +298,8 @@ and stop at the first missing behaviour. Report the caller and input.
 1. Exercise launch data, code protection and kernel services. Preserve
    rasterizer preinitialisation, presentation and device release **before**
    physical memory allocation. Check the stage push and startup failure.
-2. Follow shell startup through platform setup, errors, real math, async work,
-   preferences, fonts, tags, animation cache, game state and rasterizer.
+2. Continue from the worker through preferences, fonts, tags, animation cache,
+   game state and rasterizer.
    Verify input and sound initialisation after the rasterizer is ready.
 3. Run cold and warm starts using actual preferences, isolated saves and
    utility slots. Repeat cancellation, damaged input, short reads, worker
