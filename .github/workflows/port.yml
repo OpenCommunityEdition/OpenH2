@@ -42,3 +42,16 @@ jobs:
         run: ${{ matrix.python }} port/tests/check_sep27_replay.py
       - name: Check sep27 Profile build identifiers and compatibility on x86
         run: ${{ matrix.python }} port/tools/check_retail_build.py --profile-only
+      - name: Fetch pinned allocator inputs for the M0 benchmark
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: kirklandsig/halo2-decompiled
+          ref: 75c48a9959e816cf8410e22a317778d2ecd3c321
+          path: build/allocator-reference
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /port/library/pages.c
+            /port/compat/symbol_names.h
+          persist-credentials: false
+      - name: Compare network heaps on x86
+        run: ${{ matrix.python }} port/benchmarks/network_heap/run.py build/allocator-reference

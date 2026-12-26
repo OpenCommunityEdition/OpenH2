@@ -213,8 +213,10 @@ matching. Verify both native builds in a clean checkout without these SDKs.
   [Kirk's retail-derived implementation](#m0-havok-review) remains the
   preferred candidate. The [M0 findings](m0-havok.md) keep integration
   blocked pending provenance, rights and compatibility checks.
-- **Microsoft Rockall.** Preserve the sep27 [heap interface](../versions/02.09.27.09809/source/memory/rockall_heap.h)
-  and select its native implementation through the [M0 allocator comparison](#m0-network-allocator-comparison).
+- **Microsoft Rockall.** Preserve the sep27 [heap interface](../versions/02.09.27.09809/source/memory/rockall_heap.h).
+  The [Windows and Linux x86 results](m0-network-allocator.md) leave the
+  [M0 selection](#m0-network-allocator-comparison) open pending capacity
+  and interface checks. Neither benchmark implementation is linked into the game.
 
 ### Engineering references
 
