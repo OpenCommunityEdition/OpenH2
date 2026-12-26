@@ -23,6 +23,10 @@ which operation first produced the wrong value.
   verify four-byte pointers and the executable format (PE32 on Windows,
   ELF32 on Linux). Check the ABI on both targets. Trace argument passing,
   return values and stack cleanup across adapters and callbacks.
+- For [Android ARM64](docs/phase-1.md#m8-android-arm64), verify ELF64
+  AArch64 and eight-byte host pointers. Preserve the 32-bit Xbox guest
+  ABI. Test guest structure offsets and address translation using host
+  pointers above 4 GiB. Never narrow a host pointer to a guest address.
 - Preserve the original C and C++ interfaces. Check base classes, member
   order, virtual function signatures and dispatch, construction and
   destruction, and calling conventions across each boundary. A class can
@@ -257,7 +261,8 @@ Choose checks that exercise the affected operations and their callers.
 
 For Phase 1 behaviour changes, add or extend a regression case and run the
 relevant [automated comparisons](docs/phase-1.md#m0-automated-comparison-tools)
-on both desktops. Replay the same inputs and report the first difference.
+on both desktops and, from M8, Android ARM64. Replay the same inputs
+and report the first difference.
 If a tool or reference is unavailable, record the blocked check and a
 repeatable test. Keep fixture results separate from retail verification.
 

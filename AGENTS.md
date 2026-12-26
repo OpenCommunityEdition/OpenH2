@@ -1,8 +1,8 @@
 # Notes for OpenH2 agents
 
 OpenH2 uses the matching Halo 2 Xbox decompilation. Phase 1 targets
-32-bit x86 Windows and Linux. Preserve all Xbox matching builds.
-Android, other architectures and gameplay enhancements come later.
+32-bit x86 Windows and Linux first, then Android ARM64 in M8.
+Preserve the 32-bit Xbox guest ABI and all Xbox matching builds.
 
 ## Before each assignment
 
@@ -20,7 +20,7 @@ toolchain, file structure, supported data formats or network protocol.
 
 ## Phase 1 scope and references
 
-- Use `sep27` as the sole game source for both desktops. Reserve the
+- Use `sep27` as the sole game source for all three platforms. Reserve the
   September 15 `symbols` and `profile` builds for code verification.
   Keep native implementations under [`port/`](docs/phase-1.md#native-port-layout),
   outside the matching source trees.
@@ -34,8 +34,12 @@ toolchain, file structure, supported data formats or network protocol.
   Support native mouse and keyboard alongside controllers.
 - Finish every M0–M6 parity check and the [release rehearsal](docs/phase-1.md#m6-release-rehearsal)
   on both desktops before starting [desktop enhancements](docs/phase-1.md#m7-essential-desktop-enhancements).
-  Implement and verify them in M7 as the final work before publication.
+  In M7 support player-supplied MCC data first, then Vista, then desktop
+  options. Verify each source independently against the Xbox reference.
   Keep desktop settings outside the original menus. Do not inject menu tags.
+- Start [Android ARM64](docs/phase-1.md#m8-android-arm64) only after M7
+  passes. Keep 32-bit guest addresses separate from 64-bit host pointers.
+  Require all three sources on all three platforms before publication.
 
 ## Decompilation preservation
 
@@ -229,6 +233,7 @@ Use the build definitions, tests and CI workflows present in the checkout.
 Restore local build options after experiments. Build and test each
 affected target. For Phase 1, run asset-free checks on Windows x86 and
 Linux x86 in [CI from day one](docs/phase-1.md#branches-and-continuous-integration).
+Add Android ARM64 CI and device checks in M8.
 Keep retail files, proprietary SDKs, private captures and credentials
 out of CI. Report unavailable targets and missing prerequisites.
 
@@ -265,7 +270,8 @@ checks without game builds.
 - Once the plan merges into `main`, use `phase1` as the base for Phase 1
   feature branches and the target for their pull requests. Require code
   review and passing Windows and Linux CI on the latest revision before
-  merging into `phase1`. After each merge, update the target and remove
+  merging into `phase1`. Require Android CI from M8 as well.
+  After each merge, update the target and remove
   the merged feature branch locally and on the project remote. Verify
   its tip first. Preserve new work, `main` and `phase1`.
 - Keep commits focused. Use a short sentence for the subject and explain
@@ -292,7 +298,7 @@ checks without game builds.
 Review the design before substantial work and each change as it lands.
 Read the combined diff, including tests and documentation, against the
 intended base. Complete the [simplification pass](CODINGSTANDARDS.md#final-pass).
-Repeat this review at [each milestone from M0 through M7](docs/phase-1.md#code-review-at-every-milestone).
+Repeat this review at [each milestone from M0 through M8](docs/phase-1.md#code-review-at-every-milestone).
 
 Check that every change belongs in its module, that the original names,
 limits and unrelated behaviour remain intact, and that regression tests
@@ -303,4 +309,4 @@ Record blocked dependencies and unverified [parity cases](docs/phase-1.md#parity
 with an owner and next test. Continue independent work. Keep playable builds
 internal and defer the port's merge into `main` until the
 [public release checks](docs/phase-1.md#public-release-decision) pass on
-both desktops.
+Windows, Linux and Android.
