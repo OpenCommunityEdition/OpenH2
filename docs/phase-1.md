@@ -7,7 +7,7 @@ gameplay by Day 30 · [Public release review](#public-release-decision) by Day 6
 [M7](#m7-essential-desktop-enhancements) adds and verifies the essential
 desktop options as the final work before publication.
 
-**Status — [M0 review and M1 handoff](m0-review.md).** Compile sep27
+**Status — [M1 standalone desktop host](m1-desktop-host.md).** Compile sep27
 for 32-bit x86 Windows and Linux.
 **sep27 is the source baseline. The original Xbox retail ISO defines
 correct behaviour throughout Phase 1.** Start the
@@ -248,6 +248,7 @@ Start [Windows and Linux CI](#branches-and-continuous-integration) on Day 1.
 Record unavailable checks as blocked. Keep the allocator decision open
 until comparable benchmarks run on both platforms.
 
+The [M0 review](m0-review.md) records the checks and remaining dependencies.
 The [local networking and social baseline](m0-network-services.md) records
 the verified retail defaults, client decisions and remaining service tests.
 

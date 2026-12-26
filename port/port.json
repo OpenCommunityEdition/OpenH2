@@ -1,0 +1,8 @@
+{
+    "host": [
+        "src/gpu/gpu_window.cpp",
+        "src/gpu/gpu_input.cpp",
+        "src/gpu/gpu_vulkan.cpp",
+        "src/audio/audio_output.cpp"
+    ]
+}

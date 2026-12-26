@@ -19,9 +19,11 @@ jobs:
       matrix:
         include:
           - platform: Windows
+            host: windows/desktop_host.exe
             runner: windows-2025
             python: python
           - platform: Linux
+            host: linux/desktop_host
             runner: ubuntu-24.04
             python: python3
 
@@ -32,8 +34,12 @@ jobs:
       - name: Install Linux x86 build and runtime dependencies
         if: runner.os == 'Linux'
         run: |
+          sudo dpkg --add-architecture i386
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang lld g++-multilib
+          sudo apt-get install -y --no-install-recommends clang lld g++-multilib cmake pkg-config \
+            libasound2-dev:i386 libx11-dev:i386 libxext-dev:i386 libxrandr-dev:i386 libxcursor-dev:i386 \
+            libxi-dev:i386 libxfixes-dev:i386 libxss-dev:i386 libxtst-dev:i386 libvulkan1:i386 \
+            mesa-vulkan-drivers:i386 xvfb xauth
       - name: Compile, link, inspect and run the x86 probe
         run: ${{ matrix.python }} port/tools/check_x86.py
       - name: Test the retail inventory, comparisons and local network service
@@ -55,3 +61,16 @@ jobs:
           persist-credentials: false
       - name: Compare network heaps on x86
         run: ${{ matrix.python }} port/benchmarks/network_heap/run.py build/allocator-reference
+      - name: Build and inspect the standalone desktop host and SDL3
+        run: ${{ matrix.python }} port/build.py host
+      - name: Exercise SDL input, audio and restart without a GPU
+        env:
+          SDL_AUDIO_DRIVER: dummy
+          SDL_VIDEO_DRIVER: dummy
+        run: ./build/port/${{ matrix.host }} --devices
+      - name: Present and resize with Mesa Vulkan on X11
+        if: runner.os == 'Linux'
+        env:
+          SDL_AUDIO_DRIVER: dummy
+          SDL_VIDEO_DRIVER: x11
+        run: xvfb-run -a ./build/port/linux/desktop_host --test

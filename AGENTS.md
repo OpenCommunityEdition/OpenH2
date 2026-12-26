@@ -265,7 +265,9 @@ checks without game builds.
 - Once the plan merges into `main`, use `phase1` as the base for Phase 1
   feature branches and the target for their pull requests. Require code
   review and passing Windows and Linux CI on the latest revision before
-  merging into `phase1`.
+  merging into `phase1`. After each merge, update the target and remove
+  the merged feature branch locally and on the project remote. Verify
+  its tip first. Preserve new work, `main` and `phase1`.
 - Keep commits focused. Use a short sentence for the subject and explain
   why the change was needed and what was checked in the body. Preserve
   authorship and use `git cherry-pick -x` when taking a commit from a fork.
