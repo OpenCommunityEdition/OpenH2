@@ -41,6 +41,7 @@ class NativeGame(unittest.TestCase):
             with self.subTest(compiled=compiled):
                 source = "\n".join(cseries_definitions(compiled))
                 self.assertEqual(source.count("g_normal_allocation = &normal_allocation"), int(cseries not in compiled))
+                self.assertEqual(source.count("int csstricmp("), int(cseries not in compiled))
                 for name in ("cseries_initialize", "cseries_dispose"):
                     self.assertEqual(source.count(f"void {name}(void)"), int(cseries not in compiled))
                 for name in ("threads_initialize", "threads_dispose"):

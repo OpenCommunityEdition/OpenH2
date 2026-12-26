@@ -11,7 +11,7 @@ from pathlib import Path
 from test_retail_inventory import SECTOR, fixture
 from check_x86 import check_image, compiler, sep27_cpp_flags, sep27_section as section
 from libraries import BUILD
-from native_sources import ASYNC, MANIFEST, PORT, SOURCE, file_paths, functions, queue
+from native_sources import ASYNC, MANIFEST, PORT, SOURCE, cache_startup, file_paths, functions, queue
 
 
 def callers():
@@ -29,7 +29,8 @@ def callers():
         *functions("cseries/cseries.cpp", "csstricmp csstrnzcpy csstrnzcat csstrnlen csstrnlwr csstrtok csnzprintf"),
         *functions("tag_files/tag_files.cpp", "tag_name_strip_path"),
         *functions("tag_files/files.cpp", "file_reference_create file_reference_create_from_path "
-                   "file_reference_add_directory file_reference_set_name file_reference_get_name file_is_readable file_read_into_buffer"),
+                   "file_reference_add_directory file_reference_set_name file_reference_get_name file_reference_get_fullpath "
+                   "file_is_readable file_read_into_buffer"),
         section("cseries/profile.cpp", "c_stop_watch::c_stop_watch()", "\n}"),
         *functions("cseries/profile.cpp", "c_stop_watch::start c_stop_watch::hold c_stop_watch::stop "
                    "c_stop_watch::get_current_delta c_stop_watch::total_elapsed_time_in_cycles"),
@@ -38,21 +39,12 @@ def callers():
         section(files, "static __int64 file_timers", "\n};"),
         *functions(files, "file_error file_open file_close file_get_position file_set_position file_get_eof "
                    "file_read file_read_from_position"),
-        section(cache, "enum\n{\n\tk_cache_file_structure_bsp_header_signature", "\n};"),
-        section(cache, "char const *k_multiplayer_shared_scenario_tag =", 'char const *k_cache_file_extension = ".map";'),
+        *cache_startup(),
         *functions(cache, "cache_file_offset_get_bits cache_file_offset_set_bits cache_file_offset_get_shared_type "
-                   "cache_file_offset_set_shared_type cache_file_offset_make_not_shared cache_file_header_verify "
-                   "cache_file_read compute_realtime_checksum tag_files_open tag_files_close"),
-        section(maps, "#define THIS_FILE", "static s_cache_file_copy_globals cache_file_copy_globals;"),
-        *functions(maps, "cache_files_initialize cache_files_dispose cache_files_delete_if_language_has_changed "
-                   "cache_files_delete_if_build_number_has_changed cache_files_delete_all cached_map_files_delete "
-                   "cached_map_files_open_all cached_map_file_get_shared cached_map_file_get cached_map_file_get_handle copy_and_strip_suffix canonicalize_map_path "
-                   "cache_file_get_maximum_size cache_file_read_header_from_dvd cache_file_read_ex "
-                   "cache_file_block_until_not_busy cache_requests_flush cache_file_close cache_file_open "
-                   "cache_map_file_is_loaded cached_map_files_find_map cached_map_files_find_free_map "
-                   "cached_map_file_get_size find_map_file_table_entry new_slot_is_better_fit "
-                   "cached_map_file_get_shared_index map_names_are_equal cached_map_file_get_path_explicit_drive "
-                   "cached_map_file_get_path cached_map_file_read_header"),
+                   "cache_file_offset_set_shared_type cache_file_offset_make_not_shared cache_file_read compute_realtime_checksum"),
+        *functions(maps, "cache_file_read_ex cache_file_block_until_not_busy cache_requests_flush cache_file_close "
+                   "cache_file_open cached_map_files_find_map cached_map_files_find_free_map new_slot_is_better_fit "
+                   "map_names_are_equal"),
         section(maps, "bool cache_files_copy_map_start_only(", "\n\treturn halting;\n}"),
         "#undef THIS_FILE",
         section("main/loading.cpp", "struct s_main_loading_action\n{", "\n};"),
@@ -120,21 +112,37 @@ def check_recovery(exe, image, root):
     inspect("111111")
     if headers != [header(path) for path in files]:
         raise ValueError("Warm discovery rewrote a slot header")
-    for slot, offset, value, expected in (
-        (4, 0x144, bytes(4), "111101"),       # checksum differs from the DVD
-        (5, 0x188, bytes(8), "111110"),       # required shared creation date
-        (5, 0x190, bytes(8), "111111"),       # unused dependency
-        (0, 0, bytes(4), "011000"),           # unavailable multiplayer shared
-        (3, 0x20, b"x" * 256, "111011"),      # unterminated cache path
-        (4, 0x198, b"x" * 32, "111101"),      # unterminated name
-        (5, 0x174, b"\\x02", "111110"),       # invalid bool representation
-    ):
+
+    def check_change(slot, offset, value, expected):
         with files[slot].open("r+b") as stream:
             stream.seek(offset)
             stream.write(value)
         inspect(expected)
         with files[slot].open("r+b") as stream:
             stream.write(headers[slot])
+
+    # Shipping consults the DVD only for the campaign shared slot.
+    for i, data in enumerate(headers):
+        check_change(i, 0x144, bytes([data[0x144] ^ 1]), "101111" if i == 1 else "111111")
+    for slot, offset, value, expected in (
+        (5, 0x188, bytes(8), "111111"),       # shared dates apply at copy time
+        (5, 0x190, bytes(8), "111111"),       # unused dependency
+        (0, 0, bytes(4), "011111"),           # unavailable multiplayer shared
+        (1, 0x20, b"d:\\maps\\missing.map\0", "101111"),
+        (3, 0x20, b"d:\\maps\\missing.map\0", "111111"),
+        (3, 0x20, b"x" * 256, "111011"),      # unterminated cache path
+        (4, 0x198, b"x" * 32, "111101"),      # unterminated name
+        (5, 0x174, b"\x02", "111110"),        # invalid bool representation
+    ):
+        check_change(slot, offset, value, expected)
+
+    # A stale shared file still prevents a new copy before the first body read.
+    with files[0].open("r+b") as stream:
+        stream.seek(0x178)
+        stream.write(bytes(8))
+    subprocess.run([*command, "dependency"], check=True, timeout=45, stdout=subprocess.PIPE)
+    with files[0].open("r+b") as stream:
+        stream.write(headers[0])
 
     subprocess.run([*command, "interrupt"], check=True, timeout=45, stdout=subprocess.PIPE)
     cleared = [i for i in (4, 5) if header(files[i]) == bytes(SECTOR)]
@@ -182,7 +190,7 @@ def check(directory, image):
                     "-DOPENH2_TEST_ASYNC", "-DOPENH2_NATIVE", *sep27_cpp_flags(),
                     "-fuse-ld=lld", *flags, "-I", directory, "-I", BUILD / "source/SDL/include", "-I", "src", "-I", "include",
                     "-I", SOURCE, *MANIFEST["files"], ASYNC, SOURCE / "cseries/async_task_buffer.cpp",
-                    "tests/file_reads.cpp", library, "-o", exe],
+                    "src/files/file_references.cpp", "tests/file_reads.cpp", library, "-o", exe],
                    cwd=PORT, check=True)
     check_image(exe, sys.platform)
     data = copy_fixture()

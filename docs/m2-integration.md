@@ -360,8 +360,9 @@ and both cache initialisers, then calls `font_dispose` on normal shutdown.
 1. The [primary SDL locale](../port/src/cseries/language.cpp) supplies the
    desktop language. sep27 selects the suffix and tests the DVD for a table.
    For example, German uses the English table on the reference disc.
-   While the full units remain blocked, `generated/file_paths.cpp` supplies
-   sep27's path helpers and `cache_files_map_directory`.
+   The game uses `cache_files_map_directory` from the full cache unit.
+   While `files_windows.cpp` remains blocked, `generated/file_paths.cpp`
+   supplies sep27's path helpers.
 2. [File references](../port/src/files/file_references.cpp) use the XDVDFS
    volume creation date for DVD files. This is a native approximation of
    file time. The [font reader](../port/src/files/font_files.cpp) bounds
@@ -442,6 +443,40 @@ the test holds a four-byte read from the terminal font until teardown waits.
 The worker must complete that read before the first free. This checks buffer
 lifetime only. Glyph decoding and eviction with active reads remain open.
 
+### Tag file startup and shutdown
+
+The [retail executable](m0-retail.md#disc-inventory) calls
+`cache_files_initialize` at `0x1204F`, between fonts and animation.
+Follow [tag_files_open and tag_files_close](../versions/02.09.27.09809/source/cache/cache_files.cpp#L538-L548)
+and the [six utility slots](m2-file-reads.md#utility-drives-and-persistent-recovery).
+
+1. Shipping clears the map and copy globals (0x385C and 0xB40 bytes),
+   sets the idle state and checks the language and build 9809 before
+   opening slots. For example, switching from English to German clears
+   the slots even when both use English fonts. Without utility storage
+   the shell continues with no loaded slots.
+2. The [file service](../port/src/files/file_references.cpp) converts SDL
+   time to the eight-byte file time used by sep27. Shipping's header
+   check at `0x122870` returns false without the Profile error log.
+   Native builds keep the checks and omit that log. An empty slot on
+   a warm start is a normal miss. After header validation, only the
+   [campaign shared slot](m0-retail.md#map-and-save-evidence) needs a
+   DVD checksum comparison.
+3. The [dynamic cache](../versions/02.09.27.09809/source/cache/cache_file_dynamic.cpp)
+   has empty initialisation and disposal routines. `cache_files_dispose`
+   only asserts that no scenario is open. The mount owns slot handles
+   through `tag_files_close` and worker shutdown. DVD teardown releases
+   them, including on a returning halt.
+
+The game compiles both full cache units. The isolated shell and file
+checks share [selected definitions](../port/tools/native_sources.py) to
+avoid pulling in BSP and renderer dependencies. The [restart check](../port/tests/tag_files.py)
+explicitly saves preferences, seeds headers in private slots and checks
+reuse and rejection through the original shell. Windows also accepted
+the two shared headers and main menu header from the local retail ISO
+with their slot paths set. This verifies discovery only. Loading scenario
+tags and unloading a BSP still require further integration.
+
 ### Remaining checks
 
 Follow the [entry point](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L98),
@@ -453,8 +488,8 @@ and stop at the first missing behaviour. Report the caller and input.
 1. Exercise launch data, code protection and kernel services. Preserve
    rasterizer preinitialisation, presentation and device release **before**
    physical memory allocation. Check the stage push and startup failure.
-2. Connect [tag_files_open and tag_files_close](../versions/02.09.27.09809/source/cache/cache_files.cpp#L527-L537),
-   then continue through the animation cache, game state and rasterizer.
+2. Connect `animation_cache_new` and `animation_cache_delete`, then
+   continue through game state and the rasterizer.
    Verify input and sound initialisation after the rasterizer is ready.
 3. Run cold and warm starts using actual preferences, isolated saves and
    utility slots. Repeat cancellation, damaged input, short reads, worker

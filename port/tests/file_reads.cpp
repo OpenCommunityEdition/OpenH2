@@ -3,6 +3,7 @@
 #include "files/dvd.h"
 #include "files/utility_drive.h"
 #include "xbox/files.h"
+#include "xbox/async.h"
 #include "cache/retail.h"
 
 #include "tag_files/string_ids.h"
@@ -57,11 +58,6 @@ void async_io_observe(e_async_completion result, long id)
 	}
 }
 
-static void SwitchToThread(void)
-{
-	SDL_Delay(0);
-}
-
 bool profile_global_enable = false;
 void profile_enter_private(profile_section *) { abort(); }
 void profile_exit_private(profile_section *) { abort(); }
@@ -69,15 +65,6 @@ void profile_exit_private(profile_section *) { abort(); }
 __int64 c_stop_watch::get_absolute_time()
 {
 	return SDL_GetPerformanceCounter();
-}
-
-void get_current_file_time(s_file_last_modification_date *date)
-{
-	SDL_Time now;
-	Uint32 time[2];
-	CHECK(SDL_GetCurrentTime(&now));
-	SDL_TimeToWindows(now, time, time + 1);
-	csmemcpy(date, time, sizeof(time));
 }
 
 int __cdecl cvsnzprintf(char *buffer, unsigned int size, char const *format, char *args)
@@ -99,14 +86,6 @@ void error(e_error_priority, char const *format, ...)
 unsigned long system_milliseconds(void)
 {
 	return (unsigned long)SDL_GetTicks();
-}
-
-int file_compare_last_modification_dates(s_file_last_modification_date const *a, s_file_last_modification_date const *b)
-{
-	Uint64 first, second;
-	memcpy(&first, a, sizeof(first));
-	memcpy(&second, b, sizeof(second));
-	return (first > second) - (first < second);
 }
 
 /* The cache state machine requests temporary texture storage before the
@@ -248,6 +227,7 @@ static HANDLE open_map(char const *path)
 
 static void test_headers(long caches, s_dvd_file const **scenarios)
 {
+	long previous_errors = errors;
 	long verified = 0;
 	for (long i = 0; i < dvd_file_count(); i++)
 	{
@@ -280,7 +260,7 @@ static void test_headers(long caches, s_dvd_file const **scenarios)
 	CHECK(!cache_file_read_header_from_dvd("t:\\maps\\mainmenu.map", &header));
 	header.footer_signature = 0;
 	CHECK(!cache_file_header_verify(&header, "invalid footer", false));
-	CHECK(errors == 3);
+	CHECK(errors == previous_errors);
 	SDL_ClearError();
 	printf("Verified %ld cache headers through cache_file_read_header_from_dvd\n", verified);
 }
@@ -718,7 +698,12 @@ int main(int argc, char **argv)
 	CHECK(global_preferences_get_build_number() == BUILD_NUMBER);
 	CHECK(global_preferences_get_last_language() == get_current_language());
 	CHECK(g_global_preferences.dirty == (language_changed || build_changed));
-	if (!strcmp(mode, "recover"))
+	if (fixture && !strcmp(mode, "dependency"))
+	{
+		CHECK(cache_map_file_is_loaded(_first_multiplayer_shared_cached_map_file));
+		test_copy_failure("damaged", _cache_copy_state_verify_read_dvd_header);
+	}
+	else if (!strcmp(mode, "recover"))
 		test_recovery(scenarios[0], scenarios[1], fixture);
 	else if (fixture && !strcmp(mode, "refill"))
 	{

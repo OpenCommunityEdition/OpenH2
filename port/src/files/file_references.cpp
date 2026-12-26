@@ -4,6 +4,8 @@
 #include "files/dvd.h"
 #include "files/utility_drive.h"
 
+#include <stdexcept>
+
 static_assert(sizeof(s_file_last_modification_date) == sizeof(Uint64));
 
 /* ---------- private code */
@@ -43,6 +45,16 @@ bool file_delete(s_file_reference *file)
 	font->present = false;
 	font->size = 0;
 	return true;
+}
+
+void get_current_file_time(s_file_last_modification_date *date)
+{
+	SDL_Time now;
+	Uint32 time[2];
+	if (!SDL_GetCurrentTime(&now))
+		throw std::runtime_error(SDL_GetError());
+	SDL_TimeToWindows(now, time, time + 1);
+	csmemcpy(date, time, sizeof(time));
 }
 
 /* XDVDFS supplies one creation time for the volume. */

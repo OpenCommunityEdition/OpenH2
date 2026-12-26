@@ -6,8 +6,6 @@ both animations/animation_compute_orientations.cpp
 both animations/codecs/animation_codecs.cpp
 both animations/codecs/uncompressed_animated_data_codec.cpp
 both bink/bink_playback.cpp
-both cache/cache_files.cpp
-both cache/cache_files_windows.cpp
 both cache/predicted_resources.cpp
 both cache/xbox_geometry_cache.cpp
 both cache/xbox_sound_cache.cpp

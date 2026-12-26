@@ -16,7 +16,8 @@ from boot_symbols import (ENTRY, ROOT, TARGET, WINDOWS, check_machine, diagnosti
                           function_name, inputs, read_symbols, source_index)
 from check_x86 import check_image, compiler, sep27_cpp_flags
 from libraries import BUILD, make
-from native_sources import ASYNC, ASYNC_HELPERS, MANIFEST, PORT, SOURCE, file_paths, functions, queue, section
+from native_sources import (ASYNC, ASYNC_HELPERS, MANIFEST, PORT, SOURCE, cache_startup,
+                            file_paths, functions, queue, section)
 
 
 ENUMS = [
@@ -49,7 +50,7 @@ PREFERENCES = "main/game_preferences.cpp"
 CSERIES_FUNCTIONS = {
     "cseries/threads_windows.cpp": "threads_initialize threads_dispose",
     CSERIES: ("cseries_initialize cseries_dispose csstrnzcat csstrnlen csstrnzcpy csstrtok csstrnlwr "
-              "csnzprintf cvsnzprintf get_language_suffix get_current_language_suffix "
+              "csnzprintf cvsnzprintf csstricmp get_language_suffix get_current_language_suffix "
               "c_system_allocation::ALLOCATE c_system_allocation::DEALLOCATE "
               "c_normal_allocation::ALLOCATE c_normal_allocation::DEALLOCATE "
               "c_no_allocation::ALLOCATE c_no_allocation::DEALLOCATE"),
@@ -132,7 +133,7 @@ def compile_partial(directory, cpp, name, definitions):
 def compile_cseries(directory, cpp, definitions, name=CSERIES_PARTIAL):
     return compile_partial(directory, cpp, name, [
         '#include <stdarg.h>', '#include <stdio.h>', '#ifndef _WIN32', '#define _vsnprintf vsnprintf', '#endif',
-        '#include "cseries/cseries.h"', '#include "cseries/debug_memory.h"',
+        '#include <wctype.h>', '#include "cseries/cseries.h"', '#include "cseries/debug_memory.h"',
         '#include "cseries/allocation.h"', '#include "cseries/cseries_system_memory.h"',
         '#include "cseries/profile.h"', '#include "cseries/threads.h"', '#include "files/utility_drive.h"',
         *definitions,
@@ -222,7 +223,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
              PREFERENCES, GAME["replacements"]["memory/secure_signature.cpp"],
              "math/real_math.cpp", PERIODIC, "math/matrix_math.cpp",
              ASYNC, "cseries/async_task_buffer.cpp", ASYNC_HELPERS, FONT_GROUP, "tag_files/files.cpp",
-             "memory/data.cpp", "memory/hashtable.cpp",
+             "memory/data.cpp", "memory/hashtable.cpp", "cache/cache_file_dynamic.cpp", "tag_files/tag_files.cpp",
              "memory/crc.cpp", *MANIFEST["files"], *STARTUP, "src/gpu/gpu_vulkan.cpp",
              "rasterizer/rasterizer_globals.cpp", "cache/physical_memory_map.cpp",
              "src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp"]
@@ -255,17 +256,19 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         subprocess.run([*flags[kind], *defines, "-c", source, "-o", compiled[path]],
                        cwd=directory, check=True)
     exe = directory / ("entry.exe" if WINDOWS else "entry")
-    (directory / "startup.inc").write_text("\n".join([
-        *functions(CSERIES, "csstricmp"), *functions("main/main.cpp", "main_startup_sequence"),
-    ]), encoding="utf-8")
+    (directory / "startup.inc").write_text("\n".join(functions("main/main.cpp", "main_startup_sequence")),
+                                         encoding="utf-8")
     (directory / "entry_cache.inc").write_text(entry_cache(), encoding="utf-8")
+    (directory / "entry_maps.inc").write_text("\n".join(cache_startup()), encoding="utf-8")
     test = [*flags["cpp"], "-I", PORT / "src", "-I", sdl / "include", "-I", directory]
     subprocess.run([*test, "-c", PORT / "tests/entry.cpp", "-o", "entry.o"], cwd=directory, check=True)
     subprocess.run([*test, "-Dfont_cache_new=host_font_cache_new",
                     "-Dfont_cache_delete=host_font_cache_delete", "-c", PORT / "tests/font_cache.cpp",
                     "-o", "entry_cache.o"], cwd=directory, check=True)
+    subprocess.run([*test, "-Dtag_files_open=host_tag_files_open", "-Dtag_files_close=host_tag_files_close",
+                    "-c", PORT / "tests/tag_files.cpp", "-o", "entry_maps.o"], cwd=directory, check=True)
     subprocess.run([*link_command(), *(compiled[path] for path in paths),
-                    "entry.o", "entry_cache.o", library, "-o", exe],
+                    "entry.o", "entry_cache.o", "entry_maps.o", library, "-o", exe],
                    cwd=directory, check=True)
     check_image(exe, sys.platform)
     shutil.copyfile(runtime, directory / runtime.name)
@@ -273,6 +276,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     sys.path.insert(0, str(PORT / "tests"))
     from test_retail_inventory import SECTOR, fixture
     from font_files import check_fonts, font_image
+    from tag_files import check_tag_files
 
     def run(env, *, command="", last="async_dispose", fault=None, diagnostic=None, vulkan=False,
             storage=None, image=None):
@@ -288,6 +292,8 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                 (Path(root) / "entry.iso").write_bytes(font_image())
             env = dict(env, OPENH2_RETAIL_ISO=str(image or "entry.iso"),
                        OPENH2_UTILITY_ROOT="" if "OPENH2_TEST_NO_UTILITY" in env else str(storage or root))
+            if storage and (Path(storage) / "n-cache004.map").exists():
+                env["OPENH2_TEST_MAP_WARM"] = "1"
             result = subprocess.run([exe], cwd=root, timeout=60, env=env, capture_output=True, text=True)
         actual = result.stdout.splitlines()
         if result.returncode or actual != expected:
@@ -306,7 +312,8 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                  "OPENH2_TEST_SEMAPHORE_FAILURE", "OPENH2_TEST_WARM", "OPENH2_TEST_SAVE", "OPENH2_TEST_READ_FAILURE",
                  "OPENH2_TEST_SHELL_FAULT", "OPENH2_TEST_SHELL_FAILURE", "OPENH2_TEST_FONT_WARM",
                  "OPENH2_TEST_FONT_SAVE", "OPENH2_TEST_FONT_FIXTURE", "OPENH2_TEST_FONT_READ",
-                 "OPENH2_TEST_DAMAGED_MEDIA", "OPENH2_TEST_CACHE_FAILURE"):
+                 "OPENH2_TEST_DAMAGED_MEDIA", "OPENH2_TEST_CACHE_FAILURE", "OPENH2_TEST_MAP_SLOTS",
+                 "OPENH2_TEST_MAP_SAVE", "OPENH2_TEST_MAP_WARM"):
         env.pop(name, None)
     rejected = subprocess.run([exe], cwd=directory, timeout=15, capture_output=True, text=True,
                               env=dict(env, OPENH2_TEST_REJECT_CODE="1", SDL_VIDEO_DRIVER="dummy"))
@@ -376,6 +383,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                 raise ValueError("Invalid DVD reached utility startup")
     print("Verified invalid DVD, title and map rejection before worker startup")
     check_fonts(run, directory, dummy, retail_image)
+    check_tag_files(run, directory, dummy, retail_image)
     run(dict(dummy, OPENH2_TEST_NO_UTILITY="1"))
     demo = dict(dummy, OPENH2_LAUNCH_TITLE="XDEMOS")
     run(demo, command="xdemo ")
@@ -384,7 +392,8 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     run(dict(demo, OPENH2_TEST_SEMAPHORE_FAILURE="1"), command="xdemo ", fault="async_initialize",
         diagnostic="Failed to create test semaphore")
     for service in ("runtime_state_allocate_buffer", "periodic_functions_initialize",
-                    "global_preferences_initialize", "font_cache_new", "main_loop", "game_state_dispose"):
+                    "global_preferences_initialize", "font_cache_new", "tag_files_open", "animation_cache_new",
+                    "main_loop", "game_state_dispose", "tag_files_close"):
         run(demo, command="xdemo ", fault=service)
     for index in range(1, 7):
         run(dict(dummy, OPENH2_TEST_CACHE_FAILURE=str(index)), fault="font_cache_new")
