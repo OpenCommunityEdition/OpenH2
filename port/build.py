@@ -23,7 +23,7 @@ def build_host():
     check_image(runtime, sys.platform)
     flags.append("-Wl,/subsystem:console" if windows else "-Wl,-rpath,$ORIGIN")
     exe = output / ("desktop_host.exe" if windows else "desktop_host")
-    subprocess.run([*flags, "-I", sdl / "include", "-I", vulkan / "include", "-I", "src",
+    subprocess.run([*flags, "-I", sdl / "include", "-I", vulkan / "include", "-I", "src", "-I", "include",
                     *HOST, "tests/desktop_host.cpp", "tests/offline.cpp", library, "-o", exe], cwd=PORT, check=True)
     check_image(exe, sys.platform)
     shutil.copyfile(runtime, output / runtime.name)

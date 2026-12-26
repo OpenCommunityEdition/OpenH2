@@ -48,6 +48,11 @@ int main(void)
 	system_debug_memory_internal("initial call into main()", THIS_FILE, 101);
 	system_debug_memory_internal("before write_protect_code()", THIS_FILE, 103);
 	write_protect_code();
+#ifdef OPENH2_NATIVE
+	/* port: the Xbox supplies the title drive before cseries starts. */
+	if (!shell_platform_mount())
+		return EXIT_FAILURE;
+#endif
 	system_debug_memory_internal("before kernel_initialize()", THIS_FILE, 105);
 	kernel_initialize();
 	system_debug_memory_internal("before ditching persistent buffer", THIS_FILE, 107);
@@ -83,6 +88,10 @@ int main(void)
 
 	physical_memory_stage_pop(_memory_stage_game_initialize);
 	physical_memory_dispose();
+#ifdef OPENH2_NATIVE
+	/* port: keep both drives available until the worker has joined. */
+	shell_platform_unmount();
+#endif
 	system_exit(EXIT_SUCCESS);
 
 	return EXIT_SUCCESS;

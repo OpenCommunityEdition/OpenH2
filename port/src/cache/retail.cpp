@@ -2,6 +2,7 @@
 
 #include "retail.h"
 #include "files/dvd.h"
+#include "files/utility_drive.h"
 #include <stddef.h>
 #include <string.h>
 
@@ -63,9 +64,11 @@ static bool verify_title(void)
 	return true;
 }
 
+/* sep27 cache_files_windows.cpp, indexed by e_scenario_type. */
+static constexpr long maximum_sizes[] = { 0x11800000, 0x5000000, 0x5000000, 0xB400000, 0x20800000 };
+
 static bool read_header(s_dvd_file const &file, s_retail_cache_header *header)
 {
-	static long const maximum_sizes[] = { 0x11800000, 0x5000000, 0x5000000, 0xB400000, 0x20800000 };
 	static char const build[] = "02.09.27.09809";
 	if (!dvd_read(file.path, 0, header, sizeof(*header)))
 		return false;
@@ -90,6 +93,17 @@ static bool read_header(s_dvd_file const &file, s_retail_cache_header *header)
 }
 
 /* ---------- public code */
+
+bool retail_mount_utility_drives(char const *directory)
+{
+	/* g_map_file_table puts both shared maps on Z: and the remaining four on N:. */
+	static s_utility_slot const slots[] = {
+		{ "z:\\cache000.map", maximum_sizes[3] }, { "z:\\cache001.map", maximum_sizes[4] },
+		{ "n:\\cache002.map", maximum_sizes[2] }, { "n:\\cache003.map", maximum_sizes[1] },
+		{ "n:\\cache004.map", maximum_sizes[0] }, { "n:\\cache005.map", maximum_sizes[0] }
+	};
+	return utility_drives_mount(directory, slots);
+}
 
 /* Persistent headers reach sep27's string functions and bool array
    before we can trust either. Leave cache validity to the game. */

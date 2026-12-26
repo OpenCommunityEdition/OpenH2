@@ -7,6 +7,7 @@
 
 #include "utility_drive.h"
 #include "dvd.h"
+#include "xbox/preferences.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -20,6 +21,15 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
+
+/* ---------- types */
+
+enum e_private_file_access
+{
+	_open_existing,
+	_open_always,
+	_open_for_delete
+};
 
 /* ---------- globals */
 
@@ -57,15 +67,16 @@ static wchar_t *wide_path(char const *name)
 }
 #endif
 
-/* Keep the directory lock and each slot exclusive. Never follow a link
+/* Keep the directory lock and each file exclusive. Never follow a link
    to the disc image, a save or another host file. */
-static FILE *open_private_file(char const *name, bool create)
+static FILE *open_private_file(char const *name, e_private_file_access access)
 {
+	bool create = access == _open_always;
 #ifdef _WIN32
 	wchar_t *path = wide_path(name);
 	if (!path)
 		return NULL;
-	HANDLE handle = CreateFileW(path, GENERIC_READ | GENERIC_WRITE | (create ? 0 : DELETE),
+	HANDLE handle = CreateFileW(path, GENERIC_READ | GENERIC_WRITE | (access == _open_for_delete ? DELETE : 0),
 		0, NULL, create ? OPEN_ALWAYS : OPEN_EXISTING,
 		FILE_FLAG_OPEN_REPARSE_POINT, NULL);
 	SDL_free(path);
@@ -117,17 +128,17 @@ bool utility_drives_mount(char const *directory, s_utility_slot const (&slots)[k
 	DWORD attributes = GetFileAttributesW(path);
 	SDL_free(path);
 	if (!(attributes & FILE_ATTRIBUTE_DIRECTORY) || (attributes & FILE_ATTRIBUTE_REPARSE_POINT))
-		return false;
+		return SDL_SetError("Expected a private utility directory");
 #else
 	struct stat info;
 	if (lstat(directory, &info) || !S_ISDIR(info.st_mode))
-		return false;
+		return SDL_SetError("Expected a private utility directory");
 #endif
 
 	char *name = NULL;
 	if (SDL_asprintf(&name, "%s/cache.lock", directory) < 0)
 		return false;
-	drive_lock = open_private_file(name, true);
+	drive_lock = open_private_file(name, _open_always);
 	SDL_free(name);
 	if (!drive_lock)
 		return SDL_SetError("Cannot lock the utility drive directory");
@@ -158,23 +169,23 @@ void utility_drives_unmount(void)
 	root = NULL;
 }
 
-FILE *utility_file_open(char const *path, unsigned long *capacity, unsigned long *size)
+static FILE *open_utility_file(char const *leaf, e_private_file_access access)
 {
-	char *name = utility_path(path);
-	if (!name)
+	char *name = NULL;
+	if (!root || SDL_asprintf(&name, "%s/%s", root, leaf) < 0)
 		return NULL;
-
-	FILE *file = NULL;
-	for (s_utility_slot const &slot : map_files)
-	{
-		if (slot.path[0] == SDL_tolower(path[0]) && !SDL_strcasecmp(slot.path + 3, path + 3))
-		{
-			*capacity = slot.capacity;
-			file = open_private_file(name, true);
-			break;
-		}
-	}
+	FILE *file = open_private_file(name, access);
 	SDL_free(name);
+	return file;
+}
+
+FILE *utility_key_open(bool create)
+{
+	return open_utility_file("preferences.key", create ? _open_always : _open_existing);
+}
+
+static FILE *measure_file(FILE *file, unsigned long *size)
+{
 	if (file)
 	{
 		long length = fseek(file, 0, SEEK_END) ? -1 : ftell(file);
@@ -188,13 +199,46 @@ FILE *utility_file_open(char const *path, unsigned long *capacity, unsigned long
 	return file;
 }
 
+FILE *utility_preferences_open(unsigned long *size)
+{
+	FILE *file = measure_file(open_utility_file("z-preferences.dat", _open_always), size);
+	/* A short record belongs to sep27's recovery path. Never truncate
+	   a larger file to fit the native preference record. */
+	if (file && *size > k_global_preferences_file_size)
+	{
+		fclose(file);
+		return NULL;
+	}
+	return file;
+}
+
+FILE *utility_file_open(char const *path, unsigned long *capacity, unsigned long *size)
+{
+	char *name = utility_path(path);
+	if (!name)
+		return NULL;
+
+	FILE *file = NULL;
+	for (s_utility_slot const &slot : map_files)
+	{
+		if (slot.path[0] == SDL_tolower(path[0]) && !SDL_strcasecmp(slot.path + 3, path + 3))
+		{
+			*capacity = slot.capacity;
+			file = open_private_file(name, _open_always);
+			break;
+		}
+	}
+	SDL_free(name);
+	return measure_file(file, size);
+}
+
 bool utility_file_delete(char const *path)
 {
 	char *name = utility_path(path);
 	if (!name)
 		return false;
 	bool deleted = false;
-	FILE *file = open_private_file(name, false);
+	FILE *file = open_private_file(name, _open_for_delete);
 	if (file)
 	{
 #ifdef _WIN32

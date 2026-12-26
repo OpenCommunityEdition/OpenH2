@@ -2,6 +2,7 @@
 
 #include "xbox/files.h"
 #include "files/dvd.h"
+#include "xbox/preferences.h"
 #include "files/utility_drive.h"
 #include "cache/retail.h"
 
@@ -19,6 +20,7 @@ struct s_open_file
 	unsigned long size;
 	unsigned long position;
 	bool shared;
+	bool preferences;
 	bool failed;
 };
 
@@ -40,7 +42,8 @@ static s_open_file *get_file(HANDLE handle)
 	return NULL;
 }
 
-static HANDLE add_file(s_dvd_file const *file, FILE *cache, unsigned long capacity, unsigned long size, bool shared)
+static HANDLE add_file(s_dvd_file const *file, FILE *cache, unsigned long capacity, unsigned long size,
+	bool shared, bool preferences)
 {
 	if (next_handle == (unsigned long)INVALID_HANDLE_VALUE)
 	{
@@ -53,7 +56,7 @@ static HANDLE add_file(s_dvd_file const *file, FILE *cache, unsigned long capaci
 		SetLastError(ERROR_NOT_ENOUGH_MEMORY);
 		return INVALID_HANDLE_VALUE;
 	}
-	*entry = { open_files, (HANDLE)next_handle++, file, cache, capacity, size, 0, shared, false };
+	*entry = { open_files, (HANDLE)next_handle++, file, cache, capacity, size, 0, shared, preferences, false };
 	open_files = entry;
 	return entry->handle;
 }
@@ -74,17 +77,24 @@ HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share_m
 	unsigned long disposition, unsigned long flags, HANDLE template_file)
 {
 	if (access == (GENERIC_READ | GENERIC_WRITE) && disposition == OPEN_ALWAYS &&
-		!share_mode && !security && !template_file && flags == FILE_FLAG_NO_BUFFERING)
+		!share_mode && !security && !template_file)
 	{
 		c_dvd_lock lock;
 		unsigned long capacity, size;
-		FILE *cache = utility_file_open(path, &capacity, &size);
+		FILE *cache = NULL;
+		if (flags == FILE_FLAG_NO_BUFFERING)
+			cache = utility_file_open(path, &capacity, &size);
+		else if (flags == FILE_FLAG_SEQUENTIAL_SCAN && path && !SDL_strcasecmp(path, "z:\\preferences.dat"))
+		{
+			capacity = k_global_preferences_file_size;
+			cache = utility_preferences_open(&size);
+		}
 		if (!cache)
 		{
 			SetLastError(ERROR_ACCESS_DENIED);
 			return INVALID_HANDLE_VALUE;
 		}
-		HANDLE handle = add_file(NULL, cache, capacity, size, false);
+		HANDLE handle = add_file(NULL, cache, capacity, size, false, flags == FILE_FLAG_SEQUENTIAL_SCAN);
 		if (handle == INVALID_HANDLE_VALUE)
 			fclose(cache);
 		return handle;
@@ -123,7 +133,14 @@ HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share_m
 		}
 	}
 
-	return add_file(file, NULL, file->size, file->size, share_mode != 0);
+	return add_file(file, NULL, file->size, file->size, share_mode != 0, false);
+}
+
+BOOL CreateDirectoryA(char const *, void *)
+{
+	/* The utility drive is flat. Guest paths cannot create host directories. */
+	SetLastError(ERROR_ACCESS_DENIED);
+	return false;
 }
 
 BOOL DeleteFileA(char const *path)
@@ -239,21 +256,26 @@ BOOL ReadFile(HANDLE handle, void *buffer, unsigned long count, unsigned long *b
 	unsigned long size = count < available ? count : available;
 	if (entry->cache)
 	{
-		if (entry->failed || fseek(entry->cache, entry->position, SEEK_SET))
+		if (!entry->failed && !fseek(entry->cache, entry->position, SEEK_SET))
 		{
-			SetLastError(ERROR_READ_FAULT);
-			return false;
+			*bytes_read = fread(buffer, 1, size, entry->cache);
+			if (!entry->preferences && !entry->position && !retail_cache_header_safe(buffer, *bytes_read))
+			{
+				*bytes_read = 0;
+				SetLastError(ERROR_READ_FAULT);
+				return false;
+			}
+			entry->position += *bytes_read;
+			if (*bytes_read == size)
+				return true;
 		}
-		*bytes_read = fread(buffer, 1, size, entry->cache);
-		if (!entry->position && !retail_cache_header_safe(buffer, *bytes_read))
+		/* The game writes defaults after a short read. A failed host
+		   transfer must not let that write or resize destroy the file. */
+		if (entry->preferences)
 		{
-			*bytes_read = 0;
-			SetLastError(ERROR_READ_FAULT);
-			return false;
+			entry->failed = true;
+			SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Cannot read z-preferences.dat, preserving existing file");
 		}
-		entry->position += *bytes_read;
-		if (*bytes_read == size)
-			return true;
 		SetLastError(ERROR_READ_FAULT);
 		return false;
 	}

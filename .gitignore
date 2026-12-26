@@ -1,5 +1,11 @@
 # Original game files
 /orig/
+*.iso
+
+# Native utility storage
+preferences.key
+z-preferences.dat
+cache.lock
 
 # Third-party SDKs everyone supplies themselves (see docs/setup.md)
 /external_libraries/*

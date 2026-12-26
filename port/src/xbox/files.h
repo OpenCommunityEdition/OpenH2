@@ -2,7 +2,7 @@
 #define __XBOX_FILES_H__
 #pragma once
 
-/* Only mounted utility slots permit writes. */
+/* Only mounted utility slots and the preference record permit writes. */
 namespace xbox
 {
 	typedef void *HANDLE;
@@ -51,6 +51,7 @@ namespace xbox
 	HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share_mode, void *security,
 		unsigned long disposition, unsigned long flags, HANDLE template_file);
 	inline auto const CreateFile = CreateFileA;
+	BOOL CreateDirectoryA(char const *path, void *security);
 	BOOL DeleteFileA(char const *path);
 	BOOL SetEndOfFile(HANDLE handle);
 	BOOL WriteFile(HANDLE handle, void const *buffer, unsigned long count, unsigned long *bytes_written, void *overlapped);

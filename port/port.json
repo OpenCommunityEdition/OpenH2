@@ -20,6 +20,7 @@
         "entry": "shell/shell_xbox.cpp",
         "replacements": {
             "cseries/async.cpp": "src/cseries/async_io.cpp",
+            "memory/secure_signature.cpp": "src/xbox/secure_signature.cpp",
             "cseries/runtime_state_windows.cpp": "src/cseries/runtime_state.cpp"
         }
     }

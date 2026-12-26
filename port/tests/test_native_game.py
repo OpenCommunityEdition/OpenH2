@@ -22,6 +22,7 @@ class NativeGame(unittest.TestCase):
         self.assertIn("shell/xbox/shell_xbox.cpp", units)
         self.assertEqual({p: u["replacement"] for p, u in units.items() if "replacement" in u},
                          {"cseries/async.cpp": ASYNC,
+                          "memory/secure_signature.cpp": "src/xbox/secure_signature.cpp",
                           "cseries/runtime_state_windows.cpp": "src/cseries/runtime_state.cpp"})
         self.assertEqual(files.count(ASYNC), 1)
         self.assertTrue(set(MANIFEST["files"]) <= set(files))
