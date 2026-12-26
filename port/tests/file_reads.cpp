@@ -7,7 +7,6 @@
 
 #include "tag_files/string_ids.h"
 #include "cache/cache_files_windows.h"
-#include "cache/texture_cache.h"
 #include "cseries/async_helpers.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/profile.h"
@@ -104,6 +103,18 @@ int file_compare_last_modification_dates(s_file_last_modification_date const *a,
 	return (first > second) - (first < second);
 }
 
+static void status_printf(char const *format, ...)
+{
+	va_list args;
+	va_start(args, format);
+	SDL_LogMessageV(SDL_LOG_CATEGORY_APPLICATION, SDL_LOG_PRIORITY_INFO, format, args);
+	va_end(args);
+}
+
+static void CreateDirectoryA(char const *, void *) { abort(); }
+#define NETWORK_EVENT(level, message) SDL_Log message
+#include "file_callers.inc"
+
 /* The cache state machine requests temporary texture storage before the
    renderer exists. Exercise the original allocation and release callers. */
 static void *copy_buffer;
@@ -124,18 +135,6 @@ void texture_cache_free(void *buffer, char const *, long)
 	SDL_aligned_free(buffer);
 	copy_buffer = NULL;
 }
-
-static void status_printf(char const *format, ...)
-{
-	va_list args;
-	va_start(args, format);
-	SDL_LogMessageV(SDL_LOG_CATEGORY_APPLICATION, SDL_LOG_PRIORITY_INFO, format, args);
-	va_end(args);
-}
-
-static void CreateDirectoryA(char const *, void *) { abort(); }
-#define NETWORK_EVENT(level, message) SDL_Log message
-#include "file_callers.inc"
 
 static_assert(sizeof(void *) == 4);
 static_assert(sizeof(s_file_handle) == 4);

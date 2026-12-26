@@ -50,7 +50,12 @@ def callers():
     cache = "cache/cache_files.cpp"
     maps = "cache/cache_files_windows.cpp"
     helpers = "cseries/async_helpers.cpp"
+    textures = "cache/texture_cache.h"
     return "\n".join([
+        # The copy buffer uses this interface without the bitmap renderer.
+        section(textures, "enum e_texture_cache_allocation", "\n};"),
+        section(textures, "#ifndef DEBUG", "\n#endif"),
+        section(textures, "void *texture_cache_malloc(long", "void texture_cache_free(void *pointer, char const *source_file, long source_line);"),
         *functions("cseries/cseries.cpp", "csstricmp csstrnzcpy csstrnzcat csstrnlen csstrnlwr csstrtok csnzprintf"),
         *functions("tag_files/tag_files.cpp", "tag_name_strip_path"),
         *functions("tag_files/files.cpp", "file_reference_create file_reference_create_from_path "
