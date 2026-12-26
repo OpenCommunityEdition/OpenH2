@@ -2,8 +2,10 @@
 
 The host opens an SDL3 window, clears and presents Vulkan images, polls
 input and queues PCM. The same process can close everything and start again.
-This is a device test. It loads no game objects, retail files, Xbox SDK,
-physics or online services. See the [M0 handoff](m0-review.md#handoff).
+It starts offline without a disc by default. The optional
+[read-only DVD checks](m1-offline-startup.md) run before device startup.
+The host loads no game objects, Xbox SDK, physics or online services.
+See the [M0 handoff](m0-review.md#handoff).
 
 ## Build and run
 
@@ -55,7 +57,7 @@ fails startup. Use dummy audio only for an explicitly simulated run.
 ## Implementation and ownership
 
 1. [Build driver](../port/build.py) and [source list](../port/port.json)
-   link four host units with [the test entry point](../port/tests/desktop_host.cpp).
+   link the host units with [the test entry point](../port/tests/desktop_host.cpp).
    GuvenHuso's [Step 8](m0-step8.md) supplied the layout, SDL3 and Vulkan
    design, library revisions, window defaults and PCM format. The host
    code here was written separately for this target. The private archive,
@@ -104,6 +106,6 @@ notices in the source trees and the licence copies beside the build.
 Both automated paths inject keyboard and mouse events and attach a virtual
 gamepad. Repeat with physical devices, simultaneous players and focus changes.
 Verify actual device loss and retry separately from deliberate close and
-reopen. Continue [M1](phase-1.md#implementation-order) with read-only retail
-access, offline startup and identity cases. Keep the [MCPX requirements](m0-mcpx.md)
+reopen. See the [offline startup cases](m1-offline-startup.md).
+Keep the [MCPX requirements](m0-mcpx.md)
 and [network service tests](m0-network-services.md) open for integration.

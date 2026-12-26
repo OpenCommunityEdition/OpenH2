@@ -33,6 +33,7 @@ def check_order(values):
 class Hopper(NamedTuple):
 	board: int
 	ranked: int
+	clan_based: int
 	minimum_players: int
 	maximum_players: int
 	minimum_squad: int
@@ -92,6 +93,7 @@ static_assert(sizeof(long) == 4 && sizeof(void *) == 4);
         section(hopper, "long c_hopper_configuration::get_minimum_squad_size",
                 "long c_hopper_configuration::get_minimum_team_size").rsplit("\n", 1)[0],
         section(hopper, "bool c_hopper_configuration::is_ranked", "\n}"),
+        section(hopper, "bool c_hopper_configuration::is_clan_based", "\n}"),
         section(hopper, "bool c_hopper_configuration::is_valid", "long give_up_timeout_msec)\n{"),
         section(hopper, "m_hopper_type = hopper_type;", "m_leaderboard_identifier = leaderboard_identifier;"),
         section(hopper, "for (long skill_level = 0; skill_level <= 5;", "match_assert(THIS_FILE, 1039, is_valid());\n}"),
@@ -264,8 +266,8 @@ int main()
 		h.build(i);
 		assert(h.is_valid());
 		dump(h);
-		printf("%ld %ld %ld %ld %d\n", h.get_minimum_player_count(), h.get_maximum_player_count(),
-			   h.get_minimum_squad_size(), h.get_maximum_squad_size(), h.is_ranked());
+		printf("%ld %ld %ld %ld %d %d\n", h.get_minimum_player_count(), h.get_maximum_player_count(),
+			   h.get_minimum_squad_size(), h.get_maximum_squad_size(), h.is_ranked(), h.is_clan_based());
 	}
 
 	c_network_matchmaking_composition party = {2, 3, {0, 0, 1}, {0, 20, 49}};
@@ -350,9 +352,9 @@ def defaults():
     hoppers = []
     for i in range(7):
         data = blocks[f"hopper {i}"] = bytes.fromhex(next(lines))
-        minimum, maximum, small, large, ranked = map(int, next(lines).split())
+        minimum, maximum, small, large, ranked, clan_based = map(int, next(lines).split())
         board, = struct.unpack_from("<i", data, 8)
         give_up, start = struct.unpack_from("<ii", data, 0x59C)
-        hoppers.append(Hopper(board, ranked, minimum, maximum, small, large, start, give_up))
+        hoppers.append(Hopper(board, ranked, clan_based, minimum, maximum, small, large, start, give_up))
     check_order(map(int, lines))
     return blocks, limit, hoppers

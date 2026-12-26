@@ -21,12 +21,11 @@ def build():
     output = BUILD / ("windows" if windows else "linux")
     sdl, vulkan, library, runtime = make(output)
     check_image(runtime, sys.platform)
-    if not windows:
-        flags.append("-Wl,-rpath,$ORIGIN")
+    flags.append("-Wl,/subsystem:console" if windows else "-Wl,-rpath,$ORIGIN")
     files = json.loads((PORT / "port.json").read_text(encoding="utf-8"))["host"]
     exe = output / ("desktop_host.exe" if windows else "desktop_host")
     subprocess.run([*flags, "-I", sdl / "include", "-I", vulkan / "include", "-I", "src",
-                    *files, "tests/desktop_host.cpp", library, "-o", exe], cwd=PORT, check=True)
+                    *files, "tests/desktop_host.cpp", "tests/offline.cpp", library, "-o", exe], cwd=PORT, check=True)
     check_image(exe, sys.platform)
     shutil.copyfile(runtime, output / runtime.name)
     shutil.copyfile(sdl / "LICENSE.txt", output / "SDL3-LICENSE.txt")

@@ -3,6 +3,9 @@
         "src/gpu/gpu_window.cpp",
         "src/gpu/gpu_input.cpp",
         "src/gpu/gpu_vulkan.cpp",
-        "src/audio/audio_output.cpp"
+        "src/audio/audio_output.cpp",
+        "src/files/dvd.cpp",
+        "src/cache/retail.cpp",
+        "src/online/local_users.cpp"
     ]
 }

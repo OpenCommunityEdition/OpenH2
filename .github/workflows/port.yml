@@ -63,6 +63,8 @@ jobs:
         run: ${{ matrix.python }} port/benchmarks/network_heap/run.py build/allocator-reference
       - name: Build and inspect the standalone desktop host and SDL3
         run: ${{ matrix.python }} port/build.py host
+      - name: Check offline startup and read-only DVD access with synthetic images
+        run: ${{ matrix.python }} port/tests/check_offline.py ./build/port/${{ matrix.host }}
       - name: Exercise SDL input, audio and restart without a GPU
         env:
           SDL_AUDIO_DRIVER: dummy

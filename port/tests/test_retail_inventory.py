@@ -67,7 +67,8 @@ class InventoryTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "overlapping"):
                     inventory(io.BytesIO(image))
 
-    def test_invalid_image(self):
+    @staticmethod
+    def invalid_images():
         for sector, offset, value, message in (
             (32, 0, b"!", "volume descriptor"),
             (33, 66, b"\x10", "directory tree"),
@@ -90,10 +91,14 @@ class InventoryTests(unittest.TestCase):
             (42, 0x198, b"x" * 32, "unterminated"),
             (43, 28, b"!", "tags signature"),
         ):
+            image = fixture()
+            start = sector * SECTOR + offset
+            image[start:start + len(value)] = value
+            yield image, message
+
+    def test_invalid_image(self):
+        for image, message in self.invalid_images():
             with self.subTest(message=message):
-                image = fixture()
-                start = sector * SECTOR + offset
-                image[start:start + len(value)] = value
                 with self.assertRaisesRegex(ValueError, message):
                     inventory(io.BytesIO(image))
 
