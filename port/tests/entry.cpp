@@ -193,7 +193,10 @@ extern "C" void *SDLCALL host_SDL_aligned_alloc(size_t alignment, size_t size)
 	if (SDL_getenv("OPENH2_TEST_NO_UTILITY"))
 		CHECK(!file);
 	else
-		CHECK(file && capacity == 0x11800000 && (!length || length == capacity) && !fclose(file));
+	{
+		CHECK(file && capacity == 0x11800000 && !fclose(file));
+		CHECK(length == (SDL_getenv("OPENH2_TEST_MAP_WARM") ? capacity : 0));
+	}
 	CHECK(!rasterizer_globals.pal && !rasterizer_globals.vblank_rate);
 	CHECK(!rasterizer_globals.widescreen && !rasterizer_globals.letterbox);
 	CHECK(!rasterizer_globals.progressive && !rasterizer_globals.hdtv);

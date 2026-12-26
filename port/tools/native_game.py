@@ -292,6 +292,8 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                 (Path(root) / "entry.iso").write_bytes(font_image())
             env = dict(env, OPENH2_RETAIL_ISO=str(image or "entry.iso"),
                        OPENH2_UTILITY_ROOT="" if "OPENH2_TEST_NO_UTILITY" in env else str(storage or root))
+            if storage and (Path(storage) / "n-cache004.map").exists():
+                env["OPENH2_TEST_MAP_WARM"] = "1"
             result = subprocess.run([exe], cwd=root, timeout=60, env=env, capture_output=True, text=True)
         actual = result.stdout.splitlines()
         if result.returncode or actual != expected:
@@ -311,7 +313,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                  "OPENH2_TEST_SHELL_FAULT", "OPENH2_TEST_SHELL_FAILURE", "OPENH2_TEST_FONT_WARM",
                  "OPENH2_TEST_FONT_SAVE", "OPENH2_TEST_FONT_FIXTURE", "OPENH2_TEST_FONT_READ",
                  "OPENH2_TEST_DAMAGED_MEDIA", "OPENH2_TEST_CACHE_FAILURE", "OPENH2_TEST_MAP_SLOTS",
-                 "OPENH2_TEST_MAP_SAVE"):
+                 "OPENH2_TEST_MAP_SAVE", "OPENH2_TEST_MAP_WARM"):
         env.pop(name, None)
     rejected = subprocess.run([exe], cwd=directory, timeout=15, capture_output=True, text=True,
                               env=dict(env, OPENH2_TEST_REJECT_CODE="1", SDL_VIDEO_DRIVER="dummy"))

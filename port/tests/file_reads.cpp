@@ -227,6 +227,7 @@ static HANDLE open_map(char const *path)
 
 static void test_headers(long caches, s_dvd_file const **scenarios)
 {
+	long previous_errors = errors;
 	long verified = 0;
 	for (long i = 0; i < dvd_file_count(); i++)
 	{
@@ -259,7 +260,7 @@ static void test_headers(long caches, s_dvd_file const **scenarios)
 	CHECK(!cache_file_read_header_from_dvd("t:\\maps\\mainmenu.map", &header));
 	header.footer_signature = 0;
 	CHECK(!cache_file_header_verify(&header, "invalid footer", false));
-	CHECK(errors == 2);
+	CHECK(errors == previous_errors);
 	SDL_ClearError();
 	printf("Verified %ld cache headers through cache_file_read_header_from_dvd\n", verified);
 }
@@ -697,7 +698,12 @@ int main(int argc, char **argv)
 	CHECK(global_preferences_get_build_number() == BUILD_NUMBER);
 	CHECK(global_preferences_get_last_language() == get_current_language());
 	CHECK(g_global_preferences.dirty == (language_changed || build_changed));
-	if (!strcmp(mode, "recover"))
+	if (fixture && !strcmp(mode, "dependency"))
+	{
+		CHECK(cache_map_file_is_loaded(_first_multiplayer_shared_cached_map_file));
+		test_copy_failure("damaged", _cache_copy_state_verify_read_dvd_header);
+	}
+	else if (!strcmp(mode, "recover"))
 		test_recovery(scenarios[0], scenarios[1], fixture);
 	else if (fixture && !strcmp(mode, "refill"))
 	{

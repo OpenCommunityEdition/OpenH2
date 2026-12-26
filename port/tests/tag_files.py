@@ -45,14 +45,20 @@ def check_tag_files(run, directory, env, retail):
                 print("Verified tag file startup with three local retail cache headers")
                 continue
 
-            slot = storage / "n-cache004.map"
-            for offset, value in ((0, b"!"), (0x144, b"\xFF"), (0x20, b"x" * 256), (0x188, bytes(8))):
+            for name, offset, value, expected in (
+                ("n-cache004.map", 0, b"!", "111000"),
+                ("n-cache004.map", 0x20, b"x" * 256, "111000"),
+                ("n-cache004.map", 0x144, b"\xFF", "111010"),
+                ("n-cache004.map", 0x188, bytes(8), "111010"),
+                ("z-cache001.map", 0x144, b"\xFF", "101010"),
+            ):
+                slot = storage / name
                 with slot.open("r+b") as stream:
                     stream.seek(offset)
                     stream.write(value)
-                start("111000")
+                start(expected)
                 with slot.open("r+b") as stream:
                     stream.write(headers[slot])
             start("000000", SDL_PREFERRED_LOCALES="de")
             start("000000")
-            print("Verified tag file restart, checksum, path, shared date and language invalidation")
+            print("Verified tag file restart, Shipping slot checks, malformed headers and language invalidation")

@@ -459,7 +459,9 @@ and the [six utility slots](m2-file-reads.md#utility-drives-and-persistent-recov
    time to the eight-byte file time used by sep27. Shipping's header
    check at `0x122870` returns false without the Profile error log.
    Native builds keep the checks and omit that log. An empty slot on
-   a warm start is a normal miss.
+   a warm start is a normal miss. After header validation, only the
+   [campaign shared slot](m0-retail.md#map-and-save-evidence) needs a
+   DVD checksum comparison.
 3. The [dynamic cache](../versions/02.09.27.09809/source/cache/cache_file_dynamic.cpp)
    has empty initialisation and disposal routines. `cache_files_dispose`
    only asserts that no scenario is open. The mount owns slot handles

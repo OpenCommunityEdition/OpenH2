@@ -493,6 +493,11 @@ static void cached_map_files_open_all(void)
 		{
 			if (cached_map_file_read_header(map_file_index))
 			{
+#ifdef OPENH2_NATIVE
+				/* port: Shipping rechecks only the campaign shared slot against the DVD. */
+				if (map_file_index != _first_single_player_shared_cached_map_file)
+					continue;
+#endif
 				s_cached_map_file *cached_map_file = cached_map_file_get(map_file_index);
 				s_cache_file_header dvd_header;
 

@@ -33,7 +33,7 @@ The [inventory reader](../port/tools/retail_inventory.py) follows the
 It reads [sep27 cache fields](../versions/02.09.27.09809/source/cache/cache_files.h#L53-L91),
 checks header, footer, version, [size limits](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L43-L49),
 tag extents and signatures, then compares each
-[declared shared creation date](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L505-L518).
+[declared shared creation date](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L1017-L1041).
 Nonempty file extents, directory tables and the XDVDFS volume descriptor
 must occupy separate bytes. The reader checks for overlap before hashing files.
 For example, the introduction declares two dependencies and the other 14
@@ -266,7 +266,7 @@ probes. No whole-system trace or physical Xbox measurement is available.
 
 | Area and owner | M2 evidence | Next check |
 | --- | --- | --- |
-| Build and data · cache and saved games | Both binaries agree on the [header and save checks](#map-and-save-evidence). The [native file tests](m2-file-reads.md#utility-drives-and-persistent-recovery) exercise utility slots separately. | Load the menu, save and restore a checkpoint. Check interruption and recovery. |
+| Build and data · cache and saved games | Both binaries agree on the [header and save checks](#map-and-save-evidence) but differ on warm slot discovery. The [native file tests](m2-file-reads.md#utility-drives-and-persistent-recovery) follow Shipping. | Load the menu, save and restore a checkpoint. Check interruption and recovery. |
 | Shell · startup | [Cseries and runtime state](m2-integration.md#cseries-and-runtime-state) follow Shipping at `0x12000`. Shipping skips Profile counter calibration, mounts the secondary utility drive and allocates `0x23000` bytes before platform startup. | Verify the full start and shutdown sequence with the retail DVD mounted. |
 | Shell · diagnostics and worker | [Shipping at `0x1202e`](m2-integration.md#real-math-and-async-startup) skips Profile error reporting, sets x87 precision and starts the async worker before preferences. Shutdown at `0x12080` has no Profile error flush. | Compare worker scheduling, I/O and shutdown under game load. |
 | Memory · platform | [Physical allocation](m2-physical-memory.md) at Profile `0x1856A0` and retail `0x12B400` requests the same size, base and alignment. Profile requests read-only protection (2), Shipping read/write (4). The native hook follows Shipping. | Verify the complete shell and map lifecycle under real allocation pressure. |
@@ -277,7 +277,7 @@ probes. No whole-system trace or physical Xbox measurement is available.
 
 ### Map and save evidence
 
-Both original [cache header checks](../versions/02.09.27.09809/source/cache/cache_files.cpp#L246-L263)
+Both original [cache header checks](../versions/02.09.27.09809/source/cache/cache_files.cpp#L193-L269)
 accepted the 30 retail headers and nine additional multiplayer headers
 from three local TDATA packs. All 39 passed the separate build-string check.
 All 18 active shared-cache dates for those nine maps agree with retail.
@@ -289,7 +289,18 @@ title update requirements remain open.
 
 Both binaries report utility slot capacities of 180, 520, 80, 80, 280
 and 280 MiB in slot order and 256 KiB limits for asynchronous reads and
-writes. Test persistence through the original callers independently.
+writes. On a warm start, [sep27 Profile](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L492-L531)
+compares every valid slot header with the DVD and checks shared dates for
+non-shared slots. Shipping checks the slot index at `0x213C1A`. Only slot 1
+(campaign shared) reaches the DVD read at `0x213C5B`. The other five jump
+to the next slot. Slot 1 skips the shared-date loop.
+
+A local x86 replay of the retail branch from `0x213C12` to `0x213CF5`
+supplied the header result and DVD read result for each of the six indices.
+An invalid header cleared the current slot in every case. With a valid
+header, a failed DVD read or mismatched checksum cleared only slot 1.
+Matching checksums kept all six. This isolates discovery from actual
+I/O and from dependency checks when copying a new map.
 
 Of three local UDATA auxiliary saves, only `02.09.27.09809` passed both
 binaries' [build-string check](../versions/02.09.27.09809/source/saved_games/game_state.cpp#L1009-L1018)

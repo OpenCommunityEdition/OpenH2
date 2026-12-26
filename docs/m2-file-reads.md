@@ -35,7 +35,7 @@ are required.
    three bytes. The original `file_read` advances by three and reports
    failure. The native service rejects seeks outside the file. After a
    failed seek, the caller must set a valid position again.
-3. The [DVD header caller](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L557-L579)
+3. The [DVD header caller](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L562-L585)
    canonicalises the scenario path, reads 2,048 bytes and runs the original
    [cache_file_header_verify](../versions/02.09.27.09809/source/cache/cache_files.cpp#L193-L244).
    Keep [M1 validation](m1-offline-startup.md) first to bound strings,
@@ -74,7 +74,7 @@ the worker's owner restores the default task buffer. This lets the caller free
 its temporary buffer even if another worker never starts.
 
 Follow [main_load_map](../versions/02.09.27.09809/source/main/loading.cpp#L240-L299)
-to the [request and stop logic](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L582-L701).
+to the [request and stop logic](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L587-L706).
 When closing a map, `cache_file_block_until_not_busy` waits on the worker
 for the same five categories in sep27 order.
 The tests enter at the cache calls. They use a semaphore to pause after a
@@ -94,7 +94,7 @@ the cancellation point.
 ## Utility drives and persistent recovery
 
 1. Start with the [sep27 slot table](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L222-L229)
-   and [paths](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L1751-L1803).
+   and [paths](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L1756-L1808).
    The [native mount](../port/src/files/utility_drive.cpp) takes an existing
    private directory for one DVD and the six paths and capacities from
    [retail_mount_utility_drives](../port/src/cache/retail.cpp). The file test
@@ -109,18 +109,19 @@ the cancellation point.
    the two values to the original getters and setters. The separate
    [shell check](m2-integration.md#tag-file-startup-and-shutdown) reads
    persisted preferences on restart.
-3. [cached_map_files_open_all](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L424-L555)
+3. [cached_map_files_open_all](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L424-L560)
    removes obsolete slots 006–019 on both drives, opens the six active
    files and checks their lengths through the worker. The first wrong
    length also invalidates every later slot. The original resize callback
    seeks to the requested length and calls `SetEndOfFile`. The probe
    zero-initialises automatic storage because sep27 writes a fresh local
    header after resizing.
-4. For correctly sized slots sep27 checks the header, compares the DVD
-   checksum field and consults the shared creation dates. The native
-   reader rejects unterminated paths and names and invalid usage flags
-   before the game interprets them. Discovery does not rescan the body.
-   The copy path checks the realtime checksum before publishing a header.
+4. For correctly sized slots, the native reader rejects unterminated paths
+   and names and invalid usage flags before sep27 verifies the header.
+   As in [Shipping](m0-retail.md#map-and-save-evidence), only slot 1 also
+   requires a matching DVD checksum at startup. Discovery does not rescan
+   the body. A new copy checks shared creation dates before transferring
+   the body and the realtime checksum before publishing a header.
 5. [main_loading_idle](../versions/02.09.27.09809/source/main/loading.cpp#L84-L185)
    selects the main menu, multiplayer shared and campaign shared in order
    with no active scenario or selected campaign level. On a warm restart

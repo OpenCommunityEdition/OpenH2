@@ -112,21 +112,37 @@ def check_recovery(exe, image, root):
     inspect("111111")
     if headers != [header(path) for path in files]:
         raise ValueError("Warm discovery rewrote a slot header")
-    for slot, offset, value, expected in (
-        (4, 0x144, bytes(4), "111101"),       # checksum differs from the DVD
-        (5, 0x188, bytes(8), "111110"),       # required shared creation date
-        (5, 0x190, bytes(8), "111111"),       # unused dependency
-        (0, 0, bytes(4), "011000"),           # unavailable multiplayer shared
-        (3, 0x20, b"x" * 256, "111011"),      # unterminated cache path
-        (4, 0x198, b"x" * 32, "111101"),      # unterminated name
-        (5, 0x174, b"\\x02", "111110"),       # invalid bool representation
-    ):
+
+    def check_change(slot, offset, value, expected):
         with files[slot].open("r+b") as stream:
             stream.seek(offset)
             stream.write(value)
         inspect(expected)
         with files[slot].open("r+b") as stream:
             stream.write(headers[slot])
+
+    # Shipping consults the DVD only for the campaign shared slot.
+    for i, data in enumerate(headers):
+        check_change(i, 0x144, bytes([data[0x144] ^ 1]), "101111" if i == 1 else "111111")
+    for slot, offset, value, expected in (
+        (5, 0x188, bytes(8), "111111"),       # shared dates apply at copy time
+        (5, 0x190, bytes(8), "111111"),       # unused dependency
+        (0, 0, bytes(4), "011111"),           # unavailable multiplayer shared
+        (1, 0x20, b"d:\\maps\\missing.map\0", "101111"),
+        (3, 0x20, b"d:\\maps\\missing.map\0", "111111"),
+        (3, 0x20, b"x" * 256, "111011"),      # unterminated cache path
+        (4, 0x198, b"x" * 32, "111101"),      # unterminated name
+        (5, 0x174, b"\x02", "111110"),        # invalid bool representation
+    ):
+        check_change(slot, offset, value, expected)
+
+    # A stale shared file still prevents a new copy before the first body read.
+    with files[0].open("r+b") as stream:
+        stream.seek(0x178)
+        stream.write(bytes(8))
+    subprocess.run([*command, "dependency"], check=True, timeout=45, stdout=subprocess.PIPE)
+    with files[0].open("r+b") as stream:
+        stream.write(headers[0])
 
     subprocess.run([*command, "interrupt"], check=True, timeout=45, stdout=subprocess.PIPE)
     cleared = [i for i in (4, 5) if header(files[i]) == bytes(SECTOR)]
