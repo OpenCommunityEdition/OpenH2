@@ -36,3 +36,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends clang lld g++-multilib
       - name: Compile, link, inspect and run the x86 probe
         run: ${{ matrix.python }} port/tools/check_x86.py
+      - name: Test the retail inventory and comparison tools with synthetic data
+        run: ${{ matrix.python }} -m unittest discover -s port/tests
+      - name: Check sep27 Profile build identifiers and compatibility on x86
+        run: ${{ matrix.python }} port/tools/check_retail_build.py --profile-only
