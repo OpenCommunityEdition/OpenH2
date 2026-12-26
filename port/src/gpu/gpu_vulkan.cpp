@@ -23,6 +23,10 @@
 	F(DestroyDevice) \
 	F(GetDeviceQueue) \
 	F(DeviceWaitIdle) \
+	F(CreateFence) \
+	F(DestroyFence) \
+	F(WaitForFences) \
+	F(ResetFences) \
 	F(CreateSwapchainKHR) \
 	F(DestroySwapchainKHR) \
 	F(GetSwapchainImagesKHR) \
@@ -69,6 +73,7 @@ static struct
 	VkCommandPool pool;
 	VkCommandBuffer commands;
 	VkSemaphore acquired;
+	VkFence submitted;
 } gpu;
 
 static s_swapchain swapchain;
@@ -293,6 +298,10 @@ bool vulkan_initialize(SDL_Window *window)
 	VkSemaphoreCreateInfo semaphore = {};
 	semaphore.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
 	CHECK(vkCreateSemaphore(gpu.device, &semaphore, NULL, &gpu.acquired));
+	VkFenceCreateInfo fence = {};
+	fence.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+	fence.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+	CHECK(vkCreateFence(gpu.device, &fence, NULL, &gpu.submitted));
 	swapchain.resize = true;
 	return true;
 }
@@ -304,6 +313,8 @@ void vulkan_dispose(void)
 		if (vkDeviceWaitIdle)
 			vkDeviceWaitIdle(gpu.device);
 		swapchain_dispose();
+		if (gpu.submitted)
+			vkDestroyFence(gpu.device, gpu.submitted, NULL);
 		if (gpu.acquired)
 			vkDestroySemaphore(gpu.device, gpu.acquired, NULL);
 		if (gpu.pool)
@@ -316,6 +327,11 @@ void vulkan_dispose(void)
 	if (gpu.instance && vkDestroyInstance)
 		vkDestroyInstance(gpu.instance, NULL);
 	gpu = {};
+	swapchain = {};
+#define CLEAR(name) vk##name = NULL;
+	INSTANCE_FUNCTIONS(CLEAR)
+	DEVICE_FUNCTIONS(CLEAR)
+#undef CLEAR
 }
 
 void vulkan_resize(void)
@@ -339,8 +355,9 @@ bool vulkan_present(SDL_Window *window, float red, float green, float blue, bool
 	if (swapchain.resize)
 		return true;
 
-	/* The host test has one command buffer. The engine renderer will own frame scheduling. */
-	CHECK(vkDeviceWaitIdle(gpu.device));
+	/* The command buffer and acquire semaphore belong to one submission.
+	   Presentation keeps its own semaphore until the image is acquired again. */
+	CHECK(vkWaitForFences(gpu.device, 1, &gpu.submitted, VK_TRUE, 3000000000ULL));
 	uint32_t index;
 	VkResult result = vkAcquireNextImageKHR(gpu.device, swapchain.handle, 1000000000, gpu.acquired, VK_NULL_HANDLE, &index);
 	if (result == VK_ERROR_OUT_OF_DATE_KHR)
@@ -389,7 +406,8 @@ bool vulkan_present(SDL_Window *window, float red, float green, float blue, bool
 	submit.pCommandBuffers = &gpu.commands;
 	submit.signalSemaphoreCount = 1;
 	submit.pSignalSemaphores = &swapchain.ready[index];
-	CHECK(vkQueueSubmit(gpu.queue, 1, &submit, VK_NULL_HANDLE));
+	CHECK(vkResetFences(gpu.device, 1, &gpu.submitted));
+	CHECK(vkQueueSubmit(gpu.queue, 1, &submit, gpu.submitted));
 
 	VkPresentInfoKHR present = {};
 	present.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;

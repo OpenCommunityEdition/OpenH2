@@ -173,6 +173,21 @@ static bool test_host(bool use_vulkan)
 	return push_event(SDL_EVENT_WINDOW_CLOSE_REQUESTED) && !window_update();
 }
 
+static bool test_failed_start(void)
+{
+	if (!SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, "openh2_missing_driver", SDL_HINT_OVERRIDE))
+		return false;
+	bool opened = window_open(true, false);
+	SDL_ResetHint(SDL_HINT_AUDIO_DRIVER);
+	if (opened || SDL_WasInit(0) || window_handle() || audio_output_device())
+	{
+		window_close();
+		return SDL_SetError("Failed startup retained device state");
+	}
+	SDL_ClearError();
+	return true;
+}
+
 static bool run_host(void)
 {
 	while (window_update())
@@ -206,11 +221,21 @@ int main(int argc, char **argv)
 		return 2;
 	}
 	SDL_SetMainReady();
+	if (test && !test_failed_start())
+	{
+		fprintf(stderr, "Failure recovery check failed: %s\n", SDL_GetError());
+		return 1;
+	}
 	for (int i = 0; i < (test ? 2 : 1); i++)
 	{
 		if (test)
 			SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
-		bool success = window_open(test, !devices) && (test ? test_host(!devices) : run_host());
+		if (!window_open(test, !devices))
+		{
+			fprintf(stderr, "Desktop startup failed: %s\n", SDL_GetError());
+			return 1;
+		}
+		bool success = test ? test_host(!devices) : run_host();
 		if (!success)
 			fprintf(stderr, "Desktop host failed: %s\n", SDL_GetError());
 		window_close();

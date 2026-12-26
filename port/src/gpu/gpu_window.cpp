@@ -9,13 +9,10 @@
 static SDL_Window *window;
 static bool vulkan_loaded;
 
-/* ---------- public code */
+/* ---------- private code */
 
-bool window_open(bool hidden, bool use_vulkan)
+static bool window_initialize(bool hidden, bool use_vulkan)
 {
-	if (window)
-		return SDL_SetError("Window already open");
-
 	if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO))
 		return false;
 
@@ -37,6 +34,22 @@ bool window_open(bool hidden, bool use_vulkan)
 		return false;
 
 	return audio_output_start();
+}
+
+/* ---------- public code */
+
+bool window_open(bool hidden, bool use_vulkan)
+{
+	if (window)
+		return SDL_SetError("Window already open");
+	if (!window_initialize(hidden, use_vulkan))
+	{
+		char error[1024];
+		SDL_strlcpy(error, SDL_GetError(), sizeof(error));
+		window_close();
+		return SDL_SetError("%s", error);
+	}
+	return true;
 }
 
 SDL_Window *window_handle(void)
