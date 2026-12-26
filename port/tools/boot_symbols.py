@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from boot_roots import declarations, probe, roots
-from check_x86 import compiler
+from check_x86 import compiler, sep27_section
 from libraries import BUILD
 
 
@@ -40,11 +40,11 @@ def inputs():
     return units, host
 
 
-def flags(c=False):
+def flags(c=False, extra=()):
     result = [*compiler(), "-x", "c" if c else "c++", "-std=c11" if c else "-std=c++17",
               "-O1", "-msse2", "-fms-extensions", "-fshort-wchar", "-fasm-blocks",
               "-ffunction-sections", "-fdata-sections", "-w", "-ferror-limit=1", "-fno-color-diagnostics",
-              "-I", SOURCE]
+              *extra, "-I", SOURCE]
     if not c:
         result += ["-fno-operator-names", "-fdelayed-template-parsing"]
     if not WINDOWS:
@@ -83,13 +83,43 @@ def diagnostic(text):
                 header=missing[1] if missing else None)
 
 
+def enum_headers(directory):
+    # game.h includes player_profile.h before multiplayer_game_hopper.h
+    # defines the enum stored in the profile. Move only that definition.
+    path = "game/multiplayer_game_hopper.h"
+    text = (SOURCE / path).read_text(encoding="utf-8")
+    enum = sep27_section(path, "enum e_network_game_hopper\n", "\n};")
+    if text.count(enum) != 1:
+        raise ValueError("Review the sep27 hopper definition")
+    copy = directory / path
+    copy.parent.mkdir()
+    copy.write_text(text.replace(enum, "\n" * enum.count("\n")), encoding="utf-8")
+    prefix = directory / "profile_enums.h"
+    prefix.write_text('#include "tag_files/string_ids.h"\n' + enum +
+                      '\nstatic_assert(sizeof(string_id) == 4 && sizeof(e_network_game_hopper) == 4);\n',
+                      encoding="utf-8")
+    return ["-I", directory, "-include", prefix]
+
+
 def compile_units(directory, units, host):
+    retry = [] if WINDOWS else enum_headers(directory)
+
     # Flat, unique object names make archive members independent of duplicate basenames.
     def compile_one(job):
         index, path = job
         target = directory / f"u{index:04}.o"
-        result = subprocess.run([*flags(path.endswith(".c")), "-c", SOURCE / path, "-o", target],
-                                capture_output=True, text=True, errors="replace")
+
+        def compile_with(extra):
+            return subprocess.run([*flags(path.endswith(".c"), extra), "-c", SOURCE / path, "-o", target],
+                                  capture_output=True, text=True, errors="replace")
+
+        result = compile_with([])
+        if result.returncode and retry and path.endswith(".cpp"):
+            error = diagnostic(result.stderr)
+            if error["reason"] in ("field has incomplete type 'string_id'",
+                                   "field has incomplete type 'e_network_game_hopper'"):
+                units[path]["before_enum_retry"] = error
+                result = compile_with(retry)
         if result.returncode:
             units[path]["blocked"] = diagnostic(result.stderr)
             return None
@@ -241,6 +271,8 @@ def inventory(directory, units, host, objects, port):
                 compiler=subprocess.check_output([*compiler(), "--version"], text=True).splitlines()[0],
                 entry=dict(source=ENTRY, symbol=entry, status=status),
                 summary=dict(total=len(units), compiled=len(objects), blocked=len(units)-len(objects),
+                             enum_retries=sum("before_enum_retry" in u for u in units.values()),
+                             recovered=sum("before_enum_retry" in u and "blocked" not in u for u in units.values()),
                              unresolved=len(symbols), linker_names=len(links), phases=summary),
                 units=units, host=host, systems=systems, map_memory=memory, roots=records, symbols=symbols)
 

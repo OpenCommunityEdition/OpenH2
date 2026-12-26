@@ -47,6 +47,15 @@ The survey removes its temporary directory and never runs a game binary.
    Keep those game types away from incompatible Linux library interfaces.
    Each emitted object must be i386 COFF or ELF32. Compilation alone cannot
    verify the Xbox ABI.
+   If Linux stops at an incomplete `string_id` or `e_network_game_hopper`
+   field, keep the first diagnostic in `before_enum_retry`. Retry once
+   with [the existing string IDs](../versions/02.09.27.09809/source/tag_files/string_ids.h)
+   and the exact [hopper definition](../versions/02.09.27.09809/source/game/multiplayer_game_hopper.h#L17-L21)
+   included early. A temporary header omits the moved enum at its old
+   location, preserving line numbers. The source tree stays untouched.
+   The final counts include recovered objects. Subtract `summary.recovered`
+   from `summary.compiled` for the first pass. This survey change applies
+   only to affected objects and still needs ABI checks before game use.
 3. **Start with direct references.** [The five probes](../port/tools/boot_roots.py)
    take function addresses using sep27 declarations. This exposes calls
    beyond a blocked parent. `roots.boot` covers selected entry, shell and

@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from boot_roots import roots
-from boot_symbols import ENTRY, SOURCE, check_machine, diagnostic, flags, inputs, link_gaps, read_symbols
+from boot_symbols import ENTRY, SOURCE, check_machine, diagnostic, enum_headers, flags, inputs, link_gaps, read_symbols
 
 
 class BootSymbols(unittest.TestCase):
@@ -45,6 +45,19 @@ class BootSymbols(unittest.TestCase):
                          ("input/input_xbox.cpp", 6, "xtl.h"))
         with self.assertRaises(RuntimeError):
             diagnostic("clang: error: unknown argument")
+
+    def test_enum_retry_preserves_the_definition(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            enum_headers(directory)
+            header = Path("game/multiplayer_game_hopper.h")
+            original = (SOURCE / header).read_text(encoding="utf-8")
+            generated = (directory / header).read_text(encoding="utf-8")
+            prefix = (directory / "profile_enums.h").read_text()
+            start = original.index("enum e_network_game_hopper\n")
+            end = original.index("\n};", start) + 3
+            self.assertIn(original[start:end], prefix)
+            self.assertEqual(generated, original[:start] + "\n" * original[start:end].count("\n") + original[end:])
 
     def test_linker_requires_exact_signature(self):
         # The wrong overload and a provider in the host must not satisfy a game reference.
