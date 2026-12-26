@@ -29,7 +29,8 @@ ENUMS = [
 GAME = MANIFEST["game"]
 OUTPUT = BUILD / TARGET
 PREINITIALIZE = "src/rasterizer/rasterizer_preinitialize.cpp"
-STARTUP = [f"src/{TARGET}/code_pages.cpp", "src/xbox/shell.cpp", PREINITIALIZE]
+CODE_PAGES = f"src/{TARGET}/code_pages.cpp"
+STARTUP = [CODE_PAGES, "src/xbox/shell.cpp", PREINITIALIZE]
 
 # Unresolved entry references from the first native x86 links. Use the
 # linker spelling so a different overload cannot inherit a known gap.
@@ -132,10 +133,15 @@ def link_command():
 
 
 def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
-    # Reuse production objects. Only this separate executable supplies the shell boundary.
     paths = [ENTRY, *STARTUP, "src/gpu/gpu_vulkan.cpp", "rasterizer/rasterizer_globals.cpp",
              "cache/physical_memory_map.cpp", "src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp"]
     compiled = {path: obj for obj, path in objects.items()}
+    # Keep main and the game adapters intact. Give the test its own copies of
+    # the two host providers so it can observe their results and inject failures.
+    for path, name in [(CODE_PAGES, "code_page_is_protected"), ("src/gpu/gpu_vulkan.cpp", "vulkan_preinitialize")]:
+        compiled[path] = name + ".o"
+        subprocess.run([*flags["native"], f"-D{name}=host_{name}", "-c", PORT / path, "-o", compiled[path]],
+                       cwd=directory, check=True)
     exe = directory / ("entry.exe" if WINDOWS else "entry")
     subprocess.run([*flags["cpp"], "-I", PORT / "src", "-I", sdl / "include", "-c",
                     PORT / "tests/entry.cpp", "-o", "entry.o"], cwd=directory, check=True)
@@ -150,9 +156,16 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         if expected not in output.splitlines():
             raise SystemExit(f"Entry did not finish with {expected}")
 
-    run(dict(os.environ, SDL_VIDEO_DRIVER="dummy"), "Verified sep27 entry after device failure")
+    env = os.environ.copy()
+    env.pop("OPENH2_TEST_REJECT_CODE", None)
+    rejected = subprocess.run([exe], cwd=directory, timeout=15, capture_output=True, text=True,
+                              env=dict(env, OPENH2_TEST_REJECT_CODE="1", SDL_VIDEO_DRIVER="dummy"))
+    if rejected.returncode != 1 or "could not verify read-only executable code" not in rejected.stderr:
+        raise SystemExit(f"Expected code protection to stop startup: {rejected.stderr}")
+    print("Verified early exit on rejected code mapping")
+    run(dict(env, SDL_VIDEO_DRIVER="dummy"), "Verified sep27 entry after device failure")
     if test_vulkan:
-        run(os.environ, "Verified sep27 entry and Vulkan presentation")
+        run(env, "Verified sep27 entry and Vulkan presentation")
 
 
 def link_game(directory, objects, library):

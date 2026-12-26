@@ -156,17 +156,25 @@ the rate here. Non-PAL leaves it untouched for later initialisation.
 window, requests immediate presentation when available (FIFO otherwise),
 attempts one black clear and present, then releases the device, window and
 video reference before memory allocation. Device creation determines the
-return value. A missed present is reported separately. The clear is a port
+return value. Shipping returns directly on creation failure and discards
+the presentation result. Keep diagnostics in SDL until the [shell](../versions/02.09.27.09809/source/shell/shell.cpp#L53-L65)
+initialises the game's error service. The clear is a port
 choice. Persistent Xbox buffers, device caps, depth targets and rendered
 frame parity still need verification. The Xbox rasterizer unit remains
 in the compile inventory.
 
-The [entry test](../port/tests/entry.cpp) links the production entry,
-rasterizer globals, native services and memory objects separately. It
-checks device failure before allocation, allocates at the game initialisation
-stage, returns false at the shell boundary and checks disposal and a second
-preinitialisation. Only the test supplies the shell, error and exit callbacks.
-Both CI jobs require the failure path. Linux also requires presentation.
+The [entry test](../port/tests/entry.cpp) reuses the production entry,
+adapters, rasterizer globals and memory objects. The [driver](../port/tools/native_game.py)
+recompiles the two host providers under test-only names so the test can
+observe each result before returning it to the adapter. Only the test
+supplies the shell, error and exit callbacks.
+
+Both jobs check the live code and data mappings, force a rejection in a
+separate process and require an early exit. With dummy video, the entry
+must continue after creation fails, allocate at the game initialisation
+stage and dispose memory when the test shell returns false. Linux also
+requires an actual present on startup and again after teardown. A separate
+injected missed present checks the adapter's return value on both desktops.
 Run the Vulkan command on Windows with a working x86 driver. The report's
 `runtime` field describes the full game, which remains untested.
 

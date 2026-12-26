@@ -1,7 +1,6 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
-#include "cseries/cseries_errors.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer_preinitialize.h"
 
@@ -37,13 +36,8 @@ bool rasterizer_preinitialize(void)
 	   not select the console video standard. */
 	rasterizer_determine_display_parameters(XC_VIDEO_STANDARD_NTSC_M, 0);
 
+	/* Shipping returns device creation status even if Present failed.
+	   The shell has not initialised the game's error service yet. */
 	bool presented;
-	bool success = vulkan_preinitialize(RASTERIZER_TARGET_WIDTH, RASTERIZER_TARGET_HEIGHT, &presented);
-	if (!success)
-		error(_error_log, "### ERROR rasterizer_preinitialize failed");
-	else if (!presented)
-		error(_error_log, "### ERROR rasterizer_preinitialize did not present");
-
-	/* sep27 returns device creation status even if Present failed. */
-	return success;
+	return vulkan_preinitialize(RASTERIZER_TARGET_WIDTH, RASTERIZER_TARGET_HEIGHT, &presented);
 }

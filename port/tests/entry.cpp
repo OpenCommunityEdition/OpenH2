@@ -18,16 +18,52 @@
 
 /* ---------- globals */
 
-static bool failed;
+static bool checked_code;
+static int attempts;
+static bool device_created;
 static bool entered;
+
+/* ---------- prototypes */
+
+decltype(code_page_is_protected) host_code_page_is_protected;
+decltype(vulkan_preinitialize) host_vulkan_preinitialize;
 
 /* ---------- code */
 
-void error(e_error_priority priority, char const *format, ...)
+/* Observe both calls from the original entry without changing the game link. */
+bool code_page_is_protected(void const *address)
 {
-	CHECK(!physical_memory_get_remaining() && !failed);
-	CHECK(priority == _error_log && !strcmp(format, "### ERROR rasterizer_preinitialize failed"));
-	failed = true;
+	CHECK(!checked_code && !attempts && !physical_memory_get_remaining());
+	CHECK(address == (void const *)write_protect_code);
+	CHECK(host_code_page_is_protected(address));
+	CHECK(!host_code_page_is_protected(&entered));
+	checked_code = true;
+	return !SDL_getenv("OPENH2_TEST_REJECT_CODE");
+}
+
+bool vulkan_preinitialize(int width, int height, bool *presented)
+{
+	CHECK(checked_code && !physical_memory_get_remaining());
+	CHECK(width == RASTERIZER_TARGET_WIDTH && height == RASTERIZER_TARGET_HEIGHT);
+	attempts++;
+	if (attempts == 3)
+	{
+		/* A missed Present must not change the device creation result. */
+		*presented = false;
+		return true;
+	}
+	bool created = host_vulkan_preinitialize(width, height, presented);
+	CHECK(!SDL_WasInit(0) && *presented == created);
+	if (attempts == 1)
+		device_created = created;
+	else
+		CHECK(created == device_created);
+	return created;
+}
+
+void error(e_error_priority, char const *, ...)
+{
+	CHECK(false);
 }
 
 void main_halt_and_catch_fire(void)
@@ -45,10 +81,8 @@ void shell_platform_run(void (*run)(void), void (*halt)(void))
    this stage by allocating through the original stage-checked path. */
 bool shell_initialize(void)
 {
-	CHECK(!entered && !SDL_WasInit(0));
+	CHECK(!entered && attempts == 1 && !SDL_WasInit(0));
 	entered = true;
-	CHECK(code_page_is_protected((void const *)write_protect_code));
-	CHECK(!code_page_is_protected(&entered));
 	CHECK(!rasterizer_globals.pal && !rasterizer_globals.vblank_rate);
 	CHECK(!rasterizer_globals.widescreen && !rasterizer_globals.letterbox);
 	CHECK(!rasterizer_globals.progressive && !rasterizer_globals.hdtv);
@@ -108,12 +142,10 @@ void system_exit(int code)
 	CHECK(rasterizer_globals.progressive && rasterizer_globals.hdtv);
 
 	/* Non-PAL leaves the previous rate alone. Repeat after teardown. */
-	bool expect_failure = failed;
-	failed = false;
-	CHECK(rasterizer_preinitialize() == !expect_failure);
-	CHECK(failed == expect_failure && !SDL_WasInit(0));
+	CHECK(rasterizer_preinitialize() == device_created && attempts == 2);
 	CHECK(!rasterizer_globals.pal && rasterizer_globals.vblank_rate == 60);
 	CHECK(!rasterizer_globals.widescreen && !rasterizer_globals.letterbox);
 	CHECK(!rasterizer_globals.progressive && !rasterizer_globals.hdtv);
-	puts(failed ? "Verified sep27 entry after device failure" : "Verified sep27 entry and Vulkan presentation");
+	CHECK(rasterizer_preinitialize() && attempts == 3);
+	puts(device_created ? "Verified sep27 entry and Vulkan presentation" : "Verified sep27 entry after device failure");
 }

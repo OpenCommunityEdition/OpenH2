@@ -263,7 +263,9 @@ static bool swapchain_new(SDL_Window *window, bool immediate)
 	{
 		uint32_t mode_count = 0;
 		CHECK(vkGetPhysicalDeviceSurfacePresentModesKHR(gpu.physical_device, gpu.surface, &mode_count, NULL));
-		VkPresentModeKHR *modes = SDL_stack_alloc(VkPresentModeKHR, mode_count);
+		if (!mode_count)
+			return SDL_SetError("Surface has no presentation modes");
+		VkPresentModeKHR *modes = (VkPresentModeKHR *)SDL_calloc(mode_count, sizeof(VkPresentModeKHR));
 		if (!modes)
 			return false;
 		result = vkGetPhysicalDeviceSurfacePresentModesKHR(gpu.physical_device, gpu.surface, &mode_count, modes);
@@ -273,7 +275,7 @@ static bool swapchain_new(SDL_Window *window, bool immediate)
 				if (modes[i] == VK_PRESENT_MODE_IMMEDIATE_KHR)
 					info.presentMode = modes[i];
 		}
-		SDL_stack_free(modes);
+		SDL_free(modes);
 		if (!check_result(result, "vkGetPhysicalDeviceSurfacePresentModesKHR"))
 			return false;
 	}
@@ -306,15 +308,23 @@ bool vulkan_preinitialize(int width, int height, bool *presented)
 	if (gpu.instance)
 		return SDL_SetError("Vulkan already in use");
 	if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
+	{
+		SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "Could not initialise video: %s", SDL_GetError());
 		return false;
+	}
 
 	/* SDL owns the loader reference for this temporary Vulkan window. */
 	SDL_Window *window = SDL_CreateWindow("OpenH2", width, height, SDL_WINDOW_HIDDEN | SDL_WINDOW_VULKAN);
-	bool success = window && vulkan_initialize(window) && swapchain_new(window, true) && swapchain.handle;
-	if (success && (swapchain.extent.width != (uint32_t)width || swapchain.extent.height != (uint32_t)height))
+	bool success = window && vulkan_initialize(window) && swapchain_new(window, true);
+	if (success && (!swapchain.handle || swapchain.extent.width != (uint32_t)width ||
+		swapchain.extent.height != (uint32_t)height))
 		success = SDL_SetError("Expected a %d x %d startup surface", width, height);
-	if (!success || !vulkan_present(window, 0, 0, 0, presented))
-		SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "Startup Vulkan surface: %s", SDL_GetError());
+	if (!success)
+		SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "Could not create the startup surface: %s", SDL_GetError());
+	else if (!vulkan_present(window, 0, 0, 0, presented))
+		SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "Startup presentation failed: %s", SDL_GetError());
+	else if (!*presented)
+		SDL_LogWarn(SDL_LOG_CATEGORY_VIDEO, "Skipped startup presentation");
 
 	vulkan_dispose();
 	if (window)
