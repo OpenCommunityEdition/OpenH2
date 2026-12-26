@@ -28,21 +28,21 @@ ENUMS = [
 ]
 GAME = MANIFEST["game"]
 OUTPUT = BUILD / TARGET
+PREINITIALIZE = "src/rasterizer/rasterizer_preinitialize.cpp"
+STARTUP = [f"src/{TARGET}/code_pages.cpp", "src/xbox/shell.cpp", PREINITIALIZE]
 
 # Unresolved entry references from the first native x86 links. Use the
 # linker spelling so a different overload cannot inherit a known gap.
 ENTRY_GAPS = {
     "windows": {
         "?csstrnzcat@@YAPADPADPBDI@Z", "?main_halt_and_catch_fire@@YAXXZ",
-        "?main_loop@@YAXXZ", "?rasterizer_preinitialize@@YA_NXZ",
+        "?main_loop@@YAXXZ", "?system_exit@@YAXH@Z",
         "?shell_platform_launch_title@@YAPBDXZ", "?shell_platform_run@@YAXP6AXXZ0@Z",
-        "?system_exit@@YAXH@Z", "?write_protect_code@@YAXXZ",
     },
     "linux": {
         "_Z10csstrnzcatPcPKcj", "_Z24main_halt_and_catch_firev",
-        "_Z9main_loopv", "_Z24rasterizer_preinitializev",
+        "_Z9main_loopv", "_Z11system_exiti",
         "_Z27shell_platform_launch_titlev", "_Z18shell_platform_runPFvvES0_",
-        "_Z11system_exiti", "_Z18write_protect_codev",
     },
 }
 
@@ -50,7 +50,7 @@ ENTRY_GAPS = {
 def select_sources(units, host):
     if GAME["entry"] != ENTRY or ENTRY not in units:
         raise ValueError("Expected the sep27 main unit")
-    files = [*host, *GAME["replacements"].values(), f"src/{TARGET}/physical_pages.cpp"]
+    files = [*host, *STARTUP, *GAME["replacements"].values(), f"src/{TARGET}/physical_pages.cpp"]
     for name in MANIFEST["memory"]:
         path = (PORT / name).resolve()
         if path.is_relative_to(SOURCE):
@@ -108,7 +108,7 @@ def compile_game(directory, units, files, sdl, vulkan):
             kind = "c" if path.endswith(".c") else "cpp"
         else:
             source = PORT / path
-            kind = "queue" if path == ASYNC else "native"
+            kind = {ASYNC: "queue", PREINITIALIZE: "cpp"}.get(path, "native")
         result = subprocess.run([*flags[kind], "-c", source, "-o", target], capture_output=True,
                                 text=True, errors="replace")
         if result.returncode:
@@ -125,12 +125,39 @@ def compile_game(directory, units, files, sdl, vulkan):
     return objects, flags
 
 
-def link_game(directory, objects, library):
-    exe = directory / ("openh2.exe" if WINDOWS else "openh2")
+def link_command():
     options = (["-Wl,/subsystem:console,/largeaddressaware,/errorlimit:0,/demangle:no,/opt:ref"] if WINDOWS else
                ["-no-pie", "-Wl,--gc-sections,--no-demangle,--error-limit=0,-rpath,$ORIGIN"])
-    command = [*compiler(), "-fuse-ld=lld", *options]
-    command += [*objects, library, "-o", exe.name]
+    return [*compiler(), "-fuse-ld=lld", *options]
+
+
+def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
+    # Reuse production objects. Only this separate executable supplies the shell boundary.
+    paths = [ENTRY, *STARTUP, "src/gpu/gpu_vulkan.cpp", "rasterizer/rasterizer_globals.cpp",
+             "cache/physical_memory_map.cpp", "src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp"]
+    compiled = {path: obj for obj, path in objects.items()}
+    exe = directory / ("entry.exe" if WINDOWS else "entry")
+    subprocess.run([*flags["cpp"], "-I", PORT / "src", "-I", sdl / "include", "-c",
+                    PORT / "tests/entry.cpp", "-o", "entry.o"], cwd=directory, check=True)
+    subprocess.run([*link_command(), *(compiled[path] for path in paths), "entry.o", library, "-o", exe],
+                   cwd=directory, check=True)
+    check_image(exe, sys.platform)
+    shutil.copyfile(runtime, directory / runtime.name)
+
+    def run(env, expected):
+        output = subprocess.check_output([exe], cwd=directory, timeout=60, env=env, text=True)
+        print(output, end="")
+        if expected not in output.splitlines():
+            raise SystemExit(f"Entry did not finish with {expected}")
+
+    run(dict(os.environ, SDL_VIDEO_DRIVER="dummy"), "Verified sep27 entry after device failure")
+    if test_vulkan:
+        run(os.environ, "Verified sep27 entry and Vulkan presentation")
+
+
+def link_game(directory, objects, library):
+    exe = directory / ("openh2.exe" if WINDOWS else "openh2")
+    command = [*link_command(), *objects, library, "-o", exe.name]
     result = subprocess.run(command, cwd=directory,
                             capture_output=True, text=True, errors="replace")
     if result.returncode == 0:
@@ -228,7 +255,7 @@ def accept_build(report, report_only):
     return True
 
 
-def build_game(report_only, previous):
+def build_game(report_only, previous, test_vulkan=False):
     units, host = inputs()
     files = select_sources(units, host)
     sdl, vulkan, library, runtime = make(OUTPUT)
@@ -266,6 +293,7 @@ def build_game(report_only, previous):
         print(destination)
         if report_only:
             check_regressions(report)
+            check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan)
         if not accept_build(report, report_only):
             print("Inventory only. No game executable installed.")
             return
