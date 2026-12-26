@@ -4,15 +4,9 @@ import hashlib
 import unittest
 
 from check_retail_matchmaking import verify
+from comparison_cases import MATCHMAKING_VERSIONS as VERSIONS
 from local_network import LocalNetwork, Session
 from sep27_matchmaking import defaults
-
-
-# Local revision IDs over the selected initialised fields, in probe order.
-VERSIONS = (
-    "3ab3babfa14d534489c2792cc005229b23c03bac40b1898ed268ae662731f63e",
-    "f89e2ae24b771e2061d10cd0a2141f19b392b5eedc4a9672859fab7400c30013",
-)
 
 
 class NetworkServices(unittest.TestCase):

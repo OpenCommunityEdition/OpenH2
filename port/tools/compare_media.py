@@ -55,7 +55,7 @@ def pixel_difference(expected, actual, path):
 def aligned_pcm(record, settings):
     channels, rate, count = settings["channels"], settings["sample_rate"], settings["frames"]
     if (not isinstance(channels, list) or not channels or
-            not all(isinstance(c, str) and c for c in channels) or len(set(channels)) != len(channels)):
+            not all(isinstance(c, str) and c.strip() for c in channels) or len(set(channels)) != len(channels)):
         raise ValueError("invalid channel layout")
     start, samples = record["event_sample"], record["samples"]
     if (not isinstance(samples, list) or type(start) is not int or start < 0 or

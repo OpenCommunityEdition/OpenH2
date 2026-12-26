@@ -32,6 +32,8 @@ It reads [sep27 cache fields](../versions/02.09.27.09809/source/cache/cache_file
 checks header, footer, version, [size limits](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L36-L42),
 tag extents and signatures, then compares each
 [declared shared creation date](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L493-L506).
+Nonempty file extents, directory tables and the XDVDFS volume descriptor
+must occupy separate bytes. The reader checks for overlap before hashing files.
 For example, the introduction declares two dependencies and the other 14
 solo caches declare three. Follow the usage flags for every map.
 These structural checks leave payload decoding and first menu load open.
@@ -116,7 +118,7 @@ untested on both platforms. No hardware or whole-system emulator trace is availa
 | Campaign and simulation · physics | One fixed tick with an active body. [Game update](../versions/02.09.27.09809/source/game/game.cpp#L589-L606) calls [havok_update](../versions/02.09.27.09809/source/physics/havok.cpp#L1385-L1421) between object update and movement. | At `0x311100` the disc passes the same timing pointer to `0x30FCB0` then `0x30FEF0`. Kirk identifies [collision then integration](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/src/havok_world_step_sequence.cpp#L19-L26). No tick result yet. | M2 after Havok review, trace step duration, reciprocal, FPU state, contact order and resulting body state. Repeat after checkpoint restore. |
 | Presentation · audio | Initialise [platform_sound_initialize](../versions/02.09.27.09809/source/sound/sound_dsound_xbox.cpp#L425-L494), then move a source past a stationary listener. | Both sources select light four-channel HRTF. Setter names disagree as detailed below. PCM and spatial effects are unverified. | M1 capture PCM. M2 trace listener commits and compare pitch, channel levels and arrival times. |
 | Presentation and input · input and renderer | One controller action at the menu. Trace [input_update to user_interface_update](../versions/02.09.27.09809/source/main/main.cpp#L259-L290) and [render_frame](../versions/02.09.27.09809/source/main/main_render.cpp#L393-L401). | The menu cache is present. First response tick, viewport and NV2A output are unknown until boot. | M1 verify device events and presentation. M3 compare one menu transition, then repeat with independent player views. |
-| Networking and social · session management | Replay the eight remote tuples above and check [matchmaking eligibility](../versions/02.09.27.09809/source/networking/logic/logic_matchmaking_seeker.cpp#L598-L611). | Shipping requires type 4 at the tested join gate. Search, ranking, invitations and server decisions remain open. | M1 reproduce the Shipping fields in native tests. M2 exercise search and actual joins separately. Verify System Link and Blam-Network play independently. |
+| Networking and social · session management | Replay the eight remote tuples above and check [matchmaking eligibility](../versions/02.09.27.09809/source/networking/logic/logic_matchmaking_seeker.cpp#L598-L611). | Shipping requires type 4 at the tested join gate. [Scoring, built-in hoppers and candidate comparisons](m0-network-services.md#client-cases) agree in isolated tests. Live joins and service results remain open. | M1 reproduce the Shipping fields in native tests. M2 exercise search and actual joins separately. Verify System Link and Blam-Network play independently. |
 
 ### Audio evidence to resolve
 

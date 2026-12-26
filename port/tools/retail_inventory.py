@@ -56,6 +56,7 @@ def disc_files(stream, size):
 
     files = {}
     directories = set()
+    extents = [(offset, SECTOR)]  # Volume descriptor.
     paths = set()
     pending = [("", *struct.unpack_from("<II", header, 20))]
     while pending:
@@ -64,7 +65,9 @@ def disc_files(stream, size):
         if sector in directories or not 0 < length <= 1024 * 1024 or len(directories) >= 256:
             raise ValueError(f"invalid or repeated directory at sector {sector}")
         directories.add(sector)
-        table = read_at(stream, base + sector * SECTOR, length)
+        position = base + sector * SECTOR
+        extents.append((position, length))
+        table = read_at(stream, position, length)
         offsets = [0]
         visited = set()
         while offsets:
@@ -86,12 +89,13 @@ def disc_files(stream, size):
                 pending.append((path + "/", start, count))
             else:
                 files[path] = (position, count)
+                if count:
+                    extents.append((position, count))
     end = 0
-    for start, length in sorted(files.values()):
-        if length:
-            if start < end:
-                raise ValueError(f"overlapping file at {start:#x}")
-            end = start + length
+    for start, length in sorted(extents):
+        if start < end:
+            raise ValueError(f"overlapping file or filesystem metadata at {start:#x}")
+        end = start + length
     return base, files
 
 

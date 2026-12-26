@@ -7,7 +7,8 @@ gameplay by Day 30 · [Public release review](#public-release-decision) by Day 6
 [M7](#m7-essential-desktop-enhancements) adds and verifies the essential
 desktop options as the final work before publication.
 
-**Status — planning.** Compile sep27 for 32-bit x86 Windows and Linux.
+**Status — [M0 review and M1 handoff](m0-review.md).** Compile sep27
+for 32-bit x86 Windows and Linux.
 **sep27 is the source baseline. The original Xbox retail ISO defines
 correct behaviour throughout Phase 1.** Start the
 [Profile vs Shipping parity audit](#m0-profile-vs-shipping-parity-audit)
