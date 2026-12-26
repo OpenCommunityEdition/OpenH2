@@ -130,6 +130,7 @@ and documentation.
 
 | Required review | What to check |
 | --- | --- |
+| Preserve Xbox matching | Require [fresh local object comparisons](#matching-dependencies-and-native-builds) for every affected Xbox unit and configuration before merge. Report these separately from native CI and runtime tests. |
 | Verify retail behaviour | Update the [Profile vs Shipping audit](#m0-profile-vs-shipping-parity-audit) for affected paths. Link the retail evidence, expected result and Windows and Linux checks. Carry unverified cases into the next milestone with an owner and a test. |
 | Write in the Xbox style | Read a nearby sep27 implementation and trace a caller. Match its [engine vocabulary](../CODINGSTANDARDS.md#original-engine-vocabulary), naming, declaration order, indentation, braces, section headings and comments in OpenH2 C and C++ code, including new native modules. |
 | Preserve engine meaning | Keep original names, types, signatures, constants, units and limits. Use the same term for the same operation across game and port code. Keep host-specific types and conversions at the platform boundary. |
@@ -191,7 +192,8 @@ RockAll, Bink, Xbox libraries and XCR. Global data also needs separate checks.
 | --- | --- |
 | Game source | Compile only the [September 27 game source](../versions/02.09.27.09809/source) (`02.09.27.09809`, `sep27`). Preserve its vocabulary, interfaces, layouts and matching Xbox configuration. |
 | Behaviour | The original Xbox retail ISO's unpatched `default.xbe` (Shipping) and its own game data settle differences with Profile or Debug. Preserve confirmed retail behaviour, including original bugs, on both desktops. |
-| Supplementary evidence from M2 onwards | Use the [2007 Debug build](#2007-debug-reference) to identify symbols, trace callbacks and design tests. Confirm behaviour against Shipping. |
+| Retail symbols | Use the verified [2004 Sep27 Shipping linker map](m0-retail.md#september-build-identification) to identify calls in the audited disc executable. Recheck section identity before applying it to another executable. |
+| Supplementary evidence from M2 onwards | Use earlier September builds, NearShip, the July 2005 rebuild and the [2007 Debug build](#2007-debug-reference) to trace differences and design tests. Confirm behaviour against Shipping. |
 | Game data | Use only the read-only Xbox retail ISO through M6 for maps, shared resources, fonts, media and required executable data. In M7 verify each additional source independently against that baseline. |
 | Runtime testing | Run the native port with retail data. For comparison, run that disc's `default.xbe` under an Xbox emulator where supported. Label captures as emulated retail. |
 | Xbox object matching | Use only the matching revision's verified executable and linker map. September 15 `symbols` and `profile` remain for code verification only. Exclude both from native builds. |
@@ -240,13 +242,33 @@ historical playlist rules.
 
 ### Matching dependencies and native builds
 
-The September development executables and linker maps are unavailable.
-Keep all three [matching targets](matching.md) intact. Mark fresh object
-comparisons as unavailable until the corresponding inputs pass the
-[bootstrap checks](../bootstrap.py). Never substitute retail `default.xbe`
-or a level's `.map` file for those inputs. When available, record
-`ninja progress` before and after source changes and check affected objects
-in every applicable configuration. Report missing units and checks.
+**Fresh Xbox object matching is required throughout Phase 1.** All three
+original executable and linker map pairs passed [bootstrap](../bootstrap.py).
+The [M2 baseline](m0-retail.md#fresh-xbox-object-matching) records the first
+local comparisons and remaining gaps. Use the following procedure for
+changes to matching sources, included headers, port hooks or build inputs
+that can affect Xbox output.
+
+1. Identify the affected units, including callers that compile changed
+   headers. Before editing, run [the matching tool](matching.md) on each
+   unit with its original configuration. Use `-v sep27` for September 27
+   Profile and both `-v symbols` and `-v profile` for shared September 15
+   code. Never substitute Shipping, Debug or a level map for matching inputs.
+2. Repeat on the final revision and compare `ninja progress` before and
+   after where the complete dependencies are available. If the aggregate
+   build is blocked, still compile and compare every supported affected
+   unit. Preprocessing, existing reports and green native CI cannot
+   establish a fresh match.
+3. Record revision, configuration, units, matched and total functions,
+   data differences and blocked checks in the PR. Inspect the comparison
+   output even on a successful exit. Zero compared functions give no
+   function coverage. Resolve regressions before merge and preserve
+   the original flags, mappings and comparison rules. Keep blocked units
+   open with the missing dependency and a repeatable check.
+
+For documentation or native-only edits with no effect on Xbox compilation,
+state why matching is inapplicable. Keep all executables, linker maps,
+generated objects and private reports local. Only publish the findings.
 
 M0 and the native build must work without the [matching SDKs](setup.md).
 Keep any authorised local copies under `external_libraries/` solely for
@@ -345,8 +367,11 @@ Both [sep27](../versions/02.09.27.09809/source/shell/shell.h#L11-L16) and
 [Kirk's retail target](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/src/version_compatibility.cpp#L8-L20)
 record `02.09.27.09809`. A shared build string cannot establish parity.
 Compare code, initial data and observable results separately.
-M0 can start from the checked-in Profile source without development binaries
-or linker maps.
+The [M2 audit](m0-retail.md#september-build-identification) verified all
+33 Shipping sections against the disc. Use both original binaries to
+check differences in the source replay. Confirmed examples include
+initial page protection and session admission. The [audio call order](m0-retail.md#directsound-initialisation)
+agrees, while mixer output still needs measurement.
 
 | Area | First comparison |
 | --- | --- |
@@ -536,8 +561,7 @@ Linux x86 before gameplay integration.
    inputs against the [source rules](../CODINGSTANDARDS.md#references-and-source-provenance).
    Review each sep27 edit for necessity and isolation. Use
    `port/tools/check_xbox_path.py` for a preliminary preprocessing check,
-   then verify affected objects when [matching inputs](#matching-dependencies-and-native-builds)
-   are available. Record any skipped comparisons.
+   then [recompile and match the affected Xbox objects](#matching-dependencies-and-native-builds).
 2. **Inventory and reference cases.** Compare `port/port.json` with the [object list](../config/halo2_xbox_02.09.27.09809_Sep_27_2004_profile/objects.json).
    All 788 sep27 source paths across seven groups exist at `0d162c3`.
    Use full paths to distinguish `shell/shell_xbox.cpp` (the entry point)
@@ -916,8 +940,9 @@ Complete the following work on the stock builds before starting M7.
 Finish packaging, installation and recovery tests, documentation, licensing,
 service operations and the release procedure. Keep both builds internal.
 
-Original Xbox hardware, development builds, matching SDKs and historical
-playlist files are optional references. Document what the available evidence
+Original Xbox hardware and historical playlist files are optional references.
+Keep [local matching requirements](#matching-dependencies-and-native-builds)
+separate from player prerequisites. Document what the available evidence
 establishes for each feature. Disclose hardware-only
 uncertainties such as exact MCPX filter response and physical console
 interoperability. Never claim hardware verification from emulator results.

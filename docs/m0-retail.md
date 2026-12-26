@@ -1,9 +1,11 @@
 # M0 retail reference and Profile vs Shipping audit
 
-**The supplied disc's executable matches [Kirk's pinned retail target](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/README.md#L240-L250).**
-Use sep27 for the source and Shipping for native behaviour. The first confirmed
-difference is the executable type in session advertisements and join checks.
-Do not change the matching source or disable version checking.
+**Keep sep27 Profile as the source baseline and the unpatched retail ISO
+as the behavioural authority.** The disc executable matches
+[Kirk's pinned retail target](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/README.md#L240-L250).
+The M2 audit at `9689689` also verified every section against the original
+2004 Shipping executable. Use the Shipping map for retail addresses and
+the Profile map for [sep27 object matching](#fresh-xbox-object-matching).
 
 ## Disc inventory
 
@@ -38,10 +40,80 @@ For example, the introduction declares two dependencies and the other 14
 solo caches declare three. Follow the usage flags for every map.
 These structural checks leave payload decoding and first menu load open.
 
+## September build identification
+
+The M2 inventory reproduced the M0 hashes for the image and all 81 files.
+Both local archives passed integrity testing. All seven files in the
+standalone Sep27 set matched their September 28, 2004 counterparts by
+SHA-256. This confirms agreement between copies. Only the project hashes
+and disc comparisons below independently identify the relevant targets.
+
+| Local reference | Evidence and use |
+| --- | --- |
+| September 15, `09656` | Both Symbols and Profile executable/map pairs match the four configured hashes. Use for verification only. |
+| September 17, 23 and 25 | Earlier references. The September 23 folder contains diagnostics only. |
+| September 26, `09808` | Shipping shares 30 section payloads with retail. `.text`, `.rdata` and `.XTLID` differ. |
+| September 27, `09809`, September 2004 copy | Both Profile files match the configured hashes. Shipping alone matches all retail sections. Profile and NearShip each share five section payloads with retail, including `DSPImage`. Both differ in `.text`. |
+| July 2005 rebuild of `09809` | Shipping shares only five section payloads with retail. Keep it separate despite the build string. |
+
+Of 26 recovered game XBEs, only the 2004 `halo2ship.xbe` matched retail
+in all 33 sections. To repeat, use the [XBE reader](../tools/xbe.py) to
+compare sections in order, including duplicate names. Compare names,
+flags, virtual addresses and sizes, raw offsets and lengths, then the
+bytes at each extent. All 4,767,000 section bytes agree. The first 8 KiB
+contain 577 differing bytes. From file offset `0x2000` through the end of
+the 4,859,744-byte Shipping file, every byte agrees. Retail has another
+2,208 zero bytes at the end. Expect different whole-file hashes.
+
+Check the PE timestamp in both XBEs against `halo2ship.map`
+(`0x4158CC4A`). Apply the [splitter's](../tools/split.py) base adjustment
+to each mapped address, subtracting `0x400000` and adding `0x118C0`.
+Check the caller and callee before interpreting a name, particularly
+where several symbols share one address.
+
+## Fresh Xbox object matching
+
+All six original inputs passed the [project checks](../bootstrap.py).
+On Windows, XDK 5849 supplied the headers and VC++ 13.10.3077. The compiler
+and its three compiler DLLs matched the pinned toolchain by SHA-256.
+Bootstrap prepared 800 Symbols, 787 Profile and 788 sep27 source units.
+Those counts describe the build lists. The following units were actually
+recompiled and compared locally at `9689689`.
+
+| Unit | Matched / compared functions |
+| --- | --- |
+| `math/integer_math.cpp` | September 15 Symbols 31/31, September 15 Profile 11/11, sep27 11/11 |
+| sep27 `cache/physical_memory_map.cpp` | 10/10 including the unit with the native allocation hook |
+| sep27 `cache/cache_files.cpp`, `cache/cache_files_windows.cpp` | 35/35 and 46/46 |
+| sep27 `tag_files/files.cpp`, `tag_files/files_windows.cpp` | 14/14 and 43/43 |
+| sep27 `cseries/threads_windows.cpp`, `cseries/async.cpp` | 26/26 and 31/33 |
+| sep27 `tag_files/windows_file_wrappers.cpp` | 0/0, no functions compared |
+
+The remaining two function differences in `async.cpp` are relocation
+expressions. The alternate references resolve to the same Profile addresses
+in `async_initialize` (99.93%) and `async_statistics_display` (99.98%).
+Count both as unmatched. The tool also reported global data differences
+in the two cache units, `files.cpp` and `async.cpp`. Preserve those reports
+separately from function totals. Havok 2.3.0 and Rockall are missing, so
+this sample does not establish full `ninja progress` or linked game parity.
+
+Follow the [Phase 1 before and after checks](phase-1.md#matching-dependencies-and-native-builds).
+With Python 3.12 or newer, the [local SDK setup](setup.md) and verified
+inputs, run from the repository root. Repeat the last command with each
+affected unit in its configuration.
+
+```sh
+python -m pip install -r requirements.txt
+python bootstrap.py
+python tools/match.py -v symbols math/integer_math.cpp
+python tools/match.py -v profile math/integer_math.cpp
+python tools/match.py -v sep27 cache/physical_memory_map.cpp
+```
+
 ## Repeat the checks
 
 Run from the repository root with Python 3.9 or newer and the [x86 toolchain](phase-1.md#run-the-x86-check-locally).
-Use `python3` on Linux. Both CI jobs run only the asset-free checks below.
+Use `python3` on Linux. Both CI jobs include these asset-free checks.
 
 ```sh
 python -m unittest discover -s port/tests
@@ -50,13 +122,14 @@ python port/tools/check_retail_build.py --profile-only
 
 For local retail checks, use the original image path. The inventory also
 defaults to `orig/retail/Halo 2.iso`. Keep JSON reports under the ignored
-`orig/retail/` directory. No extraction or SDK is required. Install Unicorn
-in a local Python environment for the last check only.
+`orig/retail/` directory. These disc checks need no extraction or SDK. Install Unicorn
+in a local Python environment for the two replay checks.
 
 ```sh
 python port/tools/retail_inventory.py "path/to/Halo 2.iso"
 python -m pip install unicorn==2.1.4
 python port/tools/check_retail_build.py --image "path/to/Halo 2.iso"
+python port/tests/check_retail_matchmaking.py --image "path/to/Halo 2.iso"
 ```
 
 Check `matches_usa_europe_disc` for a full DVD image. A game partition alone
@@ -70,8 +143,11 @@ before comparing it. Hashes never select native behaviour.
 Windows x86, Clang 23.1.4, sep27 source at `dc5d4de`. The harness compiles
 the named shell and networking definitions in isolation with `DEBUG` undefined
 and `ignore_version_checking` false. It checks the host image format and runs
-the resulting program. The original Profile executable and linker map remain
-unavailable for object or binary comparison.
+the resulting program. In M2, a separate local replay of the original
+Profile status writer (`0x72255` to before `0x72270` with EBP pointing to
+the buffer), string check (`0x130B0`) and compatibility check (`0x681F0`)
+reproduced every Profile result below. The isolated native release replay
+reproduced the Shipping column.
 
 The Shipping side uses Unicorn 2.1.4 in 32-bit x86 mode, with synthetic
 arguments in memory and an instruction limit. Addresses below are virtual
@@ -111,33 +187,75 @@ This does not establish peer interoperability or justify a protocol change.
 The [M1 review](m1-review.md#parity-audit) adds the native release replay,
 the retail offline identifier comparison and the desktop device results.
 
-Both CI jobs check isolated Profile routines and synthetic disc data. The
-retail comparison above ran locally on Windows. Native game behaviour remains
-untested on both platforms. No hardware or whole-system emulator trace is available.
+Hosted CI uses synthetic inputs. The original binary comparisons below
+ran locally on Windows using bounded x86 execution or static inspection.
+The checked-in commands reproduce the source and retail checks. Repeating
+the additional Profile comparisons requires the private inputs and local
+probes. No whole-system trace or physical Xbox measurement is available.
 
-| Area and owner | Input and sep27 caller | Retail evidence and first difference | Next check |
-| --- | --- | --- | --- |
-| Build and data · cache and saved games | Send the four build strings through the checks used by [cache headers](../versions/02.09.27.09809/source/cache/cache_files.cpp#L235-L252) and [game state](../versions/02.09.27.09809/source/saved_games/game_state.cpp#L1009-L1018). | Both predicates accept only the exact string in this set. Full readers and diagnostics remain unverified. | M1 open the disc read-only. M2 exercise actual headers and failed reads. M3 load the menu, save and reload. |
-| Campaign and simulation · physics | One fixed tick with an active body. [Game update](../versions/02.09.27.09809/source/game/game.cpp#L589-L606) calls [havok_update](../versions/02.09.27.09809/source/physics/havok.cpp#L1385-L1421) between object update and movement. | At `0x311100` the disc passes the same timing pointer to `0x30FCB0` then `0x30FEF0`. Kirk identifies [collision then integration](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/src/havok_world_step_sequence.cpp#L19-L26). No tick result yet. | M2 after Havok review, trace step duration, reciprocal, FPU state, contact order and resulting body state. Repeat after checkpoint restore. |
-| Presentation · audio | Initialise [platform_sound_initialize](../versions/02.09.27.09809/source/sound/sound_dsound_xbox.cpp#L425-L494), then move a source past a stationary listener. | Both sources select light four-channel HRTF. Setter names disagree as detailed below. PCM and spatial effects are unverified. | M1 capture PCM. M2 trace listener commits and compare pitch, channel levels and arrival times. |
-| Presentation and input · input and renderer | One controller action at the menu. Trace [input_update to user_interface_update](../versions/02.09.27.09809/source/main/main.cpp#L259-L290) and [render_frame](../versions/02.09.27.09809/source/main/main_render.cpp#L393-L401). | The menu cache is present. First response tick, viewport and NV2A output are unknown until boot. | M1 verify device events and presentation. M3 compare one menu transition, then repeat with independent player views. |
-| Networking and social · session management | Replay the eight remote tuples above and check [matchmaking eligibility](../versions/02.09.27.09809/source/networking/logic/logic_matchmaking_seeker.cpp#L598-L611). | Shipping requires type 4 at the tested join gate. [Scoring, built-in hoppers and candidate comparisons](m0-network-services.md#client-cases) agree in isolated tests. Live joins and service results remain open. | M1 reproduce the Shipping fields in native tests. M2 exercise search and actual joins separately. Verify System Link and Blam-Network play independently. |
-
-### Audio evidence to resolve
-
-Profile sets rolloff immediately and Doppler later. Kirk's
-[driver reconstruction](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/src/sound_driver_initialization.cpp#L114-L137)
-labels the two calls in reverse. In the disc's initialisation path starting
-at `0x21E4B0`, trace the following calls through their wrappers.
-
-| Call site | Value and apply flag | Destination offset and dirty bit |
+| Area and owner | M2 evidence | Next check |
 | --- | --- | --- |
-| `0x21E556` | 3.048, 0 | `+0x68`, `0x08` |
-| `0x21E572` | 0, 0 | `+0x6C`, `0x10` |
-| `0x21E5FA` | 0, 1 | `+0x70`, `0x20` |
+| Build and data · cache and saved games | Both binaries agree on the [header and save checks](#map-and-save-evidence). The [native file tests](m2-file-reads.md#utility-drives-and-persistent-recovery) exercise utility slots separately. | Load the menu, save and restore a checkpoint. Check interruption and recovery. |
+| Memory · platform | [Physical allocation](m2-physical-memory.md) at Profile `0x1856A0` and retail `0x12B400` requests the same size, base and alignment. Profile requests read-only protection (2), Shipping read/write (4). The native hook follows Shipping. | Verify the complete shell and map lifecycle under real allocation pressure. |
+| Campaign and simulation · physics | Eleven `game_seconds_to_ticks_round` cases agreed at an injected 30 Hz. Both [game ticks](../versions/02.09.27.09809/source/game/game.cpp#L589-L606) call `havok_update` between object update and movement. Mapped `hkWorld::simulate` calls collision then integration with the same step argument (Profile `0x392F70`, retail `0x311100`). | Compare contact order, FPU state and body state after one tick and after checkpoint restore. |
+| Presentation · audio | Both binaries agree on [DirectSound initialisation](#directsound-initialisation). | Trace listener commits and compare PCM, pitch, levels and arrival times for a moving source. |
+| Presentation and input · input and renderer | Four synthetic controller slots agreed on null disconnected state and a 72-byte connected stride. Profile has an extra direct keyboard update call. Both [frame paths](../versions/02.09.27.09809/source/main/main_render.cpp#L393-L401) order frame begin, texture camera, player and nonplayer windows, postprocessing and frame end alike. | Measure the first menu response tick, NV2A output and independent player views. |
+| Networking and social · session management | The [admission difference](#build-and-admission-results) persists. [Local ranking and candidate results](#matchmaking-client-checks) agree. | Exercise search, joins and play separately on System Link and Blam-Network in both peer directions. |
 
-These are static observations. Confirm which fields the mixer consumes
-before assigning the discrepancy to a build or a decompiler label. Keep
-the [engine's per-source Doppler calculation](../versions/02.09.27.09809/source/sound/sound_manager.cpp#L2294-L2304)
-and verify that the device does not apply a second shift. The
+### Map and save evidence
+
+Both original [cache header checks](../versions/02.09.27.09809/source/cache/cache_files.cpp#L235-L252)
+accepted the 30 retail headers and nine additional multiplayer headers
+from three local TDATA packs. All 39 passed the separate build-string check.
+All 18 active shared-cache dates for those nine maps agree with retail.
+Both binaries rejected seven synthetic faults in copies of the main menu
+header covering the head and foot signatures, version, negative and
+excessive sizes, scenario type and name length. The probes entered after
+the clock read and omitted Profile error logging. Actual DLC loading and
+title update requirements remain open.
+
+Both binaries report utility slot capacities of 180, 520, 80, 80, 280
+and 280 MiB in slot order and 256 KiB limits for asynchronous reads and
+writes. Test persistence through the original callers independently.
+
+Of three local UDATA auxiliary saves, only `02.09.27.09809` passed both
+binaries' [build-string check](../versions/02.09.27.09809/source/saved_games/game_state.cpp#L1009-L1018)
+at header offset `0x108`. September 23 and 26 failed. Six distinct player
+profiles were 500 bytes each. Both readers request 480 bytes of profile
+data. Save validation, scenario and options checks and actual restore
+remain unverified. Use disposable copies and keep all player data local.
+
+### Matchmaking client checks
+
+Both original binaries passed the [client cases](m0-network-services.md#client-cases)
+for 7,500 pairwise XP deltas, 50 level entries, 49 demotion midpoints
+and 36 candidate comparisons. Bandwidth, matchmaking, seeker, leaderboard
+and seven built-in hopper records agreed with the isolated sep27 source.
+Both hopper probes returned null for the UI tag lookup. These cases do
+not recover historical service playlists or establish live matchmaking.
+
+Use each binary's own in-memory fields in
+[compare_available_matchmaking_sessions](../versions/02.09.27.09809/source/networking/logic/logic_matchmaking_seeker.cpp#L965-L1002).
+Profile reads `desirability` and `skill_level_difference` at `+0x200`
+and `+0x204`. Shipping reads them at `+0x1F8` and `+0x1FC`.
+An in-memory offset difference alone cannot establish a wire format change.
+
+### DirectSound initialisation
+
+The two linker maps resolve the setter names in
+[platform_sound_initialize](../versions/02.09.27.09809/source/sound/sound_dsound_xbox.cpp#L425-L494)
+at Profile `0x294590` and retail `0x21E4B0`. Both support sep27's call
+order. Kirk's [driver reconstruction](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/src/sound_driver_initialization.cpp#L114-L137)
+labels rolloff and Doppler in reverse.
+
+| Operation | Profile call | Retail call | Value and application | Retail destination and dirty bit |
+| --- | --- | --- | --- | --- |
+| Distance factor | `0x294667` | `0x21E556` | 3.048 immediate | `+0x68`, `0x08` |
+| Rolloff factor | `0x29469E` | `0x21E572` | 0 immediate | `+0x6C`, `0x10` |
+| Doppler factor | `0x29475B` | `0x21E5FA` | 0 deferred | `+0x70`, `0x20` |
+| HRTF selection | `0x294760` | `0x21E5FF` | Light four-channel | Separate mode call |
+
+These are static observations. Trace the fields through the mixer and keep
+the [engine's per-source Doppler calculation](../versions/02.09.27.09809/source/sound/sound_manager.cpp#L2294-L2304).
+Verify that the device does not apply a second shift. The
 [MCPX requirements](phase-1.md#mcpx-audio-through-sdl3) remain in force.
