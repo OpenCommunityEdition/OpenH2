@@ -2,6 +2,8 @@
 
 #include "xbox/files.h"
 #include "files/dvd.h"
+#include "files/utility_drive.h"
+#include "cache/retail.h"
 
 /* ---------- types */
 
@@ -12,7 +14,7 @@ struct s_open_file
 	s_open_file *next;
 	HANDLE handle;
 	s_dvd_file const *file;
-	SDL_IOStream *cache;
+	FILE *cache;
 	unsigned long capacity;
 	unsigned long size;
 	unsigned long position;
@@ -38,7 +40,7 @@ static s_open_file *get_file(HANDLE handle)
 	return NULL;
 }
 
-static HANDLE add_file(s_dvd_file const *file, SDL_IOStream *cache, unsigned long capacity, bool shared)
+static HANDLE add_file(s_dvd_file const *file, FILE *cache, unsigned long capacity, unsigned long size, bool shared)
 {
 	if (next_handle == (unsigned long)INVALID_HANDLE_VALUE)
 	{
@@ -51,7 +53,7 @@ static HANDLE add_file(s_dvd_file const *file, SDL_IOStream *cache, unsigned lon
 		SetLastError(ERROR_NOT_ENOUGH_MEMORY);
 		return INVALID_HANDLE_VALUE;
 	}
-	*entry = { open_files, (HANDLE)next_handle++, file, cache, capacity, file ? file->size : 0, 0, shared, false };
+	*entry = { open_files, (HANDLE)next_handle++, file, cache, capacity, size, 0, shared, false };
 	open_files = entry;
 	return entry->handle;
 }
@@ -71,6 +73,22 @@ void SetLastError(unsigned long error)
 HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share_mode, void *security,
 	unsigned long disposition, unsigned long flags, HANDLE template_file)
 {
+	if (access == (GENERIC_READ | GENERIC_WRITE) && disposition == OPEN_ALWAYS &&
+		!share_mode && !security && !template_file && flags == FILE_FLAG_NO_BUFFERING)
+	{
+		c_dvd_lock lock;
+		unsigned long capacity, size;
+		FILE *cache = utility_file_open(path, &capacity, &size);
+		if (!cache)
+		{
+			SetLastError(ERROR_ACCESS_DENIED);
+			return INVALID_HANDLE_VALUE;
+		}
+		HANDLE handle = add_file(NULL, cache, capacity, size, false);
+		if (handle == INVALID_HANDLE_VALUE)
+			fclose(cache);
+		return handle;
+	}
 	if (access != GENERIC_READ || disposition != OPEN_EXISTING || security || template_file ||
 		(share_mode & ~FILE_SHARE_READ) || (flags & ~(FILE_ATTRIBUTE_NORMAL | FILE_FLAG_RANDOM_ACCESS |
 			FILE_FLAG_SEQUENTIAL_SCAN | FILE_FLAG_NO_BUFFERING)))
@@ -105,32 +123,43 @@ HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share_m
 		}
 	}
 
-	return add_file(file, NULL, file->size, share_mode != 0);
+	return add_file(file, NULL, file->size, file->size, share_mode != 0);
 }
 
-HANDLE open_cache_file(SDL_IOStream *stream, unsigned long capacity)
+BOOL DeleteFileA(char const *path)
 {
 	c_dvd_lock lock;
-	if (!dvd_file_count() || !stream || !capacity || SDL_GetIOSize(stream) != 0)
+	if (utility_file_delete(path))
+		return true;
+	SetLastError(ERROR_ACCESS_DENIED);
+	return false;
+}
+
+BOOL SetEndOfFile(HANDLE handle)
+{
+	c_dvd_lock lock;
+	s_open_file *entry = get_file(handle);
+	if (!entry)
+		return false;
+	if (!entry->cache)
 	{
-		SetLastError(ERROR_INVALID_PARAMETER);
-		return INVALID_HANDLE_VALUE;
+		SetLastError(ERROR_ACCESS_DENIED);
+		return false;
 	}
-	for (s_open_file *entry = open_files; entry; entry = entry->next)
+	if (entry->failed || !utility_file_resize(entry->cache, entry->position))
 	{
-		if (entry->cache == stream)
-		{
-			SetLastError(ERROR_SHARING_VIOLATION);
-			return INVALID_HANDLE_VALUE;
-		}
+		SetLastError(ERROR_WRITE_FAULT);
+		return false;
 	}
-	return add_file(NULL, stream, capacity, false);
+	entry->size = entry->position;
+	return true;
 }
 
 void close_dvd_files(void)
 {
 	while (open_files)
 		CloseHandle(open_files->handle);
+	utility_drives_unmount();
 }
 
 BOOL CloseHandle(HANDLE handle)
@@ -142,7 +171,7 @@ BOOL CloseHandle(HANDLE handle)
 		if (entry->handle == handle)
 		{
 			*link = entry->next;
-			bool success = !entry->cache || SDL_CloseIO(entry->cache);
+			bool success = !entry->cache || !fclose(entry->cache);
 			SDL_free(entry);
 			if (!success)
 				SetLastError(ERROR_WRITE_FAULT);
@@ -179,7 +208,7 @@ unsigned long SetFilePointer(HANDLE handle, long distance, long *high, unsigned 
 		base = entry->size;
 
 	/* Bound the signed displacement before adding it to the cursor. */
-	if (method > FILE_END || delta < -base || delta > entry->size - base ||
+	if (method > FILE_END || delta < -base || delta > entry->capacity - base ||
 		base + delta == INVALID_SET_FILE_POINTER)
 	{
 		SetLastError(ERROR_INVALID_PARAMETER);
@@ -206,16 +235,22 @@ BOOL ReadFile(HANDLE handle, void *buffer, unsigned long count, unsigned long *b
 		return false;
 
 	/* sep27 decides whether a partial read at EOF satisfies the request. */
-	unsigned long available = entry->size - entry->position;
+	unsigned long available = entry->position < entry->size ? entry->size - entry->position : 0;
 	unsigned long size = count < available ? count : available;
 	if (entry->cache)
 	{
-		if (entry->failed || SDL_SeekIO(entry->cache, entry->position, SDL_IO_SEEK_SET) != entry->position)
+		if (entry->failed || fseek(entry->cache, entry->position, SEEK_SET))
 		{
 			SetLastError(ERROR_READ_FAULT);
 			return false;
 		}
-		*bytes_read = SDL_ReadIO(entry->cache, buffer, size);
+		*bytes_read = fread(buffer, 1, size, entry->cache);
+		if (!entry->position && !retail_cache_header_safe(buffer, *bytes_read))
+		{
+			*bytes_read = 0;
+			SetLastError(ERROR_READ_FAULT);
+			return false;
+		}
 		entry->position += *bytes_read;
 		if (*bytes_read == size)
 			return true;
@@ -250,9 +285,9 @@ BOOL WriteFile(HANDLE handle, void const *buffer, unsigned long count, unsigned 
 		SetLastError(ERROR_INVALID_PARAMETER);
 		return false;
 	}
-	if (!entry->failed && SDL_SeekIO(entry->cache, entry->position, SDL_IO_SEEK_SET) == entry->position)
+	if (!entry->failed && !fseek(entry->cache, entry->position, SEEK_SET))
 	{
-		*bytes_written = SDL_WriteIO(entry->cache, buffer, count);
+		*bytes_written = fwrite(buffer, 1, count, entry->cache);
 		entry->position += *bytes_written;
 		if (entry->size < entry->position)
 			entry->size = entry->position;
@@ -275,7 +310,7 @@ BOOL FlushFileBuffers(HANDLE handle)
 		SetLastError(ERROR_ACCESS_DENIED);
 		return false;
 	}
-	if (!entry->failed && SDL_FlushIO(entry->cache))
+	if (!entry->failed && utility_file_flush(entry->cache))
 		return true;
 	/* sep27 ignores the flush result. Don't let a later header write
 	   publish a slot whose data could not be flushed. */

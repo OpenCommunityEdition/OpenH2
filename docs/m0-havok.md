@@ -13,6 +13,31 @@ and keep [Step 8 physics excluded](m0-step8.md#remaining-physics-dependencies).
 | Licensing | Conditional | Confirm rights and notices per contribution and dependency, including rights affecting the reconstructed middleware. The two version 3 licences permit a combination within their grants. |
 | sep27 compatibility | Partial evidence | Confirm the remaining field, callback and ownership mappings. After clearance, test the same adapter on Windows and Linux x86 against the retail cases below. |
 
+## Integration order
+
+Review the dependencies of the first real world step together. Follow
+each call, direct field, virtual dispatch and callback to the required
+files, generated inputs and startup data. Use the existing inventory to
+prioritise that work. An implementation can depend on a later group.
+Include that dependency in the same review before using it.
+
+| Order | Group | Evidence before accepting the behaviour |
+| --- | --- | --- |
+| 1 | Base types, allocation and startup | Verify alignment, ownership, initial values, bounded reads and clean recovery on missing input. |
+| 2 | World creation | Compare [settings](#world-creation-and-settings), all 47 collision exclusion calls in order and filter results. |
+| 3 | Bodies and motion | Check original transforms, velocities, fixed and detached bodies, sleeping activation and active islands. |
+| 4 | First simulation step | Trace duration and reciprocal from sep27 through collision, contacts and integration once per tick. Compare floating-point state and body results. |
+| 5 | Constraints, materials and queries | Compare impulses, material responses, ray casts and collector order. |
+| 6 | Characters and vehicles | Compare controller and vehicle actions tick by tick, including changing contacts. |
+| 7 | Callbacks, teardown and replay | Verify identity and ordering throughout, including disposal, repeated worlds and checkpoint restoration. |
+
+For every group check [history and rights](#history-and-licence-limits)
+and [interface coverage](#dispatch-and-object-lifetime) before adoption.
+Record the pinned revision, checksums, owners, notices and remaining
+blockers. Keep one authoritative state behind the [shared adapter](phase-1.md#native-havok-adapter).
+Run the same cases through actual sep27 callers on both desktops and
+compare with retail. No partial clearance authorises an unchecked dependency.
+
 ## Reproduce the inventory
 
 Reviewed OpenH2 `29811a9` and [Kirk's pinned revision](https://github.com/kirklandsig/halo2-decompiled/tree/75c48a9959e816cf8410e22a317778d2ecd3c321)

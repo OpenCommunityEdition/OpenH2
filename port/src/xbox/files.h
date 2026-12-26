@@ -2,9 +2,7 @@
 #define __XBOX_FILES_H__
 #pragma once
 
-struct SDL_IOStream;
-
-/* Only an explicitly supplied cache stream permits writes. */
+/* Only mounted utility slots permit writes. */
 namespace xbox
 {
 	typedef void *HANDLE;
@@ -53,8 +51,8 @@ namespace xbox
 	HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share_mode, void *security,
 		unsigned long disposition, unsigned long flags, HANDLE template_file);
 	inline auto const CreateFile = CreateFileA;
-	/* On success the handle owns this empty, private, read/write stream. */
-	HANDLE open_cache_file(SDL_IOStream *stream, unsigned long capacity);
+	BOOL DeleteFileA(char const *path);
+	BOOL SetEndOfFile(HANDLE handle);
 	BOOL WriteFile(HANDLE handle, void const *buffer, unsigned long count, unsigned long *bytes_written, void *overlapped);
 	BOOL FlushFileBuffers(HANDLE handle);
 	BOOL CloseHandle(HANDLE handle);

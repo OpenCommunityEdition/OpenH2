@@ -9,14 +9,16 @@ python port/tests/check_file_reads.py
 python port/tests/check_file_reads.py --image "path/to/Halo 2.iso"
 ```
 
-Both CI jobs use a generated DVD with six maps. The optional local run
+Both CI jobs use a generated DVD with seven maps. The optional local run
 repeats the test with a retail image. The [driver](../port/tests/check_file_reads.py)
 builds a temporary x86 executable from the native service, sep27 headers
 and selected whole functions from the original sources. It checks the
 executable format, compares the fixture before and after, then removes
-the test build, temporary cache slots and fixture. The local run also
-copies the two smallest eligible solo maps. Allow about 200 MiB of scratch
-space for the [M0 disc](m0-retail.md). No matching files or SDKs are required.
+the test build, temporary cache slots and fixture. Use a local file system
+with hard links and allow 1.5 GiB for the six fixed-size slots. Sparse
+allocation reduces actual disk use where supported. The fixture and
+retail runs use separate private directories. No matching files or SDKs
+are required.
 
 ## Reading order
 
@@ -36,7 +38,7 @@ space for the [M0 disc](m0-retail.md). No matching files or SDKs are required.
    [cache_file_header_verify](../versions/02.09.27.09809/source/cache/cache_files.cpp#L185-L233).
    Keep [M1 validation](m1-offline-startup.md) first to bound strings,
    check tag ranges and verify shared references before using game code.
-4. The [test](../port/tests/file_reads.cpp) supplies open map slots.
+4. The [test](../port/tests/file_reads.cpp) checks DVD and recovered slots.
    `cache_file_read_ex` selects the current, UI, multiplayer shared or
    campaign shared handle and strips the top two offset bits. The
    [positional callback](../versions/02.09.27.09809/source/cseries/async_helpers.cpp#L433-L501)
@@ -57,9 +59,8 @@ worker publishes the updated task under the lock and takes the highest
 priority work next.
 
 The [DVD lock](../port/src/files/dvd.cpp) covers seek and transfer together.
-Only explicitly supplied empty cache streams accept writes. The test owns
-the private directory and transfers ownership of each open stream to a
-bounded slot handle. No Xbox path can select an arbitrary writable host file.
+Only [mounted utility slots](#utility-drives-and-persistent-recovery)
+accept writes. No Xbox path selects an arbitrary writable host file.
 Wait for completion with `async_io_wait` before consuming results or advancing
 the copy state. A volatile flag alone cannot synchronise the two threads.
 Finish the copy state machine and join the worker with `async_io_stop` before
@@ -81,6 +82,48 @@ the cancellation point.
 | Successful copy | The original state machine flushes data before writing the header. Open the new slot and compare every byte after its header against the DVD. |
 | Shutdown with a full queue | Reprioritise a queued read, drain all 150 entries, join, restart and reject the retired task ID. |
 
+## Utility drives and persistent recovery
+
+1. Start with the [sep27 slot table and paths](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L1749-L1792).
+   The [native mount](../port/src/files/utility_drive.cpp) takes an existing
+   private directory for one DVD and the six paths and capacities from
+   sep27. Mount after DVD validation and before starting the worker.
+   Hold an exclusive lock until DVD shutdown. Keep profiles and saves
+   outside this directory.
+2. [tag_files_open](../versions/02.09.27.09809/source/cache/cache_files.cpp#L527-L537)
+   calls [cache_files_initialize](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L251-L268).
+   A language or build change clears the active slots. The probe supplies
+   the two preference values and uses the original getters and setters.
+3. [cached_map_files_open_all](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L412-L543)
+   removes obsolete slots 006–019 on both drives, opens the six active
+   files and checks their lengths through the worker. The first wrong
+   length also invalidates every later slot. The original resize callback
+   seeks to the requested length and calls `SetEndOfFile`. The probe
+   zero-initialises automatic storage because sep27 writes a fresh local
+   header after resizing.
+4. For correctly sized slots sep27 checks the header, compares the DVD
+   checksum field and consults the shared creation dates. The native
+   reader rejects unterminated paths and names and invalid usage flags
+   before the game interprets them. Discovery does not rescan the body.
+   The copy path checks the realtime checksum before publishing a header.
+5. [main_loading_idle](../versions/02.09.27.09809/source/main/loading.cpp#L84-L185)
+   selects the main menu, multiplayer shared and campaign shared in order
+   with no active scenario or selected campaign level. On a warm restart
+   the same calls leave valid copies alone. Close tags, join the worker
+   and close the DVD to release the slot handles and directory lock.
+
+| Xbox location | Host files in the private directory | Purpose |
+| --- | --- | --- |
+| `Z:\` | `z-cache000.map`, `z-cache001.map` | Multiplayer shared and campaign shared |
+| `N:\` | `n-cache002.map`, `n-cache003.map` | Main menu and multiplayer |
+| `N:\` | `n-cache004.map`, `n-cache005.map` | Two solo slots |
+
+The generated-disc run exits mid-copy after flushing the cleared header.
+A new process finds one missing solo map, copies it again and verifies
+the data. Other cases change the checksum, shared dates, header fields,
+slot length or preferences. The driver checks that a linked slot cannot
+overwrite a separate file and removes its directories after each run.
+
 ## Evidence and limits
 
 Windows x86 read all 30 [retail](m0-retail.md) cache headers through
@@ -90,13 +133,13 @@ routes, a two-step scenario read, an interrupted retry and remount.
 This compares the callers with disc data. Shipping execution, loading
 tags and reaching gameplay remain unverified.
 
-The Windows retail run compared 69,167,616 bytes from the tutorial and
-113,029,120 from the introduction after their headers. The slot header
-contains the canonical path and a new modification date. The test checks
-it separately through the original cache calls.
+After a process restart on Windows, the main menu, two shared maps,
+tutorial and introduction matched all 854,248,448 bytes after their
+headers. The test checks the headers separately because the copy path
+writes the canonical path and modification date.
 
-The harness supplies shared headers, two temporary solo slots and aligned
-memory for the texture cache allocation. Storage still needs utility drive
-discovery and persistent cache recovery. Repeat with renderer memory pressure and the actual frame
-loop. Thread timing, power-loss durability and Shipping cancellation have
-not been verified. Keep saves and profiles separate from cache storage.
+This test uses isolated directories, a controlled startup state and
+aligned memory for texture allocation. The desktop host still needs
+player storage selection, persistent preferences, renderer pressure and
+a real frame loop. The test covers process exit. Power loss, Shipping
+timing and Linux retail runs remain unverified.

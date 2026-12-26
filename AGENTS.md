@@ -60,9 +60,11 @@ files map to original objects and what the comparison covers.
   verify that the affected objects still match. Preserve compiler flags,
   object lists and symbol mappings. Never mask a regression by excluding
   a function or weakening a comparison.
-- Follow the [matching guide](docs/matching.md) for the affected units.
-  Compare `ninja progress` before and after the change. Verify which
-  configurations and objects were included and report any gaps.
+- Require [fresh local Xbox object matching](docs/phase-1.md#matching-dependencies-and-native-builds)
+  before and after changes that can affect Xbox output, including header
+  and build changes. Follow the [matching guide](docs/matching.md) for each
+  affected unit and compare `ninja progress`. If the full build is blocked,
+  run all supported unit checks and report the missing coverage separately.
 
 For example, after setup, these commands check the same source file
 under both September 15 configurations. Use `-v sep27` to check the

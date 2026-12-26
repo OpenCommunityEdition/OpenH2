@@ -59,6 +59,14 @@ voices play, when they start and what pitch they request in sep27.
 Implement Xbox service semantics in `xbox/dsound.cpp`, signal processing
 in `audio/mixer.cpp` and device delivery in `audio/audio_output.cpp`.
 
+Integrate in stages through [sound_render](../versions/02.09.27.09809/source/sound/sound_manager.cpp).
+First verify voice limits, priority, packet completion and synchronised
+starts. Next verify immediate and deferred changes at the original scene
+commit, including listener selection and a single Doppler shift. Then
+compare the spatial filters, speaker routing and DSP graph. Reuse one
+mixer and repeat the earlier checks as each stage lands. Require every
+stage for parity even when the emulator cannot supply a reference.
+
 ### Pitch and Doppler
 
 1. [sound_render](../versions/02.09.27.09809/source/sound/sound_manager.cpp#L504)
@@ -86,9 +94,9 @@ in `audio/mixer.cpp` and device delivery in `audio/audio_output.cpp`.
 sets rolloff to zero immediately and Doppler to zero deferred. Both Step 8
 setters return success without storing the values. The same applies to
 distance factor and mixbin headroom. Test a nonzero headroom change and
-restore it before comparing gain. Keep the [retail setter
-identification](m0-retail.md#audio-evidence-to-resolve) unresolved until the
-destination fields are traced to their consumers. An audible pitch shift
+restore it before comparing gain. The [original linker maps](m0-retail.md#directsound-initialisation)
+confirm the same setters and apply flags in Shipping. Trace the destination
+fields through the mixer and measure output. An audible pitch shift
 alone cannot establish that the global settings work.
 
 ### Spatial routing and effects
