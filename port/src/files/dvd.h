@@ -15,6 +15,20 @@ struct s_dvd_file
 	Sint64 offset;
 };
 
+/* The mount outlives all its workers. Nested calls share one recursive
+   lock so a positional callback can hold it across seek and transfer. */
+class c_dvd_lock
+{
+public:
+	c_dvd_lock();
+	~c_dvd_lock();
+	c_dvd_lock(c_dvd_lock const &) = delete;
+	c_dvd_lock &operator=(c_dvd_lock const &) = delete;
+
+private:
+	SDL_Mutex *mutex;
+};
+
 /* ---------- prototypes */
 
 bool dvd_open(char const *image);

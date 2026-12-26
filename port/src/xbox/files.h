@@ -2,8 +2,9 @@
 #define __XBOX_FILES_H__
 #pragma once
 
-/* Read-only operations used by tag_files/files_windows.cpp and the DVD cache.
-   Keep these names separate from host file APIs on both desktops. */
+struct SDL_IOStream;
+
+/* Only an explicitly supplied cache stream permits writes. */
 namespace xbox
 {
 	typedef void *HANDLE;
@@ -16,7 +17,11 @@ namespace xbox
 		GENERIC_READ = 0x80000000,
 		GENERIC_WRITE = 0x40000000,
 		FILE_SHARE_READ = 1,
+		CREATE_NEW = 1,
+		CREATE_ALWAYS = 2,
 		OPEN_EXISTING = 3,
+		OPEN_ALWAYS = 4,
+		TRUNCATE_EXISTING = 5,
 		FILE_ATTRIBUTE_NORMAL = 0x80,
 		FILE_ATTRIBUTE_TEMPORARY = 0x100,
 		FILE_FLAG_DELETE_ON_CLOSE = 0x04000000,
@@ -35,6 +40,7 @@ namespace xbox
 		ERROR_INVALID_HANDLE = 6,
 		ERROR_NOT_ENOUGH_MEMORY = 8,
 		ERROR_INVALID_DRIVE = 15,
+		ERROR_WRITE_FAULT = 29,
 		ERROR_READ_FAULT = 30,
 		ERROR_SHARING_VIOLATION = 32,
 		ERROR_HANDLE_EOF = 38,
@@ -47,6 +53,10 @@ namespace xbox
 	HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share_mode, void *security,
 		unsigned long disposition, unsigned long flags, HANDLE template_file);
 	inline auto const CreateFile = CreateFileA;
+	/* On success the handle owns this empty, private, read/write stream. */
+	HANDLE open_cache_file(SDL_IOStream *stream, unsigned long capacity);
+	BOOL WriteFile(HANDLE handle, void const *buffer, unsigned long count, unsigned long *bytes_written, void *overlapped);
+	BOOL FlushFileBuffers(HANDLE handle);
 	BOOL CloseHandle(HANDLE handle);
 	unsigned long GetFileSize(HANDLE handle, unsigned long *high);
 	unsigned long SetFilePointer(HANDLE handle, long distance, long *high, unsigned long method);

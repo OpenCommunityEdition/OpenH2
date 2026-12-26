@@ -7,7 +7,7 @@ gameplay by Day 30 · [Public release review](#public-release-decision) by Day 6
 [M7](#m7-essential-desktop-enhancements) adds and verifies the essential
 desktop options as the final work before publication.
 
-**Status — [M2 native file reads](m2-file-reads.md).** Run the sep27
+**Status — [M2 threaded I/O and map-copy cancellation](m2-file-reads.md#threaded-map-copies).** Run the sep27
 [memory](m2-physical-memory.md) and file checks separately from the
 [standalone host](m1-review.md) and [boot symbol inventory](m2-boot-symbols.md)
 on Windows and Linux x86.
