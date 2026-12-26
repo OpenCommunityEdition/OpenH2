@@ -16,6 +16,7 @@ enum
 
 struct s_dvd
 {
+	SDL_Mutex *mutex;
 	SDL_IOStream *stream;
 	Sint64 size;
 	Sint64 partition;
@@ -173,6 +174,18 @@ static bool read_volume(void)
 
 /* ---------- public code */
 
+c_dvd_lock::c_dvd_lock() : mutex(dvd ? dvd->mutex : NULL)
+{
+	if (mutex)
+		SDL_LockMutex(mutex);
+}
+
+c_dvd_lock::~c_dvd_lock()
+{
+	if (mutex)
+		SDL_UnlockMutex(mutex);
+}
+
 bool dvd_open(char const *image)
 {
 	if (dvd)
@@ -183,7 +196,9 @@ bool dvd_open(char const *image)
 	dvd = (s_dvd *)SDL_calloc(1, sizeof(s_dvd));
 	if (!dvd)
 		return false;
-	dvd->stream = SDL_IOFromFile(image, "rb");
+	dvd->mutex = SDL_CreateMutex();
+	if (dvd->mutex)
+		dvd->stream = SDL_IOFromFile(image, "rb");
 	if (dvd->stream)
 	{
 		dvd->size = SDL_GetIOSize(dvd->stream);
@@ -199,6 +214,8 @@ void dvd_close(void)
 	xbox::close_dvd_files();
 	if (dvd && dvd->stream)
 		SDL_CloseIO(dvd->stream);
+	if (dvd)
+		SDL_DestroyMutex(dvd->mutex);
 	SDL_free(dvd);
 	dvd = NULL;
 }
@@ -241,6 +258,7 @@ s_dvd_file const *dvd_find_file(char const *path)
 
 bool dvd_read(char const *path, Uint32 offset, void *buffer, Uint32 size)
 {
+	c_dvd_lock lock;
 	s_dvd_file const *file = dvd_find_file(path);
 	if (!file)
 		return false;

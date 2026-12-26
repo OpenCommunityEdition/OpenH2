@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from boot_roots import declarations, probe, roots
-from check_x86 import compiler, sep27_section
+from check_x86 import compiler, sep27_cpp_flags, sep27_section
 from libraries import BUILD
 
 
@@ -45,16 +45,12 @@ def flags(c=False, extra=()):
               "-O1", "-msse2", "-fms-extensions", "-fshort-wchar", "-fasm-blocks",
               "-ffunction-sections", "-fdata-sections", "-w", "-ferror-limit=1", "-fno-color-diagnostics",
               *extra, "-I", SOURCE]
-    if not c:
-        result += ["-fno-operator-names", "-fdelayed-template-parsing"]
     if not WINDOWS:
         # Align Xbox doubles without making Linux's 12-byte long double
         # an invalid array element. These objects never call the host CRT.
         result += ["-malign-double", "-mlong-double-64", "-fno-pic", "-fno-pie"]
-        if not c:
-            # Permit sep27 enum forward declarations. Keep Clang's usual
-            # GNU version macros for the Linux system headers.
-            result += ["-fms-compatibility", "-fms-compatibility-version=19.30", "-fgnuc-version=4.2.1"]
+    if not c:
+        result += sep27_cpp_flags()
     return result
 
 

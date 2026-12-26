@@ -39,6 +39,15 @@ def sep27_section(path, start, end):
     return text[first:text.index(end, first) + len(end)]
 
 
+def sep27_cpp_flags():
+    """Allow sep27 enum declarations and dependent base lookup on Linux."""
+    flags = ["-fno-operator-names", "-fdelayed-template-parsing"]
+    if sys.platform == "linux":
+        # Retain Clang's GNU version macros for Linux system headers.
+        flags += ["-fms-compatibility", "-fms-compatibility-version=19.30", "-fgnuc-version=4.2.1"]
+    return flags
+
+
 def compiler():
     if sys.platform == "win32":
         return ["clang++", "--target=i686-pc-windows-msvc"]
