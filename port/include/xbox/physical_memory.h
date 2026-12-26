@@ -1,0 +1,21 @@
+#ifndef OPENH2_XBOX_PHYSICAL_MEMORY_H
+#define OPENH2_XBOX_PHYSICAL_MEMORY_H
+#pragma once
+
+/* ---------- constants */
+
+enum
+{
+	PAGE_READONLY = 0x02,
+	PAGE_READWRITE = 0x04,
+	PAGE_WRITECOMBINE = 0x400
+};
+
+/* ---------- prototypes */
+
+void *__stdcall XPhysicalAlloc(unsigned long size, unsigned long physical_address, unsigned long alignment, unsigned long protection);
+bool __stdcall XPhysicalFree(void *address);
+bool __stdcall XPhysicalProtect(void *address, unsigned long size, unsigned long protection);
+unsigned long __stdcall XQueryMemoryProtect(void const *address);
+
+#endif

@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""Build only the standalone OpenH2 desktop host for the current x86 platform."""
+"""Build the standalone desktop host or run a sep27 integration check on x86."""
 
 import argparse
 import json
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
-from tools.check_x86 import check_image, compiler
+from tools.check_x86 import check_image, compiler, sep27_section
 from tools.libraries import BUILD, make
 
 
 PORT = Path(__file__).resolve().parent
 
 
-def build():
+def build_host():
     flags = [*compiler(), "-std=c++17", "-O2", "-msse2", "-Wall", "-Wextra", "-Werror", "-fuse-ld=lld"]
     windows = sys.platform == "win32"
     output = BUILD / ("windows" if windows else "linux")
@@ -33,8 +34,51 @@ def build():
     print(exe)
 
 
+def check_memory():
+    # Compile the allocator as a complete game unit. Isolate callers that
+    # otherwise require file I/O, online services and all eight map subsystems.
+    state = "saved_games/game_state_xbox.cpp"
+    main_game = "main/main_game.cpp"
+    callers = [
+        sep27_section("game/game.h", "enum e_game_mode\n", "\n};"),
+        sep27_section("game/game.h", "enum e_game_simulation_type\n", "\n};"),
+        sep27_section(main_game, "struct s_map_memory_configuration_procs\n", "\n};"),
+        sep27_section("saved_games/game_state.cpp", "enum\n{\n\tk_game_state_cpu_size", "\n};"),
+        sep27_section("tag_files/files.h", "struct s_file_handle\n{", "\n};"),
+        sep27_section(state, "#define THIS_FILE", "\n"),
+        sep27_section(state, "struct s_xbox_game_state_globals\n{", "\n};"),
+        sep27_section(state, "static s_xbox_game_state_globals xbox_game_state_globals;",
+                      "\n\txbox_game_state_globals.buffer_allocated = false;\n}"),
+    ]
+    configuration = [
+        sep27_section(main_game, "static e_map_memory_configuration compute_desired_map_memory_configuration("
+                      "game_options const *options)\n{", "\n}"),
+        sep27_section(main_game, "static void main_game_configure_map_memory(game_options const *options)\n{", "\n}"),
+    ]
+    windows = sys.platform == "win32"
+    platform = "windows" if windows else "linux"
+    source = PORT.parent / "versions/02.09.27.09809/source"
+    files = json.loads((PORT / "port.json").read_text())["memory"]
+    flags = [*compiler(), "-std=c++17", "-O2", "-msse2", "-fms-extensions", "-fasm-blocks",
+             "-fno-operator-names", "-DOPENH2_NATIVE", "-I", "include", "-I", "src", "-I", source]
+    if windows:
+        flags.append("-Wl,/largeaddressaware")
+    with tempfile.TemporaryDirectory() as temp:
+        directory = Path(temp)
+        (directory / "memory_callers.inc").write_text("\n".join(callers), encoding="utf-8")
+        (directory / "map_configuration.inc").write_text("\n".join(configuration), encoding="utf-8")
+        exe = directory / ("physical_memory.exe" if windows else "physical_memory")
+        subprocess.run([*flags, "-fuse-ld=lld", "-I", directory, *files,
+                        f"src/{platform}/physical_pages.cpp", "tests/physical_memory.cpp", "-o", exe],
+                       cwd=PORT, check=True)
+        check_image(exe, sys.platform)
+        subprocess.run([exe], cwd=directory, check=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("target", choices=["host"])
-    parser.parse_args()
-    build()
+    parser.add_argument("target", choices=["host", "memory"])
+    if parser.parse_args().target == "memory":
+        check_memory()
+    else:
+        build_host()

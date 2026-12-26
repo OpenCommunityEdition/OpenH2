@@ -7,10 +7,9 @@ gameplay by Day 30 · [Public release review](#public-release-decision) by Day 6
 [M7](#m7-essential-desktop-enhancements) adds and verifies the essential
 desktop options as the final work before publication.
 
-**Status — [M2 boot symbol inventory](m2-boot-symbols.md).** The
-[M1 desktop host review](m1-review.md) covers devices, read-only retail
-access and offline identity. Track sep27 compile and link gaps separately
-on 32-bit x86 Windows and Linux.
+**Status — [M2 physical memory and stages](m2-physical-memory.md).** Run
+the sep27 memory check separately from the [standalone host](m1-review.md)
+and [boot symbol inventory](m2-boot-symbols.md) on Windows and Linux x86.
 **sep27 is the source baseline. The original Xbox retail ISO defines
 correct behaviour throughout Phase 1.** Start the
 [Profile vs Shipping parity audit](#m0-profile-vs-shipping-parity-audit)
@@ -215,7 +214,7 @@ separately in the [parity audit](#m0-profile-vs-shipping-parity-audit).
 Trace each finding to the sep27 caller and check the same operation in
 Shipping. Leave the case open if retail evidence is missing.
 
-For example, [physical memory initialisation](../versions/02.09.27.09809/source/cache/physical_memory_map.cpp#L81-L106)
+For example, [physical memory initialisation](m2-physical-memory.md#shipping-comparison)
 requests the same range in both executables, but the initial protection
 argument differs. Test the Shipping value. For [ranking](#ranking-and-matchmaking-parity),
 use the [verified retail XP thresholds](m0-network-services.md#client-cases)
