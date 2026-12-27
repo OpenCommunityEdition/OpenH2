@@ -76,7 +76,7 @@ verifies the scenario and reference offsets against TU declarations.
 
 | Input | Observed in TU Debug on the reference disc |
 | --- | --- |
-| First index beyond the list | The switch failed before any read or game callback. |
+| First index beyond the list | TU queried the active index, then rejected the request without reading data or preparing a switch. |
 | First BSP read shortened by 512 bytes | The [loader](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L477-L531) failed without publishing the header or binding the BSP tag. A full read then succeeded. |
 | Select a different section | TU requested preparation, disposal and geometry flushes for the previous section before starting the new one and resetting time. The BSP, lightmap where present and collision addresses pointed into the loaded range. |
 | Select the same section again | No read, disposal, geometry flush or time reset. |
