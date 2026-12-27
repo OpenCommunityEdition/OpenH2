@@ -541,6 +541,19 @@ long create_enumerated_saved_game_file(e_saved_game_file_type saved_game_file_ty
 
 	match_assert(THIS_FILE, 626, display_name!=NULL);
 
+#ifdef OPENH2_NATIVE
+	/* port: the native drive supports profiles with a complete, nonempty
+	   menu name. Other types also need the Xbox dashboard image. */
+	if (saved_game_file_type != _saved_game_file_type_player_profile || !display_name || !*display_name ||
+		g_saved_game_files_globals.saved_game_defaults_index == NONE ||
+		!multilingual_unicode_string_list_test_string(g_saved_game_files_globals.saved_game_defaults_index, _string_id_player_profile_display_name) ||
+		ustrnlen(display_name, k_maximum_display_name_length) == k_maximum_display_name_length)
+	{
+		saved_game_files_set_last_error(_saved_game_file_error_unknown);
+		return NONE;
+	}
+#endif
+
 	wait_for_async_io_completion();
 
 	if (g_saved_game_main_menu_globals)
@@ -581,8 +594,13 @@ long create_enumerated_saved_game_file(e_saved_game_file_type saved_game_file_ty
 					get_saved_game_full_path(data.directory_path, saved_game_file_type, &full_path);
 
 					if (file_reference_create_from_path(&saved_game_file, full_path, false) &&
+#ifdef OPENH2_NATIVE
+						/* port: profiles have no metadata image. */
+						file_create(&saved_game_file))
+#else
 						file_create(&saved_game_file) &&
 						saved_game_create_metadata_image(directory_path, saved_game_file_type))
+#endif
 					{
 						long enumerated_index;
 
@@ -838,7 +856,12 @@ bool saved_game_file_name_unique(e_saved_game_file_type saved_game_file_type, wc
 				error_code = XCreateSaveGame(saved_game_files_build_ascii_memory_unit_pathname(_memory_unit_hard_drive, root_path, sizeof(root_path)), full_display_name, OPEN_EXISTING, 0, directory_path, sizeof(directory_path));
 				xbox_memory_consumer_end();
 
+#ifdef OPENH2_NATIVE
+				/* port: an incomplete directory search cannot prove uniqueness. */
+				if (error_code == ERROR_FILE_NOT_FOUND)
+#else
 				if (error_code != ERROR_SUCCESS)
+#endif
 				{
 					unique = true;
 				}
@@ -1977,6 +2000,19 @@ bool saved_game_file_write_nonblocking(long saved_game_file_index, wchar_t const
 
 	if (get_cached_saved_game_file_entry(saved_game_file_index, &file))
 	{
+#ifdef OPENH2_NATIVE
+		/* port: only the current profile can be replaced. A rename needs
+		   the separate metadata and auxiliary save migration. */
+		if (saved_game_file_index < 0 || type_from_saved_game_file_index(saved_game_file_index) != _saved_game_file_type_player_profile ||
+			file.type != _saved_game_file_type_player_profile || file.original_language == _language_invalid ||
+			(g_saved_game_main_menu_globals &&
+				salt_from_saved_game_file_index(saved_game_file_index) != g_saved_game_main_menu_globals->saved_game_file_index_salt) ||
+			!new_display_name || !*new_display_name ||
+			must_synchronize_metadata_display_name_with_name(saved_game_file_index, new_display_name))
+		{
+			return false;
+		}
+#else
 		if (must_synchronize_metadata_display_name_with_name(saved_game_file_index, new_display_name))
 		{
 			if (g_saved_game_main_menu_globals)
@@ -1995,6 +2031,7 @@ bool saved_game_file_write_nonblocking(long saved_game_file_index, wchar_t const
 			}
 		}
 		else
+#endif
 		{
 			metadata_updater = new (get_metadata_updater_pointer(in_out_completion)) c_saved_game_metadata_updater(saved_game_file_index, &file);
 		}

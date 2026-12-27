@@ -4,9 +4,24 @@
 
 #include <stdio.h>
 
+/* ---------- types */
+
+enum e_player_profile_write_result
+{
+	_profile_unavailable,
+	_profile_damaged,
+	_profile_write_failed,
+	_profile_written
+};
+
+/* ---------- prototypes */
+
 bool player_storage_mount(char const *directory);
 void player_storage_unmount(void);
 bool player_profile_exists(char const *path);
+bool player_profile_create(char const *path);
+e_player_profile_write_result player_profile_publish(char const *path, void const *data, size_t size,
+	bool (*verify)(FILE *file, void const *data, wchar_t const *dashboard));
 FILE *player_profile_open(char const *path);
 
 #endif

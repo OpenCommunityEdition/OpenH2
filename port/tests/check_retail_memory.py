@@ -20,10 +20,10 @@ def check(image):
     def words(address, count):
         return struct.unpack(f"<{count}I", cpu.mem_read(address, count * 4))
 
-    def run(start, stop, *arguments, limit=128):
+    def run(start, stop, *arguments, limit=128, stack_pointer=stack):
         # Each slice ends before an external operation. Inspect the actual
         # x86 stack arguments without substituting an Xbox implementation.
-        cpu.reg_write(x86.UC_X86_REG_ESP, stack)
+        cpu.reg_write(x86.UC_X86_REG_ESP, stack_pointer)
         cpu.emu_start(start, stop, count=limit)
         if cpu.reg_read(x86.UC_X86_REG_EIP) != stop:
             raise ValueError(f"Shipping did not reach {stop:#x} from {start:#x}")
@@ -340,6 +340,43 @@ def check(image):
                 cpu.mem_read(completion + 8, len(directory) + 8) != directory + b"profile\0"):
             raise ValueError("Shipping queued profile read differs")
     print("Verified Shipping dashboard prefixes, U: path and queued profile read context")
+
+    # With a directory assigned, run the original new-profile defaults
+    # through the call to the blocking writer. Supply only the seed and slot.
+    seed = stack + 0x600
+    cpu.mem_write(0x4E7408, struct.pack("<I", seed))
+    cpu.mem_write(seed + 4, struct.pack("<I", 12345))
+    display = "Orion\U0001f680"
+    encoded = (display + "\0").encode("utf-16le")
+    cpu.mem_write(name, encoded)
+    cpu.mem_write(stack + 4, struct.pack("<II", 0, name))
+    run(0x1A03A0, 0x215C00, 0x1A03B8, 0, name)
+    cpu.reg_write(x86.UC_X86_REG_EAX, 123 << 22)
+    run(0x1A03B8, 0x216240, limit=4096, stack_pointer=cpu.reg_read(x86.UC_X86_REG_ESP) + 12)
+    source = cpu.reg_read(x86.UC_X86_REG_EDX)
+    expected = bytearray(480)
+    expected[8:8 + len(encoded)] = encoded
+    expected[0xEC:0xFC] = b"\xff" * 16
+    expected[0x102] = 3
+    expected[0x118:0x11C] = bytes([9, 12, 12, 9])
+    expected[0x11D:0x11F] = bytes([55, 10])
+    if words(seed + 4, 1) != (483019191,) or cpu.mem_read(source, 480) != expected:
+        raise ValueError("Shipping new profile or local seed differs")
+
+    cpu.mem_write(profile, bytes(expected))
+    cpu.mem_write(entry + 20, encoded)
+    cpu.mem_write(completion, b"\xA5" * 0x10C)
+    cpu.reg_write(x86.UC_X86_REG_EDX, 123 << 22)
+    cpu.reg_write(x86.UC_X86_REG_EAX, profile)
+    cpu.reg_write(x86.UC_X86_REG_ECX, completion)
+    run(0x1A0680, 0x1A182C, limit=4096)
+    task = cpu.reg_read(x86.UC_X86_REG_ESP) + 8
+    if (words(task, 3) != (0x2ACDE0, profile, 480) or cpu.mem_read(task + 12, 1)[0] or
+            words(task + 16, 1) != (completion,) or cpu.mem_read(task + 39, 1)[0] != 16 or
+            cpu.mem_read(completion, 3) != bytes(3) or words(completion + 0x108, 1) != (0xBF800000,) or
+            words(completion + 8, 1) != (123 << 22,) or cpu.mem_read(completion + 12, 64) != cpu.mem_read(entry, 64)):
+        raise ValueError("Shipping queued profile write differs")
+    print("Verified Shipping profile defaults, appearance, local seed and queued profile write context")
 
 
 if __name__ == "__main__":

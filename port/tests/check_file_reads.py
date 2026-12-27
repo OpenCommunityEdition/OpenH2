@@ -11,7 +11,7 @@ from pathlib import Path
 from test_retail_inventory import SECTOR, fixture
 from check_x86 import check_image, compiler, sep27_cpp_flags, sep27_section as section
 from libraries import BUILD
-from native_sources import ASYNC, MANIFEST, PORT, SOURCE, cache_startup, file_paths, functions, queue
+from native_sources import ASYNC, MANIFEST, PORT, SOURCE, cache_startup, file_paths, functions, queue, unicode_strings
 
 
 def callers():
@@ -182,6 +182,7 @@ def check(directory, image):
     shutil.copyfile(runtime, directory / runtime.name)
     (directory / "file_callers.inc").write_text(callers(), encoding="utf-8")
     (directory / "async_queue.inc").write_text(queue(), encoding="utf-8")
+    (directory / "unicode.inc").write_text(unicode_strings(), encoding="utf-8")
     exe = directory / ("file_reads.exe" if windows else "file_reads")
     flags = ["-D_CRT_SECURE_NO_WARNINGS"] if windows else ["-Wl,-rpath,$ORIGIN"]
     # sep27 writes a default-constructed header after resizing a slot.
@@ -190,7 +191,8 @@ def check(directory, image):
                     "-DOPENH2_TEST_ASYNC", "-DOPENH2_NATIVE", "-fshort-wchar", *sep27_cpp_flags(),
                     "-fuse-ld=lld", *flags, "-I", directory, "-I", BUILD / "source/SDL/include", "-I", "src", "-I", "include",
                     "-I", SOURCE, *MANIFEST["files"], ASYNC, SOURCE / "cseries/async_task_buffer.cpp",
-                    "src/files/file_references.cpp", "src/files/player_storage.cpp", "tests/file_reads.cpp", library, "-o", exe],
+                    "src/files/file_references.cpp", "src/files/player_storage.cpp", "src/text/unicode.cpp",
+                    "tests/file_reads.cpp", library, "-o", exe],
                    cwd=PORT, check=True)
     check_image(exe, sys.platform)
     data = copy_fixture()

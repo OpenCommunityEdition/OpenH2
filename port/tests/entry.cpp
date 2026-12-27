@@ -154,6 +154,14 @@ bool vulkan_preinitialize(int width, int height, bool *presented)
 
 void error(e_error_priority priority, char const *format, ...)
 {
+	if (priority == _error_silent && SDL_getenv("OPENH2_TEST_PROFILE_WRITES") &&
+		(!strcmp(format, "failed to open newly created player profile") ||
+		 !strcmp(format, "XCreateSaveGame() failed to create meta data for a new saved game file") ||
+		 !strcmp(format, "failed to create new player profile")))
+	{
+		fprintf(stderr, "%s\n", format);
+		return;
+	}
 	if (priority == _error_silent && SDL_getenv("OPENH2_TEST_BAD_PROFILE_NAME") &&
 		!strcmp(format, "unterminated player profile name in preferences"))
 	{

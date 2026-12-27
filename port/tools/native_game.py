@@ -17,7 +17,7 @@ from boot_symbols import (ENTRY, ROOT, TARGET, WINDOWS, check_machine, diagnosti
 from check_x86 import check_image, compiler, sep27_cpp_flags
 from libraries import BUILD, make
 from native_sources import (ASYNC, ASYNC_HELPERS, MANIFEST, PORT, SOURCE, cache_startup,
-                            file_paths, functions, input_startup, queue, saved_game_files, saved_game_reads,
+                            file_paths, functions, input_startup, queue, saved_game_files, saved_game_io, unicode_strings,
                             section, sound_startup)
 
 
@@ -38,7 +38,7 @@ INPUT = "src/input/input.cpp"
 SOUND = "src/audio/sound_startup.cpp"
 UNICODE = "src/text/unicode.cpp"
 SAVED_FILES = "generated/saved_game_files.cpp"
-SAVED_READS = "src/saved_games/saved_game_reads.cpp"
+SAVED_IO = "src/saved_games/saved_game_io.cpp"
 PLAYER_STORAGE = "src/files/player_storage.cpp"
 APPEARANCE = "generated/player_appearance.cpp"
 SYSTEM_TIME = "src/cseries/system_time.cpp"
@@ -53,7 +53,7 @@ FILE_REFERENCES = "src/files/file_references.cpp"
 FONT_FILES = "src/files/font_files.cpp"
 LANGUAGE = "src/cseries/language.cpp"
 STARTUP = [CODE_PAGES, SHELL, PREINITIALIZE, INPUT, SOUND, SYSTEM_TIME, PRECISION, FILE_REFERENCES,
-           FONT_FILES, LANGUAGE, SYSTEM_MEMORY, UNICODE, PLAYER_STORAGE, SAVED_READS]
+           FONT_FILES, LANGUAGE, SYSTEM_MEMORY, UNICODE, PLAYER_STORAGE, SAVED_IO]
 CSERIES = "cseries/cseries.cpp"
 RUNTIME_STATE = GAME["replacements"]["cseries/runtime_state_windows.cpp"]
 CSERIES_PARTIAL = "generated/cseries_partial.cpp"
@@ -156,9 +156,8 @@ def compile_game(directory, units, files, sdl, vulkan):
     (directory / "async_queue.inc").write_text(queue(), encoding="utf-8")
     (directory / "input_startup.inc").write_text(input_startup(), encoding="utf-8")
     (directory / "sound_startup.inc").write_text(sound_startup(), encoding="utf-8")
-    (directory / "saved_game_reads.inc").write_text(saved_game_reads(), encoding="utf-8")
-    (directory / "unicode.inc").write_text("\n".join(functions("text/unicode.cpp", "ustrnlen ustrnzcpy ustrnzcat")),
-                                           encoding="utf-8")
+    (directory / "saved_game_io.inc").write_text(saved_game_io(), encoding="utf-8")
+    (directory / "unicode.inc").write_text(unicode_strings(), encoding="utf-8")
     common = ["-O1", "-msse2", "-DOPENH2_NATIVE", "-ftrivial-auto-var-init=zero",
               "-fno-color-diagnostics", "-I", PORT / "include"]
     game = [*common, "-fms-extensions", "-fasm-blocks", "-fshort-wchar", "-ffunction-sections",
@@ -190,7 +189,7 @@ def compile_game(directory, units, files, sdl, vulkan):
             source = PORT / path
             kind = {ASYNC: "queue", SHELL: "queue", INPUT: "queue", FILE_REFERENCES: "queue", FONT_FILES: "queue",
                     LANGUAGE: "queue", SOUND: "startup", UNICODE: "startup",
-                    PLAYER_STORAGE: "storage", SAVED_READS: "startup",
+                    PLAYER_STORAGE: "storage", SAVED_IO: "startup",
                     PREINITIALIZE: "cpp", PRECISION: "cpp"}.get(path, "native")
         result = subprocess.run([*flags[kind], "-c", source, "-o", target], capture_output=True,
                                 text=True, errors="replace")
@@ -298,14 +297,20 @@ def playlist_lifetime():
 
 
 def entry_profiles():
-    # COFF also resolves the full units' editor, variant and profile write paths.
+    # COFF also resolves unrelated editor, random seed logging and variant paths.
     player = "saved_games/player_profile.cpp"
     variant = "saved_games/game_variant.cpp"
     return "\n".join([
         section(player, "/* ---------- headers */", "/* ---------- code */"),
         *functions(player, "player_profiles_initialize player_profiles_dispose player_profiles_enumerate_available_to_controller "
                    "player_profile_get player_profile_get_by_name player_profile_initialize_default "
-                   "build_default_profile player_profile_read player_profile_fixup"),
+                   "build_default_profile player_profile_read player_profile_fixup player_profile_new "
+                   "player_profile_save_blocking player_profile_save_nonblocking player_profile_write"),
+        "#undef THIS_FILE",
+        '#include "saved_games/game_state.h"',
+        section("math/random_math.cpp", "#define THIS_FILE", "static bool random_seed_debug_file_open;"),
+        *functions("math/random_math.cpp", "random_math_initialize get_local_random_seed_address set_local_random_seed "
+                   "get_local_random_seed"),
         '#include "saved_games/game_variant.h"',
         *playlist_lifetime(),
         section(variant, "struct s_game_variant_globals", "\n};"),
@@ -338,6 +343,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                    "file_reference_get_fullpath file_reference_get_name find_files"),
     ])
     for path, kind, names in [(ENTRY, "cpp", ["main"]),
+                              (PLAYER_STORAGE, "storage", ["private_file_publish"]),
                               ("cache/physical_memory_map.cpp", "cpp", ["physical_memory_dispose"]),
                               (CODE_PAGES, "native", ["code_page_is_protected"]),
                               (PREFERENCES, "cpp", ["global_preferences_initialize"]),
@@ -442,6 +448,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     env.pop("OPENH2_UTILITY_ROOT", None)
     for name in ("OPENH2_TEST_RESTART", "OPENH2_TEST_OCCUPIED_RANGE", "OPENH2_TEST_REJECT_CODE",
                  "OPENH2_LAUNCH_TITLE", "OPENH2_TEST_NO_UTILITY", "OPENH2_TEST_BAD_PROFILE_NAME", "OPENH2_PLAYER_ROOT",
+                 "OPENH2_TEST_PROFILE_WRITES", "OPENH2_TEST_PROFILE_DASHBOARD", "OPENH2_TEST_DAMAGED_PROFILE",
                  "OPENH2_TEST_SEMAPHORE_FAILURE", "OPENH2_TEST_WARM", "OPENH2_TEST_SAVE", "OPENH2_TEST_READ_FAILURE",
                  "OPENH2_TEST_SHELL_FAULT", "OPENH2_TEST_SHELL_FAILURE", "OPENH2_TEST_FONT_WARM",
                  "OPENH2_TEST_FONT_SAVE", "OPENH2_TEST_FONT_FIXTURE", "OPENH2_TEST_FONT_READ",
@@ -609,6 +616,11 @@ def link_evidence(directory, objects, units, link):
     for windows, linux, owner in (
             ("?saved_game_files_initialize@@YAXXZ", "_Z27saved_game_files_initializev", SAVED_FILES),
             ("?saved_game_file_read_blocking@@YA_NJPAXJ@Z", "_Z29saved_game_file_read_blockinglPvl", SAVED_FILES),
+            ("?saved_game_file_write_blocking@@YA_NJPB_WPAXJ@Z", "_Z30saved_game_file_write_blockinglPKwPvl", SAVED_FILES),
+            ("?saved_game_file_write_nonblocking@@YA_NJPB_WPAXJPAUs_saved_game_io_completion@@@Z",
+             "_Z33saved_game_file_write_nonblockinglPKwPvlP26s_saved_game_io_completion", SAVED_FILES),
+            ("?player_profile_new@@YAJW4e_controller_index@@QA_W@Z",
+             "_Z18player_profile_new18e_controller_indexPw", "saved_games/player_profile.cpp"),
             ("?player_profile_get_by_name@@YA_NPB_WPAUs_player_profile@@PAJ@Z",
              "_Z26player_profile_get_by_namePKwP16s_player_profilePl", "saved_games/player_profile.cpp"),
             ("?sound_initialize@@YAXXZ", "_Z16sound_initializev", SOUND),

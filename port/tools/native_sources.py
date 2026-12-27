@@ -107,7 +107,13 @@ def saved_game_files():
                    "saved_game_file_get_display_id saved_game_is_default_from_saved_game_file_index "
                    "enumerated_index_from_saved_game_file_index memory_unit_from_saved_game_file_index "
                    "type_from_saved_game_file_index salt_from_saved_game_file_index saved_game_files_get_last_error "
-                   "saved_game_files_reset_last_error saved_game_files_set_last_error get_saved_game_full_path"),
+                   "saved_game_files_reset_last_error saved_game_files_set_last_error get_saved_game_full_path "
+                   "saved_game_file_name_unique create_enumerated_saved_game_file delete_enumerated_saved_game_file "
+                   "append_cached_saved_game_file_entry remove_cached_saved_game_file_entry count_enumerated_profiles_in_mapfile "
+                   "saved_game_files_get_certifiable_total_saved_game_files_count get_saved_game_full_display_name "
+                   "saved_game_file_size saved_game_files_compute_storage_block_count saved_game_files_compute_storage_block_count_direct "
+                   "saved_game_files_sufficient_storage_block_available must_synchronize_metadata_display_name_with_name "
+                   "saved_game_file_write_blocking saved_game_file_write_nonblocking"),
         section(source, "c_saved_game_file_initializer::c_saved_game_file_initializer", "return result;\n}"),
         section(source, "c_saved_game_file_enumerator::c_saved_game_file_enumerator", "return found;\n}"),
         *functions(source, "string_list_get_hardcoded_normal_string_by_language "
@@ -120,13 +126,24 @@ def saved_game_files():
     ]
 
 
-def saved_game_reads():
+def saved_game_io():
     source = "saved_games/saved_game_files_async_windows.cpp"
     return "\n".join([
+        *functions("saved_games/saved_game_files.cpp", "get_hardcoded_player_profile_display_name_string"),
         section(source, "struct s_saved_game_read_context", "\n};"),
+        section(source, "struct s_saved_game_write_context", "\n};"),
         section(source, "static e_async_completion saved_game_read_async_callback(", ");"),
+        section(source, "static e_async_completion saved_game_write_async_callback(", ");"),
+        section(source, "c_saved_game_metadata_updater::c_saved_game_metadata_updater(long saved_game_file_index, "
+                "s_enumerated_saved_game_file const *original_save_file) :", "\n}"),
+        *functions(source, "get_metadata_updater_pointer c_saved_game_metadata_updater::get_full_file_path "
+                   "saved_game_async_queue_write saved_game_write_async_callback"),
         *functions(source, "saved_game_async_queue_read saved_game_read_async_callback"),
     ])
+
+
+def unicode_strings():
+    return "\n".join(functions("text/unicode.cpp", "ustrnlen ustrnzcpy ustrnzcat"))
 
 
 def queue():

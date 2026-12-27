@@ -35,8 +35,8 @@ your own copy of Halo 2.
 
 `████░░░░░░░░░░░░░░░░` **2 of 9 milestones reviewed** · Engine integration in progress
 
-The original saved-game code now finds and reads custom profiles in isolated
-tests. Profile creation and saving are next. The first interactive menu is planned for M3.
+The original saved-game code now creates, saves and reloads custom profiles
+in isolated tests. The first interactive menu is planned for M3.
 
 <details>
 <summary>Progress by milestone</summary>
@@ -131,7 +131,7 @@ and doesn't link. Neither file counts nor milestone counts measure time to relea
 | [Game data](docs/m1-offline-startup.md) | Start offline and validate a player-supplied Xbox retail ISO without modifying it. |
 | [File access](docs/m2-file-reads.md) | Read files, cancel threaded map copies and recover the local map cache. |
 | [Engine startup](docs/m2-integration.md#m27-combined-review) | Run the original startup, shutdown and restart paths in isolation, including failure cases. |
-| [Player profiles](docs/m2-integration.md#custom-player-profiles) | Find built-in and custom profiles, restore controller selections and queue reads on the file worker. |
+| [Player profiles](docs/m2-integration.md#custom-player-profiles) | Find profiles, restore controller selections, [create and save](docs/m2-integration.md#creating-and-saving-profiles) on the file worker and reload after restart. |
 
 </details>
 

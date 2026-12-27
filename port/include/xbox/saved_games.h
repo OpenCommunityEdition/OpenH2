@@ -6,6 +6,12 @@
 
 namespace xbox
 {
+typedef unsigned long DWORD;
+struct ULARGE_INTEGER
+{
+	unsigned long long QuadPart;
+};
+
 /* Only the fields consumed by sep27 enumerate_memory_unit. */
 struct XGAME_FIND_DATA
 {
@@ -16,6 +22,10 @@ struct XGAME_FIND_DATA
 HANDLE XFindFirstSaveGame(char const *root, XGAME_FIND_DATA *data);
 BOOL XFindNextSaveGame(HANDLE handle, XGAME_FIND_DATA *data);
 BOOL XFindClose(HANDLE handle);
+DWORD XCreateSaveGame(char const *root, wchar_t const *name, DWORD disposition, DWORD flags, char *directory, DWORD size);
+DWORD XDeleteSaveGame(char const *root, wchar_t const *name);
+DWORD XGetDiskClusterSize(char const *root);
+BOOL GetDiskFreeSpaceEx(char const *root, ULARGE_INTEGER *available, ULARGE_INTEGER *total, ULARGE_INTEGER *free_bytes);
 }
 
 #endif

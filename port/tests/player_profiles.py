@@ -48,3 +48,38 @@ def check_custom_profiles(run, env, storage, key):
         if snapshot() != original:
             raise ValueError("Player profile discovery or reads changed a save")
         print("Verified custom profile discovery, UTF-16 names, queued reads, contention and menu reload")
+
+    with tempfile.TemporaryDirectory(dir=storage.parent) as root:
+        players = Path(root)
+        run(dict(env, OPENH2_TEST_WARM="1", OPENH2_TEST_PROFILE_WRITES="1", OPENH2_PLAYER_ROOT=root),
+            storage=storage, restart=True, diagnostic="failed to open newly created player profile")
+        dashboard, = players.glob("*.name")
+        profile = dashboard.with_suffix(".profile")
+        if set(players.iterdir()) != {dashboard, profile, players / "player.lock"}:
+            raise ValueError("Failed profile creation left files behind")
+        name = "Orion\U0001f680\0"
+        if dashboard.read_bytes() != ("Profile: " + name).encode("utf-16le"):
+            raise ValueError("Incorrect dashboard name")
+        record = profile.read_bytes()
+        if (len(record) != 500 or not record[8:].startswith(name.encode("utf-16le")) or record[0x102] != 8 or
+                record[480:] != hmac.digest(key, record[:480], "sha256")[:20]):
+            raise ValueError("Profile name, queued settings or local signature differ")
+        print("Verified profile creation, rollback, blocking and queued saves, menu reload and restart")
+
+        # A valid save may have been created in a different menu language.
+        dashboard.write_bytes(("Perfil: " + name).encode("utf-16le"))
+        before = {p: p.read_bytes() for p in players.iterdir()}
+        run(dict(env, OPENH2_TEST_WARM="1", OPENH2_TEST_PROFILE_WRITES="1", OPENH2_PLAYER_ROOT=root,
+                 OPENH2_TEST_PROFILE_DASHBOARD=str(dashboard)), storage=storage)
+        if before != {p: p.read_bytes() for p in players.iterdir()}:
+            raise ValueError("A queued save changed a profile after its dashboard entry disappeared")
+        print("Verified missing and replaced dashboard protection and save retry")
+
+        profile.write_bytes(record[:-1] + bytes([record[-1] ^ 1]))
+        before = {p: p.read_bytes() for p in players.iterdir()}
+        run(dict(env, OPENH2_TEST_WARM="1", OPENH2_TEST_PROFILE_WRITES="1", OPENH2_PLAYER_ROOT=root,
+                 OPENH2_TEST_DAMAGED_PROFILE=str(dashboard)), storage=storage,
+            diagnostic="Cannot open private dashboard name")
+        if before != {p: p.read_bytes() for p in players.iterdir()}:
+            raise ValueError("Overwrote a damaged record or duplicated a busy dashboard name")
+        print("Verified damaged profile protection and duplicate detection during contention")
