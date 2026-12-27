@@ -27,11 +27,16 @@ the [13 motion cases](../port/tests/check_tu_audio.py) and trace device setup.
 
 Both paths supply one listener and compare pitch to an independent
 radial velocity calculation within 0.001 cent to allow for floating-point
-rounding. At ten world units per second, approaching raises pitch by
-162.603 cents and receding lowers it by 148.633 cents. A quarter turn
-can turn forward listener motion into perpendicular motion and remove
-the shift. The coincident case gives zero. The two limits give +2,400
-and −3,600 cents.
+rounding. At ten world units per second the result depends on who moves.
+
+| Moving object | Approaching | Receding |
+| --- | ---: | ---: |
+| Source | +162.603 cents | −148.633 cents |
+| Listener | +148.633 cents | −162.603 cents |
+
+Turning the listener by 90 degrees takes its forward motion across the
+line to the source and removes the shift. Coincident positions also
+give zero. The two limits give +2,400 and −3,600 cents.
 
 In the local executable, [platform_sound_initialize](../versions/02.09.27.09809_TU1.5/source/sound/sound_dsound_xbox.cpp#L425-L494)
 calls `DirectSoundUseLightHRTF4Channel` despite the following diagnostic
