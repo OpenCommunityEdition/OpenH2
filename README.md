@@ -138,6 +138,7 @@ The percentages measure compilation only.
 | [TU Debug physical memory](docs/m2-physical-memory.md) | Reserve read-only pages, allocate and free level memory, and restart with the original TU allocator. |
 | [TU Debug cache readers](docs/m0-retail.md#repeat-the-tu-checks) | Run 21 header cases and check short string reads on both desktops. The real-disc replay runs locally on Windows. |
 | [TU Debug join checks](docs/m0-network-services.md#tu-debug-join-checks) | Check 30 remote builds and 19 cases covering session class, invitations, slots and squad state before joining. |
+| [TU Debug ranking and playlists](docs/m0-network-services.md#tu-debug-ranking-and-playlists) | Check XP changes, skill thresholds, seven built-in playlists and candidate ordering without a server. |
 
 The following tests preserve earlier September code for verification only.
 They do not establish TU Debug parity.

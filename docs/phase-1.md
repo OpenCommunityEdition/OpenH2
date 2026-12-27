@@ -196,8 +196,8 @@ Use the March 20, 2007 Debug executable for TU object matching and callback trac
 Keep `halo2debug.xbe`, `halo2debug.map`, `build_info.txt` and `debug_menu_init.txt`
 under ignored `orig/references/tu-1.5-debug/`. Its relationship to the public update remains
 unverified. Reproduce the [observed page
-protection](m2-physical-memory.md) natively and verify [XP
-thresholds](m0-network-services.md#client-cases) against TU Debug.
+protection](m2-physical-memory.md) natively and use the [TU skill thresholds](m0-network-services.md#tu-debug-ranking-and-playlists)
+when comparing match results.
 
 ### M0 Profile vs Shipping parity audit
 
@@ -350,8 +350,8 @@ cannot establish historical ordering, live arbitration or service parity.
 
 ### Ranking and matchmaking parity
 
-Require 1:1 TU 1.5 Debug ranking and matchmaking. Verify client decisions
-against the TU executable. Keep [2004 code checks](m0-retail.md#matchmaking-client-checks)
+Require 1:1 TU 1.5 Debug ranking and matchmaking. Compare the [built-in rules](m0-network-services.md#tu-debug-ranking-and-playlists)
+and client decisions against the TU executable. Keep [2004 code checks](m0-retail.md#matchmaking-client-checks)
 and unverified historical server decisions separate.
 Replay identical rules, parties, candidates, network conditions, timing and random inputs
 through client and service. Require independent server recalculation from validated standings
