@@ -121,9 +121,36 @@ names the record Guest. Initialising the default alone leaves the name empty.
 The test supplies enumeration, queue and completion in memory. The
 desktop path uses the [native Unicode routines](../port/src/text/unicode.cpp)
 with TU's [bounded copy](../versions/02.09.27.09809_TU1.5/source/text/unicode.cpp#L181-L191).
-The generated definitions belong to the test only. Repeat with the native
-worker, isolated player storage, failed publication and restart before
-claiming persistent profile support. Campaign checkpoints need separate tests.
+The generated definitions belong to the test only.
+
+### TU profile I/O on disk
+
+The same desktop command runs [the TU queue and callbacks](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L109-L222)
+on the [file worker](../port/src/cseries/async_io.cpp). The [driver](../port/tests/check_tu_reads.py)
+uses a generated disc and private temporary folders. It runs a new process
+for each operation. [The test](../port/tests/tu_reads.cpp) supplies a same-name
+metadata request and a generated 480-byte profile. The [native record](../port/src/saved_games/saved_game_io.cpp)
+adds a 20-byte signature for this installation. Xbox signatures and existing
+console saves are outside this test.
+
+| Case | Observed result |
+| --- | --- |
+| Create, replace, read | Open `Test Ω` again by dashboard name. Sensitivity changes from 7 to 8 and all 480 bytes survive a restart. |
+| A second writer claims the dashboard name first | The write reports insufficient space. Rollback leaves the other name intact with no pending profile or temporary file. |
+| Truncated, changed or extended record | The worker rejects reads and replacement writes as corrupt and preserves the disk bytes. |
+| Missing record | Both operations return the unknown error. The name survives and restoring the original record allows a retry. |
+
+The [local replay](../port/tests/check_tu_profiles.py) also calls the TU
+read callback with a simulated open failure and a failed transfer that
+copies four bytes first. TU reports unknown (4) and corrupt (3) respectively.
+The [original reader](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1006-L1046)
+leaves those four bytes in the temporary buffer. The desktop reader verifies
+the record before copying any data. In both cases `player_profile_read`
+skips the failed copy and fixes up the existing profile as described above.
+
+The on-disk test starts at the queue boundary. Repeat from menu enumeration
+through profile selection and rollback in M2.8. Test campaign checkpoints
+separately.
 
 ### Updating the progress tables
 

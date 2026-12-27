@@ -179,6 +179,46 @@ def check_slots(exe, image, scenarios, replay_tags=None):
             print("Verified six native slot transfers")
 
 
+def check_profile_io(exe, image):
+    with tempfile.TemporaryDirectory() as temp:
+        subprocess.run([exe, image, "--profile", temp, "collision"], check=True, timeout=15)
+        name, = Path(temp).glob("*.name")
+        if name.read_bytes() != b"busy" or any(Path(temp).glob("*.profile")) or any(Path(temp).glob("*.tmp")):
+            raise ValueError("failed profile publication changed existing data or left a partial save")
+
+    with tempfile.TemporaryDirectory() as temp:
+        def run(operation):
+            subprocess.run([exe, image, "--profile", temp, operation], check=True, timeout=15)
+
+        run("create")
+        profile, = Path(temp).glob("*.profile")
+        name = profile.with_suffix(".name")
+        if any(not f.is_file() or f.is_symlink() or f.resolve().parent != Path(temp).resolve() for f in (profile, name)):
+            raise ValueError("profile fixture outside the temporary folder")
+        dashboard = name.read_bytes()
+        if dashboard != "Profile: Test \u03A9\0".encode("utf-16le"):
+            raise ValueError("wrong profile display name")
+        before = profile.read_bytes()
+        run("replace")
+        after = profile.read_bytes()
+        if len(before) != 500 or len(after) != 500 or before[0x102] != 7 or after[0x102] != 8:
+            raise ValueError("profile did not persist")
+        run("read")
+
+        for damaged in (after[:-1], after[:0x102] + b"\x09" + after[0x103:], after + b"\0"):
+            profile.write_bytes(damaged)
+            run("corrupt")
+            if profile.read_bytes() != damaged or name.read_bytes() != dashboard:
+                raise ValueError("damaged profile replaced")
+        profile.rename(profile.with_suffix(".damaged"))
+        run("missing")
+        if profile.exists() or name.read_bytes() != dashboard:
+            raise ValueError("unexpected profile publication")
+        profile.write_bytes(after)
+        run("read")
+        print("Verified TU queued profile I/O, worker failures and restart")
+
+
 def main(exe):
     with tempfile.TemporaryDirectory() as temp:
         image = Path(temp) / "fixture.iso"
@@ -191,6 +231,7 @@ def main(exe):
         image.write_bytes(data)
         check(exe, image, 1)
         image.write_bytes(slot_fixture())
+        check_profile_io(exe, image)
         check_slots(exe, image, ["arena", "test", "second"])
 
     if "OPENH2_TEST_ISO" in os.environ:

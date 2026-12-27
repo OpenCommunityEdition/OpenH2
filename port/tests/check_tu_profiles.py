@@ -174,6 +174,47 @@ def original():
     tu.run("player_profiles_dispose")
 
 
+def check_profile_read_failures():
+    from tu_replay import STACK, TUReplay, require
+
+    tu = TUReplay()
+    cpu = tu.cpu
+    name, data, completion, task = (STACK + offset for offset in (0x5000, 0x5200, 0x5400, 0x5600))
+    cpu.mem_write(name, b"u:\\000000000000\\profile\0")
+    calls = []
+
+    def queue(callback, context, size, priority, done, *_):
+        require(callback == tu.target("saved_game_read_async_callback") and size == 16 and done == completion,
+                "unexpected TU profile task")
+        cpu.mem_write(task, bytes(cpu.mem_read(context, size)))
+        calls.append("queue")
+        return 1
+
+    def open_file(*_):
+        calls.append("open")
+        return int(opened)
+
+    def read(file, size, silent, dest, *_):
+        require(size == 480 and dest == data, "unexpected TU profile read")
+        calls.append("read")
+        cpu.mem_write(dest, b"part")
+        return 0
+
+    tu.service("async_queue_simple_callback", queue)
+    tu.service("file_open", open_file)
+    tu.service("file_read", read)
+    tu.service("file_close", lambda *_: calls.append("close"))
+    for opened in (False, True):
+        calls.clear()
+        cpu.mem_write(data, bytes(480))
+        require(tu.run("saved_game_async_queue_read", name, data, 480, 0, completion), "queue rejected")
+        result = tu.run("saved_game_read_async_callback", 0, task, 16)
+        require(result == 1 and tu.words(completion, 2) == (0, 3 if opened else 4), "profile read error")
+        require(calls == (["queue", "open", "read", "close"] if opened else ["queue", "open"]), "profile calls")
+        require(cpu.mem_read(data, 480) == ((b"part" + bytes(476)) if opened else bytes(480)), "temporary buffer")
+    print("TU verified profile open and short read failures")
+
+
 def check(results):
     for n, ((calls, record), (observed, data)) in enumerate(zip(expected(), results, strict=True), 1):
         if calls != observed:
@@ -191,3 +232,5 @@ if __name__ == "__main__":
     parser.add_argument("exe", nargs="?", type=Path)
     args = parser.parse_args()
     check(native(args.exe) if args.exe else original())
+    if not args.exe:
+        check_profile_read_failures()
