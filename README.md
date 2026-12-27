@@ -139,6 +139,7 @@ The percentages measure compilation only.
 | [TU Debug cache readers](docs/m0-retail.md#repeat-the-tu-checks) | Run 21 header cases and check short string reads on both desktops. The real-disc replay runs locally on Windows. |
 | [TU Debug join checks](docs/m0-network-services.md#tu-debug-join-checks) | Check 30 remote builds and 19 cases covering session class, invitations, slots and squad state before joining. |
 | [TU Debug ranking and playlists](docs/m0-network-services.md#tu-debug-ranking-and-playlists) | Check XP changes, skill thresholds, seven built-in playlists and candidate ordering without a server. |
+| [TU Debug rendering](docs/m0-comparisons.md#tu-frame-and-layer-order) | Check frame order, split-screen detail and layer selection with simulated graphics calls. |
 | [TU Debug audio](docs/m0-mcpx.md#tu-debug-audio-decisions) | Compare Doppler pitch for moving sources and listeners. Replay the initial device calls locally. |
 | [TU Debug simulation clock](docs/m0-comparisons.md#tu-clock-and-campaign-seed) | Compare time and campaign random state through pauses, slow frames and changes in available network ticks. |
 

@@ -175,6 +175,50 @@ ends of the player mask, an empty mask and multiplayer. Other simulation
 fields are empty. The test does not run the whole [game tick](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L586-L661)
 or establish agreement between live peers.
 
+## TU frame and layer order
+
+Run `python port/build.py game --report-only` on desktop x86. The
+[frame test](../port/tests/tu_render.cpp) uses the original TU
+[frame](../versions/02.09.27.09809_TU1.5/source/render/render.cpp#L186-L248),
+[detail](../versions/02.09.27.09809_TU1.5/source/render/render.cpp#L849-L910)
+and [geometry](../versions/02.09.27.09809_TU1.5/source/render/render.cpp#L786-L805)
+functions in isolation. The full renderer still needs Xbox graphics
+declarations. Run `python port/tests/check_tu_render.py` with the
+[pinned TU executable and Unicorn](m0-retail.md#repeat-the-tu-checks)
+for the [same cases](../port/tests/check_tu_render.py) and seven local scene calls.
+
+Supply one through four player windows and a console window, then return
+to one player. The test supplies the arrangement and records frame calls,
+including the Havok memory handoff, visibility reset on a fresh frame,
+texture camera selection, window occlusion, UI and postprocessing.
+Capturing a texture camera skips the ordinary player view only when
+`g_render_texture_camera_view` is also set. The console follows the players.
+
+| Players | Maximum detail | Window scale | Object pixel scale | Shader and mip scale |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 4 | 1 | 1 | 0.85 |
+| 2 or 3 | 3 | 0.5 | 0.8 | 0.3 |
+| 4 | 2 | 0.25 | 0.7 | 0.25 |
+
+The test calls the detail function separately from its
+[window setup caller](../versions/02.09.27.09809_TU1.5/source/main/main_render.cpp#L179-L216). Only the single-player case enables
+light shadows, environment maps, overlays, self-illumination bloom and
+decorators. Returning to one player restores those settings.
+
+For each of the [25 layers](../versions/02.09.27.09809_TU1.5/source/render/render_layers.h#L12-L40),
+supply both outcomes of `render_layer_begin`. A successful begin requires
+one draw and end. Rejection skips both. The debug view skips begin entirely.
+
+Only the executable replay calls [render_scene](../versions/02.09.27.09809_TU1.5/source/render/render.cpp#L549-L748).
+It uses the image defaults, no active unit and simulated renderers.
+The normal scene requests fog, water alpha, transparency and bloom after
+the opaque layers. Near depth omits fog, bloom and scene postprocessing.
+The UI also omits water. Debug view submits visible primitives without
+drawing a layer. Untextured, progress and suppression cases check reduced
+or skipped submission. These checks stop above the device. Trace the
+[indexed and immediate paths](m2-integration.md#nv2a-graphics-through-vulkan)
+and compare pixels separately.
+
 ## TU Debug evidence still needed
 
 Use the retail ISO for input data. Collect expected behaviour from the
@@ -183,8 +227,9 @@ identities separately. Keep 2004 replays for code verification only.
 
 Local TU checks include [startup and tag reads](m0-retail.md#observed-on-windows),
 [join decisions](m0-network-services.md#tu-debug-join-checks), [ranking and
-playlists](m0-network-services.md#tu-debug-ranking-and-playlists) and the
-[clock and seed](#tu-clock-and-campaign-seed).
+playlists](m0-network-services.md#tu-debug-ranking-and-playlists), the
+[clock and seed](#tu-clock-and-campaign-seed), [pitch and device calls](m0-mcpx.md#tu-debug-audio-decisions)
+and [frame order](#tu-frame-and-layer-order).
 The configured emulator, firmware and disk paths were unavailable locally.
 No whole-system capture was made.
 
