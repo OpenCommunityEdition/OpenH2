@@ -209,8 +209,9 @@ def check_tu_audio(directory, cpp):
 
 def check_tu_probe(directory, cpp, name, *objects):
     exe = directory / (name + ".exe" if WINDOWS else name)
+    inputs = ["-x", "none", *objects] if objects else []
     options = [] if WINDOWS else ["-no-pie", "-Wl,--gc-sections"]
-    subprocess.run([*cpp, "-I", directory, PORT / f"tests/{name}.cpp", "-x", "none", *objects,
+    subprocess.run([*cpp, "-I", directory, PORT / f"tests/{name}.cpp", *inputs,
                     "-fuse-ld=lld", *options, "-o", exe], check=True)
     check_image(exe, sys.platform)
     subprocess.run([sys.executable, PORT / f"tests/check_{name}.py", exe], timeout=30, check=True)
