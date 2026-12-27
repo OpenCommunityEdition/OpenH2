@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 from test_retail_inventory import SECTOR, fixture
+from test_tu_cache import BAD_CHECKSUM_SLOTS, cached_header
 from retail_inventory import disc_files, hash_extent, read_at
 
 
@@ -86,6 +87,67 @@ def check(exe, image, expected):
     subprocess.run([exe, image, *scenarios], check=True, timeout=30)
 
 
+def slot_fixture():
+    # Add a multiplayer and a second campaign map to fill all six utility slots.
+    data = fixture()
+    names = ("mainmenu", "shared", "single_player_shared", "test", "arena", "second")
+    for i, name in enumerate(names):
+        sector = 36 + 2 * i
+        path = (name + ".map").encode("ascii")
+        right = (i + 1) * 16 if i + 1 < len(names) else 0
+        struct.pack_into("<HHIIBB48s", data, 34 * SECTOR + i * 64, 0, right, sector, 2 * SECTOR, 0, len(path), path)
+        start = sector * SECTOR
+        if i >= 4:
+            data.extend(data[42 * SECTOR:44 * SECTOR])
+            struct.pack_into("<H", data, start + 0x140, int(i == 4))
+        struct.pack_into("<I", data, start + 0x144, 100 + i)
+        # Use the disc's creation dates in UI, multiplayer, campaign order.
+        struct.pack_into("<3B", data, start + 0x174, i >= 1, i >= 2, i == 5)
+        struct.pack_into("<4Q", data, start + 0x178, i + 1, 1, 2, 3)
+    return data
+
+
+def check_slots(exe, image, scenarios):
+    names = ["shared", "single_player_shared", "mainmenu", *scenarios]
+    with tempfile.TemporaryDirectory() as temp, image.open("rb") as stream:
+        files = disc_files(stream, stream.seek(0, 2))[1]
+        paths = [f"maps/{name}.map" for name in names]
+        headers = [cached_header(path, read_at(stream, files[path][0], SECTOR)) for path in paths]
+        slots = [Path(temp) / f"{'z' if i < 2 else 'n'}-cache{i:03d}.map" for i in range(6)]
+
+        def inspect(expected, on_disk, tasks=18):
+            result = subprocess.run([exe, image, "--slots", temp], check=True, timeout=30,
+                                    stdout=subprocess.PIPE, text=True)
+            if result.stdout.strip() != f"{expected} {tasks}":
+                raise ValueError(f"Expected {expected} in {tasks} tasks, got {result.stdout.strip()}")
+
+            for slot, header in zip(slots, on_disk):
+                with slot.open("rb") as cache:
+                    if cache.read(SECTOR) != header:
+                        raise ValueError(f"Warm discovery changed {slot.name}")
+
+        def put(index, header):
+            with slots[index].open("r+b") as cache:
+                cache.write(header)
+
+        # Cold slots queue create, size query, resize and write. Warm slots
+        # queue create, size query and read. Only populate the header sectors.
+        inspect("000000", [], 24)
+        for i, header in enumerate(headers):
+            put(i, header)
+        inspect("111111", headers)
+        for i, header in enumerate(headers):
+            changed = bytearray(header)
+            changed[0x144] ^= 1
+            put(i, changed)
+            on_disk = headers.copy()
+            on_disk[i] = changed
+            inspect(BAD_CHECKSUM_SLOTS[i], on_disk)
+            put(i, header)
+        inspect("111111", headers)
+        print("Verified TU startup and recovery after six independent slot checksum changes")
+
+
 def main(exe):
     with tempfile.TemporaryDirectory() as temp:
         image = Path(temp) / "fixture.iso"
@@ -97,6 +159,8 @@ def main(exe):
         struct.pack_into("<I", data, 42 * SECTOR + 8, size)
         image.write_bytes(data)
         check(exe, image, 1)
+        image.write_bytes(slot_fixture())
+        check_slots(exe, image, ["arena", "test", "second"])
 
     if "OPENH2_TEST_ISO" in os.environ:
         from check_tu_startup import DISC_SHA256
@@ -106,6 +170,7 @@ def main(exe):
                 raise ValueError("Expected the reference retail ISO")
         replay()
         check(exe, image, 27)
+        check_slots(exe, image, ["ascension", "00a_introduction", "01a_tutorial"])
 
 
 if __name__ == "__main__":

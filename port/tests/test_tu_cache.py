@@ -12,6 +12,17 @@ from check_x86 import run_probe, tu_section as section
 from retail_inventory import SECTOR
 
 
+# TU slot order is multiplayer shared, campaign shared, menu, multiplayer, then two campaign maps.
+# These six dependency patterns are also used by the generated disc.
+BAD_CHECKSUM_SLOTS = ("011001", "101110", "110111", "111011", "111101", "111110")
+
+
+def cached_header(path, header):
+    # The copy caller fills the path before publishing a header to the utility drive.
+    name = ("d:\\" + path.replace("/", "\\")).encode("ascii")
+    return header[:32] + name.ljust(256, b"\0") + header[288:]
+
+
 def probe_source():
     header = "cache/cache_files.h"
     cache = "cache/cache_files.cpp"
