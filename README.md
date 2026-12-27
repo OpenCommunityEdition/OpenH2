@@ -21,6 +21,23 @@
 </p>
 <hr>
 
+## OpenH2 native port
+
+**The standalone host runs on Windows and Linux x86.** We're integrating the September 27
+engine, with Android ARM64 planned later. The 100% figure measures Xbox function matching.
+The full game doesn't link yet.
+
+| What runs today | What we've tested |
+| --- | --- |
+| [Standalone desktop host](docs/m1-desktop-host.md#build-and-run) | SDL3 input and audio devices, Vulkan presentation and offline startup |
+| [File access](docs/m2-file-reads.md) | Read-only Xbox disc access, threaded map copies, cancellation and cache recovery |
+| [Engine startup](docs/m2-integration.md#startup-and-shutdown) | The original shell starts, shuts down and restarts in an isolated test |
+| [Player profiles](docs/m2-integration.md#player-storage-and-built-in-profiles) | Built-in profiles and remembered controller selections |
+
+Follow the [Phase 1 roadmap](docs/phase-1.md) or see [what still prevents the game from linking](docs/m2-integration.md#reading-the-native-report).
+
+## Xbox builds
+
 Two builds of the game, `02.09.15.09656` from Sep 15 2004 and `02.09.27.09809` from Sep 27 2004, each with its own folder in `versions/`:
 
 | Version | Source | Executable | Main flags | |
@@ -247,7 +264,7 @@ Questions are welcome on [Discord](https://discord.gg/opence).
 | [Matching guide](docs/matching.md) | the tools, and how this compiler behaves |
 | [Setup](docs/setup.md) | the SDKs, and naming an IDA database |
 | [About the project](docs/project.md) | folder layout, third-party code and known limits |
-| [OpenH2 Phase 1](docs/phase-1.md) | Xbox parity plan for Windows and Linux (x86, 32-bit) |
+| [OpenH2 Phase 1](docs/phase-1.md) | Native port roadmap for Windows, Linux and Android |
 
 ## License
 

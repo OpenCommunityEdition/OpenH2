@@ -269,13 +269,12 @@ checks without game builds.
 
 ## Contributions and review
 
-- Once the plan merges into `main`, use `phase1` as the base for Phase 1
-  feature branches and the target for their pull requests. Require code
-  review and passing Windows and Linux CI on the latest revision before
-  merging into `phase1`. Require Android CI from M8 as well.
-  After each merge, update the target and remove
-  the merged feature branch locally and on the project remote. Verify
-  its tip first. Preserve new work, `main` and `phase1`.
+- Create feature branches from the latest `main` and target `main` with
+  pull requests. Require code review, complete Xbox matching and passing
+  Windows and Linux x86 CI on the latest revision before merging. Require
+  Android CI from M8 as well. After each merge, update `main` and verify
+  the feature branch tip before removing it locally and on the project
+  remote. Preserve new work and `main`.
 - Keep commits focused. Use a short sentence for the subject and explain
   why the change was needed and what was checked in the body. Preserve
   authorship and use `git cherry-pick -x` when taking a commit from a fork.
@@ -308,7 +307,6 @@ exercise the fault. Run the affected checks on the final result. Recheck
 paths changed after validation. Report results, gaps and cleanup honestly.
 
 Record blocked dependencies and unverified [parity cases](docs/phase-1.md#parity-review)
-with an owner and next test. Continue independent work. Keep playable builds
-internal and defer the port's merge into `main` until the
-[public release checks](docs/phase-1.md#public-release-decision) pass on
-Windows, Linux and Android.
+with an owner and next test. Continue independent work. Keep builds internal
+until the [public release checks](docs/phase-1.md#public-release-decision)
+pass on Windows, Linux and Android.

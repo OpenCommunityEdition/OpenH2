@@ -2,9 +2,9 @@ name: Native port
 
 on:
   pull_request:
-    branches: [phase1, main]
+    branches: [main]
   push:
-    branches: [phase1]
+    branches: [main]
 
 permissions:
   contents: read

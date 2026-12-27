@@ -118,13 +118,13 @@ must deliver the complete running executable and interactive menu.
 
 ## Branches and continuous integration
 
-Branch from and target `phase1` in `OpenCommunityEdition/OpenH2`. Apply the
-[PR and cleanup rules](../AGENTS.md#contributions-and-review). Keep `main` stable until
-final sign-off. Before merge, require review, [complete Xbox matching](#matching-dependencies-and-native-builds)
+Branch from the latest `main` in `OpenCommunityEdition/OpenH2` and open pull requests
+against `main`. Follow the [PR and cleanup rules](../AGENTS.md#contributions-and-review).
+Before merging, require review, [complete Xbox matching](#matching-dependencies-and-native-builds)
 and passing desktop jobs on the latest revision. Require Android CI from M8.
 
-The [workflow](../.github/workflows/port.yml) runs on PRs to `phase1` and `main` and pushes
-to `phase1`. Keep clean, SDK-free builds and asset-free tests on both hosts, including
+The [workflow](../.github/workflows/port.yml) runs on pull requests to `main` and pushes
+to `main`. Keep clean, SDK-free builds and asset-free tests on both hosts, including
 deliberate comparison failures, ABI checks, allocator correctness and the boot survey. Retain
 the native game diagnostics and add Havok tests as each group of functions is integrated. Keep all private inputs
 out of CI. Publish diagnostic results only. Arrange real Linux GPU, audio, controller, retail
