@@ -61,6 +61,27 @@ survives a stale multiplayer shared slot in this test. Restoring each checksum
 returns all six slots to use. These results cover discovery. They do not
 establish that dependent resources load successfully during play.
 
+## TU tag reads through the worker
+
+With `OPENH2_TEST_ISO` set, the same command now repeats the
+[local scenario replay](m0-retail.md#repeat-the-tu-checks) using the x86 worker
+for reads past the header. The TU executable owns the loader, chooses the file
+and offset and checks completion. For each request the
+[test driver](../port/tests/check_tu_reads.py) puts just that range in the
+temporary slot. It updates the cached path and header when a slot changes maps.
+
+A fresh [x86 process](../port/tests/tu_reads.cpp) reopens the slots and queues
+the original `async_read_position` on the native worker. The driver compares
+every returned byte against the disc before delivering it to the TU caller.
+The short read tests truncate the result at this boundary. The generated image
+uses the same private pipe for one distinct 512-byte transfer per slot.
+
+On Windows the TU replay loaded and unloaded the menu, 15 campaign and
+12 multiplayer scenarios with 158,749 tag entries. This checks the worker
+and the original loader together. The replay still supplies header callbacks,
+waits synchronously and uses isolated processes. It does not measure streaming
+performance, exercise the map copy state machine or link the game.
+
 ## September code verification
 
 The remaining checks use sep27 only. See the [TU Debug replay](m0-retail.md#observed-on-windows)

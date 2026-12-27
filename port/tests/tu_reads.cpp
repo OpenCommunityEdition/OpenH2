@@ -20,6 +20,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
+
 using namespace xbox;
 
 #define CHECK(test) do { if (!(test)) { fprintf(stderr, "line %d failed: %s (%s)\n", __LINE__, #test, SDL_GetError()); exit(1); } } while (0)
@@ -174,10 +179,38 @@ static void check_map(byte *buffer, char const *scenario)
 	cache_file_globals.open_map_file_index = k_no_cached_map_file_index;
 }
 
-static void check_slots(char const *directory)
+static void read_block(void)
 {
-	CHECK(retail_mount_utility_drives(directory) && XMountSecondaryUtilityDrive());
-	tag_files_open();
+	/* Binary pipes stay local to the replay and its child process. */
+#ifdef _WIN32
+	CHECK(_setmode(_fileno(stdin), _O_BINARY) != NONE);
+	CHECK(_setmode(_fileno(stdout), _O_BINARY) != NONE);
+#endif
+	long request[3];
+	CHECK(fread(request, sizeof(request), 1, stdin) == 1);
+	CHECK(request[0] >= 0 && request[0] < k_cached_map_files_count);
+	e_map_file_index slot = (e_map_file_index)request[0];
+	long offset = request[1], size = request[2];
+	s_cached_map_file *file = cached_map_file_get(slot);
+	CHECK(cache_map_file_is_loaded(slot));
+	CHECK(offset >= (long)sizeof(s_cache_file_header) && size > 0 && size <= file->header.size);
+	CHECK(offset <= file->header.size - size && !(offset % CACHE_FILE_PAGE_SIZE) && !(size % CACHE_FILE_PAGE_SIZE));
+
+	unsigned long allocation = (size + k_physical_memory_page_mask) & ~k_physical_memory_page_mask;
+	void *buffer = XPhysicalAlloc(allocation, 0x61000, 0, PAGE_READWRITE);
+	CHECK(buffer);
+	long volatile bytes = NONE;
+	bool volatile done = true;
+	CHECK(async_read_position(file->handle, buffer, size, offset, _async_category_cache_misc,
+		_async_priority_blocking_generic, &bytes, &done) != NONE);
+	async_yield_until_done(&done, false);
+	CHECK(done && bytes == size && !errors && !async_tasks_in_queue());
+	CHECK(fwrite(buffer, 1, bytes, stdout) == bytes && !fflush(stdout));
+	CHECK(XPhysicalFree(buffer));
+}
+
+static void check_slots(void)
+{
 	CHECK(!async_tasks_in_queue() && !retries && !errors);
 	CHECK(cache_file_globals.open_map_file_index == k_no_cached_map_file_index);
 	s_cache_file_header empty;
@@ -201,7 +234,6 @@ static void check_slots(char const *directory)
 		putchar(loaded ? '1' : '0');
 	}
 	printf(" %ld\n", completions);
-	tag_files_close();
 }
 
 /* ---------- public code */
@@ -210,11 +242,17 @@ int main(int argc, char **argv)
 {
 	CHECK(argc >= 3);
 	main_thread = SDL_GetCurrentThreadID();
-	if (argc == 4 && !SDL_strcmp(argv[2], "--slots"))
+	if (argc == 4 && (!SDL_strcmp(argv[2], "--slots") || !SDL_strcmp(argv[2], "--read")))
 	{
 		CHECK(dvd_open(argv[1]));
 		async_initialize();
-		check_slots(argv[3]);
+		CHECK(retail_mount_utility_drives(argv[3]) && XMountSecondaryUtilityDrive());
+		tag_files_open();
+		if (!SDL_strcmp(argv[2], "--read"))
+			read_block();
+		else
+			check_slots();
+		tag_files_close();
 		async_dispose();
 		dvd_close();
 		return 0;

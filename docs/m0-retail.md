@@ -66,14 +66,14 @@ resource.
 
 ### Remaining R3 checks
 
-The startup and tag replay uses synchronous file services. Separate native tests cover DVD reads and persistent slot discovery.
+The [Windows worker run](m2-file-reads.md#tu-tag-reads-through-the-worker) repeats the tag loads with native reads from temporary slots. The replay still supplies header callbacks and waits synchronously for each transfer.
 No native game loop, original hardware, complete disc integrity decision,
 BSP load, rendering or gameplay was exercised.
 
 | Owner | Next check |
 | --- | --- |
 | Shell and memory | The [isolated TU entry](m2-integration.md#tu-entry-and-shell) now drives [physical memory](m2-physical-memory.md). Repeat with real services, debug tracking, faults and same-process restart. |
-| Files and tags | Repeat tag loading through the worker with cold and persistent slots. Verify failed resource loads, BSP changes and cleanup. |
+| Files and tags | Repeat with one live worker and copied maps. Verify failed resource loads, BSP changes and cleanup. |
 | Storage | Repeat TU reads and writes with an isolated disk, worker failures and restart. Check campaign saves separately. |
 | Simulation, rendering and audio | Extend the clock and seed checks to gameplay and checkpoint state. Compare device draw order, applied pitch, spatial routing and effects in actual output. |
 | Networking | Check party and clan scoring, variant settings and weighted draws. Verify packet admission, actual joins and server decisions separately. |

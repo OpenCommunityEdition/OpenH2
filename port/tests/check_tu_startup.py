@@ -27,7 +27,7 @@ SLOTS = 0x1412D88
 SIZES = (0xB400000, 0x20800000, 0x5000000, 0x5000000, 0x11800000, 0x11800000)
 
 
-def replay(stream):
+def replay(stream, worker=None):
     import unicorn as uc
 
     tu = TUReplay()
@@ -139,10 +139,11 @@ def replay(stream):
                         all(protections.get(page) == 4 for page in range(buffer & ~4095, buffer + size, 4096)),
                         f"{path} read into protected pages")
             requests.append((path, offset, size, buffer))
+            data = worker(slots, slot, offset, size) if worker else read_at(stream, base + offset, size)
             if len(requests) == short_read:
                 require(size >= 512, "short read smaller than a sector")
                 size -= 512
-            data = read_at(stream, base + offset, size)
+                data = data[:size]
         cpu.mem_write(buffer, data)
         write(count, size)
         cpu.mem_write(done, b"\1")

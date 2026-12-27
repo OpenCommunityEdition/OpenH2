@@ -101,13 +101,14 @@ def slot_fixture():
             data.extend(data[42 * SECTOR:44 * SECTOR])
             struct.pack_into("<H", data, start + 0x140, int(i == 4))
         struct.pack_into("<I", data, start + 0x144, 100 + i)
+        struct.pack_into("<I", data, start + SECTOR + 4, i)
         # Use the disc's creation dates in UI, multiplayer, campaign order.
         struct.pack_into("<3B", data, start + 0x174, i >= 1, i >= 2, i == 5)
         struct.pack_into("<4Q", data, start + 0x178, i + 1, 1, 2, 3)
     return data
 
 
-def check_slots(exe, image, scenarios):
+def check_slots(exe, image, scenarios, replay_tags=None):
     names = ["shared", "single_player_shared", "mainmenu", *scenarios]
     with tempfile.TemporaryDirectory() as temp, image.open("rb") as stream:
         files = disc_files(stream, stream.seek(0, 2))[1]
@@ -147,6 +148,36 @@ def check_slots(exe, image, scenarios):
         inspect("111111", headers)
         print("Verified TU startup and recovery after six independent slot checksum changes")
 
+        def worker(requested, slot, offset, size):
+            # Stage only the requested range. The replay still owns map selection.
+            for i, path in enumerate(requested):
+                if paths[i] != path:
+                    with slots[i].open("r+b") as cache:
+                        cache.write(cached_header(path, read_at(stream, files[path][0], SECTOR)))
+                    paths[i] = path
+            base, length = files[requested[slot]]
+            if offset < SECTOR or not 0 < size <= length - offset:
+                raise ValueError("Transfer outside map data")
+            expected = read_at(stream, base + offset, size)
+            with slots[slot].open("r+b") as cache:
+                cache.seek(offset)
+                cache.write(expected)
+
+            # Return the actual worker bytes through a private pipe.
+            request = struct.pack("<iii", slot, offset, size)
+            result = subprocess.run([exe, image, "--read", temp], input=request,
+                                    stdout=subprocess.PIPE, check=True, timeout=30)
+            if result.stdout != expected:
+                raise ValueError(f"Worker returned different data for {requested[slot]} at {offset}")
+            return result.stdout
+
+        if replay_tags:
+            replay_tags(stream, worker)
+        else:
+            for slot in range(len(slots)):
+                worker(paths, slot, SECTOR, 512)
+            print("Verified six native slot transfers")
+
 
 def main(exe):
     with tempfile.TemporaryDirectory() as temp:
@@ -163,14 +194,14 @@ def main(exe):
         check_slots(exe, image, ["arena", "test", "second"])
 
     if "OPENH2_TEST_ISO" in os.environ:
-        from check_tu_startup import DISC_SHA256
+        from check_tu_startup import DISC_SHA256, replay as replay_tags
         image = Path(os.environ["OPENH2_TEST_ISO"])
         with image.open("rb") as stream:
             if hash_extent(stream, 0, stream.seek(0, 2), hashlib.sha256())[0] != DISC_SHA256:
                 raise ValueError("Expected the reference retail ISO")
         replay()
         check(exe, image, 27)
-        check_slots(exe, image, ["ascension", "00a_introduction", "01a_tutorial"])
+        check_slots(exe, image, ["ascension", "00a_introduction", "01a_tutorial"], replay_tags)
 
 
 if __name__ == "__main__":
