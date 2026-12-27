@@ -82,10 +82,17 @@ ENTRY_GAPS = {
 }
 
 
+def check_port_sources(files):
+    paths = {(PORT / name).resolve() for name in files}
+    if len(paths) != len(files) or any(not path.is_relative_to(PORT / "src") for path in paths):
+        raise ValueError("Expected unique port sources under port/src")
+
+
 def tu_inputs():
     units = manifest_units(TU_MANIFEST, TU_SOURCE, "tu_object")
     if len(units) != 810 or units.get(ENTRY, {}).get("group") != "executable":
         raise ValueError("Review the TU 1.5 Debug manifest and entry")
+    check_port_sources(HOST)
     return units, HOST
 
 
@@ -100,9 +107,7 @@ def select_sources(units, host):
                 raise ValueError(name)
         else:
             files.append(name)
-    paths = {(PORT / name).resolve() for name in files}
-    if len(paths) != len(files) or any(not path.is_relative_to(PORT / "src") for path in paths):
-        raise ValueError("Expected unique production sources")
+    check_port_sources(files)
     for path, replacement in SEP27["replacements"].items():
         units[path]["replacement"] = replacement
     return files
@@ -681,12 +686,16 @@ def blocked_paths(report):
 
 def check_regressions(report):
     # Never trade one previously working unit for an unrelated recovery.
-    baseline = (PORT / "tests/game_blockers.txt").read_text(encoding="utf-8")
+    tu = report.get("configuration") == "tu15_debug"
+    name = "tu_game_blockers.txt" if tu else "game_blockers.txt"
+    baseline = (PORT / "tests" / name).read_text(encoding="utf-8")
     known = {path for target, path in (line.split() for line in baseline.splitlines())
              if target in ("both", TARGET)}
     unexpected = blocked_paths(report) - known
     if unexpected:
         raise SystemExit(f"New native compilation failures: {sorted(unexpected)}")
+    if tu:
+        return
     missing = [key for key, item in report["link"]["unresolved"].items()
                if ENTRY in item["callers"] and key not in ENTRY_GAPS[TARGET]]
     if missing:
@@ -721,7 +730,8 @@ def standard_library():
 def accept_build(report, report_only):
     link = report["link"]
     blocked = blocked_paths(report)
-    if link["errors"] or (link["status"] == "blocked" and not (report_only and ENTRY in blocked)):
+    tu_entry_blocked = report.get("configuration") == "tu15_debug" and ENTRY in blocked
+    if link["errors"] or (link["status"] == "blocked" and not tu_entry_blocked):
         raise SystemExit("Unexpected game build failure")
     if "changes" in report and report["changes"]["blocked"]["new"]:
         raise SystemExit("Previously compiled units are blocked")
@@ -746,6 +756,8 @@ def build_game(report_only, previous, test_vulkan=False, *, verify_sep27=False):
         units, files = tu_inputs()
         configuration = "tu15_debug"
         destination = OUTPUT / "native-game.json"
+    before = json.loads(previous.read_text(encoding="utf-8")) if previous else None
+    destination.unlink(missing_ok=True)
     sdl, vulkan, library, runtime = make(OUTPUT)
     check_image(runtime, sys.platform)
     with tempfile.TemporaryDirectory() as temp:
@@ -782,12 +794,13 @@ def build_game(report_only, previous, test_vulkan=False, *, verify_sep27=False):
         for path, label in ((directory, "<temp>"), (ROOT, ".")):
             data = data.replace(path.as_posix(), label).replace(json.dumps(str(path))[1:-1], label)
         report = json.loads(data)
-        if previous:
-            report["changes"] = changes(json.loads(previous.read_text(encoding="utf-8")), report)
+        if before is not None:
+            report["changes"] = changes(before, report)
         destination.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(destination)
-        if verify_sep27:
+        if report_only:
             check_regressions(report)
+        if verify_sep27:
             check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan)
         if not accept_build(report, report_only):
             print("Inventory only. No game executable installed.")

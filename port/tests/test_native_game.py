@@ -10,8 +10,9 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from boot_symbols import ENTRY, PROFILE, SOURCE, enum_headers, inputs, read_symbols
 from check_x86 import compiler
-from native_game import (ENUMS, accept_build, build_game, changes, check_regressions, cseries_definitions,
+from native_game import (ENUMS, TU_SOURCE, accept_build, build_game, changes, check_regressions, cseries_definitions,
                          path_definitions, select_sources, tu_inputs)
+from native_progress import compiled, tables
 from native_sources import ASYNC, MANIFEST
 
 
@@ -24,6 +25,34 @@ class NativeGame(unittest.TestCase):
         self.assertEqual(host, MANIFEST["host"] + MANIFEST["files"])
         with patch("native_game.TU_MANIFEST", PROFILE), self.assertRaises(ValueError):
             tu_inputs()
+
+    def test_tu_game_rejects_foreign_host_units(self):
+        with patch("native_game.HOST", ["../versions/02.09.27.09809/source/cseries/cseries.cpp"]):
+            with self.assertRaisesRegex(ValueError, "port sources"):
+                tu_inputs()
+
+    def test_progress_requires_full_tu_objects_from_one_revision(self):
+        units = {"a": {"tu_object": "a.obj"}, "b": {"tu_object": "b.obj"}}
+        report = dict(configuration="tu15_debug", target="windows-x86", revision="a",
+                      units={"a": units["a"], "b": dict(units["b"], blocked={})},
+                      objects={"0": "a", "1": "src/files/dvd.cpp"})
+        self.assertEqual(compiled(report, "windows-x86", units), {"a"})
+        for invalid in (dict(configuration="sep27"), dict(target="linux-x86"), dict(units={"a": units["a"]}),
+                        dict(objects={}), dict(objects={"0": "a", "1": "a"}), dict(objects={"0": "b"})):
+            with self.assertRaises(ValueError):
+                compiled(dict(report, **invalid), "windows-x86", units)
+        with self.assertRaisesRegex(ValueError, "same revision"):
+            tables(report, dict(report, revision="b"))
+
+    def test_tu_blocked_entry_is_an_inventory_only(self):
+        report = dict(configuration="tu15_debug", units={ENTRY: {"blocked": {}}},
+                      link=dict(status="blocked", errors=[], unresolved=[]))
+        self.assertFalse(accept_build(report, True))
+        with self.assertRaises(SystemExit):
+            accept_build(report, False)
+        report["units"]["unexpected.cpp"] = {"blocked": {}}
+        with self.assertRaisesRegex(SystemExit, "unexpected.cpp"):
+            check_regressions(report)
 
     def test_sep27_verification_sources(self):
         units, host = inputs()
@@ -75,17 +104,18 @@ class NativeGame(unittest.TestCase):
                 self.assertEqual(source.count("char const *cache_files_map_directory("), int(cache not in compiled))
 
     def test_exact_enums_and_line_numbers(self):
-        with tempfile.TemporaryDirectory() as temp:
-            directory = Path(temp)
-            enum_headers(directory, ENUMS)
-            prefix = (directory / "profile_enums.h").read_text()
-            for name, path in ENUMS:
-                original = (SOURCE / path).read_text(encoding="utf-8")
-                start = original.index(f"enum {name}\n")
-                end = original.index("\n};", start) + 3
-                self.assertEqual(prefix.count(original[start:end]), 1)
-                self.assertEqual((directory / path).read_text(encoding="utf-8"),
-                                 original[:start] + "\n" * original[start:end].count("\n") + original[end:])
+        for root in (SOURCE, TU_SOURCE):
+            with tempfile.TemporaryDirectory() as temp:
+                directory = Path(temp)
+                includes = enum_headers(directory, ENUMS, root)
+                prefix = includes[-1].read_text(encoding="utf-8")
+                for name, path in ENUMS:
+                    original = (root / path).read_text(encoding="utf-8")
+                    start = original.index(f"enum {name}\n")
+                    end = original.index("\n};", start) + 3
+                    self.assertEqual(prefix.count(original[start:end]), 1)
+                    self.assertEqual((directory / path).read_text(encoding="utf-8"),
+                                     original[:start] + "\n" * original[start:end].count("\n") + original[end:])
 
     def test_failed_link_is_never_a_game(self):
         report = dict(configuration="tu15_debug", units={}, link=dict(status="failed", errors=[], unresolved={"missing": {}}))

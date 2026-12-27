@@ -1,13 +1,10 @@
 # M2 engine integration
 
-**M2.7 runs the sep27 [entry](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L106)
-in an isolated test.** The full game link still fails on missing providers.
-Use the [work packages](phase-1.md#m2-work-packages) to track integration.
-
-[TU 1.5 Debug](phase-1.md#establish-the-reference) now defines the game
-code and behaviour. The sep27 driver and Shipping observations documented
-here describe earlier code verification. Recheck each caller and expected
-result against TU Debug during migration.
+**Build the desktop game from [TU 1.5 Debug](phase-1.md#establish-the-reference).**
+The [R3 audit](m0-retail.md#r3--tu-behaviour-with-retail-data) exercises the
+TU executable with retail data. The desktop compiler still stops in the
+[entry unit](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L35-L68)
+before linking. Track the remaining [work packages](phase-1.md#m2-work-packages).
 
 ## Native game target
 
@@ -18,25 +15,61 @@ builds pinned SDL3 and checks the x86 ABI. Run from the repository root.
 
 | Command | Result |
 | --- | --- |
-| `python port/build.py game` | Stop before compilation until the TU 1.5 Debug game target is wired up. Only a complete, inspected TU executable may be installed beside SDL3. |
-| `python port/build.py game --report-only` | Compile sep27 for code verification, attempt the link and run the isolated entry with SDL dummy video. Never install a game executable. |
-| `python port/build.py game --report-only --test-vulkan` | Also require a hidden 640 × 480 presentation and restart. Linux CI uses `SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 port/build.py game --report-only --test-vulkan` with Mesa. |
-| `python port/build.py game --report-only --previous previous.json` | Compare reports with the same Xbox configuration, source list, target, compiler, standard library, linker and flags. Older reports without a configuration are ineligible. |
-
-Read `build/port/windows/native-game.json` or `build/port/linux/native-game.json`.
-CI publishes only the report in `native-game-Windows-x86` or `native-game-Linux-x86`.
-Keep the [original survey](m2-boot-symbols.md#reading-the-report) separate.
-Its probes omit the host, native definitions and runtime libraries.
+| `python port/build.py game --report-only` | Compile all 810 TU units for x86 and record diagnostics. Attempt the link only when the original entry compiles. Never install an executable. |
+| `python port/build.py game --report-only --previous previous.json` | Compare the same configuration, source list, platform, tools and flags. Save the earlier report separately. |
+| `python port/build.py game` | Require complete compilation, linking and x86 inspection before installing the game beside SDL3. Currently fails at the entry. |
 
 ### Reading the native report
 
-The [R1 merge](phase-1.md#tu-15-migration) brings Windows editing tools
-into the same source directory. Both desktop builds select the Xbox
-Profile manifest and define `_XBOX` for the original game code.
-`OPENH2_NATIVE` selects the host services. For example, the map test
-uses the Xbox `cache_file_read_ex` and excludes the tag tool's reader.
-The March 2007 tree is the [selected replacement](phase-1.md#tu-15-migration).
-These R1 inventory counts cover only the existing sep27 driver.
+1. Open `build/port/windows/native-game.json` or `build/port/linux/native-game.json`.
+   CI publishes `native-game-Windows-x86` and `native-game-Linux-x86`.
+   Check `revision`, `configuration` (`tu15_debug`) and `flags`. The
+   [driver](../port/tools/native_game.py) uses the [March 2007 manifest](../config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json)
+   and [TU tree](../versions/02.09.27.09809_TU1.5/source). Its C++ units
+   retain `_XBOX`, `DEBUG`, `ASSERTS_ENABLED`, `HK_DEBUG` and
+   `COMPILING_ROCKALL_LIBRARY`. Linux moves enum definitions from this
+   same tree into a temporary prefix to preserve the original declarations.
+2. Count complete i386 objects in `objects` that correspond to `units`.
+   Exclude the nine host services. No September code, replacements or
+   partial definitions contribute to the [progress table](../README.md#native-compilation).
+   Inspect `blocked` for each first error and `causes` for common dependencies.
+3. A `blocked` link has no unresolved symbol measurement. The first
+   dependency for `shell/shell_xbox.cpp` is `xtl.h` through
+   [cseries_windows_debug.h](../versions/02.09.27.09809_TU1.5/source/cseries/cseries_windows_debug.h#L9).
+   Trace the TU debug and shell services before adding native interfaces.
+   Keep SDKs out of the port. Verify the original TU entry and device
+   failure paths when it links.
+4. Review `changes` per path. Compare symbols only between actual link
+   attempts. A missing caller can hide a dependency. The `runtime` field
+   remains untested until the linked game runs.
+
+### Updating the progress tables
+
+Download the two `native-game.json` artifacts from one successful workflow
+run. Keep them under `build/`. Run the [table generator](../port/tools/native_progress.py)
+with the Windows file first and the Linux file second.
+
+```sh
+python port/tools/native_progress.py build/windows/native-game.json build/linux/native-game.json
+```
+
+Replace both README tables and update the run link. The generator checks
+the revision, targets, manifest and complete object list. CI checks the
+[known TU failures](../port/tests/tu_game_blockers.txt) by source path.
+Remove recovered paths after verifying both builds. Keep any new failures
+visible until their cause is resolved.
+
+## September code verification only
+
+The remaining M2.6–M2.8 test results in this guide describe sep27.
+They preserve earlier work while each service is checked against TU Debug.
+Use `python port/build.py verify-sep27` to reproduce the Profile inventory,
+ABI checks and isolated entry with SDL dummy video. Add `--test-vulkan`
+for hidden presentation and restart. Linux CI runs
+`SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 port/build.py verify-sep27 --test-vulkan`
+with Mesa. This command cannot install a game. Its report is
+`sep27-verification.json` in the same platform directory. Keep it separate
+from both the TU game report and the [original survey](m2-boot-symbols.md#reading-the-report).
 
 The [layout checks](../port/tests/game_layout.cpp) cover both 31-bit BSP
 child masks and the 32-byte vertex buffer. The last 12 bytes hold guest
@@ -44,38 +77,12 @@ data. Native builds use the existing three-word representation. The
 quaternion path keeps the SSE sign bit in an unsigned constant. Only
 libtiff preloads the descriptor headers before its compatibility macros.
 
-The [first merged inventory](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52113038846)
-recovered 20 Windows units and 18 Linux units compared with
-[PR #37](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52109212529).
-No previously compiled unit became blocked. Additional objects also bring
-new references into the link. Keep these counts separate from TU progress.
-
-| sep27 desktop target | Full units | Replacements | Blocked | Unresolved names |
-| --- | ---: | ---: | ---: | ---: |
-| Windows x86 | 618 | 3 | 167 | 1,543 |
-| Linux x86 | 599 | 3 | 186 | 605 |
-
-1. Check `configuration` (`sep27`), `revision`, tool versions and `flags`. Use `units` for all 788
-   [Profile paths](../config/halo2_xbox_02.09.27.09809_Sep_27_2004_profile/objects.json).
-   Each contributes a complete object, an explicit replacement or its first
-   blocking diagnostic. `causes` groups first failures. Check the next
-   diagnostic after resolving one.
-2. Follow `objects` from LLD's temporary names to full paths. Both
-   `shell/shell_xbox.cpp` and `shell/xbox/shell_xbox.cpp` must be accounted
-   for. Only the former owns `main`. The [native driver](../port/tools/native_game.py)
-   passes the compiled units, platform services, CRT and SDL3 to LLD. A
-   missing entry prevents the link. Other blocked units leave an incomplete
-   link attempt even if dead code removal hides the gap.
-3. Check `link.status`, `link.diagnostics` and `link.unresolved`. The key is
-   the exact linker symbol. Callers come from object references, including
-   references in discarded sections. Source candidates, subsystem names and
-   stage tags are leads. Confirm the signature, linkage and actual call.
-   Check `indirect` separately for the 68 game systems, eight memory pairs
-   and missing generated inputs. Trace virtual dispatch and executable
-   resources at their consumers. A link cannot prove these paths ran.
-4. With `--previous`, review new, resolved and remaining paths and symbols
-   in `changes`. Losing a caller can make symbols disappear. Recheck its
-   compilation and the corresponding runtime test before closing a gap.
+The [R1 verification run](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52113038846)
+used all 788 [Profile paths](../config/halo2_xbox_02.09.27.09809_Sep_27_2004_profile/objects.json).
+It compiled 618 on Windows and 599 on Linux with three replacements on
+each. In this report, `link.unresolved` maps linker names to callers
+and candidate definitions. `indirect` records 68 systems, eight memory
+pairs and missing generated inputs. Verify virtual calls at their consumers.
 
 ### First desktop results
 
@@ -131,10 +138,10 @@ existing `window_globals` data difference predates the native hooks.
   The comparator must see the same read callback address.
   Never link both queues or include the file harness,
   test callbacks or a test entry in the game.
-- The Windows game uses LLVM 23.1.4 with the MSVC library. The original
+- The Windows verification build uses LLVM 23.1.4 with the MSVC library. The original
   hosted survey encountered nine Clang 20 version errors. Use `<cmath>`
   for floating-point `abs` overloads. Verify the resulting arithmetic against
-  retail before accepting gameplay. Compile legacy C as GNU89 and reject
+  TU Debug before accepting gameplay. Compile legacy C as GNU89 and reject
   undeclared calls.
 - Linux includes the original string IDs and moves exact enum definitions
   into a temporary prefix. The corresponding temporary headers preserve line
@@ -163,7 +170,7 @@ reference material until reviewed and integrated.
 | Desktop | [SDL3 window, Vulkan, input and PCM](m1-desktop-host.md#implementation-and-ownership) | Reuse one host. Keep `gpu_input_dispose` separate from the Xbox symbol. Verify both lifetimes. |
 | Memory and storage | [Native pages](m2-physical-memory.md), [DVD and utility drives](m2-file-reads.md) | One address service and one Xbox file interface for all consumers. Keep platform handles, paths and page mapping details in their owners. |
 | Rendering, input and media | Device output and event handling only | Review Step 8 draw, program, texture, control and decoder code. Use shared game-facing services and platform-specific device code. |
-| Physics | sep27 callers and [candidate review](m0-havok.md) | Proposed `port/src/havok_adapter/` for the cleared subset. Keep approved upstream files and notices unchanged under `third_party/havok/`. |
+| Physics | [TU callers](../versions/02.09.27.09809_TU1.5/source/physics) and [selected reconstruction](m0-havok.md) | Proposed `port/src/havok_adapter/` for the cleared subset. Keep approved upstream files and notices unchanged under `third_party/havok/`. |
 | Networking | [Local users](../port/src/online/local_users.cpp) and test fixtures | Extend `port/src/online/` for tasks. Review transport separately. Select one [network heap](m0-network-allocator.md#selection-checks) after real caller tests. |
 
 Preserve the 32-bit guest representation for addresses, handles and stored
@@ -175,6 +182,10 @@ ends. Measure game, driver and port address space under load. Defer Android
 translation and device work until M8.
 
 ## Startup and shutdown
+
+For TU Debug startup see the [R3 replay](m0-retail.md#observed-on-windows).
+All entry, storage and profile checks below use `verify-sep27` and record
+September behaviour only.
 
 ### Before the shell
 
@@ -210,7 +221,7 @@ adapters and rasterizer globals. The [driver](../port/tools/native_game.py)
 compiles the entry as `host_main` so one test process can call it twice.
 It recompiles the physical memory map, code page, Vulkan, runtime buffer,
 cseries, periodic functions, file, preferences, font group, input, sound and async providers
-with test-only names for observed calls. The production link never sees
+with test-only names for observed calls. The sep27 verification link never sees
 those names.
 
 Both jobs check the live code and data mappings, force a rejection in a
@@ -248,7 +259,7 @@ seven bytes of `XDEMOS` including the terminator. An exact match appends
 at `0x12bf90` compares against `xdemo` without that space. Preserve the
 resulting masking sequence when playback is initially inactive.
 
-Run `python port/build.py game --report-only`. The test links both original
+Run `python port/build.py verify-sep27`. The test links both original
 shell functions and exercises the startup decision in isolation. The driver
 checks the observed command line, final service and whether the shell
 returned or halted. It covers normal, repeated and near-match launches, failed
@@ -489,10 +500,9 @@ and the [six utility slots](m2-file-reads.md#utility-drives-and-persistent-recov
 2. The [file service](../port/src/files/file_references.cpp) converts SDL
    time to the eight-byte file time used by sep27. Shipping's header
    check at `0x122870` returns false without the Profile error log.
-   Native builds keep the checks and omit that log. An empty slot on
-   a warm start is a normal miss. After header validation, only the
+   The September verification build omits that log. Only the
    [campaign shared slot](m0-retail.md#map-and-save-evidence) needs a
-   DVD checksum comparison.
+   DVD checksum comparison there. [TU Debug checks every warm slot](m0-retail.md#observed-on-windows).
 3. The [dynamic cache](../versions/02.09.27.09809/source/cache/cache_file_dynamic.cpp)
    has empty initialisation and disposal routines. `cache_files_dispose`
    only asserts that no scenario is open. The mount owns slot handles
@@ -580,7 +590,7 @@ definitions through those shell calls.
    Desktop teardown also clears the allocator pointer and stale file handles
    so the process can restart.
 
-Run `python port/build.py game --report-only` for allocation failure, repeat
+Run `python port/build.py verify-sep27` for allocation failure, repeat
 initialisation, CPU and GPU allocation, slot reuse, rejected storage and
 cleanup. The test supplies a texture buffer and holds a temporary write
 in the queue until disposal waits for it after a simulated rasterizer fault.
@@ -616,7 +626,7 @@ preinitialisation window is already gone.
    Repeated initialisation retains the active device. Disposal allows a
    fresh start in the same process.
 
-Run `python port/build.py game --report-only` for a failed Vulkan open
+Run `python port/build.py verify-sep27` for a failed Vulkan open
 with dummy video. The shell must skip input, sound and the main loop.
 Other headless cases use a hidden SDL window as a test stand-in. Add
 `--test-vulkan` for a real hidden swapchain, clear and present, fault
@@ -663,7 +673,7 @@ disposes sound, input and the rasterizer in that order. The desktop
    tests the previous pressure. The desktop releases all open pads, drops
    its SDL reference and clears state on disposal so a restart is safe.
 
-Run `python port/build.py game --report-only` for the [entry checks](../port/tests/entry_input.cpp).
+Run `python port/build.py verify-sep27` for the [entry checks](../port/tests/entry_input.cpp).
 They cover no pads, four virtual pads, suppression before and after startup,
 failed enumeration, faults during sound startup and input disposal, and
 restart with the same pads attached. Reopening resets SDL trigger values.
@@ -688,7 +698,7 @@ after input. The final `sound_dispose` follows game state disposal and
 precedes input and video shutdown. The [native startup unit](../port/src/audio/sound_startup.cpp)
 uses [complete sep27 functions](../port/tools/native_sources.py) from the
 manager and playback controller. Both full units still require Xbox
-DirectSound types. The production link checks the owner of each shell call.
+DirectSound types. The sep27 verification link checks the owner of each shell call.
 
 1. The manager takes 528 bytes of runtime state. The [sound cache](../versions/02.09.27.09809/source/cache/xbox_sound_cache.cpp)
    allocates 512 records, a least-recently-used cache and 192 physical
@@ -714,7 +724,7 @@ exist, a platform exception can leave a device open before the first
 reference is counted. The shell takes the final reference on behalf of
 all owners and calls `sound_dispose` before input shuts down.
 
-Run `python port/build.py game --report-only`. The [entry check](../port/tests/entry_sound.cpp)
+Run `python port/build.py verify-sep27`. The [entry check](../port/tests/entry_sound.cpp)
 supplies **test-only** platform callbacks, using SDL dummy output for
 success and an unavailable driver for failure. It checks all channel
 records, both cache metadata failures, a physical allocation one page
@@ -734,9 +744,9 @@ verify the mixer, light four-channel HRTF, Doppler or effects.
 The self-review covers the original entry through the last shell release
 from `fb996f0` (M2.6) through `58ded61` (sound) and the changes below.
 The scope is an isolated shell on Windows and Linux x86. The three
-[entry gaps](#native-game-target) remain visible in the production link.
+[entry gaps](#first-desktop-results) remain visible in the sep27 verification link.
 
-Run `python port/build.py game --report-only` and repeat with
+Run `python port/build.py verify-sep27` and repeat with
 `--test-vulkan` where available. The [entry check](../port/tests/entry.cpp)
 uses a private utility directory for each case and keeps it for the retry.
 
@@ -765,7 +775,7 @@ establish crash recovery on Xbox hardware.
 Follow the [TU entry point](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L35-L68),
 [shell](../versions/02.09.27.09809_TU1.5/source/shell/shell.cpp#L47-L107)
 and [main loop](../versions/02.09.27.09809_TU1.5/source/main/main.cpp#L135).
-Use the [stage tests](m2-boot-symbols.md#first-integration-checks)
+Use the [TU startup replay](m0-retail.md#repeat-the-tu-checks)
 and stop at the first missing behaviour. Report the caller and input.
 
 1. In M2.14 trace the actual loop, halt and exit through the game link.
@@ -793,7 +803,7 @@ The [saved-game system](../versions/02.09.27.09809/source/game/game.cpp#L238)
 and its [map memory callbacks](../versions/02.09.27.09809/source/main/main_game.cpp#L126)
 run in the [entry test](../port/tests/entry_profiles.cpp) inside the test
 `main_loop` with input and the worker running. Run
-`python port/build.py game --report-only` for the isolated cold and warm starts.
+`python port/build.py verify-sep27` for the isolated cold and warm starts.
 
 1. [saved_game_files_initialize](../versions/02.09.27.09809/source/saved_games/saved_game_files.cpp#L209)
    checks the index directory `N:\sgf`. The [utility drive](../port/src/files/utility_drive.cpp)
@@ -840,7 +850,7 @@ Two native guards cover failures in the isolated callers.
 
 The [entry test](../port/tests/entry_profiles.cpp) runs the original menu
 callers against a private player directory. Run
-`python port/build.py game --report-only` from the repository root.
+`python port/build.py verify-sep27` from the repository root.
 The [fixture](../port/tests/player_profiles.py) supplies its own directory
 and key material from the temporary preference store. It checks two menu
 allocations per boot and repeats them after a same-process restart.
@@ -892,7 +902,7 @@ outside that replay.
 
 ### Creating and saving profiles
 
-Run `python port/build.py game --report-only` after building the desktop
+Run `python port/build.py verify-sep27` after building the desktop
 host. The [entry test](../port/tests/entry_profiles.cpp) supplies the
 menu string IDs in a separate temporary player directory. The game picks
 the language, prefix, colours and emblems. No retail assets enter CI.

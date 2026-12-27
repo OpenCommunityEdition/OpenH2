@@ -1,8 +1,9 @@
 # M2 physical memory and stages
 
 This check exercises the sep27 port hooks. [TU Debug](../versions/02.09.27.09809_TU1.5/source/cache/physical_memory_map.cpp#L92)
-requests read-only pages initially. During [R3](phase-1.md#tu-15-migration), trace the
-first protection change and write before migrating the native allocator.
+requests read-only pages initially. The [TU replay](m0-retail.md#observed-on-windows)
+confirmed a protection change before the Debug fill. Reproduce this order
+in the native allocator and verify the first write on both desktops.
 
 Run the [x86 toolchain](phase-1.md#run-the-x86-check-locally) from the
 repository root with `python port/build.py memory` on Windows or
@@ -15,7 +16,7 @@ removes the temporary build. Both CI jobs run this without game data or SDKs.
 1. Follow the [shell order](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L106).
    The [sep27 allocator](../versions/02.09.27.09809/source/cache/physical_memory_map.cpp)
    owns stage bounds, the 64-entry journal and minidump selection.
-   Both the memory check and the [game target](m2-integration.md#native-game-target)
+   Both the memory check and the [sep27 verification build](m2-integration.md#september-code-verification-only)
    define `OPENH2_NATIVE`. Their shared [page service](../port/src/xbox/physical_memory.cpp)
    owns the mapping and page flags outside game state.
 2. The engine sets the cached bit before dereferencing a physical address.

@@ -12,16 +12,56 @@ the Profile map for [sep27 object matching](#fresh-xbox-object-matching).
 
 ## R3 · TU behaviour with retail data
 
-[The migration](phase-1.md#tu-15-migration) keeps the March 20, 2007
-`halo2debug.xbe` authoritative. Start with the TU readers and the retail
-disc inventory. Trace the first incompatible field through its consumer.
-For each case, record the TU input and result, native result, responsible
-module and next test. Keep the disc unchanged. If TU evidence is missing,
-leave the case open. No 2004 result establishes TU parity.
+Use [the pinned March 2007 executable](phase-1.md#2007-debug-reference)
+and the [USA/Europe disc](#disc-inventory). No format conversion was
+needed for the headers and scenario tags tested here.
 
-| Owner | First pending check |
+### Repeat the TU checks
+
+From the repository root with the [desktop compiler](m1-desktop-host.md#build-and-run),
+run `python -m unittest discover -s port/tests -p test_tu_cache.py`.
+Use `python3` on Linux. The [asset-free probe](../port/tests/test_tu_cache.py)
+compiles the original TU header checks, build comparison and string ID
+loader with isolated storage and read callbacks.
+
+For the local [executable replay](../port/tests/check_tu_startup.py) use
+Unicorn 2.1.4, the ignored `orig/references/tu-1.5-debug/halo2debug.xbe`
+and the matching [map](../config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/config.json).
+Run `python port/tests/check_tu_startup.py "path/to/Halo 2.iso"`.
+The script checks all three SHA-256 values before replay. It resolves
+functions from the map. Global addresses and offsets are specific to this
+executable. Only in-memory copies of headers are changed. Keep the executable,
+disc and temporary data local.
+
+### Observed on Windows
+
+| Path | TU Debug result |
 | --- | --- |
-| Files and tags | Verify retail map headers, shared resources and tag layouts through TU readers. |
+| [Entry](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L35-L68) and [shell](../versions/02.09.27.09809_TU1.5/source/shell/shell.cpp#L47-L107) | `main` entered `shell_initialize` and opened tags before the harness stopped at `main_loop`. The harness supplied launch, preferences, readiness, device and other unrelated startup callbacks. It called disposal separately. |
+| [Physical memory](../versions/02.09.27.09809_TU1.5/source/cache/physical_memory_map.cpp#L178-L199) | TU requested `0x30E4000` bytes at physical `0x61000` read-only. The allocator enables writes before the Debug fill. The replay checks page permissions for tag transfers. The earlier writable Shipping reservation would miss this transition. |
+| [Cache slots](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L417-L572) | `tag_files_open` reached `cached_map_files_open_all`. On a cold start TU resized all six simulated slots and requested one header write per slot. On a warm start TU read the disc header for **all six** slots. Changing only the cached checksum cleared the affected header in each case. Reopening with the correct header restored it. The older [slot 1 rule](m2-file-reads.md#utility-drives-and-persistent-recovery) applies only to the September check. |
+| [Header and version](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L195-L267) | The original executable and x86 probe accepted all 30 headers. Both matched 21 synthetic cases covering signatures, version, build, name termination, scenario type and length boundaries. TU's header check accepts size zero. Keep the [disc reader](../port/src/cache/retail.cpp) checks on actual extents before reading data. |
+| [Tag loading](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L304-L475) | The harness invoked [scenario_load](../versions/02.09.27.09809_TU1.5/source/scenario/scenario.cpp#L137-L168) for the menu, 15 solo and 12 multiplayer maps. All 28 completed `scenario_tags_load`, [scenario_tags_fixup](../versions/02.09.27.09809_TU1.5/source/scenario/scenario.cpp#L945-L975) and unload. The two shared files served as dependencies. A short read of either debug name block made the load fail. TU closed the map and released the allocation before the next attempt. |
+| [Read routing](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L306-L341) | With a solo slot open, the four high-bit selectors routed one sector fragment apiece to the active map, menu, multiplayer shared and campaign shared files. Each 512-byte result matched the disc at offset 2048. |
+| [String IDs](../versions/02.09.27.09809_TU1.5/source/tag_files/tag_groups.cpp#L128-L153) | A short index read logged a failure and returned false. A short second read also logged a failure but the function returned true. Preserve this distinction in the caller. Never report a short transfer as complete in the file service. |
+
+Each level had its own memory stage. The replay checked six reads per
+scenario against its header, including the source range, 512-byte rounding
+and destination for the table, tag data, string IDs and debug names.
+The tables contained 158,749 entries in total. The test verified the
+published `scnr` and `matg` indices, groups, pointers and sizes, then
+checked cleanup. It did not validate every individual tag or resource.
+
+### Remaining R3 checks
+
+Simulated file services complete synchronously from the read-only image.
+No native game loop, original hardware, complete disc integrity decision,
+BSP load, rendering or gameplay was exercised.
+
+| Owner | Next check |
+| --- | --- |
+| Shell and memory | Compile the [TU entry](m2-integration.md#reading-the-native-report), reproduce the protection transitions and repeat startup, faults and restart on both desktops. |
+| Files and tags | Repeat through the native worker with cold and persistent slots. Verify failed reads, shared resource use, BSP changes and cleanup. |
 | Storage | Check TU save and profile layouts, failed writes and restart with isolated data. |
 | Simulation, rendering and audio | Replay fixed TU inputs and compare tick state, draw order and spatial audio. |
 | Networking | Establish TU admission, playlist defaults and ranking from the TU client. Verify server decisions separately. |

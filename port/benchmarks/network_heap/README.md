@@ -2,7 +2,8 @@
 
 This directory builds two isolated x86 test executables. Neither is linked
 into OpenH2. Read the [M0 decision criteria](../../../docs/phase-1.md#m0-network-allocator-comparison)
-before interpreting the results.
+before interpreting the results. The sep27 fixtures verify earlier code.
+Repeat the comparison with TU Debug allocation lifetimes before selection.
 
 ## Inputs and credit
 

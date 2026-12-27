@@ -5,7 +5,8 @@ their inputs, then reports the first different output. The
 [synthetic cases](../port/tests/comparison_cases.py) test the comparisons.
 The [isolated x86 replay](../port/tests/check_sep27_replay.py) adds sep27
 scoring and random state. The [networking checks](m0-network-services.md)
-also run selected sep27 routines. Native game parity remains open.
+also run selected sep27 routines. Those results verify September code only.
+Use [TU Debug](m0-retail.md#r3--tu-behaviour-with-retail-data) for native parity.
 
 ## Run the checks
 
@@ -142,8 +143,9 @@ Use the retail ISO for input data. Collect expected behaviour from the
 [TU Debug executable](phase-1.md#establish-the-reference). Record both
 identities separately. Keep 2004 replays for code verification only.
 
-Local checks cover the [disc inventory and admission](m0-retail.md) and
-[selected matchmaking decisions](m0-network-services.md#client-cases).
+Local checks include [TU startup and tag reads](m0-retail.md#observed-on-windows).
+The earlier [admission](m0-retail.md#build-and-admission-results) and
+[matchmaking](m0-network-services.md#client-cases) comparisons cover 2004 code.
 The configured emulator, firmware and disk paths were unavailable locally.
 No whole-system capture was made.
 

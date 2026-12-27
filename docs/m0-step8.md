@@ -1,7 +1,8 @@
 # M0 review of GuvenHuso's Step 8
 
-**Keep Step 8 as the foundation. Start with a separately linked desktop
-test.** The build driver currently links game objects into the tests.
+**Keep Step 8 as the foundation for native services.** Its sep27 changes
+are historical evidence. Use [TU Debug callers](phase-1.md#tu-15-migration)
+for the port. The archive’s driver links game objects into the tests.
 Removing the replacement physics leaves 51 game files unable to compile.
 An explicit target for the SDL3 host, Vulkan surface, controls and PCM
 can exercise both desktops while the [Havok review](phase-1.md#m0-havok-review)
@@ -35,7 +36,7 @@ git apply --check --exclude=.github/workflows/port.yml --exclude='port/include/h
 | --- | --- |
 | Original base | All 318 entries apply. All resulting files agree with the supplied snapshot after normalising line endings. |
 | Physics exclusion | Remove 158 headers, 16 implementation files and both tests. The remaining 142 entries apply to the base. |
-| Current branch | Our [workflow](../.github/workflows/port.yml) already exists. Keep it and add checks incrementally. The remaining 128 port entries and 13 sep27 edits pass the patch check. |
+| M0 branch | Our [workflow](../.github/workflows/port.yml) already exists. Keep it and add checks incrementally. The remaining 128 port entries and 13 sep27 edits pass the patch check. |
 | Game inventory | The [Profile object list](../config/halo2_xbox_02.09.27.09809_Sep_27_2004_profile/objects.json) and source tree have the same 788 distinct C/C++ paths. Counts are blamlib 501, executable 5, graphicslib 80, libtiff 19, networkinglib 133, objectslib 36 and zlib 14. The entry point is `shell/shell_xbox.cpp`. Keep `shell/xbox/shell_xbox.cpp` separately. |
 | Native selection | `port/port.json` omits only `memory/rockall_heap.cpp`. The first-fit replacement in `port/src/rockall_heap.cpp` is a [comparison candidate](phase-1.md#m0-network-allocator-comparison). Kirk's allocator remains preferred pending review. The filtered port adds 36 common units, one Windows or four Linux units and 11 test units. |
 

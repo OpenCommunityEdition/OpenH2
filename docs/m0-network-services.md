@@ -4,7 +4,8 @@
 These 2004 results serve code verification only. Derive client behaviour
 and defaults from [TU 1.5 Debug](phase-1.md#establish-the-reference).
 Keep downloaded rules separate.
-We have no historical configuration files, service access or original Xbox.
+The team has access to the Blam-Network fork. No historical configuration
+files, live service session or original Xbox were available for this review.
 
 ## Run the checks
 
@@ -236,6 +237,5 @@ There is no authorised Blam-Network endpoint, test account set or historical
 server trace. No game client, live peers, original hardware, headset routing
 or mixed Windows/Linux match was exercised. Step 8's reported same-PC test
 does not establish [transport compatibility](phase-1.md#multiplayer-and-blam-network).
-Retain [the build admission distinction](m0-retail.md) between Profile
-and Shipping. No matching source, packet, protocol or game behaviour changes
+Recheck [admission](m0-retail.md#remaining-r3-checks) against the TU client. No matching source, packet, protocol or game behaviour changes
 in this baseline.

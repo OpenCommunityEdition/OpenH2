@@ -98,7 +98,7 @@ def enum_headers(directory, extra=(), source=SOURCE):
         copy.parent.mkdir(exist_ok=True, parents=True)
         copy.write_text(text.replace(enum, "\n" * enum.count("\n")), encoding="utf-8")
         declarations.extend([enum, f"static_assert(sizeof({name}) == 4);"])
-    prefix = directory / "profile_enums.h"
+    prefix = directory / ("profile_enums.h" if source == SOURCE else "tu_enums.h")
     prefix.write_text("\n".join(declarations) + "\n", encoding="utf-8")
     return ["-I", directory, "-include", prefix]
 

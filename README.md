@@ -31,19 +31,22 @@ your own copy of Halo 2.
 
 ## Progress
 
-**[M2.8 · Player storage and tags](docs/m2-integration.md#player-storage-and-built-in-profiles)**
+**[M2 · Engine integration](docs/phase-1.md#m2-work-packages) · [R3 · TU 1.5 Debug parity audit](docs/m0-retail.md#r3--tu-behaviour-with-retail-data)**
 
-`████░░░░░░░░░░░░░░░░` **2 of 9 milestones reviewed** · Engine integration in progress
+`████░░░░░░░░░░░░░░░░` **2 of 9 milestones reviewed** · M0 and M1 were reviewed before the TU migration.
 
-The original saved-game code now creates, saves and reloads custom profiles
-in isolated tests. The first interactive menu is planned for M3.
+[TU 1.5 Debug](versions/02.09.27.09809_TU1.5/source) is the sole game source
+and defines how OpenH2 should behave. The Xbox retail ISO supplies game data.
+A local replay of the TU executable accepted all 30 retail map headers
+and loaded and unloaded tags for all 28 scenarios with simulated services.
+The native game still cannot link. The first interactive menu is planned for M3.
 
 <details>
 <summary>Progress by milestone</summary>
 
 | [Milestone](docs/phase-1.md#implementation-order) | Status | What it delivers |
 | --- | --- | --- |
-| [M0 · Reference tests](docs/m0-review.md) | ✅ Reviewed | Xbox retail comparisons and automated Windows and Linux checks |
+| [M0 · Reference tests](docs/m0-review.md) | ✅ Reviewed | Reference inventory and automated Windows and Linux checks |
 | [M1 · Desktop host](docs/m1-review.md) | ✅ Reviewed | A standalone window with graphics, input, audio and disc access |
 | **[M2 · Engine integration](docs/phase-1.md#m2-work-packages)** | **🔵 In progress** | **Connect the original engine to native graphics, audio, storage, physics and networking** |
 | M3 · First boot | ⬜ Planned | An interactive main menu with sound, profiles and settings |
@@ -57,70 +60,70 @@ in isolated tests. The first interactive menu is planned for M3.
 
 ### Native compilation
 
-These figures document earlier sep27 code verification. TU 1.5 native compilation is pending.
+The [Windows and Linux builds](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52125997571)
+compile the [810 TU 1.5 Debug source files](config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json).
+Only complete x86 objects count. Host services, isolated tests and replacements
+contribute nothing to these totals. Both platforms are [blocked at the game entry](docs/m2-integration.md#reading-the-native-report).
+The percentages measure compilation only.
 
-| Target | Source files compiled | % | Files | Blocked | Replaced |
-| --- | --- | ---: | ---: | ---: | ---: |
-| Windows x86 | `███████████████░░░░░` | 78.43% | 618 / 788 | 167 | 3 |
-| Linux x86 | `███████████████░░░░░` | 76.02% | 599 / 788 | 186 | 3 |
-
-These [Windows and Linux results](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52113038846)
-count the September 27 source files that compile in full. The game still has
-[unresolved dependencies](docs/m2-integration.md#reading-the-native-report)
-and doesn't link. Neither file counts nor milestone counts measure time to release.
+| Target | Source files compiled | % | Files | Blocked |
+| --- | --- | ---: | ---: | ---: |
+| Windows x86 | `██████████████░░░░░░` | 74.81% | 606 / 810 | 204 |
+| Linux x86 | `██████████████░░░░░░` | 70.74% | 573 / 810 | 237 |
 
 <details>
 <summary>Progress by source folder</summary>
 
 | Folder | Windows x86 | Files | Linux x86 | Files |
 | --- | --- | ---: | --- | ---: |
-| `ai` | `███████████████████░` | 57 / 58 | `██████████████████░░` | 54 / 58 |
-| `animations` | `████████████████████` | 9 / 9 | `████████████████████` | 9 / 9 |
+| `ai` | `███████████████████░` | 58 / 59 | `██████████████████░░` | 55 / 59 |
+| `animations` | `█████████████░░░░░░░` | 6 / 9 | `█████████████░░░░░░░` | 6 / 9 |
 | `bink` | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 |
 | `bitmaps` | `████████████████████` | 7 / 7 | `████████████████████` | 7 / 7 |
-| `cache` | `████████████████░░░░` | 8 / 10 | `████████████████░░░░` | 8 / 10 |
+| `cache` | `█████░░░░░░░░░░░░░░░` | 3 / 11 | `█████░░░░░░░░░░░░░░░` | 3 / 11 |
 | `camera` | `████████████████████` | 9 / 9 | `████████████████████` | 9 / 9 |
 | `creatures` | `██████████░░░░░░░░░░` | 1 / 2 | `██████████░░░░░░░░░░` | 1 / 2 |
-| `cseries` | `████████░░░░░░░░░░░░` | 8 / 20 | `████████░░░░░░░░░░░░` | 8 / 20 |
+| `cseries` | `██████░░░░░░░░░░░░░░` | 7 / 21 | `██████░░░░░░░░░░░░░░` | 7 / 21 |
 | `cutscene` | `████████████████░░░░` | 5 / 6 | `████████████████░░░░` | 5 / 6 |
 | `data_mining` | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 |
 | `debug` | `████████████████████` | 8 / 8 | `████████████████████` | 8 / 8 |
-| `decorators` | `████████████████████` | 4 / 4 | `████████████████████` | 4 / 4 |
+| `decorators` | `░░░░░░░░░░░░░░░░░░░░` | 0 / 4 | `░░░░░░░░░░░░░░░░░░░░` | 0 / 4 |
 | `devices` | `███████████████░░░░░` | 3 / 4 | `███████████████░░░░░` | 3 / 4 |
 | `dialogs` | `████████████████████` | 1 / 1 | `████████████████████` | 1 / 1 |
 | `editor` | `████████████████████` | 3 / 3 | `██████░░░░░░░░░░░░░░` | 1 / 3 |
 | `effects` | `██████████████████░░` | 19 / 21 | `██████████████████░░` | 19 / 21 |
 | `errors` | `████████████████████` | 1 / 1 | `████████████████████` | 1 / 1 |
-| `game` | `████████████████░░░░` | 27 / 32 | `████████████████░░░░` | 27 / 32 |
+| `game` | `████████████████░░░░` | 28 / 34 | `████████████████░░░░` | 28 / 34 |
 | `geometry` | `██████████░░░░░░░░░░` | 1 / 2 | `██████████░░░░░░░░░░` | 1 / 2 |
+| `headers.cpp` | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 |
 | `hs` | `█████████████░░░░░░░` | 6 / 9 | `█████████████░░░░░░░` | 6 / 9 |
-| `input` | `█████████████░░░░░░░` | 2 / 3 | `█████████████░░░░░░░` | 2 / 3 |
-| `interface` | `██████████████████░░` | 118 / 125 | `██████████████████░░` | 117 / 125 |
-| `items` | `████████████████░░░░` | 5 / 6 | `████████████████░░░░` | 5 / 6 |
-| `libtiff` | `████████████░░░░░░░░` | 12 / 19 | `██████████░░░░░░░░░░` | 10 / 19 |
-| `main` | `████████████░░░░░░░░` | 7 / 11 | `████████████░░░░░░░░` | 7 / 11 |
-| `math` | `██████████████████░░` | 11 / 12 | `██████████████████░░` | 11 / 12 |
-| `memory` | `█████████████████░░░` | 14 / 16 | `█████████████████░░░` | 14 / 16 |
+| `input` | `██████████░░░░░░░░░░` | 2 / 4 | `██████████░░░░░░░░░░` | 2 / 4 |
+| `interface` | `██████████████████░░` | 119 / 128 | `██████████████████░░` | 116 / 128 |
+| `items` | `████████████████████` | 6 / 6 | `████████████████████` | 6 / 6 |
+| `libtiff` | `█████████████░░░░░░░` | 15 / 22 | `███████████░░░░░░░░░` | 13 / 22 |
+| `main` | `████████████░░░░░░░░` | 7 / 11 | `██████████░░░░░░░░░░` | 6 / 11 |
+| `math` | `██████████████████░░` | 11 / 12 | `███████████████░░░░░` | 9 / 12 |
+| `memory` | `█████████████████░░░` | 16 / 18 | `████████████████░░░░` | 15 / 18 |
 | `models` | `████████████████████` | 5 / 5 | `████████████████████` | 5 / 5 |
-| `networking` | `█████████████████░░░` | 89 / 99 | `████████████████░░░░` | 80 / 99 |
-| `objects` | `█████████████░░░░░░░` | 12 / 18 | `█████████████░░░░░░░` | 12 / 18 |
-| `physics` | `██████░░░░░░░░░░░░░░` | 14 / 44 | `██████░░░░░░░░░░░░░░` | 14 / 44 |
-| `rasterizer` | `█████░░░░░░░░░░░░░░░` | 14 / 52 | `█████░░░░░░░░░░░░░░░` | 14 / 52 |
-| `render` | `███████████████░░░░░` | 19 / 25 | `███████████████░░░░░` | 19 / 25 |
-| `saved_games` | `███████████████░░░░░` | 6 / 8 | `████████████░░░░░░░░` | 5 / 8 |
+| `networking` | `██████████████████░░` | 91 / 101 | `███████████████░░░░░` | 80 / 101 |
+| `objects` | `████████████░░░░░░░░` | 11 / 18 | `████████████░░░░░░░░` | 11 / 18 |
+| `physics` | `██████░░░░░░░░░░░░░░` | 15 / 45 | `██████░░░░░░░░░░░░░░` | 15 / 45 |
+| `rasterizer` | `████░░░░░░░░░░░░░░░░` | 11 / 54 | `████░░░░░░░░░░░░░░░░` | 11 / 54 |
+| `render` | `████████████░░░░░░░░` | 16 / 25 | `████████████░░░░░░░░` | 15 / 25 |
+| `saved_games` | `████████████░░░░░░░░` | 5 / 8 | `██████████░░░░░░░░░░` | 4 / 8 |
 | `scenario` | `████████████████░░░░` | 4 / 5 | `████████████████░░░░` | 4 / 5 |
 | `shaders` | `████████████████████` | 2 / 2 | `████████████████████` | 2 / 2 |
-| `shell` | `█████████████░░░░░░░` | 2 / 3 | `█████████████░░░░░░░` | 2 / 3 |
+| `shell` | `██████░░░░░░░░░░░░░░` | 1 / 3 | `██████░░░░░░░░░░░░░░` | 1 / 3 |
 | `simulation` | `███████████████████░` | 36 / 37 | `███████████████████░` | 36 / 37 |
-| `sound` | `███████████░░░░░░░░░` | 16 / 28 | `███████████░░░░░░░░░` | 16 / 28 |
-| `structures` | `█████████████████░░░` | 7 / 8 | `█████████████████░░░` | 7 / 8 |
+| `sound` | `████████████░░░░░░░░` | 17 / 28 | `████████░░░░░░░░░░░░` | 12 / 28 |
+| `structures` | `███████████████░░░░░` | 6 / 8 | `███████████████░░░░░` | 6 / 8 |
 | `tag_files` | `█████████████████░░░` | 6 / 7 | `██████████████░░░░░░` | 5 / 7 |
-| `test` | `████████████████████` | 3 / 3 | `████████████████████` | 3 / 3 |
-| `text` | `█████████████░░░░░░░` | 4 / 6 | `█████████████░░░░░░░` | 4 / 6 |
+| `test` | `████████████░░░░░░░░` | 3 / 5 | `████████████░░░░░░░░` | 3 / 5 |
+| `text` | `██████████░░░░░░░░░░` | 3 / 6 | `██████████░░░░░░░░░░` | 3 / 6 |
 | `toolbox` | `███████████████░░░░░` | 3 / 4 | `███████████████░░░░░` | 3 / 4 |
 | `units` | `█████████████░░░░░░░` | 8 / 12 | `█████████████░░░░░░░` | 8 / 12 |
 | `visibility` | `████████████████████` | 7 / 7 | `████████████████████` | 7 / 7 |
-| `zlib` | `████████████████████` | 15 / 15 | `████████████████████` | 15 / 15 |
+| `zlib` | `██████████████████░░` | 14 / 15 | `██████████████████░░` | 14 / 15 |
 
 </details>
 
@@ -131,6 +134,13 @@ and doesn't link. Neither file counts nor milestone counts measure time to relea
 | --- | --- |
 | [Desktop host](docs/m1-desktop-host.md) | Open a Vulkan window, process keyboard, mouse and controller input, and play test audio through SDL3. |
 | [Game data](docs/m1-offline-startup.md) | Start offline and validate a player-supplied Xbox retail ISO without modifying it. |
+| [TU Debug cache readers](docs/m0-retail.md#repeat-the-tu-checks) | Run 21 header cases and check short string reads on both desktops. The real-disc replay runs locally on Windows. |
+
+The following tests preserve earlier September code for verification only.
+They do not establish TU Debug parity.
+
+| Area | September verification coverage |
+| --- | --- |
 | [File access](docs/m2-file-reads.md) | Read files, cancel threaded map copies and recover the local map cache. |
 | [Engine startup](docs/m2-integration.md#m27-combined-review) | Run the original startup, shutdown and restart paths in isolation, including failure cases. |
 | [Player profiles](docs/m2-integration.md#custom-player-profiles) | Find profiles, restore controller selections, [create and save](docs/m2-integration.md#creating-and-saving-profiles) on the file worker and reload after restart. |
@@ -186,8 +196,8 @@ Keep game files, SDKs, symbols and local test data out of commits.
 | If you're working on… | Start here |
 | --- | --- |
 | Native services | [Port source](port/src), [tests](port/tests) and [Windows and Linux CI](.github/workflows/port.yml) |
-| Engine integration | [Native game target](docs/m2-integration.md#native-game-target) and [current work packages](docs/phase-1.md#m2-work-packages) |
-| Behaviour comparisons | [TU 1.5 reference](docs/phase-1.md#establish-the-reference) and [comparison tools](docs/m0-comparisons.md) |
+| Engine integration | [TU 1.5 Debug game target](docs/m2-integration.md#native-game-target) and [current work packages](docs/phase-1.md#m2-work-packages) |
+| Behaviour comparisons | [TU 1.5 Debug audit](docs/m0-retail.md#r3--tu-behaviour-with-retail-data) and [comparison tools](docs/m0-comparisons.md) |
 | Xbox code matching | [Project layout](docs/project.md), [SDK setup](docs/setup.md) and [matching guide](docs/matching.md) |
 
 ## Xbox code matching

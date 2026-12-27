@@ -50,16 +50,16 @@ The 35-frame offset describes this mixer path alone. The right-side control
 shows that the position reaches the mixer. In `audio/mixer.cpp` lines
 1343–1353, `mixer_voice_position` uses only the lateral coordinate divided
 by distance for equal-power panning. The three centred inputs therefore
-collapse to the same gains. Do not use these numbers as retail targets.
+collapse to the same gains. Do not use these numbers as TU targets.
 
 ## Follow one sound from the game to the device
 
 Archive paths below start at `port/src/`. Keep decisions about which
-voices play, when they start and what pitch they request in sep27.
+voices play, when they start and what pitch they request in TU Debug.
 Implement Xbox service semantics in `xbox/dsound.cpp`, signal processing
 in `audio/mixer.cpp` and device delivery in `audio/audio_output.cpp`.
 
-Integrate in stages through [sound_render](../versions/02.09.27.09809/source/sound/sound_manager.cpp).
+Integrate in stages through [TU sound_render](../versions/02.09.27.09809_TU1.5/source/sound/sound_manager.cpp#L504).
 First verify voice limits, priority, packet completion and synchronised
 starts. Next verify immediate and deferred changes at the original scene
 commit, including listener selection and a single Doppler shift. Then
@@ -68,6 +68,10 @@ mixer and repeat the earlier checks as each stage lands. Require every
 stage for parity even when the emulator cannot supply a reference.
 
 ### Pitch and Doppler
+
+The September and Step 8 comparisons below identify cases to repeat
+through TU Debug. Only [TU behaviour](phase-1.md#mcpx-audio-through-sdl3)
+can settle the native implementation.
 
 1. [sound_render](../versions/02.09.27.09809/source/sound/sound_manager.cpp#L504)
    updates listeners and channels within scene boundaries. Trace

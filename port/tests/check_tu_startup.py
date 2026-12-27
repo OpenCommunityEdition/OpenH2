@@ -16,7 +16,15 @@ from test_tu_cache import check_headers, header_cases
 
 
 DISC_SHA256 = "126a09b037dfd64bcaf5a6f4d2ae4e184b1953b080518e773140870c0c941297"
+# Pinned TU globals. The executable test never writes these for the game.
+TAG_INSTANCES = 0xD6F400
+SCENARIO_INDEX = 0x9BF018
+GAME_GLOBALS = 0xD69720
+SCENARIO = 0xD69724
+OPEN_MAP = 0x1415DA0
+NAME_OFFSETS = 0xD6FC18
 PHYSICAL = 0x80061000
+RESERVATION = 0x30E4000
 STACK = 0x4000000
 NAME = STACK + 0x1000
 HEADER = STACK + 0x2000
@@ -57,7 +65,7 @@ def replay(stream, xbe, linker_map):
     for section in xbe.sections:
         cpu.mem_write(section.va, xbe.read(section.va, section.raw_size))
     cpu.mem_map(STACK, 0x100000)
-    cpu.mem_map(PHYSICAL, 0x30E4000, uc.UC_PROT_READ)
+    cpu.mem_map(PHYSICAL, RESERVATION, uc.UC_PROT_READ)
 
     def words(address, count=1):
         return struct.unpack(f"<{count}I", cpu.mem_read(address, count * 4))
@@ -126,12 +134,12 @@ def replay(stream, xbe, linker_map):
     protections = {}
 
     def allocate(size, base, alignment, protection, *_):
-        require((size, base, alignment, protection) == (0x30E4000, 0x61000, 0, 2), "physical reservation")
+        require((size, base, alignment, protection) == (RESERVATION, 0x61000, 0, 2), "physical reservation")
         return PHYSICAL
 
     def protect(address, size, mode, *_):
         end = address + size
-        require(PHYSICAL <= address < end <= PHYSICAL + 0x30E4000 and mode in (2, 4), "page range")
+        require(PHYSICAL <= address < end <= PHYSICAL + RESERVATION and mode in (2, 4), "page range")
         start = address & ~4095
         if all(protections.get(page, 2) == mode for page in range(start, end, 4096)):
             return
@@ -146,6 +154,9 @@ def replay(stream, xbe, linker_map):
 
     slots = ["maps/shared.map", "maps/single_player_shared.map", "maps/mainmenu.map", "maps/ascension.map",
              "maps/00a_introduction.map", "maps/01a_tutorial.map"]
+    cold = True
+    resized = []
+    initialized = []
     dvd_reads = []
     requests = []
     short_read = bad_slot = None
@@ -156,7 +167,19 @@ def replay(stream, xbe, linker_map):
         cpu.mem_write(done, b"\1")
 
     def get_size(slot, out, category, priority, done, *_):
-        write(out, SIZES[slot])
+        write(out, 0 if cold else SIZES[slot])
+        cpu.mem_write(done, b"\1")
+
+    def resize(slot, size, category, priority, success, done, *_):
+        require(cold and size == SIZES[slot], "unexpected utility file size")
+        resized.append(slot)
+        cpu.mem_write(success, b"\1")
+        cpu.mem_write(done, b"\1")
+
+    def initialize(slot, buffer, size, offset, category, priority, count, done):
+        require(cold and slot in resized and size == SECTOR and not offset, "unexpected utility write")
+        initialized.append(slot)
+        write(count, size)
         cpu.mem_write(done, b"\1")
 
     def cached_header(path):
@@ -176,7 +199,7 @@ def replay(stream, xbe, linker_map):
                 data = data[:0x144] + bytes([data[0x144] ^ 1]) + data[0x145:]
         else:
             if buffer >= PHYSICAL:
-                require(buffer + size <= PHYSICAL + 0x30E4000 and
+                require(buffer + size <= PHYSICAL + RESERVATION and
                         all(protections.get(page) == 4 for page in range(buffer & ~4095, buffer + size, 4096)),
                         f"{path} read into protected pages")
             requests.append((path, offset, size, buffer))
@@ -200,6 +223,8 @@ def replay(stream, xbe, linker_map):
 
     service("async_create_file", create)
     service("async_get_file_size", get_size)
+    service("async_set_file_size", resize)
+    service("async_write_position", initialize)
     service("async_read_position", read)
     service("async_yield_until_done", lambda done, *_: require(cpu.mem_read(done, 1) == b"\1", "pending read"))
     service("_CreateFileA@28", dvd_open)
@@ -224,6 +249,15 @@ def replay(stream, xbe, linker_map):
             require(cpu.mem_read(SLOTS + i * 0x804 + 4, SECTOR) == cached_header(path),
                     f"{path} rejected at startup")
 
+    def release_level():
+        require(not digests and words(GAME_GLOBALS, 2) == (0, 0) and words(TAG_INSTANCES)[0] == 0 and
+                words(0xD6F40C)[0] == 0 and words(OPEN_MAP)[0] == 0xFFFFFFFF, "level cleanup")
+        run("physical_memory_stage_pop", 3)
+        # Coalesce the emulator's page mappings after releasing this level's memory.
+        cpu.mem_unmap(PHYSICAL, RESERVATION)
+        cpu.mem_map(PHYSICAL, RESERVATION, uc.UC_PROT_READ)
+        protections.clear()
+
     def check_scenario(path):
         header = caches[path]
         cpu.mem_write(NAME, header[0x1BC:0x2BC])
@@ -232,16 +266,16 @@ def replay(stream, xbe, linker_map):
         names, names_offset, names_size, offsets = struct.unpack_from("<4I", header, 0x2C0)
         reads = ((tags, table, PHYSICAL), (tags + table, data, PHYSICAL + total - data),
                  (index_offset, count * 4, 0x105C3B8), (string_offset, strings, 0xFFC3B8),
-                 (names_offset, names_size, 0xD79A18), (offsets, names * 4, 0xD6FC18))
+                 (names_offset, names_size, 0xD79A18), (offsets, names * 4, NAME_OFFSETS))
         requests.clear()
         run("physical_memory_stage_push", 3)
         require(run("scenario_load", NAME), f"scenario_load failed for {path}")
         require(requests == [(path, pos, (length + 511) & ~511, dest) for pos, length, dest in reads],
                 f"unexpected reads for {path}")
         instances, scenario, globals_index, _, tag_count = words(PHYSICAL + 8, 5)
-        require(tag_count == names and words(0xD6F400)[0] == instances and
-                words(0x9BF018)[0] == scenario, f"unpublished tag table for {path}")
-        for index, group, address in ((scenario, b"scnr", 0xD69724), (globals_index, b"matg", 0xD69720)):
+        require(tag_count == names and words(TAG_INSTANCES)[0] == instances and
+                words(SCENARIO_INDEX)[0] == scenario, f"unpublished tag table for {path}")
+        for index, group, address in ((scenario, b"scnr", SCENARIO), (globals_index, b"matg", GAME_GLOBALS)):
             require((index & 0xFFFF) < tag_count, f"{path} tag index out of range")
             entry = instances + (index & 0xFFFF) * 16
             require(PHYSICAL <= entry <= PHYSICAL + table - 16, f"{path} tag outside table")
@@ -250,18 +284,17 @@ def replay(stream, xbe, linker_map):
                     words(address)[0] == base and PHYSICAL + total - data <= base < base + size <= PHYSICAL + total,
                     f"{path} incorrect {group!r} instance")
         run("scenario_unload")
-        require(not digests and words(0xD69720, 2) == (0, 0) and words(0xD6F400)[0] == 0 and
-                words(0xD6F40C)[0] == 0 and words(0x1415DA0)[0] == 0xFFFFFFFF, f"failed unload for {path}")
-        run("physical_memory_stage_pop", 3)
+        release_level()
         require(not errors, f"{path} logged {errors}")
         print(path, tag_count, "tag entries")
-        # Coalesce the emulator's page mappings after releasing this level's memory.
-        cpu.mem_unmap(PHYSICAL, 0x30E4000)
-        cpu.mem_map(PHYSICAL, 0x30E4000, uc.UC_PROT_READ)
-        protections.clear()
         return tag_count
 
     run("_main", stop=target("main_loop"))
+    require(resized == initialized == list(range(len(slots))) and not dvd_reads, "cold cache initialization")
+    print("TU initialized all six empty slots")
+    run("tag_files_close")
+    cold = False
+    run("tag_files_open")
     check_slots()
     require(len(caches) == 30 and not errors, "unexpected startup or disc inventory")
     for path, header in sorted(caches.items()):
@@ -294,9 +327,21 @@ def replay(stream, xbe, linker_map):
         errors.clear()
 
     ui = slots[2]
+    # Read an aligned sector through all four offset selectors with a campaign slot open.
+    cpu.mem_write(NAME, caches[slots[4]][0x1BC:0x2BC])
+    require(run("cache_file_open", NAME, HEADER), "campaign slot open")
+    for selector, slot in enumerate((4, 2, 0, 1)):
+        requests.clear()
+        offset = (selector << 30) | SECTOR
+        require(run("cache_file_blocking_read", 0xFFFFFFFF, offset, 512, HEADER), "shared read failed")
+        path = slots[slot]
+        require(requests == [(path, SECTOR, 512, HEADER)] and
+                cpu.mem_read(HEADER, 512) == read_at(stream, files[path][0] + SECTOR, 512), "shared route")
+    run("cache_file_close")
+    print("TU selected the active, UI, multiplayer and campaign files")
+
     cpu.mem_write(NAME, caches[ui][0x1BC:0x2BC])
-    cpu.mem_write(HEADER, caches[ui])
-    run("cache_file_open", NAME, HEADER)
+    require(run("cache_file_open", NAME, HEADER), "menu slot open")
     for short_read in (1, 2):
         requests.clear()
         loaded = run("string_id_load_strings", HEADER)
@@ -310,6 +355,16 @@ def replay(stream, xbe, linker_map):
     counts = [0, 0, 0]
     entries = 0
     run("physical_memory_stage_push", 2)
+    for short_read in (5, 6):
+        requests.clear()
+        run("physical_memory_stage_push", 3)
+        require(not run("scenario_load", NAME) and len(requests) == short_read, "short debug name read")
+        require(len(errors) == 3 and "blocking read failed" in errors[0] and "failed to load tags" in errors[1]
+                and "failed to load scenario" in errors[2], f"unexpected load failure {errors}")
+        errors.clear()
+        release_level()
+    short_read = None
+    print("TU rejected both short debug name reads and released the level")
     for path, header in sorted(caches.items()):
         kind = struct.unpack_from("<h", header, 0x140)[0]
         if kind > 2:

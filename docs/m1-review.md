@@ -1,7 +1,7 @@
 # M1 code review and parity audit
 
-**Proceed to M2 engine integration after the review fixes pass both x86
-jobs and merge.** The desktop host can start offline, check the disc,
+**Historical M1 review.** The September checks here verify earlier code.
+Use [TU Debug](phase-1.md#establish-the-reference) for all game behaviour. The desktop host can start offline, check the disc,
 exercise its devices and restart. The game has yet to boot on this branch.
 Keep the Day 25 menu and Day 60 release targets provisional. Two host PRs
 established the desktop boundary. They supply no measured rate for closing
@@ -59,9 +59,9 @@ can be drawn from the clear screen.
 | Disc and startup | [DVD reader](../port/src/files/dvd.cpp) and [header checks](../port/src/cache/retail.cpp) found 81 files, 30 caches and 71 active references twice. Ten cache headers start above 4 GiB. Both desktop jobs use synthetic images, including a sparse high-offset case on Linux. | Storage owns actual [sep27 header verification](../versions/02.09.27.09809/source/cache/cache_files.cpp#L193-L269), short reads, cancellation, shared map changes and isolated writes in M2. Real-disc Linux testing remains open. |
 | Presentation and input | The [host loop](m1-desktop-host.md#implementation-and-ownership) clears, presents, resizes from 640×480 to 800×600 and restarts. The device test exercises keys, relative motion and gamepad focus recovery. | Graphics and input own hardware minimise/restore, independent physical controllers, mouse capture and the first textured quad through [real callers](m0-retail.md#initial-parity-matrix). No NV2A frame or menu response comparison yet. |
 | Audio | The test sends a 48 kHz stereo pulse. The [PCM comparator](../port/tools/compare.py) checks four 64-frame dummy postmix windows, each aligned at first signal. Expected signed samples are 60 frames of (655, −328) then four silent frames. WASAPI checks the stereo relationship. | Sound owns audible output, latency, device changes and [MCPX routing](m0-mcpx.md). Measure arrival from a game event, light four-channel HRTF, Doppler once and reverb. The host window excludes leading silence and cannot establish those effects. |
-| Offline profiles | [Native, sep27 and Shipping](#offline-identifier-evidence) agreed on all 4,096 identifier cases. [Account and guest tests](m1-offline-startup.md#local-identity) exercise slot reuse, two sponsors, sign-out and service loss. Offline startup needs no Blam-Network endpoint. | Interface and transport own persistent identity, real profile selection and task cleanup. Guest and service-loss behaviour follows sep27 and fixtures pending retail session evidence. |
+| Offline profiles | [Native, sep27 and Shipping](#offline-identifier-evidence) agreed on all 4,096 identifier cases. [Account and guest tests](m1-offline-startup.md#local-identity) exercise slot reuse, two sponsors, sign-out and service loss. Offline startup needs no Blam-Network endpoint. | Interface and transport own persistent identity, real profile selection and task cleanup. Verify the guest and service-loss fixtures against TU Debug. |
 | Admission | [Build replay](../port/tools/check_retail_build.py) keeps Profile type 3. Selecting the release enum in an isolated second probe reproduces Shipping type 4, protocol 2, build and minimum 9809. The four build strings and eight remote tuples match [retail](m0-retail.md#build-and-admission-results). | Networking owns the actual status writer and join gate. No packet layout, protocol or deployed client changed. Test both peer directions and separate discovery, admission and play. |
-| Matchmaking and social | [Client replays](m0-network-services.md#client-cases) agree on seven hoppers, 7,500 XP deltas, 50 skill entries, 49 demotion midpoints and 36 session comparisons. [Local tests](../port/tests/test_network_services.py) distinguish player and clan records, discard pending work on disconnect and isolate the next account. | Networking owns real sep27 task callbacks, search and party decisions on both desktops, plus two-machine LAN tests. Live ordering, voice and server scoring remain unverified. |
+| Matchmaking and social | [Client replays](m0-network-services.md#client-cases) agree on seven hoppers, 7,500 XP deltas, 50 skill entries, 49 demotion midpoints and 36 session comparisons. [Local tests](../port/tests/test_network_services.py) distinguish player and clan records, discard pending work on disconnect and isolate the next account. | Networking owns real TU Debug task callbacks, search and party decisions on both desktops, plus two-machine LAN tests. Live ordering, voice and server scoring remain unverified. |
 
 ### Offline identifier evidence
 
@@ -108,8 +108,8 @@ HOST --test --image "path/to/Halo 2.iso"
 
 ## M2 handoff
 
-Start with the [per-target boot symbol inventory](m2-boot-symbols.md). Trace one
-real memory and file operation through the owning sep27 caller. Keep
+Use the [TU game inventory](m2-integration.md#reading-the-native-report). Trace
+memory and file operations through the owning TU Debug callers. Keep
 [allocator selection](m0-network-allocator.md#selection-checks) open until
 both candidates meet the engine contract. The [Havok review](m0-havok.md)
 still gates a world step on provenance, licence scope, initialisation data

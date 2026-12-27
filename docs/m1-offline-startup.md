@@ -48,18 +48,18 @@ Invalid arguments exit with status 2.
 3. Case and slash direction can vary in an absolute Xbox DVD path such as
    `d:/Maps/MainMenu.map`. Only indexed ASCII paths resolve. A missing
    entry never falls through to a host path. Keep writable drives separate
-   as in [sep27 map path selection](../versions/02.09.27.09809/source/cache/cache_files_windows.cpp#L1822-L1840).
+   as in [TU map path selection](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L1773-L1840).
 4. [retail_verify](../port/src/cache/retail.cpp) checks the XBE certificate
-   range and title ID, then checks [cache fields](../versions/02.09.27.09809/source/cache/cache_files.h#L53-L91)
+   range and title ID, then checks [TU cache fields](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.h#L53-L91)
    including the build, version, size, scenario, tag range, signatures
    and active shared creation dates. Keep the original
-   `cache_file_header_verify` in the engine load path. Async I/O,
-   cancellation, writable caches and saves remain open.
+   [TU header checks](m0-retail.md#observed-on-windows) in the load path.
+   Native TU worker, cancellation, cache and save tests remain open.
 
 ## Local identity
 
-The [local user table](../port/src/online/local_users.cpp) follows these
-sep27 callers. Tests supply synthetic accounts. No code here grants
+These sep27 cases verify the [local user table](../port/src/online/local_users.cpp)
+with synthetic accounts. Confirm each case through TU Debug before integration. No code here grants
 privileges or authenticates with Blam-Network.
 
 | Event | Expected state |
