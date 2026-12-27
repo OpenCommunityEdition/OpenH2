@@ -20,7 +20,13 @@
 #include "scenario/scenario.h"
 #include "sound/sound_definitions.h"
 
+#ifdef OPENH2_NATIVE
+/* port: use the desktop physical map and shell allocation failure path. */
+#include "xbox/physical_memory.h"
+#include <new>
+#else
 #include <xtl.h>
+#endif
 
 /* ---------- constants */
 
@@ -109,22 +115,44 @@ void sound_cache_new(void)
 		g_normal_allocation);
 	lruv_debug_register(xbox_sound_cache_globals.cache);
 	match_assert(THIS_FILE, 98, xbox_sound_cache_globals.cache);
+#ifdef OPENH2_NATIVE
+	/* port: the shell releases partial caches on allocation failure. */
+	if (!xbox_sound_cache_globals.cache_sounds || !xbox_sound_cache_globals.cache)
+		throw std::bad_alloc();
+#endif
 	lruv_set_hole_algorithm(xbox_sound_cache_globals.cache, _lruv_hole_algorithm_blend);
 
 	xbox_sound_cache_globals.base_address = _physical_memory_malloc(_memory_stage_game_initialize, "sound cache", k_sound_cache_size, 0, THIS_FILE, 102);
 	match_assert(THIS_FILE, 106, xbox_sound_cache_globals.base_address);
 
+#ifdef OPENH2_NATIVE
+	/* port: Shipping keeps the allocation writable and skips Profile status lines. */
+	if (!xbox_sound_cache_globals.base_address)
+		throw std::bad_alloc();
+#else
 	status_lines_initialize(sound_cache_lines, &debug_sound_cache, NUMBEROF(sound_cache_lines));
 
 	XPhysicalProtect(xbox_sound_cache_globals.base_address, k_sound_cache_size, PAGE_READONLY);
+#endif
 }
 
 void sound_cache_delete(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: release partial allocations and retire the native physical memory entry. */
+	if (xbox_sound_cache_globals.cache_sounds)
+		data_dispose(xbox_sound_cache_globals.cache_sounds, THIS_FILE, 122);
+	if (xbox_sound_cache_globals.cache)
+		lruv_delete(xbox_sound_cache_globals.cache, THIS_FILE, 123);
+	if (xbox_sound_cache_globals.base_address)
+		physical_memory_free(xbox_sound_cache_globals.base_address);
+	xbox_sound_cache_globals = {};
+#else
 	data_dispose(xbox_sound_cache_globals.cache_sounds, THIS_FILE, 122);
 	lruv_delete(xbox_sound_cache_globals.cache, THIS_FILE, 123);
 	lruv_debug_unregister(xbox_sound_cache_globals.cache);
 	xbox_sound_cache_globals.base_address = NULL;
+#endif
 }
 
 void sound_cache_open(void)
@@ -432,6 +460,8 @@ static void sound_cache_start_loading_sound(long tag_index, s_sound_permutation_
 			_async_category_cache_file_sound,
 			_async_priority_sound);
 	}
+#ifndef OPENH2_NATIVE
+	/* port: Shipping returns on allocation failure without the Profile dump or upload. */
 	else
 	{
 		static unsigned long last_warning_milliseconds = 0;
@@ -460,6 +490,7 @@ static void sound_cache_start_loading_sound(long tag_index, s_sound_permutation_
 			}
 		}
 	}
+#endif
 }
 
 void sound_cache_debug_render(void)

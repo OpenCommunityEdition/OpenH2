@@ -66,6 +66,19 @@ def input_startup():
     ])
 
 
+def sound_startup():
+    # Both full units still include Xbox DirectSound types.
+    manager = "sound/sound_manager.cpp"
+    playback = "sound/sound_playback_controller.cpp"
+    return "\n".join([
+        section(manager, "static long g_sound_manager_reference_count", "s_sound_manager_globals *g_sound_manager_globals = NULL;"),
+        *functions(manager, "channel_get sound_initialize sound_dispose sound_is_active sound_manager_get_flip_flop"),
+        section(playback, "s_data_array *g_sound_playback_controller_data =", "c_sound_playback_controller *g_default_playback_controller = NULL;"),
+        *functions(playback, "c_sound_playback_controller::initialize sound_playback_controllers_initialize "
+                   "sound_playback_controllers_dispose"),
+    ])
+
+
 def queue():
     source = "cseries/async.cpp"
     return "\n".join([

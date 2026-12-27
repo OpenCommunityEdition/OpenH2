@@ -94,7 +94,12 @@ enum e_sound_mixbin
 /* ---------- forward declarations */
 
 /* DirectSound's own, see dsound.h */
+#ifdef OPENH2_NATIVE
+/* port: Linux needs the four-byte field width before the effect record. */
+enum _DSFX_EFFECT_TYPE : int;
+#else
 enum _DSFX_EFFECT_TYPE;
+#endif
 
 /* ---------- types */
 

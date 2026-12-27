@@ -9,8 +9,8 @@
 #define CHECK(test) do { if (!(test)) { fprintf(stderr, "entry cache line %d failed: %s\n", __LINE__, #test); exit(1); } } while (0)
 
 /* Shipping requests in order, before rounding to pages. */
-static unsigned int const sizes[] = { 0x708C, 0xC6C, 0x303C, 0x7800, 0x188C, 0x30FC, 0x208C, 0x65C, 0x30FC };
-static unsigned int const release_order[] = { 6, 7, 8, 5, 4, 3, 2, 1, 0 };
+static unsigned int const sizes[] = { 0x708C, 0xC6C, 0x303C, 0x7800, 0x188C, 0x30FC, 0x208C, 0x65C, 0x30FC, 0x208C, 0x30FC };
+static unsigned int const release_order[] = { 9, 10, 6, 7, 8, 5, 4, 3, 2, 1, 0 };
 static_assert(sizeof(s_animation_block_datum) == 16 && sizeof(s_animation_predict_datum) == 12);
 
 /* ---------- globals */
@@ -212,7 +212,7 @@ void check_animation_cache(bool live)
 			count = 6;
 		return;
 	}
-	CHECK(count == NUMBEROF(sizes));
+	CHECK((count == 9 || count == NUMBEROF(sizes)) && !allocations[9] && !allocations[10]);
 	CHECK(cache.animation_blocks == allocations[6] && cache.predicted_animation == allocations[7]);
 	check_data(cache.animation_blocks, 512, 16, g_normal_allocation, false);
 	check_data(cache.predicted_animation, 128, 12, g_normal_allocation, false);
@@ -224,4 +224,13 @@ void check_animation_cache(bool live)
 	CHECK(lruv->locked_block_proc == animation_cache_locked_block_proc && !lruv->usage_block_proc);
 	CHECK(lruv->blocks == (s_data_array *)(lruv + 1));
 	check_data(lruv->blocks, 512, 24, g_no_allocation);
+}
+
+void check_sound_cache(s_data_array *sounds, s_lruv_cache *cache)
+{
+	CHECK(count == NUMBEROF(sizes) && sounds == allocations[9] && cache == allocations[10]);
+	check_data(sounds, 512, 16, g_normal_allocation, false);
+	CHECK(cache && cache->allocation == g_normal_allocation && cache->page_count == 192);
+	CHECK(cache->page_size_bits == 14 && cache->hole_algorithm == _lruv_hole_algorithm_blend);
+	check_data(cache->blocks, 512, 24, g_no_allocation);
 }
