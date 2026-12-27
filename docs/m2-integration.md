@@ -2,9 +2,9 @@
 
 **Build the desktop game from [TU 1.5 Debug](phase-1.md#establish-the-reference).**
 The [R3 audit](m0-retail.md#r3--tu-behaviour-with-retail-data) exercises the
-TU executable with retail data. The desktop compiler still stops in the
-[entry unit](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L35-L68)
-before linking. Track the remaining [work packages](phase-1.md#m2-work-packages).
+TU executable with retail data. Both desktops now compile the
+[entry unit](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L45-L91)
+and run LLD. Missing definitions prevent a game executable. Track the remaining [work packages](phase-1.md#m2-work-packages).
 
 ## Native game target
 
@@ -17,7 +17,7 @@ builds pinned SDL3 and checks the x86 ABI. Run from the repository root.
 | --- | --- |
 | `python port/build.py game --report-only` | Compile all 810 TU units for x86 and record diagnostics. Attempt the link only when the original entry compiles. Never install an executable. |
 | `python port/build.py game --report-only --previous previous.json` | Compare the same configuration, source list, platform, tools and flags. Save the earlier report separately. |
-| `python port/build.py game` | Require complete compilation, linking and x86 inspection before installing the game beside SDL3. Currently fails at the entry. |
+| `python port/build.py game` | Require complete compilation, linking and x86 inspection before installing the game beside SDL3. Currently fails with missing definitions. |
 
 ### Reading the native report
 
@@ -38,16 +38,63 @@ builds pinned SDL3 and checks the x86 ABI. Run from the repository root.
    No September code, replacements or partial definitions contribute to
    the [progress table](../README.md#native-compilation).
    Inspect `blocked` for each first error and `causes` for common dependencies.
-3. A `blocked` link has no unresolved symbol measurement. The first
-   dependency for `shell/shell_xbox.cpp` is `xtl.h` through
-   [cseries_windows_debug.h](../versions/02.09.27.09809_TU1.5/source/cseries/cseries_windows_debug.h#L9).
-   Trace the TU debug and shell services before adding native interfaces.
-   Keep SDKs out of the port. Verify the original TU entry and device
-   failure paths when it links.
+3. Inspect `link.unresolved` by exact linker name. Each entry lists the
+   compiled callers, a readable label and candidate definitions from the
+   TU source. A candidate can be blocked or have a different signature.
+   For example, the first call in `main` is `system_debug_memory_internal`
+   from [debug memory](../versions/02.09.27.09809_TU1.5/source/cseries/debug_memory.cpp#L1062).
+   CI rejects newly missing [entry symbols](../port/tests/tu_entry_gaps.txt)
+   by exact spelling, a blocked entry, a duplicate symbol or an unexpected
+   linker error. Remove recovered names after checking both reports.
+   Only a successful game link satisfies M2.
 4. Review `changes` per path. If either link was blocked or had unexpected
    errors, `changes.unresolved` is `null`. Even between link attempts,
    a missing caller can hide a dependency. The `runtime` field
    remains untested until the linked game runs.
+
+The [first TU links](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52145663410)
+reported 1,730 unresolved symbols on Windows and 760 on Linux. The entry
+object referenced 18 and 9 of those names respectively. The nine additional
+Windows names belong to the allocation switches. Linux discards unused
+sections, so a missing name can disappear without a provider.
+
+### TU entry and shell
+
+`python port/build.py game --report-only` runs a [separate test](../port/tests/tu_entry.cpp)
+with the complete TU entry, [shell](../versions/02.09.27.09809_TU1.5/source/shell/shell.cpp#L47-L107),
+[physical memory](m2-physical-memory.md) and native launch and code page objects.
+The game link runs first. Test observers never resolve game dependencies.
+
+- The desktop loader protects code. [Windows](../port/src/windows/code_pages.cpp)
+  and [Linux](../port/src/linux/code_pages.cpp) verify the live mapping and
+  report the executable bounds to the original nonheap tracking call.
+  Failure exits before device initialization. TU’s halt path needs those
+  devices. This covers the game image only. Xbox module enumeration and the TU
+  tracking database remain separate checks.
+- The [launch service](../port/src/xbox/title_launch.cpp) reads
+  `OPENH2_LAUNCH_TITLE`. Only the exact `XDEMOS` title selects `xdemo `.
+  A title of 3,071 bytes fits with a terminator. A 3,072-byte title fails.
+  The next platform initialization clears the previous command line.
+  The test isolates TU Debug’s string and memory helpers from `cseries.cpp`.
+- The test records startup and disposal order. Failed rasterizer readiness
+  skips the loop. A C++ exception in the test loop enters a returning halt
+  callback when `g_catch_exceptions` is true. Hardware faults stay with
+  the OS. TU crash reporting, minidumps, the real halt and loop, and a
+  full restart with live services remain unverified. The test checks
+  disposal in a `system_exit` observer and requires its completion message.
+  The [TU implementation](../versions/02.09.27.09809_TU1.5/source/cseries/cseries_windows.cpp#L61-L64)
+  calls `main_halt_and_catch_fire` even on a successful exit.
+- The original `XMemAlloc`, `XMemSize` and `XMemFree` switches route all
+  256 allocator IDs to test recipients. They check the entire attribute
+  word, pointer and byte count. This does not exercise sound playback or
+  a real heap.
+
+The [native declarations](../port/include/xbox/tu_shell.h) follow the
+TU callers. Run `python tools/match.py -v tu15_debug -u shell/shell_xbox.cpp --asm shell_platform_initialize`
+to check the 0xC00-byte launch buffer and zero success and title values.
+Repeat with `--asm XMemAlloc` for bits 16–23 and `-u cseries/debug_memory.cpp --asm xbox_allocator_type`
+for the ID table. DirectSound uses `0x82`, XVoice `0x89` and XHV `0x8A`.
+The remaining bits pass through without interpretation.
 
 ### Updating the progress tables
 
@@ -778,7 +825,7 @@ establish crash recovery on Xbox hardware.
 
 ### Remaining checks
 
-Follow the [TU entry point](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L35-L68),
+Follow the [TU entry point](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L45-L91),
 [shell](../versions/02.09.27.09809_TU1.5/source/shell/shell.cpp#L47-L107)
 and [main loop](../versions/02.09.27.09809_TU1.5/source/main/main.cpp#L135).
 Use the [TU startup replay](m0-retail.md#repeat-the-tu-checks)

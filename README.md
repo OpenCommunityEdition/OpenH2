@@ -60,16 +60,16 @@ The native game still cannot link. The first interactive menu is planned for M3.
 
 ### Native compilation
 
-The [Windows and Linux builds](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52142909919)
+The [Windows and Linux builds](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52145663410)
 attempt to compile all [810 TU 1.5 Debug source files](config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json).
 Only complete x86 objects count. Host services, isolated tests and replacements
-contribute nothing to these totals. Both platforms are [blocked at the game entry](docs/m2-integration.md#reading-the-native-report).
+contribute nothing to these totals. The [link reports](docs/m2-integration.md#reading-the-native-report) list missing definitions.
 The percentages measure compilation only.
 
 | Target | Source files compiled | % | Files | Blocked |
 | --- | --- | ---: | ---: | ---: |
-| Windows x86 | `███████████████░░░░░` | 75.06% | 608 / 810 | 202 |
-| Linux x86 | `██████████████░░░░░░` | 70.99% | 575 / 810 | 235 |
+| Windows x86 | `███████████████░░░░░` | 75.19% | 609 / 810 | 201 |
+| Linux x86 | `██████████████░░░░░░` | 71.11% | 576 / 810 | 234 |
 
 <details>
 <summary>Progress by source folder</summary>
@@ -113,7 +113,7 @@ The percentages measure compilation only.
 | `saved_games` | `████████████░░░░░░░░` | 5 / 8 | `██████████░░░░░░░░░░` | 4 / 8 |
 | `scenario` | `████████████████░░░░` | 4 / 5 | `████████████████░░░░` | 4 / 5 |
 | `shaders` | `████████████████████` | 2 / 2 | `████████████████████` | 2 / 2 |
-| `shell` | `██████░░░░░░░░░░░░░░` | 1 / 3 | `██████░░░░░░░░░░░░░░` | 1 / 3 |
+| `shell` | `█████████████░░░░░░░` | 2 / 3 | `█████████████░░░░░░░` | 2 / 3 |
 | `simulation` | `███████████████████░` | 36 / 37 | `███████████████████░` | 36 / 37 |
 | `sound` | `████████████░░░░░░░░` | 17 / 28 | `████████░░░░░░░░░░░░` | 12 / 28 |
 | `structures` | `███████████████░░░░░` | 6 / 8 | `███████████████░░░░░` | 6 / 8 |
@@ -134,6 +134,7 @@ The percentages measure compilation only.
 | --- | --- |
 | [Desktop host](docs/m1-desktop-host.md) | Open a Vulkan window, process keyboard, mouse and controller input, and play test audio through SDL3. |
 | [Game data](docs/m1-offline-startup.md) | Start offline and validate a player-supplied Xbox retail ISO without modifying it. |
+| [TU Debug entry and shell](docs/m2-integration.md#tu-entry-and-shell) | Run launch, device rejection, a simulated fault and shutdown with test callbacks for missing services. |
 | [TU Debug physical memory](docs/m2-physical-memory.md) | Reserve read-only pages, allocate and free level memory, and restart with the original TU allocator. |
 | [TU Debug cache readers](docs/m0-retail.md#repeat-the-tu-checks) | Run 21 header cases and check short string reads on both desktops. The real-disc replay runs locally on Windows. |
 

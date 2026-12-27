@@ -192,12 +192,12 @@ def link_gaps(directory, phase):
     return gaps
 
 
-def source_index(units):
+def source_index(units, source=SOURCE):
     # A source spelling suggests where to look. It never satisfies a linker reference.
     definitions = defaultdict(set)
     pattern = re.compile(r"^[\w:*& ]+?[\s*&]((?:\w+::)*\w+)\([^;{}]*?\)\s*(?:const\s*)?\{", re.M)
     for path in units:
-        text = (SOURCE / path).read_text(encoding="utf-8")
+        text = (source / path).read_text(encoding="utf-8")
         for match in pattern.finditer(text):
             definitions[match[1]].add(path)
     return definitions

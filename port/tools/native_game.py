@@ -48,6 +48,7 @@ SYSTEM_TIME = "src/cseries/system_time.cpp"
 GPU_INPUT = "src/gpu/gpu_input.cpp"
 PERIODIC = "math/periodic_functions.cpp"
 CODE_PAGES = f"src/{TARGET}/code_pages.cpp"
+TITLE_LAUNCH = "src/xbox/title_launch.cpp"
 SHELL = "src/xbox/shell.cpp"
 PRECISION = "src/math/real_math.cpp"
 FONT_GROUP = "text/font_group.cpp"
@@ -93,7 +94,7 @@ def tu_inputs():
     units = manifest_units(TU_MANIFEST, TU_SOURCE, "tu_object")
     if len(units) != 810 or units.get(ENTRY, {}).get("group") != "executable":
         raise ValueError("Review the TU 1.5 Debug manifest and entry")
-    files = [*HOST, *TU_MEMORY]
+    files = [*HOST, *TU_MEMORY, CODE_PAGES, TITLE_LAUNCH]
     check_port_sources(files)
     return units, files
 
@@ -176,9 +177,9 @@ def sep27_includes(directory):
     (directory / "unicode.inc").write_text(unicode_strings(), encoding="utf-8")
 
 
-def check_tu_memory(directory, objects, cpp):
-    # Use the same complete objects as the game. Isolate only the Debug memset
-    # while cseries.cpp still requires the Xbox debug monitor.
+def check_tu_startup(directory, objects, cpp, sdl, library, runtime):
+    # Use the game's complete objects and isolate the Debug C runtime helpers
+    # in the tests while cseries.cpp still requires the Xbox debug monitor.
     compiled = {path: directory / obj for obj, path in objects.items()}
     paths = ["cache/physical_memory_map.cpp", *TU_MEMORY]
     text = (TU_SOURCE / CSERIES).read_text(encoding="utf-8")
@@ -198,6 +199,27 @@ def check_tu_memory(directory, objects, cpp):
                     "-x", "none", *(compiled[p] for p in paths), "-fuse-ld=lld", *options, "-o", exe], check=True)
     check_image(exe, sys.platform)
     subprocess.run([exe], cwd=directory, timeout=15, check=True)
+
+    paths.extend([ENTRY, "shell/shell.cpp", CODE_PAGES, TITLE_LAUNCH])
+    (directory / "tu_strings.inc").write_text("\n".join([
+        section("char *csstrnzcat(", "\n}"),
+        section("unsigned int csstrnlen(", "\n}"),
+        section("#undef stricmp\n#undef strcmp", "\n}"),
+        section("char *strncpy_debug(", "\n}"),
+    ]), encoding="utf-8")
+    exe = directory / ("tu_entry.exe" if WINDOWS else "tu_entry")
+    subprocess.run([*cpp, "-I", directory, "-I", sdl / "include", "-c", PORT / "tests/tu_entry.cpp",
+                    "-o", directory / "tu_entry.o"], check=True)
+    subprocess.run([*link_command(), *(compiled[p] for p in paths), "tu_entry.o", library, "-o", exe],
+                   cwd=directory, check=True)
+    check_image(exe, sys.platform)
+    shutil.copyfile(runtime, directory / runtime.name)
+    for mode, title in (("normal", ""), ("normal", "XDEMOS"), ("reject", "xdemos"), ("fault", "")):
+        env = dict(os.environ, OPENH2_TEST_ENTRY=mode, OPENH2_LAUNCH_TITLE=title)
+        result = subprocess.run([exe], env=env, cwd=directory, timeout=15, check=True, stdout=subprocess.PIPE, text=True)
+        if result.stdout.strip() != "TU system_exit verified":
+            raise ValueError(f"TU {mode} launch did not verify disposal")
+    print("Verified TU shell order, title launch, allocator routing, readiness, fault and disposal")
 
 
 def check_tu_zlib(directory, objects):
@@ -686,10 +708,7 @@ def link_game(directory, objects, library):
                      unresolved=sorted(unresolved), diagnostics=result.stderr.splitlines())
 
 
-def link_evidence(directory, objects, units, link):
-    defined, required, labels = read_symbols(directory, objects)
-    if link["status"] != "blocked" and defined.get("_main" if WINDOWS else "main") != {ENTRY}:
-        raise ValueError(f"Missing or ambiguous game entry: {units[ENTRY]}")
+def check_sep27_providers(defined):
     for windows, linux, owner in (
             ("?saved_game_files_initialize@@YAXXZ", "_Z27saved_game_files_initializev", SAVED_FILES),
             ("?saved_game_file_read_blocking@@YA_NJPAXJ@Z", "_Z29saved_game_file_read_blockinglPvl", SAVED_FILES),
@@ -708,8 +727,17 @@ def link_evidence(directory, objects, units, link):
         symbol = windows if WINDOWS else linux
         if defined.get(symbol) != {owner}:
             raise ValueError(f"Expected {symbol} from {owner}, got {defined.get(symbol)}")
-    candidates = source_index(units)
-    phases, systems, memory = roots()
+
+
+def link_evidence(directory, objects, units, link, verify_sep27):
+    defined, required, labels = read_symbols(directory, objects)
+    if link["status"] != "blocked" and defined.get("_main" if WINDOWS else "main") != {ENTRY}:
+        raise ValueError(f"Missing or ambiguous game entry: {units[ENTRY]}")
+    candidates = source_index(units, SOURCE if verify_sep27 else TU_SOURCE)
+    phases = {}
+    if verify_sep27:
+        check_sep27_providers(defined)
+        phases, systems, memory = roots()
     evidence = {}
     for symbol in link["unresolved"]:
         label = labels.get(symbol, symbol)
@@ -720,6 +748,8 @@ def link_evidence(directory, objects, units, link):
                                 stages=[k for k, names in phases.items() if name in names],
                                 owners=sorted({p.split("/")[0] for p in providers or callers}))
     link["unresolved"] = evidence
+    if not verify_sep27:
+        return {}
     return dict(systems=systems, map_memory=memory,
                 generated={p: u["blocked"]["header"] for p, u in units.items()
                            if (u.get("blocked", {}).get("header") or "").startswith("generated/")})
@@ -740,9 +770,12 @@ def check_regressions(report):
     if unexpected:
         raise SystemExit(f"New native compilation failures: {sorted(unexpected)}")
     if tu:
-        return
+        gaps = (PORT / "tests/tu_entry_gaps.txt").read_text(encoding="utf-8")
+        known_symbols = {symbol for target, symbol in (line.split() for line in gaps.splitlines()) if target == TARGET}
+    else:
+        known_symbols = ENTRY_GAPS[TARGET]
     missing = [key for key, item in report["link"]["unresolved"].items()
-               if ENTRY in item["callers"] and key not in ENTRY_GAPS[TARGET]]
+               if ENTRY in item["callers"] and key not in known_symbols]
     if missing:
         raise SystemExit(f"New unresolved entry references: {missing}")
 
@@ -779,8 +812,7 @@ def standard_library():
 def accept_build(report, report_only):
     link = report["link"]
     blocked = blocked_paths(report)
-    tu_entry_blocked = report.get("configuration") == "tu15_debug" and ENTRY in blocked
-    if link["errors"] or (link["status"] == "blocked" and not tu_entry_blocked):
+    if link["errors"] or link["status"] == "blocked":
         raise SystemExit("Unexpected game build failure")
     if "changes" in report and report["changes"]["blocked"]["new"]:
         raise SystemExit("Previously compiled units are blocked")
@@ -828,7 +860,7 @@ def build_game(report_only, previous, test_vulkan=False, *, verify_sep27=False):
             print(f"Link blocked before LLD by {ENTRY}:", blocked[ENTRY]["reason"])
         else:
             print("Link:", link["status"], len(link["unresolved"]), "unresolved", link["errors"][:4])
-        extra = link_evidence(directory, objects, units, link) if verify_sep27 else {}
+        extra = link_evidence(directory, objects, units, link, verify_sep27)
         causes = Counter(b["header"] or b["reason"] for b in blocked.values())
         print("First failures:", causes.most_common(12))
         report = dict(schema=1, configuration=configuration, target=TARGET + "-x86", revision=subprocess.check_output(
@@ -850,8 +882,8 @@ def build_game(report_only, previous, test_vulkan=False, *, verify_sep27=False):
             check_regressions(report)
         if verify_sep27:
             check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan)
-        elif "blocked" not in units["cache/physical_memory_map.cpp"]:
-            check_tu_memory(directory, objects, flags["cpp"])
+        elif not blocked.keys() & {ENTRY, "shell/shell.cpp", "cache/physical_memory_map.cpp"}:
+            check_tu_startup(directory, objects, flags["cpp"], sdl, library, runtime)
         if not accept_build(report, report_only):
             print("Inventory only. No game executable installed.")
             return

@@ -2,7 +2,12 @@
 
 #include "cseries/cseries.h"
 #include "cache/physical_memory_map.h"
+#ifdef OPENH2_NATIVE
+/* port: the desktop supplies launch data and executable mappings. */
+#include "xbox/tu_shell.h"
+#else
 #include "cseries/cseries_windows_debug.h"
+#endif
 #include "cseries/debug_memory.h"
 #include "main/main.h"
 #include "networking/online/voice_xbox.h"
@@ -12,8 +17,13 @@
 #include "sound/sound_xbox_shell.h"
 
 #include <stdlib.h>
+#ifdef OPENH2_NATIVE
+/* port: report loader failures before TU error services start. */
+#include <stdio.h>
+#else
 #include <xtl.h>
 #include <xbdm.h>
+#endif
 
 /* ---------- constants */
 
@@ -47,7 +57,12 @@ int main(void)
 	system_debug_memory_internal("after file_system_cache_initialize()", THIS_FILE, 113);
 	physical_memory_stage_push(_memory_stage_game_initialize);
 
+#ifdef OPENH2_NATIVE
+	/* port: handle native C++ exceptions without intercepting OS faults. */
+	try
+#else
 	__try
+#endif
 	{
 		if (shell_initialize())
 		{
@@ -55,8 +70,16 @@ int main(void)
 			shell_dispose();
 		}
 	}
+#ifdef OPENH2_NATIVE
+	/* port: preserve the TU switch that lets exceptions propagate. */
+	catch (...)
+	{
+		if (!g_catch_exceptions)
+			throw;
+#else
 	__except (generic_exception_filter(GetExceptionCode(), GetExceptionInformation()))
 	{
+#endif
 		main_halt_and_catch_fire();
 	}
 
@@ -73,6 +96,10 @@ bool shell_platform_initialize(void)
 	LAUNCH_DATA launch_data;
 	DWORD launch_data_type;
 
+#ifdef OPENH2_NATIVE
+	/* port: repeated launches share the same process on desktop. */
+	faked_xbox_command_line[0] = 0;
+#endif
 	get_launch_info_result = XGetLaunchInfo(&launch_data_type, &launch_data);
 	if (get_launch_info_result == ERROR_SUCCESS)
 	{
@@ -120,6 +147,18 @@ static void kernel_initialize(void)
 /* A stray write into the code raises an exception at once. */
 static void write_protect_code(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: the loader already protects executable pages. Track the game image. */
+	void const *base;
+	unsigned long size;
+	if (!shell_get_code_module((void const *)write_protect_code, &base, &size))
+	{
+		/* port: TU system_exit enters the halt path, which needs initialized devices. */
+		fprintf(stderr, "OpenH2 could not verify read-only executable code at startup\n");
+		exit(EXIT_FAILURE);
+	}
+	debug_track_nonheap_alloc(base, size, _debug_memory_type_normal, THIS_FILE, 253, "code", "OpenH2", NULL);
+#else
 	PDM_WALK_MODSECT walk_modsect = NULL;
 	DWORD previous_protection;
 	PDM_WALK_MODULES walk_modules = NULL;
@@ -142,6 +181,7 @@ static void write_protect_code(void)
 		DmCloseModuleSections(walk_modsect);
 	}
 	DmCloseLoadedModules(walk_modules);
+#endif
 }
 
 /* ---------- public code */

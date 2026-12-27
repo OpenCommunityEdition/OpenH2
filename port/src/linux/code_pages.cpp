@@ -1,6 +1,6 @@
 /* ---------- headers */
 
-#include "xbox/shell.h"
+#include "xbox/code_pages.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,4 +32,18 @@ bool code_page_is_protected(void const *address)
 	free(line);
 	fclose(maps);
 	return protected_code;
+}
+
+bool shell_get_code_module(void const *address, void const **base, unsigned long *size)
+{
+	/* The native game link uses LLD's main executable bounds. */
+	extern char __executable_start;
+	extern char _end;
+	unsigned long start = (unsigned long)&__executable_start;
+	unsigned long end = (unsigned long)&_end;
+	if ((unsigned long)address < start || (unsigned long)address >= end || !code_page_is_protected(address))
+		return false;
+	*base = &__executable_start;
+	*size = end - start;
+	return true;
 }

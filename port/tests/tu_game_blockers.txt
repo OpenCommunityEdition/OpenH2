@@ -202,7 +202,6 @@ linux saved_games/playlist.cpp
 both saved_games/saved_game_files.cpp
 both saved_games/saved_game_files_async_windows.cpp
 both scenario/scenario.cpp
-both shell/shell_xbox.cpp
 both shell/xbox/shell_xbox.cpp
 both simulation/game_interface/simulation_game_internal.cpp
 linux sound/game_sound.cpp

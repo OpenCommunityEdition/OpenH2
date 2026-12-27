@@ -2,9 +2,10 @@
 #define __XBOX_SHELL_H__
 #pragma once
 
+#include "xbox/code_pages.h"
+
 /* The host owns executable page protection and the exception boundary.
    Return the title launch string for this startup, or NULL for a normal boot. */
-bool code_page_is_protected(void const *address);
 void write_protect_code(void);
 bool shell_platform_mount(void);
 void shell_platform_unmount(void);
