@@ -1,4 +1,4 @@
-"""Build sep27 with the native services and keep evidence from the executable link."""
+"""Build TU 1.5 Debug and keep the sep27 integration checks separate."""
 
 import hmac
 import json
@@ -13,10 +13,10 @@ from pathlib import Path
 
 from boot_roots import roots
 from boot_symbols import (CONFIGURATION, ENTRY, ROOT, TARGET, WINDOWS, check_machine, diagnostic, enum_headers,
-                          function_name, inputs, read_symbols, source_index)
-from check_x86 import check_image, compiler, sep27_cpp_flags
+                          function_name, inputs, manifest_units, read_symbols, source_index)
+from check_x86 import check_image, compiler, xbox_cpp_flags
 from libraries import BUILD, make
-from native_sources import (ASYNC, ASYNC_HELPERS, MANIFEST, PORT, SOURCE, cache_startup,
+from native_sources import (ASYNC, ASYNC_HELPERS, HOST, MANIFEST, PORT, SOURCE, cache_startup,
                             file_paths, functions, input_startup, queue, saved_game_files, saved_game_io, unicode_strings,
                             section, sound_startup)
 
@@ -31,7 +31,9 @@ ENUMS = [
     ("e_xbox_live_main_menu_item", "interface/screens/screen_xbox_live_main_menu.h"),
     ("e_sound_class_ducker", "sound/sound_classes.h"),
 ]
-GAME = MANIFEST["game"]
+TU_MANIFEST = ROOT / "config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json"
+TU_SOURCE = ROOT / "versions/02.09.27.09809_TU1.5/source"
+SEP27 = MANIFEST["sep27_verification"]
 OUTPUT = BUILD / TARGET
 PREINITIALIZE = "src/rasterizer/rasterizer_preinitialize.cpp"
 INPUT = "src/input/input.cpp"
@@ -55,7 +57,7 @@ LANGUAGE = "src/cseries/language.cpp"
 STARTUP = [CODE_PAGES, SHELL, PREINITIALIZE, INPUT, SOUND, SYSTEM_TIME, PRECISION, FILE_REFERENCES,
            FONT_FILES, LANGUAGE, SYSTEM_MEMORY, UNICODE, PLAYER_STORAGE, SAVED_IO]
 CSERIES = "cseries/cseries.cpp"
-RUNTIME_STATE = GAME["replacements"]["cseries/runtime_state_windows.cpp"]
+RUNTIME_STATE = SEP27["replacements"]["cseries/runtime_state_windows.cpp"]
 CSERIES_PARTIAL = "generated/cseries_partial.cpp"
 PATHS_PARTIAL = "generated/file_paths.cpp"
 PREFERENCES = "main/game_preferences.cpp"
@@ -80,11 +82,18 @@ ENTRY_GAPS = {
 }
 
 
+def tu_inputs():
+    units = manifest_units(TU_MANIFEST, TU_SOURCE, "tu_object")
+    if len(units) != 810 or units.get(ENTRY, {}).get("group") != "executable":
+        raise ValueError("Review the TU 1.5 Debug manifest and entry")
+    return units, HOST
+
+
 def select_sources(units, host):
-    if GAME["entry"] != ENTRY or ENTRY not in units:
+    if SEP27["entry"] != ENTRY or ENTRY not in units:
         raise ValueError("Expected the sep27 main unit")
-    files = [*host, *STARTUP, *GAME["replacements"].values(), f"src/{TARGET}/physical_pages.cpp"]
-    for name in MANIFEST["memory"]:
+    files = [*host, *STARTUP, *SEP27["replacements"].values(), f"src/{TARGET}/physical_pages.cpp"]
+    for name in MANIFEST["sep27_memory"]:
         path = (PORT / name).resolve()
         if path.is_relative_to(SOURCE):
             if path.relative_to(SOURCE).as_posix() not in units:
@@ -94,7 +103,7 @@ def select_sources(units, host):
     paths = {(PORT / name).resolve() for name in files}
     if len(paths) != len(files) or any(not path.is_relative_to(PORT / "src") for path in paths):
         raise ValueError("Expected unique production sources")
-    for path, replacement in GAME["replacements"].items():
+    for path, replacement in SEP27["replacements"].items():
         units[path]["replacement"] = replacement
     return files
 
@@ -152,42 +161,51 @@ def compile_cseries(directory, cpp, definitions, name=CSERIES_PARTIAL):
     ])
 
 
-def compile_game(directory, units, files, sdl, vulkan):
+def sep27_includes(directory):
     (directory / "async_queue.inc").write_text(queue(), encoding="utf-8")
     (directory / "input_startup.inc").write_text(input_startup(), encoding="utf-8")
     (directory / "sound_startup.inc").write_text(sound_startup(), encoding="utf-8")
     (directory / "saved_game_io.inc").write_text(saved_game_io(), encoding="utf-8")
     (directory / "unicode.inc").write_text(unicode_strings(), encoding="utf-8")
+
+
+def compile_game(directory, units, files, sdl, vulkan, verify_sep27):
+    root = SOURCE if verify_sep27 else TU_SOURCE
+    if verify_sep27:
+        sep27_includes(directory)
     common = ["-O1", "-msse2", "-DOPENH2_NATIVE", "-ftrivial-auto-var-init=zero",
               "-fno-color-diagnostics", "-I", PORT / "include"]
     game = [*common, "-D_XBOX", "-fms-extensions", "-fasm-blocks", "-fshort-wchar", "-ffunction-sections",
-            "-fdata-sections", "-Wno-microsoft-enum-forward-reference", "-I", SOURCE]
+            "-fdata-sections", "-Wno-microsoft-enum-forward-reference", "-I", root]
     if not WINDOWS:
         game += ["-malign-double", "-mlong-double-64", "-fno-pic", "-fno-pie"]
     # Include the moved definitions before the game's own include directory.
-    enums = [] if WINDOWS else enum_headers(directory / "enums", ENUMS)
-    cpp = [*compiler(), *enums, *game, "-x", "c++", "-std=c++17", *sep27_cpp_flags()]
+    enums = [] if WINDOWS else enum_headers(directory / "enums", ENUMS, root)
+    cpp = [*compiler(), *enums, *game, "-x", "c++", "-std=c++17", *xbox_cpp_flags()]
+    if not verify_sep27:
+        cpp += ["-DDEBUG", "-DASSERTS_ENABLED", "-DHK_DEBUG", "-DCOMPILING_ROCKALL_LIBRARY"]
     if WINDOWS:
         # The UCRT header alone only declares integer abs overloads.
         cpp += ["-include", "cmath"]
     native = [*compiler(), *common, "-std=c++17", "-I", sdl / "include", "-I", vulkan / "include",
-              "-I", PORT / "src", "-I", SOURCE]
+              "-I", PORT / "src", "-I", root]
     flags = {"cpp": cpp, "startup": [*cpp, "-I", directory, "-I", PORT / "src"],
              "storage": [*cpp, "-I", sdl / "include"],
              "c": [*compiler(), *game, "-x", "c", "-std=gnu89", "-Werror=implicit-function-declaration"],
              "native": native, "queue": [*native, "-I", directory, "-fms-extensions", "-fasm-blocks",
-                                          *sep27_cpp_flags()]}
+                                          *xbox_cpp_flags()]}
     # Read the host declarations before libtiff's compatibility header redefines const.
     flags["tiff"] = [*flags["c"], "-include", "stdio.h", "-include", "io.h"]
     if not WINDOWS:
         flags["tiff"] += ["-I", PORT / "include/linux"]
-    check_abi(directory, flags)
+    if verify_sep27:
+        check_abi(directory, flags)
 
     def compile_one(job):
         i, path = job
         target = directory / f"u{i:04}.o"
         if path in units:
-            source = SOURCE / path
+            source = root / path
             kind = "c" if path.endswith(".c") else "cpp"
             if path.startswith("libtiff/"):
                 kind = "tiff"
@@ -202,14 +220,17 @@ def compile_game(directory, units, files, sdl, vulkan):
         if result.returncode:
             if path not in units:
                 raise RuntimeError(result.stderr[:1600])
-            units[path]["blocked"] = diagnostic(result.stderr)
+            units[path]["blocked"] = diagnostic(result.stderr, root)
             return None
         check_machine(target)
         return target.name, path
 
-    originals = sorted(units.keys() - GAME["replacements"].keys())
+    originals = sorted(path for path, unit in units.items() if "replacement" not in unit)
     with ThreadPoolExecutor(max_workers=min(6, os.cpu_count() or 1)) as pool:
         objects = dict(item for item in pool.map(compile_one, enumerate(originals + files)) if item)
+    if not verify_sep27:
+        return objects, flags
+
     # Each full unit supersedes only its own partial definitions.
     definitions = cseries_definitions(objects.values())
     if definitions:
@@ -329,7 +350,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     compiled = {path: obj for obj, path in objects.items()}
     paths = [ENTRY, "shell/shell.cpp", CSERIES_PARTIAL, "cseries/runtime_state.cpp", RUNTIME_STATE,
              PREFERENCES, SAVED_FILES, APPEARANCE, "cseries/sort.cpp",
-             GAME["replacements"]["memory/secure_signature.cpp"],
+             SEP27["replacements"]["memory/secure_signature.cpp"],
              "math/real_math.cpp", PERIODIC, "math/matrix_math.cpp",
              ASYNC, "cseries/async_task_buffer.cpp", ASYNC_HELPERS, FONT_GROUP, "tag_files/files.cpp",
              "memory/data.cpp", "memory/hashtable.cpp", "cache/cache_file_dynamic.cpp", "tag_files/tag_files.cpp",
@@ -700,7 +721,7 @@ def standard_library():
 def accept_build(report, report_only):
     link = report["link"]
     blocked = blocked_paths(report)
-    if link["errors"] or link["status"] == "blocked":
+    if link["errors"] or (link["status"] == "blocked" and not (report_only and ENTRY in blocked)):
         raise SystemExit("Unexpected game build failure")
     if "changes" in report and report["changes"]["blocked"]["new"]:
         raise SystemExit("Previously compiled units are blocked")
@@ -713,31 +734,44 @@ def accept_build(report, report_only):
     return True
 
 
-def build_game(report_only, previous, test_vulkan=False):
-    if not report_only and CONFIGURATION != "tu15_debug":
-        raise SystemExit("TU 1.5 Debug integration pending. Use game --report-only for sep27 code verification.")
-    units, host = inputs()
-    files = select_sources(units, host)
+def build_game(report_only, previous, test_vulkan=False, *, verify_sep27=False):
+    if verify_sep27:
+        if not report_only:
+            raise SystemExit("Only TU 1.5 Debug can be installed as the game")
+        units, host = inputs()
+        files = select_sources(units, host)
+        configuration = CONFIGURATION
+        destination = OUTPUT / "sep27-verification.json"
+    else:
+        units, files = tu_inputs()
+        configuration = "tu15_debug"
+        destination = OUTPUT / "native-game.json"
     sdl, vulkan, library, runtime = make(OUTPUT)
     check_image(runtime, sys.platform)
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp)
-        objects, flags = compile_game(directory, units, files, sdl, vulkan)
+        objects, flags = compile_game(directory, units, files, sdl, vulkan, verify_sep27)
         if "blocked" in units[ENTRY]:
-            link = dict(status="blocked", errors=[units[ENTRY]["blocked"]], unresolved=[], diagnostics=[])
+            link = dict(status="blocked", errors=[], unresolved=[], diagnostics=[])
         else:
             exe, link = link_game(directory, objects, library)
         blocked = {p: u["blocked"] for p, u in units.items() if "blocked" in u}
         compiled = sum(path in units for path in objects.values())
-        print(f"{TARGET} x86: {compiled} compiled, {len(GAME['replacements'])} replaced, "
+        replaced = sum("replacement" in unit for unit in units.values())
+        if not compiled or compiled + replaced + len(blocked) != len(units):
+            raise ValueError("Incomplete native compilation inventory")
+        print(f"{configuration} {TARGET} x86: {compiled} compiled, {replaced} replaced, "
               f"{len(blocked)} blocked, {len(files)} port units")
         if CSERIES_PARTIAL in objects.values():
             print(f"Partial units in {CSERIES_PARTIAL}:", [p for p in CSERIES_FUNCTIONS if p in blocked])
-        print("Link:", link["status"], len(link["unresolved"]), "unresolved", link["errors"][:4])
-        extra = link_evidence(directory, objects, units, link)
+        if link["status"] == "blocked":
+            print(f"Link blocked before LLD by {ENTRY}:", blocked[ENTRY]["reason"])
+        else:
+            print("Link:", link["status"], len(link["unresolved"]), "unresolved", link["errors"][:4])
+        extra = link_evidence(directory, objects, units, link) if verify_sep27 else {}
         causes = Counter(b["header"] or b["reason"] for b in blocked.values())
         print("First failures:", causes.most_common(12))
-        report = dict(schema=1, configuration=CONFIGURATION, target=TARGET + "-x86", revision=subprocess.check_output(
+        report = dict(schema=1, configuration=configuration, target=TARGET + "-x86", revision=subprocess.check_output(
                           ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                       compiler=version(compiler()), stdlib=standard_library(),
                       linker=version(["lld-link" if WINDOWS else "ld.lld"]),
@@ -750,10 +784,9 @@ def build_game(report_only, previous, test_vulkan=False):
         report = json.loads(data)
         if previous:
             report["changes"] = changes(json.loads(previous.read_text(encoding="utf-8")), report)
-        destination = OUTPUT / "native-game.json"
         destination.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(destination)
-        if report_only:
+        if verify_sep27:
             check_regressions(report)
             check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan)
         if not accept_build(report, report_only):

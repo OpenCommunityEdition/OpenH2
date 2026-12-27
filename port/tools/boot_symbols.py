@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from boot_roots import declarations, probe, roots
-from check_x86 import compiler, sep27_cpp_flags, sep27_section
+from check_x86 import compiler, xbox_cpp_flags
 from libraries import BUILD
 from native_sources import HOST, SOURCE
 
@@ -26,19 +26,22 @@ TARGET = "windows" if WINDOWS else "linux"
 ENTRY = "shell/shell_xbox.cpp"
 
 
-def inputs():
+def manifest_units(manifest, source, object_key):
     units = {}
-    for group, spec in json.loads(PROFILE.read_text()).items():
+    for group, spec in json.loads(manifest.read_text(encoding="utf-8")).items():
         for name, obj in spec["objects"].items():
-            path = (ROOT / name).resolve().relative_to(SOURCE).as_posix()
+            path = (ROOT / name).resolve().relative_to(source).as_posix()
             if path in units:
-                raise ValueError(f"Repeated Profile source {path}")
-            units[path] = dict(group=group, profile_object=obj)
-    # The Windows tools share this tree. Only the Xbox Profile manifest owns game units.
-    missing = [path for path in units if not (SOURCE / path).is_file()]
+                raise ValueError(f"Repeated Xbox source {path}")
+            units[path] = {"group": group, object_key: obj}
+    missing = [path for path in units if not (source / path).is_file()]
     if missing:
-        raise ValueError(f"Missing Profile sources: {missing}")
-    return units, HOST
+        raise ValueError(f"Missing Xbox sources: {missing}")
+    return units
+
+
+def inputs():
+    return manifest_units(PROFILE, SOURCE, "profile_object"), HOST
 
 
 def flags(c=False, extra=()):
@@ -51,7 +54,7 @@ def flags(c=False, extra=()):
         # an invalid array element. These objects never call the host CRT.
         result += ["-malign-double", "-mlong-double-64", "-fno-pic", "-fno-pie"]
     if not c:
-        result += sep27_cpp_flags()
+        result += xbox_cpp_flags()
     return result
 
 
@@ -66,13 +69,13 @@ def check_machine(path):
         raise ValueError(f"Expected an i386 object for {path.name}")
 
 
-def diagnostic(text):
+def diagnostic(text, source=SOURCE):
     match = re.search(r"^(.+?):(\d+):\d+: (?:fatal )?error: (.+)$", text, re.M)
     if not match or "PLEASE submit a bug report" in text:
         raise RuntimeError(text[:800])
     path, line, message = match.groups()
     path = path.replace("\\", "/")
-    prefix = SOURCE.as_posix() + "/"
+    prefix = source.as_posix() + "/"
     location = path[len(prefix):] if path.startswith(prefix) else "toolchain/" + path.split("/")[-1]
     missing = re.fullmatch(r"'(.+)' file not found", message)
     reason = message.replace(str(ROOT), ".").replace(ROOT.as_posix(), ".")
@@ -80,15 +83,17 @@ def diagnostic(text):
                 header=missing[1] if missing else None)
 
 
-def enum_headers(directory, extra=()):
+def enum_headers(directory, extra=(), source=SOURCE):
     # game.h includes player_profile.h before multiplayer_game_hopper.h
     # defines the enum stored in the profile. The survey moves only that definition.
     declarations = ['#include "tag_files/string_ids.h"', 'static_assert(sizeof(string_id) == 4);']
     for name, path in [("e_network_game_hopper", "game/multiplayer_game_hopper.h"), *extra]:
-        text = (SOURCE / path).read_text(encoding="utf-8")
-        enum = sep27_section(path, f"enum {name}\n", "\n};")
-        if text.count(enum) != 1:
-            raise ValueError(f"Review the sep27 {name} definition")
+        text = (source / path).read_text(encoding="utf-8")
+        start = f"enum {name}\n"
+        if text.count(start) != 1:
+            raise ValueError(f"Review the {name} definition in {path}")
+        first = text.index(start)
+        enum = text[first:text.index("\n};", first) + 3]
         copy = directory / path
         copy.parent.mkdir(exist_ok=True, parents=True)
         copy.write_text(text.replace(enum, "\n" * enum.count("\n")), encoding="utf-8")

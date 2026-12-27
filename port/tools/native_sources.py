@@ -1,4 +1,4 @@
-"""Source selection shared by the desktop host, game and isolated caller checks."""
+"""Source selection shared by the desktop host and sep27 verification checks."""
 
 import json
 import re
@@ -11,7 +11,7 @@ PORT = Path(__file__).resolve().parents[1]
 SOURCE = PORT.parent / "versions/02.09.27.09809/source"
 MANIFEST = json.loads((PORT / "port.json").read_text(encoding="utf-8"))
 HOST = MANIFEST["host"] + MANIFEST["files"]
-ASYNC = MANIFEST["game"]["replacements"]["cseries/async.cpp"]
+ASYNC = MANIFEST["sep27_verification"]["replacements"]["cseries/async.cpp"]
 ASYNC_HELPERS = "cseries/async_helpers.cpp"
 
 

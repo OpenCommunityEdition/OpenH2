@@ -8,15 +8,24 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from boot_symbols import ENTRY, SOURCE, enum_headers, inputs, read_symbols
+from boot_symbols import ENTRY, PROFILE, SOURCE, enum_headers, inputs, read_symbols
 from check_x86 import compiler
 from native_game import (ENUMS, accept_build, build_game, changes, check_regressions, cseries_definitions,
-                         path_definitions, select_sources)
+                         path_definitions, select_sources, tu_inputs)
 from native_sources import ASYNC, MANIFEST
 
 
 class NativeGame(unittest.TestCase):
-    def test_production_sources(self):
+    def test_tu_game_manifest(self):
+        units, host = tu_inputs()
+        self.assertEqual(len(units), 810)
+        self.assertEqual(units[ENTRY]["group"], "executable")
+        self.assertTrue(all(set(unit) == {"group", "tu_object"} for unit in units.values()))
+        self.assertEqual(host, MANIFEST["host"] + MANIFEST["files"])
+        with patch("native_game.TU_MANIFEST", PROFILE), self.assertRaises(ValueError):
+            tu_inputs()
+
+    def test_sep27_verification_sources(self):
         units, host = inputs()
         files = select_sources(units, host)
         self.assertEqual(len(units), 788)
@@ -95,7 +104,7 @@ class NativeGame(unittest.TestCase):
 
     def test_september_builds_are_verification_only(self):
         with self.assertRaisesRegex(SystemExit, "TU 1.5 Debug"):
-            build_game(False, None)
+            build_game(False, None, verify_sep27=True)
         for configuration in ("symbols", "profile", "sep27", None):
             report = dict(configuration=configuration, units={}, link=dict(status="linked", errors=[], unresolved={}))
             self.assertFalse(accept_build(report, True))

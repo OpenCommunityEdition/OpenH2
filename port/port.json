@@ -1,5 +1,5 @@
 {
-    "memory": [
+    "sep27_memory": [
         "../versions/02.09.27.09809/source/cache/physical_memory_map.cpp",
         "src/xbox/physical_memory.cpp"
     ],
@@ -16,7 +16,7 @@
         "src/xbox/files.cpp",
         "src/cache/retail.cpp"
     ],
-    "game": {
+    "sep27_verification": {
         "entry": "shell/shell_xbox.cpp",
         "replacements": {
             "cseries/async.cpp": "src/cseries/async_io.cpp",
