@@ -1,7 +1,38 @@
 # M2 native file reads and map copies
 
-These sep27 tests provide code verification only. The [TU Debug replay](m0-retail.md#observed-on-windows)
-exercises the original readers with simulated services. Repeat it with native I/O.
+## TU queued map reads
+
+Run `python port/build.py game --report-only` on Windows or Linux x86.
+The [test](../port/tests/check_tu_reads.py) generates a small disc with
+different headers at identical offsets. For a private Windows run set
+`OPENH2_TEST_ISO` to the retail ISO path for that command. This also requires
+the [local replay inputs](m0-retail.md#repeat-the-tu-checks). It checks the
+disc hash before reading the 15 campaign and 12 multiplayer maps.
+
+The [x86 test](../port/tests/tu_reads.cpp) supplies four open DVD handles to
+[TU `cache_file_read_ex`](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L309-L343).
+It compares the active, menu, multiplayer shared and campaign shared headers
+with direct reads. The TU queue runs on the [SDL worker](../port/src/cseries/async_io.cpp).
+The caller waits for completion before checking the bytes or closing a handle.
+
+| Case | Expected result |
+| --- | --- |
+| Last page read-only | TU assertion at `async_helpers.cpp` line 123 before enqueue. The test intercepts exit and restores write access. |
+| 256 KiB plus 512 bytes | One retry, one completion and the exact bytes at offset 512. |
+| 1,024 bytes requested with 512 left | Report 512 and leave the rest of the buffer untouched. |
+| Closed handle | Report one invalid handle error. The failed seek leaves the count and buffer untouched. |
+
+The [original callback](../versions/02.09.27.09809_TU1.5/source/cseries/async_helpers.cpp#L542-L571)
+also ran in the pinned TU executable with simulated kernel reads. It checked
+every page before submitting the task. The x86 test repeats after joining
+the worker, freeing the pages and remounting the disc in the same process.
+The Windows run passed on the reference ISO. This test does not discover
+persistent slots, load tags or run gameplay.
+
+## September code verification
+
+The remaining checks use sep27 only. See the [TU Debug replay](m0-retail.md#observed-on-windows)
+for startup and tag loads with simulated services.
 
 Build the [desktop host](m1-desktop-host.md#build-and-run) first for its
 pinned SDL3 library. Use the [game toolchain](m2-integration.md#build-boundaries)

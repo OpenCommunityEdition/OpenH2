@@ -16,7 +16,7 @@ from boot_symbols import (CONFIGURATION, ENTRY, ROOT, TARGET, WINDOWS, check_mac
                           function_name, inputs, manifest_units, read_symbols, source_index)
 from check_x86 import check_image, compiler, tu_section, xbox_cpp_flags
 from libraries import BUILD, make
-from native_sources import (ASYNC, ASYNC_HELPERS, HOST, MANIFEST, PORT, SOURCE, cache_startup,
+from native_sources import (ASYNC, ASYNC_HELPERS, HOST, MANIFEST, PORT, SOURCE, TU_SOURCE, cache_startup,
                             file_paths, functions, input_startup, queue, saved_game_files, saved_game_io, unicode_strings,
                             section, sound_startup)
 
@@ -32,7 +32,6 @@ ENUMS = [
     ("e_sound_class_ducker", "sound/sound_classes.h"),
 ]
 TU_MANIFEST = ROOT / "config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json"
-TU_SOURCE = ROOT / "versions/02.09.27.09809_TU1.5/source"
 TU_MEMORY = ["src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp"]
 SEP27 = MANIFEST["sep27_verification"]
 OUTPUT = BUILD / TARGET
@@ -249,6 +248,52 @@ def check_tu_profiles(directory, cpp):
     check_tu_probe(directory, cpp, "tu_profiles", unicode_object)
 
 
+def tu_reads():
+    cache = "cache/cache_files.cpp"
+    maps = "cache/cache_files_windows.cpp"
+    return "\n".join([
+        tu_section(CSERIES, "void *csmemcpy("),
+        "#undef THIS_FILE",
+        tu_section(ASYNC_HELPERS, "#define THIS_FILE", "\n"),
+        tu_section(ASYNC_HELPERS, "enum\n{\n\tk_copy_file_buffer_size", "\n};"),
+        tu_section(ASYNC_HELPERS, "struct s_read_position_task", "unsigned long next_entry;\n};"),
+        tu_section(ASYNC_HELPERS, "unsigned long k_maximum_async_read_size",
+                   "static s_async_read_history_globals g_async_read_history_globals;"),
+        *functions(ASYNC_HELPERS, "set_file_position verify_writeable_memory async_read_history_clear_overlapping_copies "
+                   "async_read_history_record report_io_error async_read_position_callback async_read_position "
+                   "async_compare_tasks_start async_compare_tasks", root=TU_SOURCE),
+        "#undef THIS_FILE",
+        tu_section(cache, "#define THIS_FILE", "\n"),
+        tu_section(cache, "enum\n{\n\tk_cache_file_structure_bsp_header_signature", "\n};"),
+        *functions(cache, "cache_file_offset_get_bits cache_file_offset_set_bits cache_file_offset_get_shared_type "
+                   "cache_file_offset_set_shared_type cache_file_offset_make_not_shared", root=TU_SOURCE),
+        "#undef THIS_FILE",
+        tu_section(maps, "#define THIS_FILE", "\n"),
+        tu_section(maps, "enum\n{\n\tCACHE_FILE_PAGE_SIZE", "\n};"),
+        tu_section(maps, "enum e_map_file_index", "\n};"),
+        tu_section(maps, "struct s_cached_map_file", "s_failed_map failed_maps[k_maximum_failed_maps_count];\n};"),
+        tu_section(maps, "static s_cache_file_globals cache_file_globals;", "\n"),
+        *functions(maps, "cached_map_file_get cached_map_file_get_handle cache_file_read_ex", root=TU_SOURCE),
+        "#undef THIS_FILE",
+    ])
+
+
+def check_tu_reads(directory, compiled, cpp, sdl, library):
+    (directory / "tu_reads.inc").write_text(tu_reads(), encoding="utf-8")
+    (directory / "async_queue.inc").write_text(queue(tu=True), encoding="utf-8")
+    exe = directory / ("tu_reads.exe" if WINDOWS else "tu_reads")
+    paths = [*TU_MEMORY, *MANIFEST["files"], "cseries/async_task_buffer.cpp"]
+    objects = [compiled[path] for path in paths]
+    for source in (PORT / "src/cseries/async_io.cpp", PORT / "tests/tu_reads.cpp"):
+        target = directory / (source.stem + ".o")
+        subprocess.run([*cpp, "-DOPENH2_TEST_ASYNC", "-I", directory, "-I", PORT / "src", "-I", sdl / "include",
+                        "-c", source, "-o", target], check=True)
+        objects.append(target)
+    subprocess.run([*link_command(), *objects, library, "-o", exe], check=True)
+    check_image(exe, sys.platform)
+    subprocess.run([sys.executable, PORT / "tests/check_tu_reads.py", exe], check=True)
+
+
 def check_tu_probe(directory, cpp, name, *objects):
     exe = directory / (name + ".exe" if WINDOWS else name)
     inputs = ["-x", "none", *objects] if objects else []
@@ -272,6 +317,8 @@ def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
     check_tu_audio(directory, cpp)
     check_tu_render(directory, cpp)
     check_tu_profiles(directory, cpp)
+    shutil.copyfile(runtime, directory / runtime.name)
+    check_tu_reads(directory, compiled, cpp, sdl, library)
     if not {ENTRY, "shell/shell.cpp", "cache/physical_memory_map.cpp"} <= compiled.keys():
         return
 
@@ -296,7 +343,6 @@ def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
     subprocess.run([*link_command(), *(compiled[p] for p in paths), "tu_entry.o", library, "-o", exe],
                    cwd=directory, check=True)
     check_image(exe, sys.platform)
-    shutil.copyfile(runtime, directory / runtime.name)
     for mode, title in (("normal", ""), ("normal", "XDEMOS"), ("reject", "xdemos"), ("fault", "")):
         env = dict(os.environ, OPENH2_TEST_ENTRY=mode, OPENH2_LAUNCH_TITLE=title)
         result = subprocess.run([exe], env=env, cwd=directory, timeout=15, check=True, stdout=subprocess.PIPE, text=True)
