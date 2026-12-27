@@ -6,7 +6,8 @@ import struct
 import unicorn as uc
 from unicorn import x86_const as x86
 
-from test_tu_matchmaking import CANDIDATES, COUNTS, HOPPERS, LEADERBOARD, PLAYLISTS, deltas, levels, order
+from test_tu_matchmaking import (CANDIDATES, COUNTS, DRAWS, HOPPERS, LEADERBOARD, LIMITS,
+                                 PLAYLISTS, WEIGHTS, deltas, levels, order, picks, scores)
 from tu_replay import STACK, TUReplay, require
 
 
@@ -38,6 +39,14 @@ def replay():
             result -= 2**32
         require(result == expected, f"XP {args} returned {result}, expected {expected}")
     print("TU verified 50 skill entries, 49 demotion midpoints and 7500 pairwise XP deltas")
+
+    results = STACK + 0x8000
+    for kind, case, record, expected in scores():
+        cpu.mem_write(results, record)
+        tu.run(f"network_leaderboard_calculate_{kind}_experience_delta", results, 0)
+        value = cpu.reg_read(x86.UC_X86_REG_EAX)
+        require(value == (expected & 0xFFFFFFFF), f"{kind} XP {case}: {value:#x}")
+    print("TU verified player and clan XP totals")
 
     check_playlists(tu)
 
@@ -76,6 +85,7 @@ def check_playlists(tu):
     hoppers = tu.cpu.mem_read(config, 16 * 0x614)
     require(hashlib.sha256(hoppers).hexdigest() == HOPPERS, "TU hopper defaults")
     playlists = hashlib.sha256()
+    settings = hashlib.sha256()
     for slot, expected in enumerate(COUNTS):
         playlist = config + len(hoppers) + slot * 0x15CB8
         count, = tu.words(playlist + 68)
@@ -84,10 +94,76 @@ def check_playlists(tu):
             entry = playlist + 72 + i * 892
             map_id, = tu.words(entry + 4)
             preference, = tu.words(entry + 584)
+            settings.update(tu.cpu.mem_read(entry + 588, 304))
             variant = variants.pop(entry + 588)
             playlists.update(struct.pack("<4I", slot, map_id, preference, variant))
     require(not variants and playlists.hexdigest() == PLAYLISTS, "TU playlist selections")
+    require(settings.hexdigest() == "08f1c571b071be550dbf6ad769ea3807943f63428dcb0aec5dce9b3ece64d70e",
+            "TU built-in variant settings")
     print("TU verified 16 hopper slots and", sum(COUNTS), "playlist entries")
+    check_picks(tu, config + len(hoppers))
+
+    # Pinned TU squad count, player count, skill levels and squad indices.
+    composition = STACK + 0xA000
+    tu.service("multiplayer_game_hoppers_get_hopper_configuration", lambda hopper, *_: config + hopper * 0x614)
+    tu.write(composition, 2)
+    tu.write(composition + 0x184, 4)
+    tu.cpu.mem_write(composition + 0x248, struct.pack("<4i", 0, 20, 49, -1))
+    tu.cpu.mem_write(composition + 0x2C8, struct.pack("<4i", 0, 0, 1, 0))
+    for slot in range(7):
+        for player, expected in enumerate((14 if slot else 0, 20, 49, 0xFFFFFFFF)):
+            tu.cpu.reg_write(x86.UC_X86_REG_ECX, composition)
+            tu.run("get_player_adjusted_skill_level@c_network_matchmaking_composition", player, slot)
+            require(tu.cpu.reg_read(x86.UC_X86_REG_EAX) == expected, f"party skill {slot} player {player}")
+    print("TU verified 28 party skill adjustments")
+
+
+def check_picks(tu, lists):
+    # The pinned executable reads the test index from this global.
+    test_index = 0x9A0178
+    seed = STACK + 0x5000
+    output = STACK + 0x6000
+    untouched = b"\xA5" * (4 + 304)
+
+    def read(hopper, destination, *_):
+        require(hopper == slot, "wrong hopper read")
+        tu.cpu.mem_write(destination, bytes(playlist))
+        return 1
+
+    tu.service("multiplayer_game_hopper_get_status", lambda *_: 1)
+    tu.service("multiplayer_game_hopper_file_read_variant_playlist", read)
+    tu.service("multiplayer_game_hopper_file_map_exists", lambda map_id, *_: int(missing != 0 and map_id != missing))
+    tu.service("get_local_random_seed_address", lambda *_: seed)
+    tu.service("query@c_network_event", lambda *_: 0)
+    require(tu.words(test_index) == (0xFFFFFFFF,), "unexpected test index")
+    for slot, count in enumerate(COUNTS):
+        if not count:
+            continue
+        playlist = tu.cpu.mem_read(lists + slot * 0x15CB8, 0x15CB8)
+        for cases in (DRAWS, LIMITS) if slot == 0 else (DRAWS,):
+            if cases is LIMITS:
+                count = len(WEIGHTS)
+                struct.pack_into("<I", playlist, 68, count)
+                for i, weight in enumerate(WEIGHTS):
+                    struct.pack_into("<I", playlist, 72 + i * 892 + 584, weight)
+            entries = []
+            for i in range(count):
+                offset = 72 + i * 892
+                entries.append(struct.unpack_from("<I576xI", playlist, offset + 4))
+            for (initial, override, missing), (index, final) in zip(cases, picks(entries, cases), strict=True):
+                tu.write(test_index, override & 0xFFFFFFFF)
+                tu.write(seed, initial)
+                tu.cpu.mem_write(output, untouched)
+                success = tu.run("multiplayer_game_hopper_pick_game", slot, output, output + 4, instruction_limit=100000)
+                expected = untouched
+                if index != -1:
+                    offset = 72 + index * 892
+                    expected = playlist[offset + 4:offset + 8] + playlist[offset + 588:offset + 892]
+                require(success == (index != -1) and tu.words(seed) == (final,) and
+                        tu.cpu.mem_read(output, len(expected)) == expected,
+                        f"TU draw {slot} seed {initial} override {override} missing {missing}")
+    tu.write(test_index, 0xFFFFFFFF)
+    print("TU verified", len(DRAWS) * sum(bool(n) for n in COUNTS) + len(LIMITS), "playlist draws")
 
 
 if __name__ == "__main__":
