@@ -176,10 +176,10 @@ frame parity still need verification. The Xbox rasterizer unit remains
 in the compile inventory.
 
 The [entry test](../port/tests/entry.cpp) reuses the production shell,
-adapters, rasterizer globals and memory objects. The [driver](../port/tools/native_game.py)
+adapters and rasterizer globals. The [driver](../port/tools/native_game.py)
 compiles the entry as `host_main` so one test process can call it twice.
-It recompiles the code page, Vulkan, runtime buffer, cseries, periodic functions,
-file, preferences, font group, input, sound and async providers
+It recompiles the physical memory map, code page, Vulkan, runtime buffer,
+cseries, periodic functions, file, preferences, font group, input, sound and async providers
 with test-only names for observed calls. The production link never sees
 those names.
 
@@ -714,7 +714,8 @@ uses a private utility directory for each case and keeps it for the retry.
 | --- | --- |
 | Before stage push | With one page occupied inside the fixed arena, the allocator reported failure and the entry attempted an invalid stage push. The native entry now checks remaining capacity, unmounts the drives and returns failure. The test checks the occupant, releases it and runs the same entry successfully. |
 | Startup and loop | The test checks all 24 recorded service calls in order on a normal launch. It also forces failure at each service in separate cases. A false device readiness result skips the loop without invoking the halt callback. A C++ exception invokes the returning test halt once. |
-| Shutdown | Game state finishes a queued write before closing temporary files. Sound releases before input and video. Normal cache teardown drains pending reads. On a returning halt the worker joins before partial animation and font caches are freed. Runtime storage outlives the worker. The entry pops the stage and disposes the arena before unmounting. |
+| Shutdown | Game state finishes a queued write before closing temporary files. Sound releases before input and video. Normal cache teardown drains pending reads. On a returning halt the worker joins before partial animation and font caches are freed. Runtime storage outlives the worker. |
+| Stage pop | The test allocates one page at startup. Freeing it retires its journal entry. Only the stage pop restores the full `0x30E4000` bytes. The test checks capacity after cseries shutdown and before disposal clears the bounds. The entry then unmounts the drives. |
 | Restart | After normal exit, rejected startup, service faults and each of 11 individual cache allocation failures, the test clears its observations and injection settings and calls the entry again. The second launch must reach the loop with an empty command line and finish normal shutdown. Both invocations share the same engine globals. |
 
 For the local retail check, run

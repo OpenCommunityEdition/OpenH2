@@ -246,6 +246,8 @@ def check(image):
                                   (0x120E7, 0x120F3, 3), (0x120F3, 0x120FE, 2)):
         run(start, 0x2D1F3A, resume, handle)
     run(0x120FE, 0x3312FA, 0x12115, runtime, 0, 0x8000)
+    # Startup leaves the lock clear. Set it so a missed reset is visible.
+    cpu.mem_write(0x5107FC, b"\x01")
     run(0x12115, 0x1212F)
     if any(words(0x5107FC, 4)):
         raise ValueError("Shipping retained runtime state after release")

@@ -296,6 +296,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                    "file_reference_get_fullpath file_reference_get_name find_files"),
     ])
     for path, kind, names in [(ENTRY, "cpp", ["main"]),
+                              ("cache/physical_memory_map.cpp", "cpp", ["physical_memory_dispose"]),
                               (CODE_PAGES, "native", ["code_page_is_protected"]),
                               (PREFERENCES, "cpp", ["global_preferences_initialize"]),
                               (FONT_GROUP, "cpp", ["font_initialize", "font_dispose"]),
@@ -475,7 +476,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         run(dict(dummy, OPENH2_TEST_ANIMATION_EVICTION=eviction))
     run(dict(dummy, OPENH2_TEST_NO_UTILITY="1"))
     demo = dict(dummy, OPENH2_LAUNCH_TITLE="XDEMOS")
-    run(dict(dummy, OPENH2_TEST_OCCUPIED_RANGE="1"))
+    run(dict(dummy, OPENH2_TEST_OCCUPIED_RANGE="1"), diagnostic="could not reserve the cached address range")
     print("Verified occupied physical memory rejection, unmount and retry")
     run(demo, command="xdemo ", restart=True)
     run(dict(demo, OPENH2_TEST_SHELL_FAILURE="1"), command="xdemo ", last="rasterizer_is_initialized",

@@ -76,6 +76,7 @@ static struct
 /* ---------- prototypes */
 
 int host_main(void);
+decltype(physical_memory_dispose) host_physical_memory_dispose;
 decltype(code_page_is_protected) host_code_page_is_protected;
 decltype(vulkan_preinitialize) host_vulkan_preinitialize;
 decltype(vulkan_window_new) host_vulkan_window_new;
@@ -153,6 +154,7 @@ void error(e_error_priority priority, char const *format, ...)
 	if (!reservation_failed && SDL_getenv("OPENH2_TEST_OCCUPIED_RANGE") && priority == _error_log &&
 		!strcmp(format, "physical_memory_initialize could not reserve the cached address range"))
 	{
+		fprintf(stderr, "%s\n", format);
 		reservation_failed = true;
 		return;
 	}
@@ -267,6 +269,14 @@ void cseries_dispose(void)
 	CHECK(!runtime_state_get_buffer_address(&used) && !used);
 	host_cseries_dispose();
 	cseries_disposed = true;
+}
+
+void physical_memory_dispose(void)
+{
+	/* The entry allocation consumes a page until stage pop. Disposal
+	   clears the bounds even if the shell skipped that pop. */
+	CHECK(cseries_disposed && physical_memory_get_remaining() == 0x30E4000);
+	host_physical_memory_dispose();
 }
 
 void profile_enter_private(profile_section *) { abort(); }
