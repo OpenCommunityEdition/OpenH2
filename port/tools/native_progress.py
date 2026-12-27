@@ -12,7 +12,9 @@ def compiled(report, target, units):
     if report["configuration"] != "tu15_debug" or report["target"] != target:
         raise ValueError(f"Expected a TU 1.5 Debug {target} report")
     if report["units"].keys() != units.keys() or any(
-            report["units"][path].get("tu_object") != unit["tu_object"] for path, unit in units.items()):
+            "replacement" in report["units"][path] or
+            report["units"][path].get("tu_object") != unit["tu_object"] or
+            report["units"][path].get("group") != unit.get("group") for path, unit in units.items()):
         raise ValueError("Expected the current TU Debug manifest")
 
     paths = [path for path in report["objects"].values() if path in units]
@@ -45,7 +47,8 @@ def tables(windows, linux):
     print("| --- | --- | ---: | --- | ---: |")
     folders = {}
     for path in units:
-        folders.setdefault(path.split("/")[0], set()).add(path)
+        folder = path.split("/", 1)[0] if "/" in path else "."
+        folders.setdefault(folder, set()).add(path)
     for name, files in sorted(folders.items()):
         row = [f"`{name}`"]
         for paths in targets.values():

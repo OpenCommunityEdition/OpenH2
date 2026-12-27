@@ -1,5 +1,6 @@
 """Guard the distinction between a working inventory and a working game."""
 
+import io
 import subprocess
 import sys
 import tempfile
@@ -37,12 +38,31 @@ class NativeGame(unittest.TestCase):
                       units={"a": units["a"], "b": dict(units["b"], blocked={})},
                       objects={"0": "a", "1": "src/files/dvd.cpp"})
         self.assertEqual(compiled(report, "windows-x86", units), {"a"})
-        for invalid in (dict(configuration="sep27"), dict(target="linux-x86"), dict(units={"a": units["a"]}),
+        for invalid in (dict(units={**report["units"], "a": dict(units["a"], replacement="port.cpp")}),
+                        dict(configuration="sep27"), dict(target="linux-x86"), dict(units={"a": units["a"]}),
                         dict(objects={}), dict(objects={"0": "a", "1": "a"}), dict(objects={"0": "b"})):
             with self.assertRaises(ValueError):
                 compiled(dict(report, **invalid), "windows-x86", units)
         with self.assertRaisesRegex(ValueError, "same revision"):
             tables(report, dict(report, revision="b"))
+
+    def test_progress_groups_top_level_files_under_source_root(self):
+        units = {"headers.cpp": {"tu_object": "headers.obj"}, "game/a.cpp": {"tu_object": "a.obj"}}
+        report = dict(configuration="tu15_debug", revision="same", target="windows-x86",
+                      units=units, objects={"0": "headers.cpp", "1": "game/a.cpp"})
+        with patch("native_progress.tu_inputs", return_value=(units, [])), patch("sys.stdout", io.StringIO()) as out:
+            tables(report, dict(report, target="linux-x86"))
+        self.assertIn("| `.` |", out.getvalue())
+        self.assertNotIn("headers.cpp", out.getvalue())
+
+    def test_no_symbol_comparison_without_both_links(self):
+        before = dict(revision="old", compiler="clang", linker="lld", stdlib="stl", flags={}, schema=1,
+                      configuration="tu15_debug", target="windows-x86", units={ENTRY: {}},
+                      link=dict(status="failed", errors=[], unresolved=["missing"]))
+        blocked = dict(before, units={ENTRY: {"blocked": {}}}, link=dict(status="blocked", errors=[], unresolved=[]))
+        for old, new in ((before, blocked), (blocked, before), (blocked, blocked)):
+            self.assertIsNone(changes(old, new)["unresolved"])
+        self.assertEqual(changes(blocked, before)["blocked"]["resolved"], [ENTRY])
 
     def test_tu_blocked_entry_is_an_inventory_only(self):
         report = dict(configuration="tu15_debug", units={ENTRY: {"blocked": {}}},
@@ -173,7 +193,7 @@ class NativeGame(unittest.TestCase):
     def test_regressions_are_by_path_and_exact_symbol(self):
         before = dict(revision="old", compiler="clang", linker="lld", stdlib="stl", flags={}, schema=1,
                       configuration="sep27", target="windows-x86", units={"a": {"blocked": {}}, "b": {}},
-                      link={"unresolved": {"old", "both"}})
+                      link=dict(status="failed", errors=[], unresolved={"old", "both"}))
         after = dict(before, units={"a": {}, "b": {"blocked": {}}},
                      link=dict(status="failed", errors=[], unresolved={"both", "new"}))
         after["changes"] = changes(before, after)

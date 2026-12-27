@@ -45,12 +45,17 @@ disc and temporary data local.
 | [Read routing](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L306-L341) | With a solo slot open, the four high-bit selectors routed one sector fragment apiece to the active map, menu, multiplayer shared and campaign shared files. Each 512-byte result matched the disc at offset 2048. |
 | [String IDs](../versions/02.09.27.09809_TU1.5/source/tag_files/tag_groups.cpp#L128-L153) | A short index read logged a failure and returned false. A short second read also logged a failure but the function returned true. Preserve this distinction in the caller. Never report a short transfer as complete in the file service. |
 
-Each level had its own memory stage. The replay checked six reads per
-scenario against its header, including the source range, 512-byte rounding
-and destination for the table, tag data, string IDs and debug names.
+The replay checked the utility paths on `z:` for slots 0–1 and `n:` for
+slots 2–5, and required DVD paths on `d:`. Each level had its own memory
+stage. For each scenario the replay checked six reads against the header,
+including the source range, 512-byte rounding and destination for the
+table, tag data, string IDs and debug names.
 The tables contained 158,749 entries in total. The test verified the
 published `scnr` and `matg` indices, groups, pointers and sizes, then
-checked cleanup. It did not validate every individual tag or resource.
+checked cleanup. After a failed load or unload, the level pages were
+read-only before the harness reset its mappings. Shutdown released the
+physical reservation. The replay did not validate every individual tag or
+resource.
 
 ### Remaining R3 checks
 

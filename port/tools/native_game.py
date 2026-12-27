@@ -174,6 +174,19 @@ def sep27_includes(directory):
     (directory / "unicode.inc").write_text(unicode_strings(), encoding="utf-8")
 
 
+def check_tu_zlib(directory, objects):
+    # These raw names must agree with the TU callers even before the entry unit links.
+    providers = {"z_deflate": "zlib/deflate.c", "z_inflate": "zlib/inflate.c",
+                 "blam_zlibVersion": "zlib/zutil.c", "blam_zError": "zlib/zutil.c"}
+    files = {obj: path for obj, path in objects.items() if path in providers.values()}
+    if set(files.values()) != set(providers.values()):
+        raise ValueError("Missing TU zlib objects")
+    defined, _, _ = read_symbols(directory, files)
+    for name, path in providers.items():
+        if defined.get(("_" if WINDOWS else "") + name) != {path}:
+            raise ValueError(f"Missing TU definition of {name} in {path}")
+
+
 def compile_game(directory, units, files, sdl, vulkan, verify_sep27):
     root = SOURCE if verify_sep27 else TU_SOURCE
     if verify_sep27:
@@ -205,6 +218,9 @@ def compile_game(directory, units, files, sdl, vulkan, verify_sep27):
         flags["tiff"] += ["-I", PORT / "include/linux"]
     if verify_sep27:
         check_abi(directory, flags)
+    else:
+        flags["zlib"] = [*flags["c"], "-DZ_PREFIX", "-DzlibVersion=blam_zlibVersion",
+                         "-DzError=blam_zError", "-DDEF_MEM_LEVEL=8"]
 
     def compile_one(job):
         i, path = job
@@ -214,6 +230,8 @@ def compile_game(directory, units, files, sdl, vulkan, verify_sep27):
             kind = "c" if path.endswith(".c") else "cpp"
             if path.startswith("libtiff/"):
                 kind = "tiff"
+            elif not verify_sep27 and units[path]["group"] == "zlib":
+                kind = "zlib"
         else:
             source = PORT / path
             kind = {ASYNC: "queue", SHELL: "queue", INPUT: "queue", FILE_REFERENCES: "queue", FONT_FILES: "queue",
@@ -234,6 +252,7 @@ def compile_game(directory, units, files, sdl, vulkan, verify_sep27):
     with ThreadPoolExecutor(max_workers=min(6, os.cpu_count() or 1)) as pool:
         objects = dict(item for item in pool.map(compile_one, enumerate(originals + files)) if item)
     if not verify_sep27:
+        check_tu_zlib(directory, objects)
         return objects, flags
 
     # Each full unit supersedes only its own partial definitions.
@@ -707,11 +726,15 @@ def changes(before, after):
         raise ValueError("Expected the same Xbox configuration and source list")
     if any(before[key] != after[key] for key in ("target", "compiler", "linker", "stdlib", "flags", "schema")):
         raise ValueError("Expected a report from the same target and toolchain with identical flags")
-    result = {"revision": before["revision"]}
-    for key, collect in (("blocked", blocked_paths), ("unresolved", lambda data: set(data["link"]["unresolved"]))):
-        old, new = collect(before), collect(after)
-        result[key] = dict(new=sorted(new - old), resolved=sorted(old - new), remaining=sorted(new & old))
-    return result
+
+    def difference(old, new):
+        return dict(new=sorted(new - old), resolved=sorted(old - new), remaining=sorted(new & old))
+
+    unresolved = None
+    if all(link["status"] in ("failed", "linked") and not link["errors"] for link in (before["link"], after["link"])):
+        unresolved = difference(set(before["link"]["unresolved"]), set(after["link"]["unresolved"]))
+    return dict(revision=before["revision"], blocked=difference(blocked_paths(before), blocked_paths(after)),
+                unresolved=unresolved)
 
 
 def version(command):
@@ -757,7 +780,6 @@ def build_game(report_only, previous, test_vulkan=False, *, verify_sep27=False):
         configuration = "tu15_debug"
         destination = OUTPUT / "native-game.json"
     before = json.loads(previous.read_text(encoding="utf-8")) if previous else None
-    destination.unlink(missing_ok=True)
     sdl, vulkan, library, runtime = make(OUTPUT)
     check_image(runtime, sys.platform)
     with tempfile.TemporaryDirectory() as temp:

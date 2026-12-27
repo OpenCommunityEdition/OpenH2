@@ -18,6 +18,7 @@ from test_tu_cache import check_headers, header_cases
 DISC_SHA256 = "126a09b037dfd64bcaf5a6f4d2ae4e184b1953b080518e773140870c0c941297"
 # Pinned TU globals. The executable test never writes these for the game.
 TAG_INSTANCES = 0xD6F400
+CACHE_GLOBALS = 0xD6F408
 SCENARIO_INDEX = 0x9BF018
 GAME_GLOBALS = 0xD69720
 SCENARIO = 0xD69724
@@ -65,7 +66,6 @@ def replay(stream, xbe, linker_map):
     for section in xbe.sections:
         cpu.mem_write(section.va, xbe.read(section.va, section.raw_size))
     cpu.mem_map(STACK, 0x100000)
-    cpu.mem_map(PHYSICAL, RESERVATION, uc.UC_PROT_READ)
 
     def words(address, count=1):
         return struct.unpack(f"<{count}I", cpu.mem_read(address, count * 4))
@@ -132,10 +132,21 @@ def replay(stream, xbe, linker_map):
     service("async_category_in_queue", lambda *_: 0)  # async_category_in_queue, synchronous reads
 
     protections = {}
+    allocated = False
 
     def allocate(size, base, alignment, protection, *_):
+        nonlocal allocated
+        require(not allocated, "duplicate physical allocation")
         require((size, base, alignment, protection) == (RESERVATION, 0x61000, 0, 2), "physical reservation")
+        cpu.mem_map(PHYSICAL, RESERVATION, uc.UC_PROT_READ)
+        allocated = True
         return PHYSICAL
+
+    def free(address, *_):
+        nonlocal allocated
+        require(allocated and address == PHYSICAL, "unexpected physical free")
+        cpu.mem_unmap(PHYSICAL, RESERVATION)
+        allocated = False
 
     def protect(address, size, mode, *_):
         end = address + size
@@ -150,10 +161,11 @@ def replay(stream, xbe, linker_map):
     service("_XPhysicalAlloc@16", allocate)
     service("_XPhysicalProtect@12", protect)
     service("_XQueryMemoryProtect@4", lambda address, *_: protections.get(address & ~4095, 2))
-    service("_XPhysicalFree@4", lambda *_: None)
+    service("_XPhysicalFree@4", free)
 
     slots = ["maps/shared.map", "maps/single_player_shared.map", "maps/mainmenu.map", "maps/ascension.map",
              "maps/00a_introduction.map", "maps/01a_tutorial.map"]
+    utility_paths = [f"{drive}:\\cache{i:03}.map" for i, drive in enumerate("zznnnn")]
     cold = True
     resized = []
     initialized = []
@@ -162,7 +174,7 @@ def replay(stream, xbe, linker_map):
     short_read = bad_slot = None
 
     def create(path, permissions, disposition, flags, category, priority, handle, done):
-        slot = int(string(path)[-7:-4])
+        slot = utility_paths.index(string(path))
         write(handle, slot)
         cpu.mem_write(done, b"\1")
 
@@ -189,6 +201,7 @@ def replay(stream, xbe, linker_map):
         return bytes(header)
 
     def read(slot, buffer, size, offset, category, priority, count, done):
+        require(slot < len(slots), "unexpected utility handle")
         path = slots[slot]
         base, length = files[path]
         require(size and offset + size <= length, f"{path} read outside cache")
@@ -204,6 +217,7 @@ def replay(stream, xbe, linker_map):
                         f"{path} read into protected pages")
             requests.append((path, offset, size, buffer))
             if len(requests) == short_read:
+                require(size >= 512, "short read smaller than a sector")
                 size -= 512
             data = read_at(stream, base + offset, size)
         cpu.mem_write(buffer, data)
@@ -211,11 +225,12 @@ def replay(stream, xbe, linker_map):
         cpu.mem_write(done, b"\1")
 
     def dvd_open(name, *_):
-        path = string(name)[3:].replace("\\", "/")
-        return slots.index(path) + 1
+        path = string(name).replace("\\", "/")
+        require(path.startswith("d:/"), f"unexpected DVD path {path}")
+        return slots.index(path[3:]) + 1
 
     def dvd_read(handle, buffer, size, count, *_):
-        require(size == SECTOR, "DVD header size")
+        require(1 <= handle <= len(slots) and size == SECTOR, "unexpected DVD read")
         dvd_reads.append(handle - 1)
         cpu.mem_write(buffer, caches[slots[handle - 1]])
         write(count, size)
@@ -251,8 +266,10 @@ def replay(stream, xbe, linker_map):
 
     def release_level():
         require(not digests and words(GAME_GLOBALS, 2) == (0, 0) and words(TAG_INSTANCES)[0] == 0 and
-                words(0xD6F40C)[0] == 0 and words(OPEN_MAP)[0] == 0xFFFFFFFF, "level cleanup")
+                words(SCENARIO_INDEX)[0] == 0xFFFFFFFF and words(OPEN_MAP)[0] == 0xFFFFFFFF, "level cleanup")
+        require(cpu.mem_read(CACHE_GLOBALS, 1) == bytes(1) and words(CACHE_GLOBALS + 4)[0] == 0, "tag cache cleanup")
         run("physical_memory_stage_pop", 3)
+        require(all(mode == 2 for mode in protections.values()), "level pages still writable")
         # Coalesce the emulator's page mappings after releasing this level's memory.
         cpu.mem_unmap(PHYSICAL, RESERVATION)
         cpu.mem_map(PHYSICAL, RESERVATION, uc.UC_PROT_READ)
@@ -319,6 +336,7 @@ def replay(stream, xbe, linker_map):
     print("All six warm slots rejected an incorrect checksum and recovered")
 
     require(not errors, f"startup logged {errors}")
+    cpu.mem_write(NAME, b"test\0")
     for header, expected in header_cases():
         cpu.mem_write(HEADER, header)
         require(run("cache_file_header_verify_and_version", HEADER, NAME, 0) == expected,
@@ -380,6 +398,7 @@ def replay(stream, xbe, linker_map):
     run("shell_dispose")
     run("physical_memory_stage_pop", 1)
     run("physical_memory_dispose")
+    require(not allocated, "physical reservation still allocated")
     require(counts == [15, 12, 1] and not errors, "incomplete scenario replay")
     print(sum(counts), "scenarios loaded and unloaded,", entries, "tag entries")
 

@@ -27,8 +27,12 @@ builds pinned SDL3 and checks the x86 ABI. Run from the repository root.
    [driver](../port/tools/native_game.py) uses the [March 2007 manifest](../config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json)
    and [TU tree](../versions/02.09.27.09809_TU1.5/source). Its C++ units
    retain `_XBOX`, `DEBUG`, `ASSERTS_ENABLED`, `HK_DEBUG` and
-   `COMPILING_ROCKALL_LIBRARY`. Linux moves enum definitions from this
-   same tree into a temporary prefix to preserve the original declarations.
+   `COMPILING_ROCKALL_LIBRARY`. Only the manifest’s zlib group gets
+   `Z_PREFIX`, `DEF_MEM_LEVEL=8` and the TU aliases for `zlibVersion` and
+   `zError`. The driver checks the resulting `z_deflate`, `z_inflate`,
+   `blam_zlibVersion` and `blam_zError` definitions in the x86 objects.
+   Linux moves enum definitions from this same tree into a temporary
+   prefix to preserve the original declarations.
 2. Count complete i386 objects in `objects` that correspond to `units`.
    Exclude the nine host services. No September code, replacements or
    partial definitions contribute to the [progress table](../README.md#native-compilation).
@@ -39,8 +43,9 @@ builds pinned SDL3 and checks the x86 ABI. Run from the repository root.
    Trace the TU debug and shell services before adding native interfaces.
    Keep SDKs out of the port. Verify the original TU entry and device
    failure paths when it links.
-4. Review `changes` per path. Compare symbols only between actual link
-   attempts. A missing caller can hide a dependency. The `runtime` field
+4. Review `changes` per path. If either link was blocked or had unexpected
+   errors, `changes.unresolved` is `null`. Even between link attempts,
+   a missing caller can hide a dependency. The `runtime` field
    remains untested until the linked game runs.
 
 ### Updating the progress tables
@@ -184,7 +189,7 @@ translation and device work until M8.
 ## Startup and shutdown
 
 For TU Debug startup see the [R3 replay](m0-retail.md#observed-on-windows).
-All entry, storage and profile checks below use `verify-sep27` and record
+The `verify-sep27` entry, storage and profile checks below record
 September behaviour only.
 
 ### Before the shell

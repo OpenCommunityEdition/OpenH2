@@ -72,9 +72,16 @@ static void error(int, char const *, ...) { ++errors; }
         section(strings, "static char g_string_id_storage[", "static long g_string_id_buffers_offset;"),
         r"""
 static_assert(sizeof(void *) == 4 && sizeof(s_cache_file_header) == 2048);
+static_assert(offsetof(s_cache_file_header, size) == 0x8);
+static_assert(offsetof(s_cache_file_header, tags_offset) == 0x10);
+static_assert(offsetof(s_cache_file_header, path) == 0x20);
 static_assert(offsetof(s_cache_file_header, build_number) == 0x120);
+static_assert(offsetof(s_cache_file_header, scenario_type) == 0x140);
+static_assert(offsetof(s_cache_file_header, checksum) == 0x144);
 static_assert(offsetof(s_cache_file_header, string_id_count) == 0x164);
 static_assert(offsetof(s_cache_file_header, shared_map_usage) == 0x174);
+static_assert(offsetof(s_cache_file_header, name) == 0x198);
+static_assert(offsetof(s_cache_file_header, tag_path) == 0x1BC);
 static_assert(offsetof(s_cache_file_header, debug_tag_name_count) == 0x2C0);
 
 static long reads;
@@ -138,6 +145,7 @@ int main(int argc, char **argv)
 
 
 def check_headers(headers):
+    headers = tuple(headers)
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "headers.bin"
         if any(len(header) != SECTOR for header in headers):

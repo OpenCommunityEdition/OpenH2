@@ -95,13 +95,13 @@ blocked.
 
 | Package | State | Evidence or next result |
 | --- | --- | --- |
-| M2.1 · [Boot inventory](m2-boot-symbols.md) | Established | Use the TU manifest for desktop progress. Keep the earlier survey separate. |
+| M2.1 · [Boot inventory](m2-boot-symbols.md) | TU link pending | Measure TU symbols when the entry compiles. Keep the earlier September survey separate. |
 | M2.2 · [Physical memory](m2-physical-memory.md) | Isolated | TU starts read-only. Verify page changes and stage bounds through native services. |
 | M2.3 · [DVD reads](m2-file-reads.md#reading-order) | Isolated | Reproduce the TU header and short-read results through native file services. |
 | M2.4 · [Threaded copies](m2-file-reads.md#threaded-map-copies) | Isolated | Priorities, retries and cancellation. Verify the pending precache case against TU Debug. |
 | M2.5 · [Utility drives](m2-file-reads.md#utility-drives-and-persistent-recovery) | Isolated | Six slots and restart recovery. Repeat with persistent preferences, real storage and renderer pressure. |
 | M2.6 · [Native game target](m2-integration.md#native-game-target) | TU compilation measured | Resolve the entry’s Xbox dependencies before measuring unresolved symbols. |
-| M2.7 · [Entry and shell](m2-integration.md#m27-combined-review) | TU startup replay | Verify native startup, shutdown and fault retries. Repeat with the actual loop, halt and exit in M2.14. |
+| M2.7 · [Entry and shell](m0-retail.md#observed-on-windows) | TU startup replay | Verify native startup, shutdown and fault retries. Repeat with the actual loop, halt and exit in M2.14. |
 | **M2.8 · [Storage and tags](m2-integration.md#player-storage-and-built-in-profiles)** | **In progress** | Connect player storage, preferences, profiles, fonts, caches and tag loading. Account for resources in the executable. |
 | M2.9 · [NV2A](#nv2a-graphics-through-vulkan) | Planned | Compare the same textured quad through indexed and push-buffer submissions. |
 | M2.10 · [MCPX](#mcpx-audio-through-sdl3) | Reference gaps | Verify spatial PCM from DirectSound through the mixer and SDL3. |
