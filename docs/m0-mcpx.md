@@ -7,12 +7,54 @@ impulses produced identical stereo samples. The retail executable contains
 an effects image that Step 8 never loads. These findings leave the
 [Phase 1 audio requirements](phase-1.md#mcpx-audio-through-sdl3) open.
 
-The comparison covers sep27 Profile game calls, the local retail disc's
+The earlier comparison covers sep27 Profile game calls, the local retail disc's
 section table and GuvenHuso's [Step 8 snapshot](m0-step8.md). No original
 hardware or runnable retail emulator was available for this pass. There
 is no retail PCM, device capture or measured Xbox filter response yet.
 The archive probe has only run on Windows. Both CI jobs use synthetic
 captures to test the probe's validation and reporting.
+
+## TU Debug audio decisions
+
+Run `python port/build.py game --report-only` on desktop x86. The
+[isolated test](../port/tests/tu_audio.cpp) uses TU listener and location
+layouts, the original [matrix transform](../versions/02.09.27.09809_TU1.5/source/math/matrix_math.cpp#L546)
+and [Doppler calculation](../versions/02.09.27.09809_TU1.5/source/sound/sound_manager.cpp#L3347-L3363).
+The full sound manager still needs Xbox platform declarations. Run
+`python port/tests/check_tu_audio.py` locally with the [pinned TU
+executable and Unicorn](m0-retail.md#repeat-the-tu-checks) to repeat
+the [13 motion cases](../port/tests/check_tu_audio.py) and trace device setup.
+
+Both paths supply one listener and compare pitch to an independent
+radial velocity calculation within 0.001 cent to allow for floating-point
+rounding. At ten world units per second the result depends on who moves.
+
+| Moving object | Approaching | Receding |
+| --- | ---: | ---: |
+| Source | +162.603 cents | −148.633 cents |
+| Listener | +148.633 cents | −162.603 cents |
+
+Turning the listener by 90 degrees takes its forward motion across the
+line to the source and removes the shift. Coincident positions also
+give zero. The two limits give +2,400 and −3,600 cents.
+
+In the local executable, [platform_sound_initialize](../versions/02.09.27.09809_TU1.5/source/sound/sound_dsound_xbox.cpp#L425-L494)
+calls `DirectSoundUseLightHRTF4Channel` despite the following diagnostic
+naming Full HRTF. Simulated device calls record 3.048 metres per world
+unit and zero rolloff applied immediately, zero headroom on bins 0–31
+and zero device Doppler deferred. Only surround with AC3 enables
+supermix in the four cases. Each of the first five fallible device calls
+reports an injected error and requests disposal. The other four runs
+stop at a forced effects failure and also request disposal. The test
+intercepts disposal before resource release.
+
+The TU `DSPImage` section matches the [retail section](#spatial-routing-and-effects)
+in size and SHA-256. Loading effects, committing a scene and producing
+PCM remain open. Trace [ordinary](../versions/02.09.27.09809_TU1.5/source/sound/sound_manager.cpp#L2294-L2304)
+and [looping](../versions/02.09.27.09809_TU1.5/source/sound/looping_sound_manager.cpp#L1457-L1465)
+sources next. Check the playback controller, class and output factors,
+including zero, through [SetPitch](../versions/02.09.27.09809_TU1.5/source/sound/sound_dsound_xbox.cpp#L1581-L1612).
+Require a single shift and compare the resulting samples.
 
 ## Reproduce the mixer result
 

@@ -306,7 +306,7 @@ parity. Never select fixes by asset identity.
 
 ## MCPX audio through SDL3
 
-Keep the game sound manager and one shared MCPX mixer. SDL3 delivers PCM. Verify [TU Debug DirectSound
+Keep the game sound manager and one shared MCPX mixer. SDL3 delivers PCM. Repeat the [device and pitch checks](m0-mcpx.md#tu-debug-audio-decisions). Verify [TU Debug DirectSound
 call order](../versions/02.09.27.09809_TU1.5/source/sound/sound_dsound_xbox.cpp#L425-L494), retain the [2004 comparison](m0-retail.md#directsound-initialisation) and measure [spatial
 routing, effects and packet behaviour](m0-mcpx.md). Require light four-channel HRTF, Doppler
 once, speaker modes, mixbins, headroom, filters, crosstalk, chorus, reverb and multiple
