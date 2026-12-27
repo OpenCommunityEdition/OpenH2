@@ -1,55 +1,137 @@
-<h1 align="center">Halo 2 Decompilation</h1>
+<h1 align="center">OpenH2</h1>
 
 <p align="center">
-  <a href="#progress"><img src="https://img.shields.io/badge/Matched-100.00%25-brightgreen?style=for-the-badge" alt="Code matched"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=for-the-badge" alt="License: AGPL-3.0"></a>
+  A native port of the original Xbox version of <em>Halo 2</em> for Windows, Linux and Android.
 </p>
 
 <p align="center">
-  <a href="https://discord.gg/opence"><img src="docs/discord.svg" alt="Join our Discord" width="470"></a>
+  <a href="https://github.com/OpenCommunityEdition/OpenH2/actions/workflows/port.yml"><img src="https://github.com/OpenCommunityEdition/OpenH2/actions/workflows/port.yml/badge.svg?branch=main" alt="Native port checks on main"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue" alt="License: AGPL-3.0"></a>
 </p>
 
 <p align="center">
-  A matching decompilation of Halo 2 for the original Xbox: source that compiles to the same code.
-  <br>
-  <br>
-  <strong>No game files, SDKs or compilers are included. You need your own copy of the build below.</strong>
+  <a href="#current-progress">Progress</a> ·
+  <a href="#try-the-desktop-host">Build the host</a> ·
+  <a href="docs/phase-1.md">Roadmap</a> ·
+  <a href="#contributing">Contribute</a>
 </p>
 
 <p align="center">
-  <strong>Credits:</strong> @killzone64, <a href="https://github.com/cybersecurity">@cybersecurity</a> and <a href="https://github.com/bnunu">@bnunu</a>
+  <a href="https://discord.gg/opence"><img src="docs/discord.svg" alt="Join the OpenCE Discord" width="470"></a>
 </p>
-<hr>
 
-## OpenH2 native port
+OpenH2 aims to preserve how Halo 2 plays, looks and sounds on the original Xbox,
+from a solo campaign checkpoint to a four-player split-screen match. We're bringing
+the original engine to Windows and Linux x86 first. Android ARM64 follows after
+desktop parity and the desktop enhancements are complete.
 
-**The standalone host runs on Windows and Linux x86.** We're integrating the September 27
-engine, with Android ARM64 planned later. The 100% figure measures Xbox function matching.
-The full game doesn't link yet.
+**The game is still in development and isn't playable yet.** You can build the
+standalone desktop host today. OpenH2 includes no game files. Playing will require
+your own copy of Halo 2.
 
-| What runs today | What we've tested |
+## Current progress
+
+We're connecting the September 27 Xbox engine to native services. The full game
+still has [unresolved dependencies](docs/m2-integration.md#reading-the-native-report)
+and doesn't link. The checks below run separately.
+
+| Area | What works today |
 | --- | --- |
-| [Standalone desktop host](docs/m1-desktop-host.md#build-and-run) | SDL3 input and audio devices, Vulkan presentation and offline startup |
-| [File access](docs/m2-file-reads.md) | Read-only Xbox disc access, threaded map copies, cancellation and cache recovery |
-| [Engine startup](docs/m2-integration.md#startup-and-shutdown) | The original shell starts, shuts down and restarts in an isolated test |
-| [Player profiles](docs/m2-integration.md#player-storage-and-built-in-profiles) | Built-in profiles and remembered controller selections |
+| [Desktop host](docs/m1-desktop-host.md) | Open a Vulkan window, process keyboard, mouse and controller input, and play test audio through SDL3. |
+| [Game data](docs/m1-offline-startup.md) | Start offline and validate a player-supplied Xbox retail ISO without modifying it. |
+| [File access](docs/m2-file-reads.md) | Read files, cancel threaded map copies and recover the local map cache. |
+| [Engine startup](docs/m2-integration.md#m27-combined-review) | Run the original startup, shutdown and restart paths in isolation, including failure cases. |
+| [Player profiles](docs/m2-integration.md#player-storage-and-built-in-profiles) | Load built-in profiles and restore remembered controller selections in tests. |
 
-Follow the [Phase 1 roadmap](docs/phase-1.md) or see [what still prevents the game from linking](docs/m2-integration.md#reading-the-native-report).
+**Next in M2.8** — discover custom player profiles and queue reads through the
+original saved-game code.
 
-## Xbox builds
+## Try the desktop host
 
-Two builds of the game, `02.09.15.09656` from Sep 15 2004 and `02.09.27.09809` from Sep 27 2004, each with its own folder in `versions/`:
+The host runs without game files or Xbox SDKs. Follow the [platform setup
+guide](docs/m1-desktop-host.md#build-and-run) for the compiler, 32-bit libraries,
+Vulkan driver and audio requirements. Run these commands from the repository root.
+The first build downloads pinned versions of SDL3 and the Vulkan headers.
 
-| Version | Source | Executable | Main flags | |
-|---|---|---|---|---|
-| **symbols** | [`02.09.15.09656`](versions/02.09.15.09656/source) | `halo2symbols.xbe` | `/Od /GS /Gs100` | unoptimized and with asserts: the closest to the original source |
-| **profile** | [`02.09.15.09656`](versions/02.09.15.09656/source) | `halo2profile.xbe` | `/O2 /Gz /Gs100` | optimized, without asserts and debug checks, from the same source |
-| **sep27** | [`02.09.27.09809`](versions/02.09.27.09809/source) | `halo2profile.xbe` of Sep 27 | `/O2 /Gz`, no stack probes | twelve days later |
+**Windows**
 
-The compiler is `cl` 13.10.3077 (Visual C++ 7.1) from the December 2003 Xbox SDK (5849). Functions are compared one by one: the
-project does not link a playable game yet.
+```powershell
+python port/build.py host
+.\build\port\windows\desktop_host.exe
+```
 
-## Progress
+**Linux**
+
+```sh
+python3 port/build.py host
+./build/port/linux/desktop_host
+```
+
+A blue window means the host is running. Hold **W** to add red, a mouse button
+to add green or **A** on an Xbox controller to add blue. Press **Esc** to exit.
+To check a retail ISO separately, follow the [read-only disc checks](docs/m1-offline-startup.md#run-locally).
+
+## What we're working towards
+
+The [Phase 1 roadmap](docs/phase-1.md) covers the first public release.
+
+- **Xbox parity.** Preserve campaign, local co-op, multiplayer and System Link.
+  Translate NV2A graphics to Vulkan and reproduce MCPX spatial audio, including
+  HRTF and Doppler. Bring matchmaking, ranks and social features to Blam-Network.
+- **Bring your own game.** We use the Xbox retail ISO as the reference. Support
+  for existing Halo 2 installations from The Master Chief Collection and Halo 2
+  for Windows Vista is planned before release.
+- **Desktop options.** Once Xbox parity is verified, add widescreen and ultrawide
+  support, frame interpolation, frame rate controls and rebindable inputs.
+- **Android.** Bring the same engine to ARM64 and verify all three game data
+  sources on Windows, Linux and Android before publishing builds.
+
+## Contributing
+
+Start a feature branch from `main` and open a pull request against `main`.
+Read [AGENTS.md](AGENTS.md) and the [coding standards](CODINGSTANDARDS.md).
+Keep game files, SDKs, symbols and local test data out of commits.
+
+| If you're working on… | Start here |
+| --- | --- |
+| Native services | [Port source](port/src), [tests](port/tests) and [Windows and Linux CI](.github/workflows/port.yml) |
+| Engine integration | [Native game target](docs/m2-integration.md#native-game-target) and [current work packages](docs/phase-1.md#m2-work-packages) |
+| Behaviour comparisons | [Retail reference](docs/m0-retail.md) and [comparison tools](docs/m0-comparisons.md) |
+| Xbox code matching | [Project layout](docs/project.md), [SDK setup](docs/setup.md) and [matching guide](docs/matching.md) |
+
+## Xbox code matching
+
+OpenH2 builds on the [Halo 2 Xbox decompilation](https://github.com/OpenCommunityEdition/halo2).
+The native port uses [`sep27`](versions/02.09.27.09809/source). The two
+[September 15 configurations](versions/02.09.15.09656/source) are for verification.
+The [retail Xbox release](docs/m0-retail.md) determines how the port should behave.
+
+The results below compare compiled functions against the Xbox originals.
+We track native builds and in-game behaviour separately.
+
+<details>
+<summary>Xbox build setup and matching results by configuration</summary>
+
+Use Python 3.12+, [Ninja](https://ninja-build.org/) and your own matching XBE
+and map files. See [SDK setup](docs/setup.md) for the Xbox, Havok and Rockall
+dependencies. For example, to check the September 15 symbols build on Windows
+or Linux x86-64, supply `halo2symbols.xbe` and `halo2symbols.map` together.
+
+| Configuration | Xbox executable | Main compiler flags |
+| --- | --- | --- |
+| `symbols` | September 15 `halo2symbols.xbe` | `/Od /GS /Gs100` |
+| `profile` | September 15 `halo2profile.xbe` | `/O2 /Gz /Gs100` |
+| `sep27` | September 27 `halo2profile.xbe` | `/O2 /Gz` |
+
+```sh
+python -m pip install -r requirements.txt
+python bootstrap.py --orig "path/to/Halo 2 02.09.15.09656 - Sep 15 2004"
+ninja symbols
+```
+
+Use `ninja profile` or `ninja sep27` with the corresponding files. With all
+three configurations set up, run `ninja progress` to verify matching and
+`ninja readme` to refresh these results.
 
 <!-- progress: written by `ninja readme`, do not edit -->
 ### 02.09.15.09656, Sep 15 2004, "symbols" configuration (unoptimized, with asserts)
@@ -236,35 +318,16 @@ project does not link a playable game yet.
 </details>
 <!-- /progress -->
 
-## Getting started
+</details>
 
-You need Python 3.12+, [ninja](https://ninja-build.org/), and `halo2symbols.xbe` and `halo2symbols.map` from the build above.
-For the profile version, also `halo2profile.xbe` and `halo2profile.map`. It runs on Linux (x86-64) and Windows.
+## Credits
 
-```shell
-python -m pip install -r requirements.txt
-python bootstrap.py --orig "path/to/Halo 2 02.09.15.09656 - Sep 15 2004"
-ninja symbols    # or profile, sep27, or just ninja for all
-```
-
-`bootstrap.py` checks the game files, downloads the tools and compiler, and splits the game into 800 objects to compare with.
-A complete build also needs the Havok, Xbox and Rockall SDKs: see [docs/setup.md](docs/setup.md).
-
-## Contributing
-
-1. Find the file you want to work on in `versions/<build>/source`. `config/<build>/objects.json` lists which original object it belongs to.
-2. Open this folder as a project in [objdiff](https://github.com/encounter/objdiff) 3.x, which rebuilds on save, or run
-   `python tools/match.py <file>` (with `-v profile` for the profile version).
-3. Run `ninja progress` to make sure everything still matches, and `ninja readme` to update the numbers above.
-
-Questions are welcome on [Discord](https://discord.gg/opence).
-
-| Guide | |
-|---|---|
-| [Matching guide](docs/matching.md) | the tools, and how this compiler behaves |
-| [Setup](docs/setup.md) | the SDKs, and naming an IDA database |
-| [About the project](docs/project.md) | folder layout, third-party code and known limits |
-| [OpenH2 Phase 1](docs/phase-1.md) | Native port roadmap for Windows, Linux and Android |
+- The [Halo 2 decompilation team](https://github.com/OpenCommunityEdition/halo2),
+  including @killzone64, [@cybersecurity](https://github.com/cybersecurity) and
+  [@bnunu](https://github.com/bnunu), for the matching Xbox source.
+- GuvenHuso for the [Step 8 prototype](docs/m0-step8.md) that informed the native desktop host.
+- Kirklandsig for the [Halo 2 port](https://github.com/kirklandsig/halo2-decompiled)
+  and [Havok reconstruction](docs/m0-havok.md).
 
 ## License
 
