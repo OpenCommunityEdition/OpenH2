@@ -6,7 +6,7 @@ The [entry check](m2-integration.md#startup-and-shutdown) runs sep27 `main`,
 `shell_initialize` and `shell_dispose` with test callbacks for unavailable services.
 The full game link remains blocked.
 
-**[In progress · M2.7](#m2-work-packages)** — the original shell now reaches
+**[M2.7 reviewed in isolation](m2-integration.md#m27-combined-review)** — the original shell reaches
 [font table selection](m2-integration.md#font-startup),
 [character and pixel caches](m2-integration.md#font-cache-lifetime),
 [tag files](m2-integration.md#tag-file-startup-and-shutdown),
@@ -15,7 +15,8 @@ The full game link remains blocked.
 [the rasterizer device](m2-integration.md#rasterizer-device-lifetime),
 [the first input sample](m2-integration.md#input-startup-and-disposal) and
 [sound manager startup and disposal](m2-integration.md#sound-manager-startup-and-disposal).
-Next review the combined M2.7 startup and shutdown paths, including faults and restart.
+The combined checks cover startup, shutdown, faults and same-process restart.
+Next is M2.8, beginning with player storage and profile access through the original callers.
 The DirectSound and MCPX implementation remains in M2.10.
 NV2A draws and render targets remain in M2.9.
 
@@ -98,8 +99,8 @@ blocked.
 | M2.4 · [Threaded copies](m2-file-reads.md#threaded-map-copies) | Isolated | Priorities, retries and cancellation. Verify the pending precache case against Shipping. |
 | M2.5 · [Utility drives](m2-file-reads.md#utility-drives-and-persistent-recovery) | Isolated | Six slots and restart recovery. Repeat with persistent preferences, real storage and renderer pressure. |
 | M2.6 · [Native game target](m2-integration.md#native-game-target) | Link attempted | Keep both native reports current. Resolve each remaining provider with its owning subsystem. |
-| **M2.7 · [Entry and shell](m2-integration.md#startup-and-shutdown)** | **In progress** | Connect launch, kernel, preinitialisation, memory, timing, worker and shutdown paths. Test failure and restart. |
-| M2.8 · Storage and tags | Planned | Connect player storage, preferences, profiles, fonts, caches and tag loading. Account for resources in the executable. |
+| M2.7 · [Entry and shell](m2-integration.md#m27-combined-review) | Reviewed in isolation | Startup, shutdown and fault retries through the original entry. Repeat with the actual loop, halt and exit in M2.14. |
+| **M2.8 · Storage and tags** | **Next** | Connect player storage, preferences, profiles, fonts, caches and tag loading. Account for resources in the executable. |
 | M2.9 · [NV2A](#nv2a-graphics-through-vulkan) | Planned | Compare the same textured quad through indexed and push-buffer submissions. |
 | M2.10 · [MCPX](#mcpx-audio-through-sdl3) | Reference gaps | Verify spatial PCM from DirectSound through the mixer and SDL3. |
 | M2.11 · [Input](#native-input-from-startup-to-gameplay) | First sample isolated | Exercise independent controllers and native mouse and keyboard through the original UI and gameplay callers. |
