@@ -1,13 +1,13 @@
 # M0 retail reference and Profile vs Shipping audit
 
-**Keep sep27 Profile as the source baseline and the unpatched retail ISO
-as the behavioural authority.** The disc executable matches
+**TU 1.5 Debug is the selected game source. The unpatched retail ISO
+is the game-data source and behavioural authority.** The disc executable matches
 [Kirk's pinned retail target](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/README.md#L240-L250).
 The M2 audit at `9689689` also verified every section against the original
 2004 Shipping executable. Use the Shipping map for retail addresses and
 the Profile map for [sep27 object matching](#fresh-xbox-object-matching).
-The [TU 1.5 migration](phase-1.md#tu-15-migration) adds a comparison
-target. R3 still needs to establish where Debug differs from Shipping.
+The [TU 1.5 migration](phase-1.md#tu-15-migration) retains sep27 as the
+comparison baseline. R3 will trace differences between Debug and Shipping.
 
 ## Disc inventory
 
@@ -90,6 +90,38 @@ values. Bootstrap reads the tracked reconstruction. Its provisional names
 and boundaries limit [what can be verified](../versions/02.09.27.09809_TU1.5/source/README.md#coverage-limits).
 The split reported 33 unresolved calls. Keep that separate from the
 native link and from retail evidence.
+
+Require these counts in the full project report. A missing configuration
+or a missing object blocks the check even if all other rows say 100%.
+
+| Configuration | Functions | Files | Code bytes |
+| --- | ---: | ---: | ---: |
+| September 15 `symbols` | 26,951 | 800 | 7,095,207 |
+| September 15 `profile` | 19,288 | 787 | 3,398,024 |
+| September 27 `sep27` | 19,368 | 788 | 3,403,492 |
+| March 2007 `tu15_debug` | 26,662 | 810 | 5,363,444 |
+| **Total** | **92,269** | **3,185** | **19,260,167** |
+
+At `12b70616` on Windows, strict TU verification checked all 26,662
+identified functions and 319,964 compiler relocations against the XBE.
+All 1,499 C++ handlers and 3,228 cleanup routines matched. The named
+data check found zero differences across 32,466 definitions. It checked
+12,536,174 of 12,537,168 bytes. The [994 trailing bytes](../versions/02.09.27.09809_TU1.5/source/README.md#checking-the-build)
+remain outside that comparison. The broader object report still flags
+data differences in 101 files. Keep both results visible.
+
+The September 15 object reports flag 164 Symbols files and 166 Profile
+files with data differences. Compared with R0, `main/console.cpp` drops
+out of both sets and `rasterizer/rasterizer_text.cpp` enters the Profile
+set. The original map names `font_cache_changed_rect_profile` where the
+merged source names `profile_section_font_cache_changed_rect`. The legacy
+data check compared 12 variables across these two units in each build,
+with zero differences and 47 unmatched entries per build.
+
+All 17 sep27 implementation units with native hooks matched individually
+again. The [standalone checks](#standalone-checks) still report 31/33 for
+async, 39/40 for matrix math, 78/79 for the Xbox rasterizer and 10/11 for
+input abstraction. Preserve these diagnostics alongside the project totals.
 
 ### Original three configurations
 

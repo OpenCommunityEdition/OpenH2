@@ -20,15 +20,16 @@ toolchain, file structure, supported data formats or network protocol.
 
 ## Phase 1 scope and references
 
-- Use `sep27` as the sole game source for all three platforms. Reserve the
-  September 15 `symbols` and `profile` builds for code verification.
-  Keep March 2007 `tu15_debug` as a separate matching target pending the
-  [R3 retail parity audit](docs/phase-1.md#tu-15-migration).
+- Use March 2007 TU 1.5 Debug (`tu15_debug`) as the game source for all
+  three platforms. Preserve the existing `sep27` desktop checks as the
+  [migration baseline](docs/phase-1.md#tu-15-migration). Verify each TU
+  caller against retail before retiring its sep27 check. Keep all 2004
+  builds for comparison. Never mix game objects from different revisions.
   Keep native implementations under [`port/`](docs/phase-1.md#native-port-layout),
   outside the matching source trees.
 - The [original Xbox retail ISO](docs/phase-1.md#establish-the-reference)
   defines native behaviour. Use its unpatched `default.xbe` and game data
-  together. Where Shipping differs from sep27 Profile, follow the
+  together. Where TU Debug or sep27 Profile differs from Shipping, follow the
   [parity audit](docs/phase-1.md#m0-profile-vs-shipping-parity-audit).
   Reproduce confirmed retail behaviour in the owning native module and
   preserve the matching Xbox code for each configuration.
@@ -58,9 +59,8 @@ files map to original objects and what the comparison covers.
 - Check both September 15 configurations when changing their shared
   source. Check September 27 and TU 1.5 separately when affected. Use the
   [pinned reconstructed map](docs/setup.md#xbox-tu-15-debug) for TU 1.5.
-  Preserve differences
-  between revisions. Evidence from another build can explain a discrepancy
-  but does not justify importing its behaviour.
+  Preserve differences between revisions. Evidence from another build can
+  explain a discrepancy but does not justify importing its behaviour.
 - When a port hook is necessary, keep it out of the Xbox compilation path and
   verify that the affected objects still match. Preserve compiler flags,
   object lists and symbol mappings. Never mask a regression by excluding
@@ -68,16 +68,16 @@ files map to original objects and what the comparison covers.
 - Require [fresh local Xbox object matching](docs/phase-1.md#matching-dependencies-and-native-builds)
   before and after changes that can affect Xbox output, including header
   and build changes. Follow the [matching guide](docs/matching.md) for each
-  affected unit and compare all four rows of `ninja progress`. If the full build is blocked,
-  run all supported unit checks and report the missing coverage separately.
+  affected unit and compare all four totals from `ninja progress`. If the full
+  build is blocked, run all supported unit checks and report the gaps.
 
-For example, after setup, these commands check the same source file
-under both September 15 configurations. Use `-v sep27` to check the
-corresponding file in the September 27 tree.
+After setup, check the corresponding math unit in each configuration.
 
 ```sh
 python tools/match.py -v symbols math/integer_math.cpp
 python tools/match.py -v profile math/integer_math.cpp
+python tools/match.py -v sep27 math/integer_math.cpp
+python tools/match.py -v tu15_debug math/integer_math.cpp
 ```
 
 ## Engine preservation and module ownership

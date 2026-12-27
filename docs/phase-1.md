@@ -6,8 +6,9 @@ The [entry check](m2-integration.md#startup-and-shutdown) runs sep27 `main`,
 `shell_initialize` and `shell_dispose` with test callbacks for unavailable services.
 The full game link remains blocked.
 
-**[TU 1.5 migration](#tu-15-migration)** adds a fourth Xbox comparison.
-The port still builds from sep27 and uses the original retail disc.
+**[TU 1.5 migration](#tu-15-migration)** — TU 1.5 Debug replaces sep27
+as the chosen game source. The existing desktop results below belong to
+the sep27 baseline. Keep them separate from TU native results.
 
 **[M2.7 reviewed in isolation](m2-integration.md#m27-combined-review)** — the original shell reaches
 [font table selection](m2-integration.md#font-startup),
@@ -82,7 +83,7 @@ Budget M7 and M8 separately after stock sign-off.
 | --- | --- | --- |
 | [M0 · References](m0-review.md) · reviewed | Both CI jobs, disc inventory, Profile/Shipping audit, five comparisons, Step 8 and MCPX review, Havok and heap assessments and local network cases. | Carry unresolved adoption and runtime decisions forward. |
 | [M1 · Desktop host](m1-review.md) · reviewed | Standalone SDL3 host, Vulkan presentation and resize, PCM capture, input events, offline identity, read-only DVD access and restart. | Keep [physical device checks](m1-desktop-host.md#evidence-and-open-checks) open. |
-| [M2 · Engine integration](#m2-work-packages) · active | Account for boot dependencies and prove each required service through real sep27 callers. | Shared ownership, ABI, order and work per draw, voice and tick. |
+| [M2 · Engine integration](#m2-work-packages) · active | Account for boot dependencies and prove each required service through real TU 1.5 callers. | Shared ownership, ABI, order and work per draw, voice and tick. |
 | M3 · Integrated boot | Link and run the actual game with the [M2.12 Havok adapter](#native-havok-adapter) and the MCPX mixer. Play startup media, capture the visible and audible menu, create and reload a profile, change settings and exit. Repeat with each input method alone. | Remove obsolete workarounds and temporary tracing. Verify a visible response to input. |
 | M4 · First playable mission | Compare one complete mission on both desktops and emulated retail where supported. Include combat, driving, scripts, a BSP transition, death, checkpoint restore and return to menu. | Record repeatable inputs, timing and captures. Verify tick order after optimisation. |
 | M5 · Full coverage | Complete the campaign and all multiplayer cases in the [matrix](#parity-review). Run solo and co-op, local multiplayer, System Link and online coverage concurrently where independent. | Resource lifetime, shared paths and distinct regression cases. |
@@ -111,7 +112,7 @@ blocked.
 | M2.9 · [NV2A](#nv2a-graphics-through-vulkan) | Planned | Compare the same textured quad through indexed and push-buffer submissions. |
 | M2.10 · [MCPX](#mcpx-audio-through-sdl3) | Reference gaps | Verify spatial PCM from DirectSound through the mixer and SDL3. |
 | M2.11 · [Input](#native-input-from-startup-to-gameplay) | First sample isolated | Exercise independent controllers and native mouse and keyboard through the original UI and gameplay callers. |
-| M2.12 · [Havok](#native-havok-adapter) | Selected — integration pending | Connect [Kirklandsig's reconstruction](m0-havok.md) to sep27. Verify world creation, a real simulation step, callbacks and teardown on both desktops. |
+| M2.12 · [Havok](#native-havok-adapter) | Selected — integration pending | Connect [Kirklandsig's reconstruction](m0-havok.md) to TU 1.5. Verify world creation, a real simulation step, callbacks and teardown on both desktops. |
 | M2.13 · [Networking](#networking-by-milestone) | Partial | Decide the heap from real allocations. Exercise transport, separate-machine LAN and local online tasks. |
 | M2.14 · [Media and timing](m2-integration.md#time-and-media) | Planned | Exercise video and audio together. Trace startup as far as it runs. Identify the first unresolved operation and verify its caller. |
 | M2.15 · Combined review | Pending | Review the full M2 diff, matching evidence, native link results, five comparisons and parity gaps. |
@@ -150,7 +151,7 @@ guide](m1-desktop-host.md#build-and-run) for SDL3.
 
 Every change from M0 through M8 follows [AGENTS.md](../AGENTS.md) and
 [CODINGSTANDARDS.md](../CODINGSTANDARDS.md). Review the design first, then each change and
-the combined milestone diff. Preserve sep27 engine vocabulary, interfaces, layouts and units.
+the combined milestone diff. Preserve the original engine vocabulary, interfaces, layouts and units.
 Trace callers before removing dead code. Condense redundant paths and measure optimisation
 against the same workload. Preserve constructs needed for Xbox matching. Apply the [final
 pass](../CODINGSTANDARDS.md#final-pass) and rerun affected checks after the last edit. Record
@@ -169,7 +170,7 @@ Use the same three results in every PR and milestone review.
 
 | Decision | Authority |
 | --- | --- |
-| Game source | Only [sep27](../versions/02.09.27.09809/source) (`02.09.27.09809`) on all platforms. Reserve September 15 Symbols and Profile for verification. |
+| Game source | [March 2007 TU 1.5 Debug](../versions/02.09.27.09809_TU1.5/source) (`tu15_debug`) on every platform. [sep27](../versions/02.09.27.09809/source) preserves the previous port baseline. Use all 2004 configurations for comparison. |
 | Behaviour and original data | The [unpatched retail ISO](m0-retail.md#disc-inventory), its Shipping `default.xbe` and its own data settle disputes throughout Phase 1. Use only this source through M6. |
 | Retail addresses | Use the [2004 Shipping map](m0-retail.md#september-build-identification) because all 33 Shipping XBE sections match the audited disc executable. Verify identity again before mapping another binary. |
 | Other builds | Earlier September builds, NearShip and the July 2005 rebuild can explain differences. A common build string cannot establish parity. |
@@ -180,8 +181,13 @@ Use the same three results in every PR and milestone review.
 | --- | --- |
 | R0 · Preserve the baseline | [OpenH2 after PR #37](https://github.com/OpenCommunityEdition/OpenH2/commit/6d441e32f18cdd477843a3d22edb99b33b5013ff) preserves the three 2004 comparisons, native services and M2.8 profile work. [Desktop checks](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52109212529) cover the reviewed PR. |
 | R1 · Integrate upstream | Merge [upstream main](https://github.com/OpenCommunityEdition/halo2/commit/205484852cab12954805af9f66aa8576d8ad7ead) with both histories intact. Keep the [Xbox Profile manifest](m2-integration.md#reading-the-native-report) as the native source list. Verify port hooks, caller tests and both desktop inventories. |
-| R2 · Verify Xbox objects | Require the [four matching results](m0-retail.md#fresh-xbox-object-matching) and record data and standalone differences separately. Keep TU Debug isolated from the native link. |
-| R3 · Audit retail parity | Pending. Compare TU Debug with retail Shipping and sep27 before deciding whether to change the native source. Start with disc and map readers, tag layouts, save compatibility, simulation, network admission and ranking. Trace the first difference in each affected caller. Record evidence, outstanding cases and the next test in the [audit](m0-retail.md). |
+| R2 · Verify Xbox objects | Require the [four matching results](m0-retail.md#fresh-xbox-object-matching) and record data and standalone differences separately. Verify TU Debug against its own executable. Keep the existing sep27 desktop checks reproducible. |
+| R3 · Audit retail parity | Pending. Identify where the selected TU Debug callers need adaptation to reproduce retail Shipping. Use sep27 to trace differences. Start with disc and map readers, tag layouts, save compatibility, simulation, network admission and ranking. Trace the first difference in each affected caller. Record evidence, outstanding cases and the next test in the [audit](m0-retail.md). |
+
+After R3, move each subsystem to the [TU manifest](../config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json), verify
+its callers and 32-bit layouts, then rerun its regression checks on both
+desktops. Keep the sep27 comparison available until equivalent TU coverage
+passes. Do not mix objects or transfer pass counts between builds.
 
 R0–R2 leave M0–M8 and the release gates in force. Keep the unpatched retail
 ISO as the game-data source and behavioural authority throughout the audit.
@@ -189,8 +195,8 @@ Upstream Windows programs do not enable additional native data sources.
 
 ### 2007 Debug reference
 
-From M2, use the March 20, 2007 build labelled TU 1.5 for symbols, callback traces and test
-ideas. Keep `halo2debug.xbe`, `halo2debug.map`, `build_info.txt` and `debug_menu_init.txt`
+Use the March 20, 2007 Debug executable for TU object matching and callback traces.
+Keep `halo2debug.xbe`, `halo2debug.map`, `build_info.txt` and `debug_menu_init.txt`
 under ignored `orig/references/tu-1.5-debug/`. Its relationship to the public update remains
 unverified. Confirm differences such as [page
 protection](m2-physical-memory.md#shipping-comparison) and [XP
@@ -200,7 +206,8 @@ thresholds](m0-network-services.md#client-cases) against Shipping.
 
 The [audit](m0-retail.md) owns build identity, disc inventory, executable differences and the
 evidence behind each finding. For every affected path, trace the first divergence through the
-reader, sep27 caller and native service. Compare code, initial data and behaviour separately.
+reader, TU caller and native service. Preserve the original sep27 evidence.
+Compare code, initial data and behaviour separately.
 Reproduce Shipping in the owning native module and preserve Xbox matching. For example,
 retain Profile type 3 in its matching build and check Shipping type 4 in native admission
 with protocol 2 and build 9809. Verify actual play separately. Link results to the [parity
@@ -276,7 +283,7 @@ Keep proprietary SDKs local to Xbox matching. Exclude custom and stub physics.
 
 #### Native Havok adapter
 
-Keep Bungie's sep27 callers, names and signatures. Use one shared adapter under
+Keep Bungie's TU 1.5 callers, names and signatures. Use one shared adapter under
 `port/`. Forward verified compatible calls and translate incompatible layouts
 explicitly. Keep one authoritative simulation state. Require a real world step, activation,
 contacts, callbacks and cleanup on both desktops in M2. Verify determinism through checkpoint
@@ -286,7 +293,7 @@ restore.
 
 The [benchmarks](m0-network-allocator.md) leave selection open. Kirk's page allocator leads
 on the mixed 1 MiB case. Step 8 handles more small heap requests but lacks required
-operations and has benchmark-only clearance. Replay actual sep27 allocation lifetimes and the
+operations and has benchmark-only clearance. Replay actual TU 1.5 allocation lifetimes and the
 first failure against retail at 64 KiB and 1 MiB. Require the original heap interface,
 limits, accounting, alignment, teardown, provenance and distribution clearance. Keep Kirk
 preferred subject to those checks and measurements. Apply identical criteria to Step 8. Link
@@ -295,7 +302,7 @@ M5 load.
 
 ## NV2A graphics through Vulkan
 
-Keep pass selection in sep27. Both Direct3D draws and direct push-buffer writes feed one
+Keep pass selection in the TU 1.5 engine. Both Direct3D draws and direct push-buffer writes feed one
 ordered NV2A state, resource and Vulkan pipeline implementation. Pass the [two-path draw and
 frame checks](m2-integration.md#nv2a-graphics-through-vulkan) before claiming rendering
 parity. Never select fixes by asset identity.
@@ -400,7 +407,7 @@ record source, owner, status, first difference and next test. Use **untested**, 
 | Online and voice | Pass every [Blam-Network service case](#halo-2-services-in-blam-network) with real accounts. Repeat with multiple local users, service interruption and recovery. |
 | Reliability and timing | Repeat load, failure, unload, restart, focus and display changes. Track memory growth, stalls, input latency, audio drift, average and sustained frame rates, time below Xbox cadence and longest stretch below it. |
 
-For each run record the sep27 source commit, native build, retail image and executable
+For each run record the source configuration and commit, native build, retail image and executable
 identity, OS, CPU, GPU, driver, audio device, controller, settings, map, mode, player count,
 input sequence and comparison point. Keep captures local. Link the local [automated
 reports](#m0-automated-comparison-tools) in the private record and identify which conclusions
@@ -476,7 +483,7 @@ lifetimes and round trips with host memory above 4 GiB.
 
 | Area | Required evidence |
 | --- | --- |
-| Engine and ABI | Keep sep27 and the Xbox reference. Check guest sizes, offsets and packing. Audit pointer casts, calling conventions and x86 assembly. Compare arithmetic, checksums, Havok and simulation ticks with the verified desktop runs. |
+| Engine and ABI | Use TU 1.5 and the retail Xbox reference. Check guest sizes, offsets and packing. Audit pointer casts, calling conventions and x86 assembly. Compare arithmetic, checksums, Havok and simulation ticks with the verified desktop runs. |
 | Data and lifecycle | Select a player-supplied ISO or local MCC or Vista game data. Test each alone. Verify read-only access, permissions, cache isolation, saves, low storage, interrupted map copies, process death and restart. |
 | Devices | Verify SDL3, Vulkan surface recreation, MCPX spatial audio and voice, input and split-screen. Test suspend, resume, focus, device changes, sustained performance and thermal throttling. |
 | Multiplayer | Verify System Link, matchmaking, social features and voice with Android, Windows and Linux peers. Swap host roles and compare simulation and results before and after interruptions. |

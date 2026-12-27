@@ -2,7 +2,7 @@
 
 **M2.12 · Selected — integration pending.** Use
 [Kirklandsig's Havok reconstruction](#reproduce-the-inventory).
-Keep [sep27](../versions/02.09.27.09809/source/physics) in charge of game physics
+Keep [TU 1.5](../versions/02.09.27.09809_TU1.5/source/physics) in charge of game physics
 and connect it to the reconstruction through the [shared native adapter](phase-1.md#native-havok-adapter).
 Keep [Step 8 physics excluded](m0-step8.md#remaining-physics-dependencies).
 
@@ -10,7 +10,7 @@ Keep [Step 8 physics excluded](m0-step8.md#remaining-physics-dependencies).
 | --- | --- | --- |
 | Provenance | Inventory recorded, file checks pending | Trace [mixed files](#where-ownership-crosses-files), embedded implementations, prior names, indirect calls and generated inputs for the functions being imported. |
 | Licensing | Upstream GPL-3.0-or-later | Use the [repository licence](#history-and-licence-limits) for Kirk's contributions. Preserve attribution and notices. Check each dependency's terms and resolve any separate ownership questions before import. |
-| sep27 compatibility | Partial evidence | Map fields, virtual calls, callbacks and object ownership. Test the same adapter on Windows and Linux x86 against the retail cases below. |
+| TU 1.5 compatibility | Pending. The sep27 findings below provide comparison cases. | Map fields, virtual calls, callbacks and object ownership. Test the same adapter on Windows and Linux x86 against the retail cases below. |
 
 ## Integration order
 
@@ -25,7 +25,7 @@ Include that dependency in the same review before using it.
 | 1 | Base types, allocation and startup | Verify alignment, ownership, initial values, bounded reads and clean recovery on missing input. |
 | 2 | World creation | Compare [settings](#world-creation-and-settings), all 47 collision exclusion calls in order and filter results. |
 | 3 | Bodies and motion | Check original transforms, velocities, fixed and detached bodies, sleeping activation and active islands. |
-| 4 | First simulation step | Trace duration and reciprocal from sep27 through collision, contacts and integration once per tick. Compare floating-point state and body results. |
+| 4 | First simulation step | Trace duration and reciprocal from TU 1.5 through collision, contacts and integration once per tick. Compare floating-point state and body results. |
 | 5 | Constraints, materials and queries | Compare impulses, material responses, ray casts and collector order. |
 | 6 | Characters and vehicles | Compare controller and vehicle actions tick by tick, including changing contacts. |
 | 7 | Callbacks, teardown and replay | Verify identity and ordering throughout, including disposal, repeated worlds and checkpoint restoration. |
@@ -34,7 +34,7 @@ For each group, check [history and rights](#history-and-licence-limits)
 and [interface coverage](#dispatch-and-object-lifetime) across its dependencies.
 Record the pinned revision, checksums, owners, notices and remaining gaps.
 Keep one authoritative simulation state. Run the same cases through actual
-sep27 callers on both desktops and compare with retail.
+TU 1.5 callers on both desktops and compare with retail.
 
 ## Reproduce the inventory
 
@@ -81,7 +81,7 @@ list of leads. A path history cannot establish authorship of every line.
 - The [contact speed limiter](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/src/havok_contact_speed_limiter.cpp#L224-L249)
   calls [a game velocity helper](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/src/havok_body_motion_control.cpp#L5-L12).
   Preserve the callback into the game. For each remaining crossing, record
-  the target, receiver, arguments, lifetime, return convention and sep27
+  the target, receiver, arguments, lifetime, return convention and TU 1.5
   owner. Include virtual and deleting destructor calls.
 
 ### History and licence limits
@@ -241,7 +241,7 @@ The check establishes availability only. It grants no reuse rights.
    storage, vehicle actions, character controllers and query collectors.
    Record every unresolved mapping before enabling integration.
 3. As each group is integrated, run isolated tests and the [physics comparison](m0-comparisons.md)
-   through actual sep27 callers on both desktops. Compare fixed, sleeping,
+   through actual TU 1.5 callers on both desktops. Compare fixed, sleeping,
    detached and active bodies, contact and removal order, transforms,
    impulses and checkpoint replay. The [Xbox matching results](m0-retail.md#fresh-xbox-object-matching)
    cover the game's Havok callers and wrappers. A native Havok build, full
