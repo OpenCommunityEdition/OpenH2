@@ -16,6 +16,7 @@
 #include "tu_memset.inc"
 #include "tu_strings.inc"
 
+#include <stdarg.h>
 #include <stdio.h>
 
 /* ---------- constants */
@@ -31,6 +32,8 @@ static bool tracked;
 static bool ready;
 static long fault;
 static bool expect_collision;
+static bool expect_warning;
+static long assert_step;
 static long debug_calls;
 
 /* ---------- code */
@@ -140,12 +143,61 @@ void debug_track_nonheap_alloc(void const *base, unsigned int size, debug_memory
 }
 
 bool is_debugger_present(void) { return false; }
-void display_assert(char const *, char const *file, long line, bool fatal)
+
+void error(e_error_priority priority, char const *format, ...)
 {
-	CHECK(expect_collision && fatal && line == 173 && SDL_strstr(file, "physical_memory_map.cpp"));
+	CHECK(priority == _error_log && (expect_collision || expect_warning));
+	char message[256];
+	va_list args;
+	va_start(args, format);
+	int length = vsnprintf(message, sizeof(message), format, args);
+	va_end(args);
+	CHECK(length >= 0 && length < (int)sizeof(message));
+	switch (assert_step++)
+	{
+	case 0:
+	case 3:
+		CHECK(!length);
+		break;
+	case 4:
+		CHECK(!strcmp(message, shell_get_version()));
+		break;
+	case 5:
+		if (expect_warning)
+			CHECK(!strcmp(message, "### RUNTIME WARNING:  at probe,#1"));
+		else
+		{
+			CHECK(SDL_strstr(message, "### ASSERTION FAILED: ") == message);
+			CHECK(SDL_strstr(message, "physical_memory_map.cpp,#173"));
+		}
+		break;
+	case 6:
+		CHECK(!strcmp(message, "  initial physical allocation failed"));
+		break;
+	default:
+		CHECK(false);
+	}
+}
+
+void stack_walk(short levels) { CHECK(assert_step++ == 1 && levels == 1); }
+void editor_save_progress(void) { CHECK(assert_step++ == 2); }
+void call_fatal_error_callbacks(void) { CHECK(assert_step++ == 7); }
+
+/* Observe a returning stack dump request without raising an OS exception. */
+static void RaiseException(unsigned long code, unsigned long flags, unsigned long count, void const *arguments)
+{
+	CHECK(assert_step++ == 8 && code == 0x73746B && !flags && !count && !arguments);
+}
+
+void handle_fatal_error(unsigned long code, char const *message)
+{
+	CHECK(assert_step++ == 9 && code == (unsigned long)NONE);
+	CHECK(!strcmp(message, "initial physical allocation failed"));
 	expect_collision = false;
 }
-void error(e_error_priority, char const *, ...) { CHECK(false); }
+
+#include "tu_assert.inc"
+
 void main_time_reset(void) { CHECK(false); }
 
 /* Check the original allocation switches without allocating sound or voice data. */
@@ -226,7 +278,7 @@ void system_exit(int code)
 {
 	if (code == NONE)
 	{
-		CHECK(!expect_collision && !halted && next_call == 1);
+		CHECK(assert_step == 10 && !expect_collision && !halted && next_call == 1);
 		throw code;
 	}
 	CHECK(code == EXIT_SUCCESS && halted == (fault != 0));
@@ -262,6 +314,14 @@ static void launch(char const *mode, char const *title)
 
 int main(void)
 {
+	/* A warning must return without a stack dump or fatal callbacks. */
+	expect_warning = true;
+	assert_step = 3;
+	display_assert(NULL, "probe", 1, false);
+	CHECK(assert_step == 6);
+	expect_warning = false;
+	assert_step = 0;
+
 	/* The reservation happens before the TU shell fault boundary. */
 	byte *occupied = (byte *)(0x80061000 + 16 * k_physical_memory_page_size);
 	CHECK(physical_pages_allocate(occupied, k_physical_memory_page_size, true));

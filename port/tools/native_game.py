@@ -435,6 +435,10 @@ def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
     subprocess.run([exe], cwd=directory, timeout=15, check=True)
 
     paths.extend([ENTRY, "shell/shell.cpp", CODE_PAGES, TITLE_LAUNCH])
+    (directory / "tu_assert.inc").write_text("\n".join([
+        tu_section("cseries/cseries_windows_debug.h", "#define STACK_DUMP_EXCEPTION_CODE", "\n"),
+        tu_section(CSERIES, "void display_assert("),
+    ]), encoding="utf-8")
     (directory / "tu_strings.inc").write_text("\n".join([
         tu_section(CSERIES, "char *csstrnzcat(", "\n}"),
         tu_section(CSERIES, "unsigned int csstrnlen(", "\n}"),

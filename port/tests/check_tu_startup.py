@@ -31,6 +31,61 @@ SLOTS = 0x1412D88
 SIZES = (0xB400000, 0x20800000, 0x5000000, 0x5000000, 0x11800000, 0x11800000)
 
 
+def check_failed_reservation():
+    # Run the original assertion and stop at the entry to the halt routine.
+    tu = TUReplay(run_display_assert=True)
+    events = []
+
+    def allocate(size, base, alignment, protection, *_):
+        require((size, base, alignment, protection) == (RESERVATION, 0x61000, 0, 2), "reservation request")
+        events.append("allocate")
+        return 0
+
+    def log(priority, fmt, *args):
+        require(priority == 3, "expected TU error log")
+        text = tu.string(fmt)
+        if text == "%s at %s,#%d":
+            prefix, file, line = tu.string(args[0]), tu.string(args[1]), args[2]
+            if file == "probe":
+                require(prefix == "### RUNTIME WARNING: " and line == 1, "wrong TU warning")
+            else:
+                require(prefix == "### ASSERTION FAILED: " and file.endswith("physical_memory_map.cpp")
+                        and line == 173, "wrong TU reservation assertion")
+        elif text == "  %s":
+            require(tu.string(args[0]) == "initial physical allocation failed", "wrong TU assertion message")
+        elif text == "%s":
+            require(tu.string(args[0]).startswith("halo2  debug xbox "), "wrong TU assertion version")
+        events.append(text)
+
+    def dump(code, flags, count, arguments, *_):
+        require((code, flags, count, arguments) == (0x73746B, 0, 0, 0), "TU stack dump")
+        events.append("dump")
+
+    def fatal(code, message, *_):
+        require(code == 0xFFFFFFFF and tu.string(message) == "initial physical allocation failed",
+                "TU fatal error")
+        events.append("fatal")
+
+    for name in ("system_debug_memory_internal", "write_protect_code", "rasterizer_preinitialize"):
+        tu.service(name, lambda *_: None)
+    tu.service("_XPhysicalAlloc@16", allocate)
+    tu.service("is_debugger_present", lambda *_: 0)
+    tu.service("error", log)
+    tu.service("stack_walk", lambda levels, *_: events.append(("stack", levels)))
+    tu.service("editor_save_progress", lambda *_: events.append("editor"))
+    tu.service("call_fatal_error_callbacks", lambda *_: events.append("callbacks"))
+    tu.service("_RaiseException@16", dump)
+    tu.service("handle_fatal_error", fatal)
+    tu.cpu.mem_write(NAME, b"probe\0")
+    tu.run("display_assert", 0, NAME, 1, 0)
+    require(events == ["", "%s", "%s at %s,#%d"], "TU warning should return without a dump")
+    events.clear()
+    tu.run("_main", stop=tu.target("main_halt_and_catch_fire"))
+    require(events == ["allocate", "", ("stack", 1), "editor", "", "%s", "%s at %s,#%d", "  %s",
+                       "callbacks", "dump", "fatal"], f"TU failed reservation sequence {events}")
+    print("TU verified assertion 173 through a returning stack dump request to the halt routine")
+
+
 def replay(stream, worker=None):
     import unicorn as uc
 
@@ -433,4 +488,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with args.image.open("rb") as stream:
         require(hash_extent(stream, 0, stream.seek(0, 2), hashlib.sha256())[0] == DISC_SHA256, "wrong retail ISO")
+        check_failed_reservation()
         replay(stream)

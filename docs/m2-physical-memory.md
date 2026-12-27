@@ -27,11 +27,34 @@ assertions at `system_exit`. These test functions stay outside the game.
    disposal and restart. A collision reaches TU assertion 173 and preserves
    the existing mapping.
 
-The [entry replay](m2-integration.md#tu-entry-faults-and-restart) also reaches
-assertion 173 with an occupied page, then restarts after the test releases it.
-It observes the exit request. The full game still has unresolved definitions.
-Repeat the collision through the linked game with real fatal handling
-before signing off R3.
+### Fatal startup
+
+Run the [local TU replay](m0-retail.md#repeat-the-tu-checks) and the
+[desktop entry test](m2-integration.md#tu-entry-faults-and-restart).
+The replay returns null for the initial allocation in a separate TU instance.
+The desktop test occupies one page first. Both use the original
+[display_assert](../versions/02.09.27.09809_TU1.5/source/cseries/cseries.cpp#L149-L203)
+with no debugger and observe the calls below.
+
+| Input | Result |
+| --- | --- |
+| Nonfatal warning without a message | Log the version and location. Return without a stack walk, dump or fatal callbacks. |
+| Initial allocation fails | Request a stack walk, call the editor save hook, log assertion 173 and the allocation failure, request fatal callbacks and raise the `stk` stack dump request. |
+| The simulated dump request returns | Pass `NONE` and the original message to `handle_fatal_error`. The desktop checks `system_exit(NONE)`. The local replay follows [system_exit](../versions/02.09.27.09809_TU1.5/source/cseries/cseries_windows.cpp#L61-L64) to the entry of `main_halt_and_catch_fire`. |
+
+On Windows x86, Clang inserted a frame pointer push before the original
+`popad`. That shifted the register block and crashed the test before the
+dump request. Keep the manual register save and both restores Xbox-only.
+The desktop compiler owns its stack frame. The native checks establish call
+order and arguments. They cannot establish the contents of a crash dump.
+
+**Linked-game check · M2.14.** Repeat the occupied-range case on both desktops
+with actual debug tracking, stack capture and fatal handling. Verify the
+original failure location, preserved occupied page, termination before the
+loop and successful fresh launch after releasing the page. Use the
+[Debug and Release requirements](phase-1.md#native-debug-and-release-builds).
+This remains mandatory for [R3](m0-retail.md#remaining-r3-checks) and the
+combined M2 review.
 
 ## September code verification
 
