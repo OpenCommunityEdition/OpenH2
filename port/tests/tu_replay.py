@@ -32,17 +32,20 @@ class TUReplay:
         require(bootstrap.sha256(folder / "map.txt") == hashes["map"], "wrong TU Debug map")
         xbe = Xbe(executable)
         linker_map = LinkerMap(folder / "map.txt")
-        text = xbe.section(".text")
+        sections = {1: xbe.section(".text"), 5: xbe.section("DSOUND")}
         self.targets = {}
         for symbol in linker_map.symbols:
-            if symbol.segment == 1 and symbol.function:
+            # DSOUND repeats runtime symbols from .text. Only expose its device entry points.
+            if symbol.segment == 5 and not symbol.name.startswith(("_DirectSound", "_IDirectSound")):
+                continue
+            if symbol.segment in sections and symbol.function:
                 name = symbol.name.split("@@")[0].lstrip("?")
                 # The compiler reuses static initializer names across objects.
                 if name.startswith("_$E"):
                     name = f"{symbol.object}:{name}"
                 if name == "error" and symbol.name != "?error@@YAXW4e_error_priority@@PBDZZ":
                     continue
-                self.targets.setdefault(name, set()).add(text.va + symbol.offset)
+                self.targets.setdefault(name, set()).add(sections[symbol.segment].va + symbol.offset)
 
         self.cpu = cpu = uc.Uc(uc.UC_ARCH_X86, uc.UC_MODE_32)
         cpu.mem_map(0, 4096)  # fs:[0] exception chain

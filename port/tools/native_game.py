@@ -192,12 +192,28 @@ def check_tu_time(directory, game_time, cpp):
         tu_section(game, "static void game_tick_pulse_random_seed_deterministic("
                    "struct simulation_update const *update)\n{"),
     ]), encoding="utf-8")
-    exe = directory / ("tu_time.exe" if WINDOWS else "tu_time")
+    check_tu_probe(directory, cpp, "tu_time", game_time)
+
+
+def check_tu_audio(directory, cpp):
+    # The sound manager still depends on Xbox audio declarations. Keep
+    # its pitch calculation and the matrix operation together in the test.
+    (directory / "tu_audio.inc").write_text("\n".join([
+        tu_section("sound/sound_manager_internals.h", "static real const k_speed_of_sound =", ";"),
+        tu_section("math/matrix_math.cpp", "real_vector3d *matrix4x3_transform_vector("),
+        tu_section("sound/sound_manager.cpp", "real calculate_doppler_shift_cents(long closest_listener_index, "
+                   "s_sound_location const *location)\n{"),
+    ]), encoding="utf-8")
+    check_tu_probe(directory, cpp, "tu_audio")
+
+
+def check_tu_probe(directory, cpp, name, *objects):
+    exe = directory / (name + ".exe" if WINDOWS else name)
     options = [] if WINDOWS else ["-no-pie", "-Wl,--gc-sections"]
-    subprocess.run([*cpp, "-I", directory, PORT / "tests/tu_time.cpp", "-x", "none", game_time,
+    subprocess.run([*cpp, "-I", directory, PORT / f"tests/{name}.cpp", "-x", "none", *objects,
                     "-fuse-ld=lld", *options, "-o", exe], check=True)
     check_image(exe, sys.platform)
-    subprocess.run([sys.executable, PORT / "tests/check_tu_time.py", exe], timeout=30, check=True)
+    subprocess.run([sys.executable, PORT / f"tests/check_{name}.py", exe], timeout=30, check=True)
 
 
 def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
@@ -210,6 +226,7 @@ def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
         tu_section(CSERIES, "void *csmemset(", "\n}"),
     ]), encoding="utf-8")
     check_tu_time(directory, compiled["game/game_time.cpp"], cpp)
+    check_tu_audio(directory, cpp)
     if not {ENTRY, "shell/shell.cpp", "cache/physical_memory_map.cpp"} <= compiled.keys():
         return
 
