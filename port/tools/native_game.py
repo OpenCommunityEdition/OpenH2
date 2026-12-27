@@ -14,7 +14,7 @@ from pathlib import Path
 from boot_roots import roots
 from boot_symbols import (CONFIGURATION, ENTRY, ROOT, TARGET, WINDOWS, check_machine, diagnostic, enum_headers,
                           function_name, inputs, manifest_units, read_symbols, source_index)
-from check_x86 import check_image, compiler, xbox_cpp_flags
+from check_x86 import check_image, compiler, tu_section, xbox_cpp_flags
 from libraries import BUILD, make
 from native_sources import (ASYNC, ASYNC_HELPERS, HOST, MANIFEST, PORT, SOURCE, cache_startup,
                             file_paths, functions, input_startup, queue, saved_game_files, saved_game_io, unicode_strings,
@@ -177,22 +177,43 @@ def sep27_includes(directory):
     (directory / "unicode.inc").write_text(unicode_strings(), encoding="utf-8")
 
 
-def check_tu_startup(directory, objects, cpp, sdl, library, runtime):
-    # Use the game's complete objects and isolate the Debug C runtime helpers
-    # in the tests while cseries.cpp still requires the Xbox debug monitor.
-    compiled = {path: directory / obj for obj, path in objects.items()}
-    paths = ["cache/physical_memory_map.cpp", *TU_MEMORY]
-    text = (TU_SOURCE / CSERIES).read_text(encoding="utf-8")
-
-    def section(start, end):
-        first = text.index(start)
-        return text[first:text.index(end, first) + len(end)]
-
-    (directory / "tu_memset.inc").write_text("\n".join([
-        section("enum\n{\n\tMAXIMUM_MEMCPY_SIZE", "\n};"),
-        section("#define THIS_FILE", "\n"),
-        section("void *csmemset(", "\n}"),
+def check_tu_time(directory, game_time, cpp):
+    # main_time.cpp needs xtl.h. Keep the clock object intact and isolate
+    # the vblank conversion and the campaign seed pulse in the test.
+    main = "main/main_time.cpp"
+    game = "game/game.cpp"
+    (directory / "tu_time.inc").write_text("\n".join([
+        tu_section("game/game_time.cpp", "struct game_time_globals_definition\n", "\n};"),
+        "enum { " + tu_section(main, "k_main_time_default_vblank_rate =", ",") + " };",
+        tu_section(main, "long main_time_get_vblank_rate(void)\n{"),
+        tu_section(main, "long main_time_get_native_tick_rate(void)\n{"),
+        tu_section(game, "#define THIS_FILE", "\n"),
+        tu_section(game, "bool game_is_campaign(void)\n{"),
+        tu_section(game, "static void game_tick_pulse_random_seed_deterministic("
+                   "struct simulation_update const *update)\n{"),
     ]), encoding="utf-8")
+    exe = directory / ("tu_time.exe" if WINDOWS else "tu_time")
+    options = [] if WINDOWS else ["-no-pie", "-Wl,--gc-sections"]
+    subprocess.run([*cpp, "-I", directory, PORT / "tests/tu_time.cpp", "-x", "none", game_time,
+                    "-fuse-ld=lld", *options, "-o", exe], check=True)
+    check_image(exe, sys.platform)
+    subprocess.run([sys.executable, PORT / "tests/check_tu_time.py", exe], timeout=30, check=True)
+
+
+def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
+    # Use complete game objects and isolate the Debug C runtime helpers
+    # in tests while cseries.cpp still requires the Xbox debug monitor.
+    compiled = {path: directory / obj for obj, path in objects.items()}
+    (directory / "tu_memset.inc").write_text("\n".join([
+        tu_section(CSERIES, "enum\n{\n\tMAXIMUM_MEMCPY_SIZE", "\n};"),
+        tu_section(CSERIES, "#define THIS_FILE", "\n"),
+        tu_section(CSERIES, "void *csmemset(", "\n}"),
+    ]), encoding="utf-8")
+    check_tu_time(directory, compiled["game/game_time.cpp"], cpp)
+    if not {ENTRY, "shell/shell.cpp", "cache/physical_memory_map.cpp"} <= compiled.keys():
+        return
+
+    paths = ["cache/physical_memory_map.cpp", *TU_MEMORY]
     exe = directory / ("tu_memory.exe" if WINDOWS else "tu_memory")
     options = ["-Wl,/largeaddressaware"] if WINDOWS else ["-no-pie"]
     subprocess.run([*cpp, "-I", PORT / "src", "-I", directory, PORT / "tests/tu_physical_memory.cpp",
@@ -202,10 +223,10 @@ def check_tu_startup(directory, objects, cpp, sdl, library, runtime):
 
     paths.extend([ENTRY, "shell/shell.cpp", CODE_PAGES, TITLE_LAUNCH])
     (directory / "tu_strings.inc").write_text("\n".join([
-        section("char *csstrnzcat(", "\n}"),
-        section("unsigned int csstrnlen(", "\n}"),
-        section("#undef stricmp\n#undef strcmp", "\n}"),
-        section("char *strncpy_debug(", "\n}"),
+        tu_section(CSERIES, "char *csstrnzcat(", "\n}"),
+        tu_section(CSERIES, "unsigned int csstrnlen(", "\n}"),
+        tu_section(CSERIES, "#undef stricmp\n#undef strcmp", "\n}"),
+        tu_section(CSERIES, "char *strncpy_debug(", "\n}"),
     ]), encoding="utf-8")
     exe = directory / ("tu_entry.exe" if WINDOWS else "tu_entry")
     subprocess.run([*cpp, "-I", directory, "-I", sdl / "include", "-c", PORT / "tests/tu_entry.cpp",
@@ -882,8 +903,8 @@ def build_game(report_only, previous, test_vulkan=False, *, verify_sep27=False):
             check_regressions(report)
         if verify_sep27:
             check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan)
-        elif not blocked.keys() & {ENTRY, "shell/shell.cpp", "cache/physical_memory_map.cpp"}:
-            check_tu_startup(directory, objects, flags["cpp"], sdl, library, runtime)
+        else:
+            check_tu_callers(directory, objects, flags["cpp"], sdl, library, runtime)
         if not accept_build(report, report_only):
             print("Inventory only. No game executable installed.")
             return

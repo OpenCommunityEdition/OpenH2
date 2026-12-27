@@ -137,15 +137,54 @@ advances the [sep27 seed](../versions/02.09.27.09809/source/math/random_math.h#L
 three times from 42. The [game tick](../versions/02.09.27.09809/source/game/game.cpp#L1749-L1786)
 can consume a different number of draws depending on player actions.
 
+## TU clock and campaign seed
+
+Run `python port/build.py game --report-only` with the [desktop
+toolchain](m2-integration.md#native-game-target). The [clock test](../port/tests/tu_time.cpp)
+links the complete TU [game time object](../versions/02.09.27.09809_TU1.5/source/game/game_time.cpp#L70-L314)
+from the game build in a separate executable. It supplies the frame inputs,
+a private clock allocation, game options, network availability and seed storage.
+The [driver](../port/tools/native_game.py) isolates two [vblank functions](../versions/02.09.27.09809_TU1.5/source/main/main_time.cpp#L316-L332)
+and the [campaign seed pulse](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L1770-L1807)
+from their original sources. No test services enter the game link.
+
+Run `python port/tests/check_tu_time.py` locally with [the pinned executable
+and Unicorn](m0-retail.md#repeat-the-tu-checks). The [same cases](../port/tests/check_tu_time.py)
+use the original clock and random state routines. The harness supplies the
+vblank rate, options, memory and network calls. Each run starts the simulation
+seed at 42. Only the separate local seed uses simulated system time and `rand`.
+
+| Supplied vblank rate | Simulation rate | Completed ticks across 13 frames |
+| --- | --- | --- |
+| 60 Hz | 30 Hz | 24 |
+| 50 Hz | 25 Hz | 23 |
+| Unavailable (0) | 30 Hz | 24 |
+
+A quarter-second frame at 30 Hz normally stops at two ticks in these cases.
+During a cinematic it runs seven and retains half a tick. Compare the exact
+32-bit duration and fractional tick after every frame, including pause,
+remote time adjustment and partial or complete discard. Discarding the only
+tick of a 1/16-second frame at 30 Hz leaves 0.875 ticks for the next
+frame and reports zero elapsed game time. Starting another map clears the
+fraction.
+
+The simulation comparator checks game time and the seed after every
+completed tick. With one valid campaign player, positive yaw and zero pitch
+consume four draws. Neutral angles consume eight. The cases also use both
+ends of the player mask, an empty mask and multiplayer. Other simulation
+fields are empty. The test does not run the whole [game tick](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L586-L661)
+or establish agreement between live peers.
+
 ## TU Debug evidence still needed
 
 Use the retail ISO for input data. Collect expected behaviour from the
 [TU Debug executable](phase-1.md#establish-the-reference). Record both
 identities separately. Keep 2004 replays for code verification only.
 
-Local checks include [TU startup and tag reads](m0-retail.md#observed-on-windows).
-The earlier [admission](m0-retail.md#build-and-admission-results) and
-[matchmaking](m0-network-services.md#client-cases) comparisons cover 2004 code.
+Local TU checks include [startup and tag reads](m0-retail.md#observed-on-windows),
+[join decisions](m0-network-services.md#tu-debug-join-checks), [ranking and
+playlists](m0-network-services.md#tu-debug-ranking-and-playlists) and the
+[clock and seed](#tu-clock-and-campaign-seed).
 The configured emulator, firmware and disk paths were unavailable locally.
 No whole-system capture was made.
 
