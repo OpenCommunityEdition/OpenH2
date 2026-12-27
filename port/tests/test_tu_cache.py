@@ -8,18 +8,11 @@ from pathlib import Path
 
 PORT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PORT / "tools"))
-from check_x86 import run_probe
+from check_x86 import run_probe, tu_section as section
 from retail_inventory import SECTOR
 
 
 def probe_source():
-    source = PORT.parent / "versions/02.09.27.09809_TU1.5/source"
-
-    def section(path, start, end="\n}"):
-        text = (source / path).read_text(encoding="utf-8")
-        first = text.index(start)
-        return text[first:text.index(end, first) + len(end)]
-
     header = "cache/cache_files.h"
     cache = "cache/cache_files.cpp"
     windows = "cache/cache_files_windows.cpp"

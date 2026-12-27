@@ -1,13 +1,47 @@
 # M0 networking, matchmaking and social baseline
 
-**The audited retail client and sep27 agree on the tested launch rules.**
-These 2004 results serve code verification only. Derive client behaviour
-and defaults from [TU 1.5 Debug](phase-1.md#establish-the-reference).
-Keep downloaded rules separate.
-The team has access to the Blam-Network fork. No historical configuration
-files, live service session or original Xbox were available for this review.
+**TU 1.5 Debug defines client behaviour.** Keep downloaded rules separate
+from client defaults. The team has access to the Blam-Network fork.
+No historical playlist files, live session or original Xbox were used here.
+
+## TU Debug join checks
+
+The [squad status writer](../versions/02.09.27.09809_TU1.5/source/networking/logic/network_session_interface.cpp#L1415-L1419)
+advertises protocol 2, Xbox platform 0, Debug type 2 and build and minimum
+9809. With the default checks enabled, [build compatibility](../versions/02.09.27.09809_TU1.5/source/networking/network_utilities.cpp#L323-L364)
+requires the same executable type and a remote version range that includes
+9809. The [2004 builds](m0-retail.md#build-and-admission-results) have
+different types even when the number agrees.
+
+The [remote join checks](../versions/02.09.27.09809_TU1.5/source/networking/logic/life_cycle/life_cycle_handler_joining.cpp#L164-L264)
+run before accepting a squad. Passing leaves the join **in progress**.
+
+| Input | Result in the TU executable |
+| --- | --- |
+| Five types and six valid version ranges per type | Only type 2 with build/minimum 9809/9808, 9809/9809, 9810/9808 or 9810/9809 passes. |
+| Compatible build, wrong session class | Reject. The client expects System Link when disconnected and Xbox Live when connected. |
+| Open squad | Count public slots, even with an invitation. Two local players fit two public slots. One public and two private slots fail. |
+| Invitation only | Require an invitation and enough private slots. A closed squad rejects even an invited player. |
+| Squad joining, matchmaking, starting a match or in a match | The final state check can replace an earlier failure. For example, a joining squad returns “target is joining” even for type 4. |
+
+From the repository root with the [x86 CI toolchain](../.github/workflows/port.yml)
+run `python -m unittest discover -s port/tests -p test_tu_network.py -v`.
+The [desktop probe](../port/tests/test_tu_network.py) compiles the original
+status assignments and decision functions. It checks the squad field offsets
+and supplies only the two handler fields used by the caller.
+
+Locally run `python port/tests/check_tu_network.py` with the [pinned TU
+executable, map and Unicorn](m0-retail.md#repeat-the-tu-checks). The
+[replay](../port/tests/check_tu_network.py) runs the status writer from
+`+0x15F` to before `+0x17B`, then the build function and remote checks.
+Both tests use 30 builds and 19 synthetic join cases. They supply the
+connection state and suppress diagnostic output. Verify packet handling,
+actual joins and play in both directions separately on System Link and
+Blam-Network.
 
 ## Run the checks
+
+The remaining 2004 checks preserve September code verification only.
 
 Use the [x86 CI toolchain](../.github/workflows/port.yml) from the repository root.
 

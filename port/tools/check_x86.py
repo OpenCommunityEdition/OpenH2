@@ -31,12 +31,21 @@ def check_image(path, platform):
         print("Verified ELF32 (i386)", flush=True)
 
 
-def sep27_section(path, start, end):
-    """Isolate a named definition for an SDK-free probe."""
-    source = Path(__file__).resolve().parents[2] / "versions/02.09.27.09809/source"
+def _section(revision, path, start, end):
+    source = Path(__file__).resolve().parents[2] / "versions" / revision / "source"
     text = (source / path).read_text(encoding="utf-8")
     first = text.index(start)
     return text[first:text.index(end, first) + len(end)]
+
+
+def tu_section(path, start, end="\n}"):
+    """Isolate an original TU definition for an asset-free x86 probe."""
+    return _section("02.09.27.09809_TU1.5", path, start, end)
+
+
+def sep27_section(path, start, end):
+    """Isolate a September definition for code verification only."""
+    return _section("02.09.27.09809", path, start, end)
 
 
 def xbox_cpp_flags():
