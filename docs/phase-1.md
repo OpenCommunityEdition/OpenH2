@@ -104,7 +104,7 @@ blocked.
 | M2.5 · [Utility drives](m2-file-reads.md#utility-drives-and-persistent-recovery) | Isolated | Six slots and restart recovery. Repeat with persistent preferences, real storage and renderer pressure. |
 | M2.6 · [Native game target](m2-integration.md#native-game-target) | TU link attempted | Resolve missing definitions and recheck the entry after each change. |
 | M2.7 · [Entry and shell](m2-integration.md#tu-entry-and-shell) | TU shell isolated | Replace test observers with native services and verify restart. Repeat with the actual loop, halt and exit in M2.14. |
-| **M2.8 · [Storage and tags](m2-integration.md#player-storage-and-built-in-profiles)** | **In progress** | Connect player storage, preferences, profiles, fonts, caches and tag loading. Account for resources in the executable. |
+| **M2.8 · [Storage and tags](m2-integration.md#tu-profile-records-and-completion)** | **In progress** | Connect player storage, preferences, profiles, fonts, caches and tag loading. Account for resources in the executable. |
 | M2.9 · [NV2A](#nv2a-graphics-through-vulkan) | Planned | Compare the same textured quad through indexed and push-buffer submissions. |
 | M2.10 · [MCPX](#mcpx-audio-through-sdl3) | Reference gaps | Verify spatial PCM from DirectSound through the mixer and SDL3. |
 | M2.11 · [Input](#native-input-from-startup-to-gameplay) | First sample isolated | Exercise independent controllers and native mouse and keyboard through the original UI and gameplay callers. |
