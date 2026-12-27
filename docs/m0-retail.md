@@ -101,7 +101,7 @@ rendering or gameplay was exercised.
 | Files and tags | Repeat with one live worker and copied maps. Verify resource failures, live BSP transitions and cleanup with actual game callbacks. |
 | Storage | Repeat TU reads and writes with an isolated disk, worker failures and restart. Check campaign saves separately. |
 | Simulation, rendering and audio | Extend the clock and seed checks to gameplay and checkpoint state. Compare device draw order, applied pitch, spatial routing and effects in actual output. |
-| Networking | Check party and clan scoring, variant settings and weighted draws. Verify packet admission, actual joins and server decisions separately. |
+| Networking | Check native variant construction and awards. Repeat [weighted draws](m0-network-services.md#tu-debug-ranking-and-playlists) with installed content. Verify packet admission, actual joins and server decisions separately. |
 
 ## Disc inventory
 
