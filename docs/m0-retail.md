@@ -45,6 +45,7 @@ disc and temporary data local.
 | [Audio setup and pitch](m0-mcpx.md#tu-debug-audio-decisions) | The local executable requested light four-channel HRTF and zero device Doppler. The x86 and executable tests agreed on 13 pitch shifts. Device calls were simulated. |
 | [Clock and campaign seed](m0-comparisons.md#tu-clock-and-campaign-seed) | Compared 39 frames and 71 completed ticks across 60 Hz, 50 Hz and missing vblank inputs. The elapsed time, fractional tick, game time and simulation seed matched the expected values. |
 | [Ranking and playlists](m0-network-services.md#tu-debug-ranking-and-playlists) | The TU and x86 checks agreed on 7,500 pairwise XP deltas, 50 skill entries, 49 demotion midpoints, 16 hopper slots, 116 playlist choices and 36 candidate comparisons. TU skill index 20 drops at 2,875 XP. |
+| [Queued map reads](m2-file-reads.md#tu-queued-map-reads) | The native worker read headers, retried after 256 KiB and handled short reads and failed seeks across 27 campaign and multiplayer maps. Repeated after restart with fresh handles. |
 | [Cache slots](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L417-L572) | `tag_files_open` reached `cached_map_files_open_all`. On a cold start TU resized all six simulated slots and requested one header write per slot. On a warm start TU read the disc header for **all six** slots. Changing only the cached checksum cleared the affected header in each case. Reopening with the correct header restored it. The older [slot 1 rule](m2-file-reads.md#utility-drives-and-persistent-recovery) applies only to the September check. |
 | [Header and version](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L195-L267) | The original executable and x86 probe accepted all 30 headers. Both matched 21 synthetic cases covering signatures, version, build, name termination, scenario type and length boundaries. TU's header check accepts size zero. Keep the [disc reader](../port/src/cache/retail.cpp) checks on actual extents before reading data. |
 | [Tag loading](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L304-L475) | The harness invoked [scenario_load](../versions/02.09.27.09809_TU1.5/source/scenario/scenario.cpp#L137-L168) for the menu, 15 solo and 12 multiplayer maps. All 28 completed `scenario_tags_load`, [scenario_tags_fixup](../versions/02.09.27.09809_TU1.5/source/scenario/scenario.cpp#L945-L975) and unload. The two shared files served as dependencies. A short read of either debug name block made the load fail. TU closed the map and released the allocation before the next attempt. |
@@ -65,14 +66,14 @@ resource.
 
 ### Remaining R3 checks
 
-Simulated file services complete synchronously from the read-only image.
+The startup and tag replay uses synchronous file services. The separate worker test supplies open DVD handles.
 No native game loop, original hardware, complete disc integrity decision,
 BSP load, rendering or gameplay was exercised.
 
 | Owner | Next check |
 | --- | --- |
 | Shell and memory | The [isolated TU entry](m2-integration.md#tu-entry-and-shell) now drives [physical memory](m2-physical-memory.md). Repeat with real services, debug tracking, faults and same-process restart. |
-| Files and tags | Repeat through the native worker with cold and persistent slots. Verify failed reads, shared resource use, BSP changes and cleanup. |
+| Files and tags | Repeat tag loading through the worker with cold and persistent slots. Verify failed resource loads, BSP changes and cleanup. |
 | Storage | Repeat TU reads and writes with an isolated disk, worker failures and restart. Check campaign saves separately. |
 | Simulation, rendering and audio | Extend the clock and seed checks to gameplay and checkpoint state. Compare device draw order, applied pitch, spatial routing and effects in actual output. |
 | Networking | Check party and clan scoring, variant settings and weighted draws. Verify packet admission, actual joins and server decisions separately. |

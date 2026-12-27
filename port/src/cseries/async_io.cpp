@@ -47,7 +47,7 @@ long semaphore_release(s_semaphore_handle semaphore)
 	return previous;
 }
 
-/* sep27 owns insertion order, priorities, task IDs, free list and categories. */
+/* The selected Xbox source owns insertion order, priorities, task IDs, free list and categories. */
 #include "async_queue.inc"
 
 static_assert(sizeof(s_async_task) == 40);
@@ -61,7 +61,7 @@ static int SDLCALL async_io_worker(void *)
 {
 #ifdef _WIN32
 	/* SDL's high priority selects THREAD_PRIORITY_HIGHEST on Windows.
-	   Shipping requests the step immediately above normal. */
+	   TU and Shipping request the step immediately above normal. */
 	if (!SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL))
 		SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Async thread priority: Windows error %lu", GetLastError());
 #else

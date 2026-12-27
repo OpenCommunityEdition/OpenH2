@@ -1,24 +1,25 @@
-"""Source selection shared by the desktop host and sep27 verification checks."""
+"""Source selection shared by the desktop host, TU callers and sep27 verification checks."""
 
 import json
 import re
 from pathlib import Path
 
-from check_x86 import sep27_section as section
+from check_x86 import sep27_section as section, tu_section
 
 
 PORT = Path(__file__).resolve().parents[1]
 SOURCE = PORT.parent / "versions/02.09.27.09809/source"
+TU_SOURCE = PORT.parent / "versions/02.09.27.09809_TU1.5/source"
 MANIFEST = json.loads((PORT / "port.json").read_text(encoding="utf-8"))
 HOST = MANIFEST["host"] + MANIFEST["files"]
 ASYNC = MANIFEST["sep27_verification"]["replacements"]["cseries/async.cpp"]
 ASYNC_HELPERS = "cseries/async_helpers.cpp"
 
 
-def functions(path, names):
-    """Select complete, unmodified definitions with sep27's column-zero braces."""
-    text = (SOURCE / path).read_text(encoding="utf-8")
-    if path == "cache/cache_files_windows.cpp":
+def functions(path, names, *, root=SOURCE):
+    """Select complete, unmodified definitions with column-zero braces."""
+    text = (root / path).read_text(encoding="utf-8")
+    if root == SOURCE and path == "cache/cache_files_windows.cpp":
         # The tag tools define their own readers after the Xbox implementation.
         text = text.replace(section(path, "#ifdef TAG_BUILD", "#endif // TAG_BUILD"), "")
     for name in names.split():
@@ -151,15 +152,16 @@ def unicode_strings():
     return "\n".join(functions("text/unicode.cpp", "ustrnlen ustrnzcpy ustrnzcat"))
 
 
-def queue():
+def queue(*, tu=False):
+    root, select = (TU_SOURCE, tu_section) if tu else (SOURCE, section)
     source = "cseries/async.cpp"
     return "\n".join([
-        section(source, "enum\n{\n\tk_async_queue_element_count", "unsigned __int64 cycle_count;\n};"),
-        section(source, "static s_async_statistics volatile g_async_statistics",
+        select(source, "enum\n{\n\tk_async_queue_element_count", "unsigned __int64 cycle_count;\n};"),
+        select(source, "static s_async_statistics volatile g_async_statistics",
                 "async_task_times task_timings[k_async_task_timing_count] = {};"),
         *functions(source, "work_list_lock_internal work_list_unlock free_list_lock_internal free_list_unlock "
                    "free_list_get_and_remove free_list_add work_list_add_internal_assumes_locked_does_not_set_id_does_not_resume "
                    "work_list_add work_list_remove_internal_assumes_locked_does_not_clear_id_does_not_suspend "
                    "work_list_remove async_task_add async_category_in_queue async_tasks_in_queue "
-                   "async_task_change_priority async_record_seek async_record_read async_record_write"),
+                   "async_task_change_priority async_record_seek async_record_read async_record_write", root=root),
     ])

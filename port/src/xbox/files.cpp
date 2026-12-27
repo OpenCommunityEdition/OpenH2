@@ -311,7 +311,7 @@ BOOL ReadFile(HANDLE handle, void *buffer, unsigned long count, unsigned long *b
 		SetLastError(ERROR_ACCESS_DENIED);
 		return false;
 	}
-	/* sep27 decides whether a partial read at EOF satisfies the request. */
+	/* The caller decides whether a partial read at EOF satisfies the request. */
 	unsigned long available = entry->position < entry->size ? entry->size - entry->position : 0;
 	unsigned long size = count < available ? count : available;
 	if (entry->cache)

@@ -136,7 +136,7 @@ The percentages measure compilation only.
 | [Game data](docs/m1-offline-startup.md) | Start offline and validate a player-supplied Xbox retail ISO without modifying it. |
 | [TU Debug entry and shell](docs/m2-integration.md#tu-entry-and-shell) | Run launch, device rejection, a simulated fault and shutdown with test callbacks for missing services. |
 | [TU Debug physical memory](docs/m2-physical-memory.md) | Reserve read-only pages, allocate and free level memory, and restart with the original TU allocator. |
-| [TU Debug cache readers](docs/m0-retail.md#repeat-the-tu-checks) | Run 21 header cases and check short string reads on both desktops. The real-disc replay runs locally on Windows. |
+| [TU Debug cache readers](docs/m0-retail.md#repeat-the-tu-checks) | Run 21 header cases and check short string reads on both desktops. Check [queued reads](docs/m2-file-reads.md#tu-queued-map-reads) and restart. The real-disc tests run locally on Windows. |
 | [TU Debug join checks](docs/m0-network-services.md#tu-debug-join-checks) | Check 30 remote builds and 19 cases covering session class, invitations, slots and squad state before joining. |
 | [TU Debug ranking and playlists](docs/m0-network-services.md#tu-debug-ranking-and-playlists) | Check XP changes, skill thresholds, seven built-in playlists and candidate ordering without a server. |
 | [TU Debug profiles](docs/m2-integration.md#tu-profile-records-and-completion) | Check profile creation, lookup, saves and failed reads with storage in memory. |
