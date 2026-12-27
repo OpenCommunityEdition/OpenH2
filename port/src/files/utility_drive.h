@@ -37,6 +37,7 @@ extern bool utility_font_directory;
 /* Supply an existing private directory for this DVD before starting I/O. */
 bool utility_drives_mount(char const *directory, s_utility_slot const (&slots)[k_utility_slot_count]);
 bool XMountSecondaryUtilityDrive(void);
+bool utility_saved_games_directory(char const *path);
 void utility_drives_unmount(void);
 FILE *utility_file_open(char const *path, unsigned long *capacity, unsigned long *size);
 FILE *utility_game_state_open(char const *path, unsigned long *capacity, unsigned long *size);

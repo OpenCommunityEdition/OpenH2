@@ -191,6 +191,18 @@ void global_preferences_get_last_used_player_profile(e_controller_index controll
 {
 	match_assert(THIS_FILE, 252, 0<=controller && controller<k_number_of_controllers);
 
+#ifdef OPENH2_NATIVE
+	/* port: global_preferences_make_safe leaves the loaded names unchecked.
+	   Don't let a malformed name extend into the next controller's slot. */
+	wchar_t const *profile_name = g_global_preferences.current.data.last_used_player_profile_names[controller];
+	if (ustrnlen(profile_name, k_global_preferences_name_length) == k_global_preferences_name_length)
+	{
+		if (player_profile_index)
+			*player_profile_index = NONE;
+		error(_error_silent, "unterminated player profile name in preferences");
+		return;
+	}
+#endif
 	if (!player_profile_get_by_name(g_global_preferences.current.data.last_used_player_profile_names[controller], NULL, player_profile_index))
 	{
 		error(_error_silent, "failed to retrieve preferred player profile!!!");

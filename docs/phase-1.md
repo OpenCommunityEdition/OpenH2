@@ -16,7 +16,9 @@ The full game link remains blocked.
 [the first input sample](m2-integration.md#input-startup-and-disposal) and
 [sound manager startup and disposal](m2-integration.md#sound-manager-startup-and-disposal).
 The combined checks cover startup, shutdown, faults and same-process restart.
-Next is M2.8, beginning with player storage and profile access through the original callers.
+**[M2.8 is underway](m2-integration.md#player-storage-and-built-in-profiles).**
+The first checks cover menu storage, built-in profiles and remembered controller
+selections. Custom profile files on `U:` are next.
 The DirectSound and MCPX implementation remains in M2.10.
 NV2A draws and render targets remain in M2.9.
 
@@ -100,7 +102,7 @@ blocked.
 | M2.5 · [Utility drives](m2-file-reads.md#utility-drives-and-persistent-recovery) | Isolated | Six slots and restart recovery. Repeat with persistent preferences, real storage and renderer pressure. |
 | M2.6 · [Native game target](m2-integration.md#native-game-target) | Link attempted | Keep both native reports current. Resolve each remaining provider with its owning subsystem. |
 | M2.7 · [Entry and shell](m2-integration.md#m27-combined-review) | Reviewed in isolation | Startup, shutdown and fault retries through the original entry. Repeat with the actual loop, halt and exit in M2.14. |
-| **M2.8 · Storage and tags** | **Next** | Connect player storage, preferences, profiles, fonts, caches and tag loading. Account for resources in the executable. |
+| **M2.8 · [Storage and tags](m2-integration.md#player-storage-and-built-in-profiles)** | **In progress** | Connect player storage, preferences, profiles, fonts, caches and tag loading. Account for resources in the executable. |
 | M2.9 · [NV2A](#nv2a-graphics-through-vulkan) | Planned | Compare the same textured quad through indexed and push-buffer submissions. |
 | M2.10 · [MCPX](#mcpx-audio-through-sdl3) | Reference gaps | Verify spatial PCM from DirectSound through the mixer and SDL3. |
 | M2.11 · [Input](#native-input-from-startup-to-gameplay) | First sample isolated | Exercise independent controllers and native mouse and keyboard through the original UI and gameplay callers. |
@@ -339,8 +341,10 @@ release.
 Use the [proposed Halo 2 contract and acceptance
 cases](m0-network-services.md#halo-2-integration-requirements) for original online tasks,
 identity, privacy, sessions, friends, parties, clans, invitations, messaging, moderation,
-presence, voice, content and persistent results. Confirm the authorised repository, owner,
-staging endpoint and accounts before live tests. Keep the original UI and completion order.
+presence, voice, content and persistent results. Develop in the
+[OpenCommunityEdition API fork](https://github.com/OpenCommunityEdition/BlamNetwork-api).
+Confirm the deployed revision, service owner, staging endpoint and accounts
+before live tests. Keep the original UI and completion order.
 Verify every online case with real accounts on separate machines.
 
 Keep System Link independent. Preserve the original simulation and host authority. Validate
