@@ -4,6 +4,11 @@
 in an isolated test.** The full game link still fails on missing providers.
 Use the [work packages](phase-1.md#m2-work-packages) to track integration.
 
+[TU 1.5 Debug](phase-1.md#establish-the-reference) now defines the game
+code and behaviour. The sep27 driver and Shipping observations documented
+here describe earlier code verification. Recheck each caller and expected
+result against TU Debug during migration.
+
 ## Native game target
 
 Use the [desktop prerequisites](m1-desktop-host.md#build-and-run) and LLVM
@@ -771,7 +776,7 @@ and stop at the first missing behaviour. Report the caller and input.
 3. In M2.8 run cold and warm starts using actual preferences, isolated saves and
    utility slots. Repeat cancellation, damaged input, short reads, worker
    shutdown, failed loads and remount under texture pressure. Verify the
-   pending precache decision against Shipping. Preserve original validation
+   pending precache decision against TU Debug. Preserve original validation
    after bounding untrusted inputs. Keep process-exit results separate
    from any claims about power loss. Exercise all eight real map memory
    callback pairs.
@@ -1016,7 +1021,7 @@ Test a physical controller on each desktop as well as replayed input traces.
 - **First proof.** Replay a fixed mouse displacement at different frame rates,
   including frames with zero or multiple ticks. Compare resulting yaw and
   pitch. Replay controller inputs with retail data on both desktops and
-  against emulated retail where supported. Test simultaneous dual
+  against emulated TU Debug where supported. Test simultaneous dual
   wielding, tap versus hold, hotplug, alt-tab, capture release and mixed
   local play without stuck inputs, double actions or reassigned profiles.
 
@@ -1053,5 +1058,5 @@ audio callback. Compare timing against the original tick sequence.
   and compares simulation ticks. Distinguish its native changes from its
   decompilation of the retail executable.
 
-Record the upstream revision, sep27 callers and retail evidence for each decision.
+Record the upstream revision, TU callers and TU executable evidence for each decision.
 Review provenance and licensing before incorporating any third-party code.

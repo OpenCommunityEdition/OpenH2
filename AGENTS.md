@@ -20,25 +20,23 @@ toolchain, file structure, supported data formats or network protocol.
 
 ## Phase 1 scope and references
 
-- Use March 2007 TU 1.5 Debug (`tu15_debug`) as the game source for all
-  three platforms. Preserve the existing `sep27` desktop checks as the
-  [migration baseline](docs/phase-1.md#tu-15-migration). Verify each TU
-  caller against retail before retiring its sep27 check. Keep all 2004
-  builds for comparison. Never mix game objects from different revisions.
-  Keep native implementations under [`port/`](docs/phase-1.md#native-port-layout),
-  outside the matching source trees.
-- The [original Xbox retail ISO](docs/phase-1.md#establish-the-reference)
-  defines native behaviour. Use its unpatched `default.xbe` and game data
-  together. Where TU Debug or sep27 Profile differs from Shipping, follow the
-  [parity audit](docs/phase-1.md#m0-profile-vs-shipping-parity-audit).
-  Reproduce confirmed retail behaviour in the owning native module and
-  preserve the matching Xbox code for each configuration.
+- Use March 20, 2007 TU 1.5 Debug (`tu15_debug`) as the sole game source
+  and behavioural authority on every platform. Verify expected results
+  against its matching `halo2debug.xbe`. Keep native implementations under
+  [`port/`](docs/phase-1.md#native-port-layout), outside matching source trees.
+- Reserve September 15 `symbols` and `profile` and September 27 `sep27`
+  for code verification only. Keep the existing sep27 checks separate
+  from TU builds and parity results. Never mix revisions in the game target.
+- Use the [original retail ISO](docs/phase-1.md#establish-the-reference)
+  for game data. Keep the disc unchanged. The Shipping executable identifies
+  the disc and supports historical comparisons. Where results differ, follow
+  TU Debug. Record missing TU evidence in the [R3 audit](docs/phase-1.md#tu-15-migration).
 - Preserve the [full launch feature set](docs/phase-1.md#day-one-player-experience).
   Support native mouse and keyboard alongside controllers.
 - Finish every M0–M6 parity check and the [release rehearsal](docs/phase-1.md#m6-release-rehearsal)
   on both desktops before starting [desktop enhancements](docs/phase-1.md#m7-essential-desktop-enhancements).
   In M7 support player-supplied MCC data first, then Vista, then desktop
-  options. Verify each source independently against the Xbox reference.
+  options. Verify each source independently against TU 1.5 Debug.
   Keep desktop settings outside the original menus. Do not inject menu tags.
 - Start [Android ARM64](docs/phase-1.md#m8-android-arm64) only after M7
   passes. Keep 32-bit guest addresses separate from 64-bit host pointers.
@@ -107,7 +105,7 @@ differs from what the game expects.
   accommodate a port feature. Follow the [readability rules](CODINGSTANDARDS.md#readability).
 - Preserve original gameplay, including original bugs. Confirm intentional
   gameplay changes with the user before implementing them. Fix port
-  regressions against the Xbox reference. Verify that a visual correction
+  regressions against TU 1.5 Debug. Verify that a visual correction
   leaves gameplay unchanged.
 - Before calling a defect an original Xbox bug, record the build, input,
   reproduction steps and hardware or emulator used. Seek a reproduction

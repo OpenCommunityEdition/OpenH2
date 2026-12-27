@@ -138,6 +138,10 @@ can consume a different number of draws depending on player actions.
 
 ## Retail evidence still needed
 
+Use the retail ISO for input data. Collect expected behaviour from the
+[TU Debug executable](phase-1.md#establish-the-reference). Record both
+identities separately. Keep 2004 replays for code verification only.
+
 Local checks cover the [disc inventory and admission](m0-retail.md) and
 [selected matchmaking decisions](m0-network-services.md#client-cases).
 The configured emulator, firmware and disk paths were unavailable locally.

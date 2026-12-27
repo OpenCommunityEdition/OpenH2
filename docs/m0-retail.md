@@ -1,13 +1,30 @@
 # M0 retail reference and Profile vs Shipping audit
 
-**TU 1.5 Debug is the selected game source. The unpatched retail ISO
-is the game-data source and behavioural authority.** The disc executable matches
+**TU 1.5 Debug defines the game code and behaviour. The unpatched retail
+ISO supplies game data.** The 2004 checks below document the earlier
+implementation. Keep all three September builds for code verification only.
+
+The disc executable matches
 [Kirk's pinned retail target](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/README.md#L240-L250).
 The M2 audit at `9689689` also verified every section against the original
 2004 Shipping executable. Use the Shipping map for retail addresses and
 the Profile map for [sep27 object matching](#fresh-xbox-object-matching).
-The [TU 1.5 migration](phase-1.md#tu-15-migration) retains sep27 as the
-comparison baseline. R3 will trace differences between Debug and Shipping.
+
+## R3 · TU behaviour with retail data
+
+[The migration](phase-1.md#tu-15-migration) keeps the March 20, 2007
+`halo2debug.xbe` authoritative. Start with the TU readers and the retail
+disc inventory. Trace the first incompatible field through its consumer.
+For each case, record the TU input and result, native result, responsible
+module and next test. Keep the disc unchanged. If TU evidence is missing,
+leave the case open. No 2004 result establishes TU parity.
+
+| Owner | First pending check |
+| --- | --- |
+| Files and tags | Verify retail map headers, shared resources and tag layouts through TU readers. |
+| Storage | Check TU save and profile layouts, failed writes and restart with isolated data. |
+| Simulation, rendering and audio | Replay fixed TU inputs and compare tick state, draw order and spatial audio. |
+| Networking | Establish TU admission, playlist defaults and ranking from the TU client. Verify server decisions separately. |
 
 ## Disc inventory
 

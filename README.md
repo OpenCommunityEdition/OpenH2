@@ -57,7 +57,7 @@ in isolated tests. The first interactive menu is planned for M3.
 
 ### Native compilation
 
-These figures cover the sep27 desktop baseline. TU 1.5 native compilation is pending.
+These figures document earlier sep27 code verification. TU 1.5 native compilation is pending.
 
 | Target | Source files compiled | % | Files | Blocked | Replaced |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -169,7 +169,7 @@ The [Phase 1 roadmap](docs/phase-1.md) covers the first public release.
 - **Xbox parity.** Preserve campaign, local co-op, multiplayer and System Link.
   Translate NV2A graphics to Vulkan and reproduce MCPX spatial audio, including
   HRTF and Doppler. Bring matchmaking, ranks and social features to Blam-Network.
-- **Bring your own game.** We use the Xbox retail ISO as the reference. Support
+- **Bring your own game.** The Xbox retail ISO supplies the game data. Support
   for existing Halo 2 installations from The Master Chief Collection and Halo 2
   for Windows Vista is planned before release.
 - **Desktop options.** Once Xbox parity is verified, add widescreen and ultrawide
@@ -187,18 +187,18 @@ Keep game files, SDKs, symbols and local test data out of commits.
 | --- | --- |
 | Native services | [Port source](port/src), [tests](port/tests) and [Windows and Linux CI](.github/workflows/port.yml) |
 | Engine integration | [Native game target](docs/m2-integration.md#native-game-target) and [current work packages](docs/phase-1.md#m2-work-packages) |
-| Behaviour comparisons | [Retail reference](docs/m0-retail.md) and [comparison tools](docs/m0-comparisons.md) |
+| Behaviour comparisons | [TU 1.5 reference](docs/phase-1.md#establish-the-reference) and [comparison tools](docs/m0-comparisons.md) |
 | Xbox code matching | [Project layout](docs/project.md), [SDK setup](docs/setup.md) and [matching guide](docs/matching.md) |
 
 ## Xbox code matching
 
 OpenH2 builds on the [Halo 2 Xbox decompilation](https://github.com/OpenCommunityEdition/halo2).
-We're moving the native port to [TU 1.5 Debug](versions/02.09.27.09809_TU1.5/source).
-The existing desktop checks use [`sep27`](versions/02.09.27.09809/source)
-as the migration baseline. We also verify the two
-[September 15 configurations](versions/02.09.15.09656/source).
-The [retail Xbox release](docs/m0-retail.md) determines how the port should behave.
-See the [migration plan](docs/phase-1.md#tu-15-migration) for the retail audit.
+[TU 1.5 Debug](versions/02.09.27.09809_TU1.5/source) defines the game code
+and how OpenH2 should behave. The [Xbox retail ISO](docs/m0-retail.md)
+supplies game data. We keep [sep27](versions/02.09.27.09809/source) and
+[both September 15 builds](versions/02.09.15.09656/source) for code verification
+only. The [migration plan](docs/phase-1.md#tu-15-migration) tracks TU compatibility
+with retail data.
 
 The results below compare compiled functions against the Xbox originals.
 We track native builds and in-game behaviour separately.

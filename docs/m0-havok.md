@@ -10,7 +10,7 @@ Keep [Step 8 physics excluded](m0-step8.md#remaining-physics-dependencies).
 | --- | --- | --- |
 | Provenance | Inventory recorded, file checks pending | Trace [mixed files](#where-ownership-crosses-files), embedded implementations, prior names, indirect calls and generated inputs for the functions being imported. |
 | Licensing | Upstream GPL-3.0-or-later | Use the [repository licence](#history-and-licence-limits) for Kirk's contributions. Preserve attribution and notices. Check each dependency's terms and resolve any separate ownership questions before import. |
-| TU 1.5 compatibility | Pending. The sep27 findings below provide comparison cases. | Map fields, virtual calls, callbacks and object ownership. Test the same adapter on Windows and Linux x86 against the retail cases below. |
+| TU 1.5 compatibility | Pending. The sep27 findings below provide comparison cases. | Map fields, virtual calls, callbacks and object ownership. Test the same adapter on Windows and Linux x86 against TU Debug. Use the older cases below for code verification. |
 
 ## Integration order
 
@@ -34,7 +34,7 @@ For each group, check [history and rights](#history-and-licence-limits)
 and [interface coverage](#dispatch-and-object-lifetime) across its dependencies.
 Record the pinned revision, checksums, owners, notices and remaining gaps.
 Keep one authoritative simulation state. Run the same cases through actual
-TU 1.5 callers on both desktops and compare with retail.
+TU 1.5 callers on both desktops and compare with the TU Debug executable.
 
 ## Reproduce the inventory
 
@@ -64,7 +64,7 @@ list of leads. A path history cannot establish authorship of every line.
 | [Function inventory](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/config/functions.csv) and [owner ranges](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/config/owners.json) | All 1,436 `third:havok` rows are marked matched across 713 sources. Their addresses agree with all six explicit ranges. No Havok row has a name or object entry. Matching is upstream's result. |
 | Include walk | 713 root sources, 407 headers, one extra game source and [one startup loader](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/port/library/startup.c) give 1,122 paths. The walk found 829 paths with previous names and 905 distinct non-merge commits. It follows literal includes in both conditional branches. Compiler-injected files, macro includes, generated tables and linked objects need a separate build audit. |
 | Calls crossing the owner boundary | Of 851 recorded pairs, 695 enter Havok (246 game, 277 exception handling, 120 other library, 52 XDK) and 156 leave it (86 game, 32 other library, 38 XDK). These are address pairs. They exclude indirect dispatch and do not count runtime calls. |
-| Native branches | 43 paths mention `GAME_BUILD`. Compare the [solver's forced rounding](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/src/havok_iterative_constraint_solver.cpp#L268-L278) and [blank welded contact](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/src/havok_weld_entry_append.cpp#L19-L31) with retail. Zeroing the entry can affect contact sorting. Review [compiler transformations](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/port/README.md#L474-L486) and [linker exceptions](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/port/link/names_known.tsv#L10-L17) before building either target. |
+| Native branches | 43 paths mention `GAME_BUILD`. Compare the [solver's forced rounding](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/src/havok_iterative_constraint_solver.cpp#L268-L278) and [blank welded contact](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/src/havok_weld_entry_append.cpp#L19-L31) with TU Debug. Zeroing the entry can affect contact sorting. Review [compiler transformations](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/port/README.md#L474-L486) and [linker exceptions](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/port/link/names_known.tsv#L10-L17) before building either target. |
 
 ### Where ownership crosses files
 
