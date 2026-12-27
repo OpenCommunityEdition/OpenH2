@@ -203,10 +203,9 @@ thresholds](m0-network-services.md#client-cases) against TU Debug.
 
 The [2004 audit](m0-retail.md) preserves the disc inventory, build identities
 and historical comparison results. Recheck each earlier port decision against
-the corresponding TU caller and executable. For example, determine the TU
-admission type, protocol and version bounds directly before testing native
-admission. The earlier Profile type 3 and Shipping type 4 observations apply
-only to those binaries. Verify actual play separately and link results to the
+the corresponding TU caller and executable. For example, the [TU squad status](m0-network-services.md#tu-debug-join-checks)
+advertises protocol 2 and Debug type 2. Profile type 3 and Shipping type 4
+fail the TU build check even at version 9809. Verify actual play separately and link results to the
 [parity matrix](#parity-review).
 
 ### Matching dependencies and native builds
