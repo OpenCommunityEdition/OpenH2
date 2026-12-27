@@ -1,6 +1,9 @@
 /* ---------- headers */
 
 #include "files/dvd.h"
+#include "files/utility_drive.h"
+#include "cache/retail.h"
+#include "scenario/scenario.h"
 #include "xbox/files.h"
 #include "xbox/async.h"
 #include "xbox/physical_memory.h"
@@ -13,6 +16,7 @@
 #include "cseries/cseries_windows.h"
 #include "cseries/profile.h"
 
+#include <stdexcept>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -73,6 +77,21 @@ void async_io_observe(e_async_completion result, long)
 /* TU Debug tests these bits and reports the negative seek error by name. */
 enum { PAGE_NOACCESS = 1, PAGE_GUARD = 0x100, ERROR_NEGATIVE_SEEK = 131 };
 
+/* Isolate preference storage. The saved build and language match this launch. */
+char temporary[256];
+e_language get_current_language(void) { return _language_english; }
+e_language global_preferences_get_last_language(void) { return _language_english; }
+void global_preferences_set_last_language(e_language) { CHECK(false); }
+long global_preferences_get_build_number(void) { return 9809; }
+void global_preferences_set_build_number(long) { CHECK(false); }
+void system_debug_memory_internal(char const *, char const *file, long line)
+{
+	CHECK(line == 323 && SDL_strstr(file, "cache_files_windows.cpp"));
+}
+
+#ifndef _WIN32
+#define _vsnprintf vsnprintf
+#endif
 #include "tu_memset.inc"
 #include "tu_reads.inc"
 
@@ -155,12 +174,51 @@ static void check_map(byte *buffer, char const *scenario)
 	cache_file_globals.open_map_file_index = k_no_cached_map_file_index;
 }
 
+static void check_slots(char const *directory)
+{
+	CHECK(retail_mount_utility_drives(directory) && XMountSecondaryUtilityDrive());
+	tag_files_open();
+	CHECK(!async_tasks_in_queue() && !retries && !errors);
+	CHECK(cache_file_globals.open_map_file_index == k_no_cached_map_file_index);
+	s_cache_file_header empty;
+	SDL_memset(&empty, 0, sizeof(empty));
+	for (e_map_file_index i = k_first_cached_map_file; i < k_cached_map_files_count; i++)
+	{
+		s_cached_map_file *file = cached_map_file_get(i);
+		CHECK(file_handle_is_valid(file->handle));
+		CHECK(GetFileSize(file->handle.handle, NULL) == cached_map_file_get_size(i));
+		bool loaded = cache_map_file_is_loaded(i);
+		if (loaded)
+		{
+			s_cache_file_header disk;
+			unsigned long bytes;
+			CHECK(SetFilePointer(file->handle.handle, 0, NULL, FILE_BEGIN) == 0);
+			CHECK(ReadFile(file->handle.handle, &disk, sizeof(disk), &bytes, NULL) && bytes == sizeof(disk));
+			CHECK(!SDL_memcmp(&file->header, &disk, sizeof(disk)));
+		}
+		else
+			CHECK(!SDL_memcmp(&file->header, &empty, sizeof(empty)));
+		putchar(loaded ? '1' : '0');
+	}
+	printf(" %ld\n", completions);
+	tag_files_close();
+}
+
 /* ---------- public code */
 
 int main(int argc, char **argv)
 {
 	CHECK(argc >= 3);
 	main_thread = SDL_GetCurrentThreadID();
+	if (argc == 4 && !SDL_strcmp(argv[2], "--slots"))
+	{
+		CHECK(dvd_open(argv[1]));
+		async_initialize();
+		check_slots(argv[3]);
+		async_dispose();
+		dvd_close();
+		return 0;
+	}
 	for (long pass = 0; pass < 2; pass++)
 	{
 		CHECK(dvd_open(argv[1]));
@@ -173,6 +231,6 @@ int main(int argc, char **argv)
 		CHECK(XPhysicalFree(buffer));
 		dvd_close();
 	}
-	printf("Verified TU queued reads and restart for %d scenarios\n", argc - 2);
+	printf("Verified TU queued reads and restart, scenario count %d\n", argc - 2);
 	return 0;
 }

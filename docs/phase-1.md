@@ -11,8 +11,8 @@ checked startup through tag file opening, 30 retail headers and 28 scenario
 tag loads and unloads with simulated services. The [simulation clock](m0-comparisons.md#tu-clock-and-campaign-seed)
 and [client ranking](m0-network-services.md#tu-debug-ranking-and-playlists)
 run in isolation. [Native queued reads](m2-file-reads.md#tu-queued-map-reads) now cover
-all four map routes. Repeat tag loading with persistent slots, then verify BSP
-transitions and the remaining R3 cases.
+all four map routes and [persistent slot discovery](m2-file-reads.md#tu-persistent-slots).
+Repeat tag loading through the worker, then verify BSP transitions and the remaining R3 cases.
 
 The [standalone host](m1-review.md) runs separately. Earlier [memory](m2-physical-memory.md),
 [file](m2-file-reads.md), [shell](m2-integration.md#m27-combined-review) and

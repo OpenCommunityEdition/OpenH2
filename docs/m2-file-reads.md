@@ -26,8 +26,39 @@ The [original callback](../versions/02.09.27.09809_TU1.5/source/cseries/async_he
 also ran in the pinned TU executable with simulated kernel reads. It checked
 every page before submitting the task. The x86 test repeats after joining
 the worker, freeing the pages and remounting the disc in the same process.
-The Windows run passed on the reference ISO. This test does not discover
-persistent slots, load tags or run gameplay.
+The Windows run passed on the reference ISO.
+
+## TU persistent slots
+
+The same command runs [`tag_files_open` and `tag_files_close`](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L561-L571)
+with a private utility directory and a fresh x86 process for each launch.
+Allow 1.5 GiB for six fixed-size slots. The driver removes its temporary files
+on exit. Build and language preferences are held constant.
+
+The worker completes 24 tasks on a cold launch. Each slot needs a create,
+size query, resize and header write. To isolate discovery from map copying,
+the driver then supplies just the first 2,048 bytes of each slot. It fills
+the path as [the TU copy caller does](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L998).
+Warm discovery uses 18 tasks. Each slot needs a create, size query and read.
+The test checks every accepted header against disk and every rejected header
+against zeroes. The disc stays read-only.
+
+[Slot validation](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L417-L548)
+depend on the slot order. For each independent checksum change, both the
+[executable replay](../port/tests/check_tu_startup.py) and the native worker
+check all six results. These are the rejected slots in the Windows disc test.
+
+| Changed checksum | Rejected cached headers |
+| --- | --- |
+| Multiplayer shared | Multiplayer shared, Ascension and the campaign introduction |
+| Campaign shared | Campaign shared and the tutorial |
+| Menu, Ascension, introduction or tutorial | Only the changed slot |
+
+For each shared file the map uses, TU assigns the result of that check to
+`valid`. The last one wins. The tutorial checks campaign shared last, so it
+survives a stale multiplayer shared slot in this test. Restoring each checksum
+returns all six slots to use. These results cover discovery. They do not
+establish that dependent resources load successfully during play.
 
 ## September code verification
 

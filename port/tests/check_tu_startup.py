@@ -7,7 +7,7 @@ from pathlib import Path
 
 from tu_replay import STACK, TUReplay, require
 from retail_inventory import SECTOR, disc_files, hash_extent, read_at
-from test_tu_cache import check_headers, header_cases
+from test_tu_cache import BAD_CHECKSUM_SLOTS, cached_header, check_headers, header_cases
 
 
 DISC_SHA256 = "126a09b037dfd64bcaf5a6f4d2ae4e184b1953b080518e773140870c0c941297"
@@ -123,12 +123,6 @@ def replay(stream):
         write(count, size)
         cpu.mem_write(done, b"\1")
 
-    def cached_header(path):
-        name = ("d:\\" + path.replace("/", "\\")).encode()
-        header = bytearray(caches[path])
-        header[32:288] = name.ljust(256, b"\0")
-        return bytes(header)
-
     def read(slot, buffer, size, offset, category, priority, count, done):
         require(slot < len(slots), "unexpected utility handle")
         path = slots[slot]
@@ -136,7 +130,7 @@ def replay(stream):
         require(size and offset + size <= length, f"{path} read outside cache")
         if offset == 0:
             require(size == SECTOR, "slot header size")
-            data = cached_header(path)
+            data = cached_header(path, caches[path])
             if slot == bad_slot:
                 data = data[:0x144] + bytes([data[0x144] ^ 1]) + data[0x145:]
         else:
@@ -186,12 +180,12 @@ def replay(stream):
     service("_XcSHAInit@4", lambda addr, *_: digests.update({addr: hashlib.sha1(usedforsecurity=False)}))
     service("_XcSHAUpdate@12", lambda addr, data, size, *_: digests[addr].update(cpu.mem_read(data, size)))
 
-    def check_slots():
+    def check_slots(expected="111111"):
         require(dvd_reads == list(range(len(slots))), "expected one DVD comparison per cache slot")
         dvd_reads.clear()
         for i, path in enumerate(slots):
-            require(cpu.mem_read(SLOTS + i * 0x804 + 4, SECTOR) == cached_header(path),
-                    f"{path} rejected at startup")
+            header = cached_header(path, caches[path]) if expected[i] == "1" else bytes(SECTOR)
+            require(cpu.mem_read(SLOTS + i * 0x804 + 4, SECTOR) == header, f"unexpected slot for {path}")
 
     def release_level():
         require(not digests and words(GAME_GLOBALS, 2) == (0, 0) and words(TAG_INSTANCES)[0] == 0 and
@@ -250,14 +244,11 @@ def replay(stream):
     require(check_headers(list(caches.values())) == ["1"] * len(caches), "desktop header mismatch")
     print("verified", len(caches), "headers")
     # Perturb only in-memory copies. The disc stays read-only.
-    for slot in range(6):
+    for slot, expected in enumerate(BAD_CHECKSUM_SLOTS):
         bad_slot = slot
         run("tag_files_close")
         run("tag_files_open")
-        require(cpu.mem_read(SLOTS + slot * 0x804 + 4, SECTOR) == bytes(SECTOR),
-                f"checksum mismatch retained in slot {slot}")
-        require(dvd_reads == list(range(len(slots))), "missing DVD checksum comparison")
-        dvd_reads.clear()
+        check_slots(expected)
     bad_slot = None
     run("tag_files_close")
     run("tag_files_open")
