@@ -27,6 +27,7 @@
 #include "text/font_cache.h"
 #include "text/font_fallback.h"
 #include "xbox/files.h"
+#include "xbox/physical_pages.h"
 #include "xbox/shell.h"
 
 #include <stdio.h>
@@ -44,6 +45,9 @@
 /* ---------- globals */
 
 static bool checked_code;
+static bool reservation_failed;
+static bool maps_opened;
+static long previous_vblank_rate;
 static int attempts;
 static bool device_created;
 static int device_attempts;
@@ -71,6 +75,7 @@ static struct
 
 /* ---------- prototypes */
 
+int host_main(void);
 decltype(code_page_is_protected) host_code_page_is_protected;
 decltype(vulkan_preinitialize) host_vulkan_preinitialize;
 decltype(vulkan_window_new) host_vulkan_window_new;
@@ -143,8 +148,14 @@ bool vulkan_preinitialize(int width, int height, bool *presented)
 	return created;
 }
 
-void error(e_error_priority, char const *format, ...)
+void error(e_error_priority priority, char const *format, ...)
 {
+	if (!reservation_failed && SDL_getenv("OPENH2_TEST_OCCUPIED_RANGE") && priority == _error_log &&
+		!strcmp(format, "physical_memory_initialize could not reserve the cached address range"))
+	{
+		reservation_failed = true;
+		return;
+	}
 	fprintf(stderr, "Unexpected engine error: %s\n", format);
 	CHECK(false);
 }
@@ -217,9 +228,9 @@ extern "C" void *SDLCALL host_SDL_aligned_alloc(size_t alignment, size_t size)
 	else
 	{
 		CHECK(file && capacity == 0x11800000 && !fclose(file));
-		CHECK(length == (SDL_getenv("OPENH2_TEST_MAP_WARM") ? capacity : 0));
+		CHECK(length == (maps_opened || SDL_getenv("OPENH2_TEST_MAP_WARM") ? capacity : 0));
 	}
-	CHECK(!rasterizer_globals.pal && !rasterizer_globals.vblank_rate);
+	CHECK(!rasterizer_globals.pal && rasterizer_globals.vblank_rate == previous_vblank_rate);
 	CHECK(!rasterizer_globals.widescreen && !rasterizer_globals.letterbox);
 	CHECK(!rasterizer_globals.progressive && !rasterizer_globals.hdtv);
 
@@ -643,6 +654,7 @@ void tag_files_open(void)
 {
 	record_call(__func__);
 	host_tag_files_open();
+	maps_opened = true;
 	CHECK(global_preferences_get_last_language() == get_current_language());
 	CHECK(global_preferences_get_build_number() == BUILD_NUMBER);
 	check_map_slots(true);
@@ -832,6 +844,46 @@ void system_exit(int code)
 	if (!halted && !SDL_getenv("OPENH2_TEST_SHELL_FAILURE"))
 		CHECK(next_call == NUMBEROF(calls));
 	printf(halted ? "Halted in %s\n" : "Returned after %s\n", calls[next_call - 1]);
+}
+
+int main(void)
+{
+	if (SDL_getenv("OPENH2_TEST_OCCUPIED_RANGE"))
+	{
+		byte *occupied = (byte *)(0x80061000 + 16 * k_physical_memory_page_size);
+		CHECK(physical_pages_allocate(occupied, k_physical_memory_page_size));
+		*occupied = 37;
+		CHECK(host_main() == EXIT_FAILURE && reservation_failed && !next_call);
+		CHECK(!physical_memory_get_remaining() && !dvd_file_count() && !XMountSecondaryUtilityDrive());
+		CHECK(*occupied == 37 && physical_pages_free(occupied, k_physical_memory_page_size));
+		checked_code = false;
+		attempts = 0;
+	}
+	int result = host_main();
+	if (result != EXIT_SUCCESS)
+		return result;
+	if (SDL_getenv("OPENH2_TEST_RESTART"))
+	{
+		/* Reset test observations only. Reuse the same drives and engine globals. */
+		SDL_Environment *environment = SDL_GetEnvironment();
+		char const *const overrides[] =
+		{
+			"OPENH2_LAUNCH_TITLE", "OPENH2_TEST_SHELL_FAULT", "OPENH2_TEST_SHELL_FAILURE",
+			"OPENH2_TEST_SEMAPHORE_FAILURE", "OPENH2_TEST_CACHE_FAILURE", "OPENH2_TEST_STATE_WRITE",
+			"OPENH2_TEST_SOUND_MEMORY", "OPENH2_TEST_SOUND_PLATFORM_FAULT", "OPENH2_TEST_SOUND_SHARED_FAULT"
+		};
+		for (char const *name : overrides)
+			CHECK(SDL_UnsetEnvironmentVariable(environment, name));
+		previous_vblank_rate = rasterizer_globals.vblank_rate;
+		checked_code = halted = cseries_disposed = false;
+		worker_started = worker_joined = false;
+		read_done = false;
+		masking = timer_reset = false;
+		attempts = device_attempts = next_call = 0;
+		runtime_bytes = 32;
+		fault = NULL;
+		CHECK(host_main() == EXIT_SUCCESS);
+	}
 	check_launch_restart();
 	check_host_fault();
 	rasterizer_determine_display_parameters(3, 0x01);

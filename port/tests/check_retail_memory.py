@@ -1,4 +1,4 @@
-"""Check isolated physical-memory operations in the pinned, local Shipping XBE."""
+"""Replay shell control flow and memory operations in the pinned, local Shipping XBE."""
 
 import argparse
 import struct
@@ -31,6 +31,13 @@ def check(image):
             if observed != arguments:
                 raise ValueError(f"{stop:#x} expected {arguments}, observed {observed}")
 
+    def calls(address, targets):
+        # A previous slice may have translated through the new stop address.
+        cpu.ctl_flush_tb()
+        for target in targets:
+            run(address, target, address + 5)
+            address += 5
+
     def stage(index, low, high):
         current = words(0x4E6420, 1)[0]
         bounds = words(0x4E642C + index * 4, 1)[0], words(0x4E6440 + index * 4, 1)[0]
@@ -42,6 +49,18 @@ def check(image):
     stage(0, low, high)
     run(0x1219A, 0x121C9)
     stage(1, low, high)
+
+    # Stop at each callee and check the return address. Only a successful
+    # shell enters main_loop and then shell_dispose. Both paths release memory.
+    run(0x121C9, 0x12000, 0x121CE)
+    cpu.reg_write(x86.UC_X86_REG_EAX, 0)
+    run(0x121CE, 0x121DC)
+    cpu.reg_write(x86.UC_X86_REG_EAX, 1)
+    run(0x121CE, 0x12B690, 0x121D7)
+    run(0x121D7, 0x12080, 0x121DC)
+
+    # Worker, preferences, fonts, tag files, animation, game state and video.
+    calls(0x12040, (0x120A90, 0x121350, 0x121FC0, 0x2136C0, 0x123180, 0x123B30, 0x12560))
 
     # game_state_allocate_buffer and the separate CPU and GPU protections.
     run(0x123B40, 0x123B54)
@@ -215,6 +234,22 @@ def check(image):
     if any(words(0x4E6374, 4)) or cpu.mem_read(sources + 0x29, 1)[0]:
         raise ValueError("Shipping sound disposal differs")
     print("Verified Shipping sound cache, preferences, channel setup, reference count and release")
+    # Sound, input, video, animation and both font caches precede the header clear.
+    calls(0x120A4, (0x125600, 0x124920, 0x141C0, 0x123310, 0x141190, 0x140AA0))
+    cpu.mem_write(0x4E2920, b"\xA5" * 0x1220)
+    run(0x120C2, 0x120D0, limit=0x490)
+    if any(cpu.mem_read(0x4E2920, 0x1220)):
+        raise ValueError("Shipping retained font headers on shutdown")
+    # Supply four distinct worker handles and stop before each close.
+    cpu.mem_write(0x4E0354, struct.pack("<4I", 1, 2, 3, 4))
+    for start, resume, handle in ((0x120D0, 0x120DB, 1), (0x120DB, 0x120E7, 4),
+                                  (0x120E7, 0x120F3, 3), (0x120F3, 0x120FE, 2)):
+        run(start, 0x2D1F3A, resume, handle)
+    run(0x120FE, 0x3312FA, 0x12115, runtime, 0, 0x8000)
+    run(0x12115, 0x1212F)
+    if any(words(0x5107FC, 4)):
+        raise ValueError("Shipping retained runtime state after release")
+    print("Verified Shipping shell branches, service order, handle closes and runtime release")
     run(0x121DC, 0x121F0, 0x80061000)
     if any(words(0x4E6420, 13)):
         raise ValueError("Shipping retained physical memory bounds at shutdown")

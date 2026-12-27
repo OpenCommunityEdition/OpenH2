@@ -10,7 +10,8 @@ def check_game_state(run, directory, env):
         storage = Path(folder)
         first = storage / "n-savegame0.bin"
         second = storage / "n-savegame1.bin"
-        run(dict(env, OPENH2_TEST_STATE_MEMORY="1"), storage=storage, fault="game_state_initialize")
+        # Inspect the failed launch before a retry can create either file.
+        run(dict(env, OPENH2_TEST_STATE_MEMORY="1"), storage=storage, fault="game_state_initialize", restart=False)
         if first.exists() or second.exists():
             raise ValueError("Game state opened files after running out of memory")
         run(dict(env, OPENH2_TEST_STATE_WRITE="1"), storage=storage, fault="rasterizer_initialize")

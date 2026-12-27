@@ -1,6 +1,6 @@
 # M2 engine integration
 
-**M2.7 runs the original [entry](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L98)
+**M2.7 runs the original [entry](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L106)
 in an isolated test.** The full game link still fails on missing providers.
 Use the [work packages](phase-1.md#m2-work-packages) to track integration.
 
@@ -175,9 +175,10 @@ choice. Persistent Xbox buffers, device caps, depth targets and rendered
 frame parity still need verification. The Xbox rasterizer unit remains
 in the compile inventory.
 
-The [entry test](../port/tests/entry.cpp) reuses the production entry,
-shell, adapters, rasterizer globals and memory objects. The [driver](../port/tools/native_game.py)
-recompiles the code page, Vulkan, runtime buffer, cseries, periodic functions,
+The [entry test](../port/tests/entry.cpp) reuses the production shell,
+adapters, rasterizer globals and memory objects. The [driver](../port/tools/native_game.py)
+compiles the entry as `host_main` so one test process can call it twice.
+It recompiles the code page, Vulkan, runtime buffer, cseries, periodic functions,
 file, preferences, font group, input, sound and async providers
 with test-only names for observed calls. The production link never sees
 those names.
@@ -207,7 +208,7 @@ handlers. They establish routing only. Actual crash reporting remains open.
 Ordinary desktop launches have no title data. A parent process can supply
 the title string in `OPENH2_LAUNCH_TITLE` before startup. This is a native
 input for title launches only. An unset or empty value means no title.
-The [original caller](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L100-L152)
+The [original caller](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L108-L160)
 owns the eight-byte command line. Native startup clears it on entry and
 disposal so a failed or previous launch cannot affect the next one.
 
@@ -698,29 +699,57 @@ The game link still needs `platform_sound_initialize` and
 lifetimes and the [MCPX comparisons](m0-mcpx.md). SDL output alone cannot
 verify the mixer, light four-channel HRTF, Doppler or effects.
 
+### M2.7 combined review
+
+The self-review covers the original entry through the last shell release
+from `fb996f0` (M2.6) through `58ded61` (sound) and the changes below.
+The scope is an isolated shell on Windows and Linux x86. The three
+[entry gaps](#native-game-target) remain visible in the production link.
+
+Run `python port/build.py game --report-only` and repeat with
+`--test-vulkan` where available. The [entry check](../port/tests/entry.cpp)
+uses a private utility directory for each case and keeps it for the retry.
+
+| Boundary | Evidence and limits |
+| --- | --- |
+| Before stage push | With one page occupied inside the fixed arena, the allocator reported failure and the entry attempted an invalid stage push. The native entry now checks remaining capacity, unmounts the drives and returns failure. The test checks the occupant, releases it and runs the same entry successfully. |
+| Startup and loop | The test checks all 24 recorded service calls in order on a normal launch. It also forces failure at each service in separate cases. A false device readiness result skips the loop without invoking the halt callback. A C++ exception invokes the returning test halt once. |
+| Shutdown | Game state finishes a queued write before closing temporary files. Sound releases before input and video. Normal cache teardown drains pending reads. On a returning halt the worker joins before partial animation and font caches are freed. Runtime storage outlives the worker. The entry pops the stage and disposes the arena before unmounting. |
+| Restart | After normal exit, rejected startup, service faults and each of 11 individual cache allocation failures, the test clears its observations and injection settings and calls the entry again. The second launch must reach the loop with an empty command line and finish normal shutdown. Both invocations share the same engine globals. |
+
+For the local retail check, run
+`python port/tests/check_retail_memory.py --image <ISO>` with the
+[audited disc and Unicorn](m0-retail.md). At `0x121CE` Shipping skips
+both the loop and disposal on failure. Success calls the loop, then
+`shell_dispose`. Both paths reach physical cleanup at `0x121DC`. The
+replay checks call destinations and return addresses beginning at
+`0x12040` and `0x120A4`, the font header clear, four worker handle
+closes and runtime release. It supplies the shell results and stops
+at external calls. Native exception recovery, joining the worker and
+retrying in one process are desktop safeguards. This replay cannot
+establish crash recovery on Xbox hardware.
+
 ### Remaining checks
 
-Follow the [entry point](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L98),
+Follow the [entry point](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L106),
 [shell](../versions/02.09.27.09809/source/shell/shell.cpp#L53-L120)
 and [main loop](../versions/02.09.27.09809/source/main/main.cpp).
 Use the [stage tests](m2-boot-symbols.md#first-integration-checks)
 and stop at the first missing behaviour. Report the caller and input.
 
-1. Exercise launch data, code protection and kernel services. Preserve
-   rasterizer preinitialisation, presentation and device release **before**
-   physical memory allocation. Check the stage push and startup failure.
+1. In M2.14 trace the actual loop, halt and exit through the game link.
+   Preserve temporary device release before physical memory allocation.
+   Recheck faults with real callbacks as each provider replaces a test boundary.
 2. Repeat sound shutdown with pending packets and a real platform
    provider before closing M2.10.
-3. Run cold and warm starts using actual preferences, isolated saves and
+3. In M2.8 run cold and warm starts using actual preferences, isolated saves and
    utility slots. Repeat cancellation, damaged input, short reads, worker
    shutdown, failed loads and remount under texture pressure. Verify the
    pending precache decision against Shipping. Preserve original validation
    after bounding untrusted inputs. Keep process-exit results separate
    from any claims about power loss. Exercise all eight real map memory
    callback pairs.
-4. Inject failure after each acquisition in tests. Verify cleanup order,
-   outstanding callbacks, stage pop, memory disposal and a second startup.
-   In M3 require a presented menu frame, audible output and visible response
+4. In M3 require a presented menu frame, audible output and visible response
    to input, followed by a complete clean exit.
 
 ### Data dependencies

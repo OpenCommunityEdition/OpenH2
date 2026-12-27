@@ -59,6 +59,14 @@ int main(void)
 	rasterizer_preinitialize();
 	system_debug_memory_internal("before physical_memory_allocate()", THIS_FILE, 109);
 	physical_memory_initialize();
+#ifdef OPENH2_NATIVE
+	/* port: a failed desktop reservation leaves no memory stage to push. */
+	if (!physical_memory_get_remaining())
+	{
+		shell_platform_unmount();
+		return EXIT_FAILURE;
+	}
+#endif
 	system_debug_memory_internal("after physical_memory_allocate()", THIS_FILE, 111);
 	system_debug_memory_internal("after file_system_cache_initialize()", THIS_FILE, 113);
 	physical_memory_stage_push(_memory_stage_game_initialize);

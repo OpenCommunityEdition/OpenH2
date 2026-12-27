@@ -295,7 +295,8 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                    "file_reference_copy file_reference_add_directory file_reference_set_name "
                    "file_reference_get_fullpath file_reference_get_name find_files"),
     ])
-    for path, kind, names in [(CODE_PAGES, "native", ["code_page_is_protected"]),
+    for path, kind, names in [(ENTRY, "cpp", ["main"]),
+                              (CODE_PAGES, "native", ["code_page_is_protected"]),
                               (PREFERENCES, "cpp", ["global_preferences_initialize"]),
                               (FONT_GROUP, "cpp", ["font_initialize", "font_dispose"]),
                               (SYSTEM_MEMORY, "native", ["system_malloc", "SDL_aligned_alloc", "SDL_aligned_free"]),
@@ -351,14 +352,20 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     from tag_files import check_tag_files
 
     def run(env, *, command="", last="async_dispose", fault=None, diagnostic=None, vulkan=False,
-            storage=None, image=None):
+            storage=None, image=None, restart=None):
         if fault:
             env = dict(env, OPENH2_TEST_SHELL_FAULT=fault)
         outcome = f"Halted in {fault}" if fault else f"Returned after {last}"
         video = "and Vulkan presentation" if vulkan else "after device failure"
-        expected = [outcome, f"Verified sep27 entry {video}"]
+        expected = [outcome]
         if fault != "runtime_state_allocate_buffer":
             expected.insert(0, f"Command line [{command}]")
+        if restart is None:
+            restart = fault is not None
+        if restart:
+            env = dict(env, OPENH2_TEST_RESTART="1")
+            expected += ["Command line []", "Returned after async_dispose"]
+        expected.append(f"Verified sep27 entry {video}")
         with tempfile.TemporaryDirectory(dir=directory) as root:
             if not image:
                 (Path(root) / "entry.iso").write_bytes(font_image())
@@ -383,7 +390,8 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         # Each entry runs in a different temporary directory.
         retail_image = Path(retail_image).resolve()
     env.pop("OPENH2_UTILITY_ROOT", None)
-    for name in ("OPENH2_TEST_REJECT_CODE", "OPENH2_LAUNCH_TITLE", "OPENH2_TEST_NO_UTILITY",
+    for name in ("OPENH2_TEST_RESTART", "OPENH2_TEST_OCCUPIED_RANGE", "OPENH2_TEST_REJECT_CODE",
+                 "OPENH2_LAUNCH_TITLE", "OPENH2_TEST_NO_UTILITY",
                  "OPENH2_TEST_SEMAPHORE_FAILURE", "OPENH2_TEST_WARM", "OPENH2_TEST_SAVE", "OPENH2_TEST_READ_FAILURE",
                  "OPENH2_TEST_SHELL_FAULT", "OPENH2_TEST_SHELL_FAILURE", "OPENH2_TEST_FONT_WARM",
                  "OPENH2_TEST_FONT_SAVE", "OPENH2_TEST_FONT_FIXTURE", "OPENH2_TEST_FONT_READ",
@@ -467,9 +475,11 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         run(dict(dummy, OPENH2_TEST_ANIMATION_EVICTION=eviction))
     run(dict(dummy, OPENH2_TEST_NO_UTILITY="1"))
     demo = dict(dummy, OPENH2_LAUNCH_TITLE="XDEMOS")
-    run(demo, command="xdemo ")
+    run(dict(dummy, OPENH2_TEST_OCCUPIED_RANGE="1"))
+    print("Verified occupied physical memory rejection, unmount and retry")
+    run(demo, command="xdemo ", restart=True)
     run(dict(demo, OPENH2_TEST_SHELL_FAILURE="1"), command="xdemo ", last="rasterizer_is_initialized",
-        diagnostic="Could not create the startup surface")
+        diagnostic="Could not create the startup surface", restart=True)
     run(dummy, fault="input_initialize", diagnostic="Failed to enumerate test gamepads")
     pads = dict(dummy, OPENH2_TEST_GAMEPADS="1")
     run(pads)
@@ -488,14 +498,17 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
     run(dict(demo, OPENH2_TEST_SEMAPHORE_FAILURE="1"), command="xdemo ", fault="async_initialize",
         diagnostic="Failed to create test semaphore")
     for service in ("runtime_state_allocate_buffer", "periodic_functions_initialize",
-                    "global_preferences_initialize", "font_cache_new", "tag_files_open", "animation_cache_new",
+                    "global_preferences_initialize", "font_initialize", "font_cache_new",
+                    "tag_files_open", "animation_cache_new",
                     "game_state_initialize", "rasterizer_initialize", "rasterizer_is_initialized",
                     "main_loop", "game_state_dispose", "rasterizer_dispose",
-                    "animation_cache_delete", "tag_files_close"):
+                    "animation_cache_delete", "periodic_functions_dispose", "tag_files_close",
+                    "font_dispose", "font_cache_delete", "async_dispose"):
         run(demo, command="xdemo ", fault=service)
     for index in range(1, 12):
         run(dict(dummy, OPENH2_TEST_CACHE_FAILURE=str(index)),
             fault="font_cache_new" if index <= 6 else "animation_cache_new" if index <= 9 else "sound_initialize")
+    print("Verified same-process shell restart after normal exit, rejected startup and faults")
     print("Verified font, animation and sound caches, pending reads at disposal and recovery from 11 allocation failures")
     print("Verified secondary mount, runtime state, x87 precision, async I/O, host fault handling and title restart")
     if test_vulkan:
