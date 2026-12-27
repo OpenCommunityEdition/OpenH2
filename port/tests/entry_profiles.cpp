@@ -175,6 +175,30 @@ static void check_custom_profiles(long salt)
 	waiting_thread = 0;
 }
 
+static void check_dashboard_change(char const *dashboard, long index, s_player_profile *profile)
+{
+	s_player_profile original = *profile;
+	profile->controller_settings.look_sensitivity = 9;
+	char *backup;
+	CHECK(SDL_asprintf(&backup, "%s.backup", dashboard) > 0);
+	s_saved_game_io_completion write = {};
+	{
+		c_dvd_lock lock;
+		CHECK(player_profile_save_nonblocking(index, profile, &write));
+		CHECK(SDL_RenamePath(dashboard, backup));
+	}
+	async_yield_until_done(&write.done, true);
+	CHECK(!write.success && write.error == _saved_game_file_error_unknown);
+	wchar_t other[] = L"Profile: Other";
+	CHECK(private_file_publish(dashboard, other, sizeof(other), false));
+	CHECK(!player_profile_save_blocking(index, profile));
+	CHECK(saved_game_files_get_last_error() == _saved_game_file_error_corrupt);
+	CHECK(SDL_RenamePath(backup, dashboard));
+	SDL_free(backup);
+	CHECK(player_profile_get(index, profile) && !memcmp(profile, &original, sizeof(original)));
+	CHECK(player_profile_save_blocking(index, profile));
+}
+
 static void check_profile_writes(long pass)
 {
 	static bool created;
@@ -183,6 +207,13 @@ static void check_profile_writes(long pass)
 	waiting_thread = SDL_GetCurrentThreadID();
 	long index;
 	s_player_profile profile = {};
+	if (char const *dashboard = SDL_getenv("OPENH2_TEST_PROFILE_DASHBOARD"))
+	{
+		CHECK(player_profile_get_by_name(name, &profile, &index));
+		check_dashboard_change(dashboard, index, &profile);
+		waiting_thread = 0;
+		return;
+	}
 	if (char const *dashboard = SDL_getenv("OPENH2_TEST_DAMAGED_PROFILE"))
 	{
 		CHECK(player_profile_get_by_name(name, NULL, &index));

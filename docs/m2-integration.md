@@ -879,13 +879,18 @@ the language, prefix, colours and emblems. No retail assets enter CI.
    `full_path` storage. Keep the profile and completion alive and unchanged
    until `done`. The [original queue and callback](../versions/02.09.27.09809/source/saved_games/saved_game_files_async_windows.cpp#L153)
    dispatch the [native writer](../port/src/saved_games/saved_game_io.cpp).
-4. The worker checks the old record's size, signature and name, then
-   closes it while retaining the writer lock. The [file service](../port/src/files/utility_drive.cpp)
+4. The worker rechecks the dashboard name at dispatch. It uses sep27's
+   localized profile prefixes, so a Spanish `Perfil` entry can still be
+   saved from an English menu. A missing entry or a different player name
+   fails the write. The worker checks the old record's size, signature and
+   name, then closes it while retaining the writer lock.
+   The [file service](../port/src/files/utility_drive.cpp)
    writes and flushes a separate file in the same directory before replacing
    the old one. The test saves sensitivity 6, forces a failed replacement,
    confirms 6 survived, then queues 7 and 8. It checks 8 after menu reload
-   and shell restart. A damaged signature or busy dashboard name must leave
-   existing records untouched.
+   and shell restart. The test also removes a name while a write is queued,
+   substitutes another name, then restores the original and retries. Both
+   failures must preserve the previous profile.
 
 **Retail comparison.** Run `python port/tests/check_retail_memory.py --image <local-iso>`.
 At `0x1A03A0` the [Shipping replay](../port/tests/check_retail_memory.py)

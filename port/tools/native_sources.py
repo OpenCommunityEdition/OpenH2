@@ -129,6 +129,7 @@ def saved_game_files():
 def saved_game_io():
     source = "saved_games/saved_game_files_async_windows.cpp"
     return "\n".join([
+        *functions("saved_games/saved_game_files.cpp", "get_hardcoded_player_profile_display_name_string"),
         section(source, "struct s_saved_game_read_context", "\n};"),
         section(source, "struct s_saved_game_write_context", "\n};"),
         section(source, "static e_async_completion saved_game_read_async_callback(", ");"),

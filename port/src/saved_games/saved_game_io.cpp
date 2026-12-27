@@ -29,6 +29,11 @@ enum { k_profile_record_size = sizeof(s_player_profile) + sizeof(s_secure_signat
 static_assert(k_profile_record_size == 500);
 static_assert(__builtin_offsetof(s_profile_record, signature) == sizeof(s_player_profile));
 
+/* ---------- prototypes */
+
+extern wchar_t const *k_dashboard_separator_string;
+static wchar_t const *get_hardcoded_player_profile_display_name_string(e_language language);
+
 /* ---------- private code */
 
 /* The preference key belongs to this installation. Never replace a
@@ -41,12 +46,25 @@ static bool read_profile(FILE *input, s_profile_record *record)
 		!csmemcmp(&record->signature, &expected, sizeof(expected));
 }
 
-static bool same_profile(FILE *input, void const *data)
+static bool same_profile(FILE *input, void const *data, wchar_t const *dashboard)
 {
 	s_profile_record previous;
 	s_profile_record const *record = (s_profile_record const *)data;
-	return read_profile(input, &previous) &&
-		!ustrncmp(previous.profile.name, record->profile.name, k_maximum_player_profile_name_length);
+	if (!read_profile(input, &previous) ||
+		ustrncmp(previous.profile.name, record->profile.name, k_maximum_player_profile_name_length))
+		return false;
+
+	/* A queued write can outlive the menu. Use sep27's localized prefixes
+	   without consulting a loaded tag or the current menu allocation. */
+	for (long i = 0; i < k_language_count; i++)
+	{
+		c_static_wchar_string<128> prefix(get_hardcoded_player_profile_display_name_string((e_language)i));
+		prefix.append(k_dashboard_separator_string);
+		long length = prefix.length();
+		if (!ustrncmp(dashboard, prefix, length))
+			return !ustrncmp(dashboard + length, record->profile.name, k_maximum_player_profile_name_length);
+	}
+	return false;
 }
 
 static void saved_game_read_file_async_internal(s_file_reference *file, void *data, long size,

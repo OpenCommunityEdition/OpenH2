@@ -83,6 +83,28 @@ static bool valid_dashboard_name(wchar_t const *name, size_t bytes)
 	return !name[end];
 }
 
+/* Read one bounded, terminated UTF-16LE name. Discovery and replacement
+   must agree about which dashboard entries are usable. */
+static bool read_dashboard_name(char const *id, xbox::XGAME_FIND_DATA *data)
+{
+	char *path = save_path(id, "name");
+	FILE *file = path ? private_file_open_read(path) : NULL;
+	SDL_free(path);
+	if (!file)
+	{
+		SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Cannot open private dashboard name %.*s.name", k_id_length, id);
+		return false;
+	}
+	size_t bytes = fread(data->szSaveGameName, 1, sizeof(data->szSaveGameName), file);
+	bool valid = fgetc(file) == EOF && !ferror(file) && valid_dashboard_name(data->szSaveGameName, bytes);
+	if (fclose(file) || !valid)
+	{
+		SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Invalid UTF-16 dashboard name %.*s.name", k_id_length, id);
+		return false;
+	}
+	return true;
+}
+
 static SDL_EnumerationResult SDLCALL collect_save(void *context, char const *, char const *name)
 {
 	s_save_search *search = (s_save_search *)context;
@@ -179,7 +201,7 @@ bool player_profile_create(char const *path)
 }
 
 e_player_profile_write_result player_profile_publish(char const *path, void const *data, size_t size,
-	bool (*verify)(FILE *file, void const *data))
+	bool (*verify)(FILE *file, void const *data, wchar_t const *dashboard))
 {
 	/* The worker holds the DVD lock for the whole callback. Publish the
 	   dashboard entry last so enumeration cannot see a partial profile. */
@@ -211,10 +233,15 @@ e_player_profile_write_result player_profile_publish(char const *path, void cons
 	{
 		/* Windows needs the destination closed for replacement. Keep
 		   the writer lock across validation, close and rename. */
-		result = _profile_damaged;
-		bool valid = verify(previous, data);
-		if (!fclose(previous) && valid)
-			result = private_file_publish(name, data, size, true) ? _profile_written : _profile_write_failed;
+		xbox::XGAME_FIND_DATA save;
+		bool found = read_dashboard_name(path + 3, &save);
+		bool valid = found && verify(previous, data, save.szSaveGameName);
+		if (!fclose(previous) && found)
+		{
+			result = _profile_damaged;
+			if (valid)
+				result = private_file_publish(name, data, size, true) ? _profile_written : _profile_write_failed;
+		}
 	}
 	SDL_free(name);
 	return result;
@@ -328,23 +355,9 @@ BOOL XFindNextSaveGame(HANDLE handle, XGAME_FIND_DATA *data)
 	while (search->next < search->count)
 	{
 		char const *name = search->ids[search->next++];
-		char *path = save_path(name, "name");
-		FILE *file = path ? private_file_open_read(path) : NULL;
-		SDL_free(path);
-		if (!file)
+		if (!read_dashboard_name(name, data))
 		{
 			search->incomplete = true;
-			SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Cannot open private dashboard name %s.name", name);
-			continue;
-		}
-		/* One bounded, terminated UTF-16LE dashboard name. The worker
-		   reads the profile itself only when a caller requests it. */
-		size_t bytes = fread(data->szSaveGameName, 1, sizeof(data->szSaveGameName), file);
-		bool valid = fgetc(file) == EOF && !ferror(file) && valid_dashboard_name(data->szSaveGameName, bytes);
-		if (fclose(file) || !valid)
-		{
-			search->incomplete = true;
-			SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Invalid UTF-16 dashboard name %s.name", name);
 			continue;
 		}
 		SDL_snprintf(data->szSaveGameDirectory, sizeof(data->szSaveGameDirectory), "u:\\%s\\", name);

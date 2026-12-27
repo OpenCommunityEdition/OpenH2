@@ -66,6 +66,15 @@ def check_custom_profiles(run, env, storage, key):
             raise ValueError("Profile name, queued settings or local signature differ")
         print("Verified profile creation, rollback, blocking and queued saves, menu reload and restart")
 
+        # A valid save may have been created in a different menu language.
+        dashboard.write_bytes(("Perfil: " + name).encode("utf-16le"))
+        before = {p: p.read_bytes() for p in players.iterdir()}
+        run(dict(env, OPENH2_TEST_WARM="1", OPENH2_TEST_PROFILE_WRITES="1", OPENH2_PLAYER_ROOT=root,
+                 OPENH2_TEST_PROFILE_DASHBOARD=str(dashboard)), storage=storage)
+        if before != {p: p.read_bytes() for p in players.iterdir()}:
+            raise ValueError("A queued save changed a profile after its dashboard entry disappeared")
+        print("Verified missing and replaced dashboard protection and save retry")
+
         profile.write_bytes(record[:-1] + bytes([record[-1] ^ 1]))
         before = {p: p.read_bytes() for p in players.iterdir()}
         run(dict(env, OPENH2_TEST_WARM="1", OPENH2_TEST_PROFILE_WRITES="1", OPENH2_PLAYER_ROOT=root,
