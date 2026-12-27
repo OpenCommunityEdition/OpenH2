@@ -30,13 +30,25 @@ into the same source directory. Both desktop builds select the Xbox
 Profile manifest and define `_XBOX` for the original game code.
 `OPENH2_NATIVE` selects the host services. For example, the map test
 uses the Xbox `cache_file_read_ex` and excludes the tag tool's reader.
-The March 2007 tree supplies no desktop objects.
+The March 2007 tree is the [selected replacement](phase-1.md#tu-15-migration).
+These R1 inventory counts cover only the existing sep27 driver.
 
 The [layout checks](../port/tests/game_layout.cpp) cover both 31-bit BSP
 child masks and the 32-byte vertex buffer. The last 12 bytes hold guest
 data. Native builds use the existing three-word representation. The
 quaternion path keeps the SSE sign bit in an unsigned constant. Only
 libtiff preloads the descriptor headers before its compatibility macros.
+
+The [first merged inventory](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52113038846)
+recovered 20 Windows units and 18 Linux units compared with
+[PR #37](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52109212529).
+No previously compiled unit became blocked. Additional objects also bring
+new references into the link. Keep these counts separate from TU progress.
+
+| sep27 desktop target | Full units | Replacements | Blocked | Unresolved names |
+| --- | ---: | ---: | ---: | ---: |
+| Windows x86 | 618 | 3 | 167 | 1,543 |
+| Linux x86 | 599 | 3 | 186 | 605 |
 
 1. Check `revision`, tool versions and `flags`. Use `units` for all 788
    [Profile paths](../config/halo2_xbox_02.09.27.09809_Sep_27_2004_profile/objects.json).
