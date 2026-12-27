@@ -96,6 +96,35 @@ Repeat with `--asm XMemAlloc` for bits 16–23 and `-u cseries/debug_memory.cpp 
 for the ID table. DirectSound uses `0x82`, XVoice `0x89` and XHV `0x8A`.
 The remaining bits pass through without interpretation.
 
+### TU profile records and completion
+
+Run `python port/build.py game --report-only` for the [desktop x86 test](../port/tests/tu_profiles.cpp).
+Run `python port/tests/check_tu_profiles.py` with the [pinned local TU executable](m0-retail.md#repeat-the-tu-checks)
+for the [same 13 results](../port/tests/check_tu_profiles.py). Compare all
+480 bytes of each profile, including the unused bytes, together with the
+return values, last error and order of storage calls.
+
+[Player profiles](../versions/02.09.27.09809_TU1.5/source/saved_games/player_profile.cpp#L50-L174)
+use 16-bit names. Both tests start the local random seed at 42, create
+`Test Ω` and find it as `test Ω`. This checks ASCII case folding alongside
+a non-ASCII character. A new profile clears the guest flag and starts
+with four empty difficulty slots. The [guest builder](../versions/02.09.27.09809_TU1.5/source/saved_games/player_profile.cpp#L338-L389)
+names the record Guest. Initialising the default alone leaves the name empty.
+
+| Operation | TU result |
+| --- | --- |
+| Blocking read or write | [Wait for completion](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L928-L965) only after the queue accepts the request. Ask to idle sound while waiting. A failed completion sets the last error. A successful retry leaves that error set. |
+| Nonblocking save | Return with the caller's buffer and completion still pending. Both save paths reject `NONE` without queuing. |
+| Initial write fails | Report the failure, request deletion of the new slot and return `NONE`. |
+| Read fails after filling the temporary buffer | [Skip the copy but still run fixup](../versions/02.09.27.09809_TU1.5/source/saved_games/player_profile.cpp#L391-L425). Terminate the existing name, reset an invalid subtitle setting and [clear invalid appearance](../versions/02.09.27.09809_TU1.5/source/game/players.cpp#L5751-L5769). The old sensitivity of 9 survives. A successful retry loads 8. |
+
+The test supplies enumeration, queue and completion in memory. The
+desktop path uses the [native Unicode routines](../port/src/text/unicode.cpp)
+with TU's [bounded copy](../versions/02.09.27.09809_TU1.5/source/text/unicode.cpp#L181-L191).
+The generated definitions belong to the test only. Repeat with the native
+worker, isolated player storage, failed publication and restart before
+claiming persistent profile support. Campaign checkpoints need separate tests.
+
 ### Updating the progress tables
 
 Download the two `native-game.json` artifacts from one successful workflow

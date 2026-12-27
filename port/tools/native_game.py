@@ -223,6 +223,32 @@ def check_tu_render(directory, cpp):
     check_tu_probe(directory, cpp, "tu_render")
 
 
+def check_tu_profiles(directory, cpp):
+    # Keep the TU blocking wrappers. The fixture supplies their queue and
+    # completion calls while the full file service still needs Xbox headers.
+    profiles = "saved_games/player_profile.cpp"
+    files = "saved_games/saved_game_files.cpp"
+    players = "game/players.cpp"
+    (directory / "tu_profiles.inc").write_text("\n".join([
+        tu_section(players, "void player_appearance_initialize(s_player_appearance *player_appearance)\n{"),
+        tu_section(players, "bool player_appearance_valid(s_player_appearance const *player_appearance)\n{"),
+        tu_section(files, "bool saved_game_file_read_blocking(long saved_game_file_index, void *buffer, long size)\n{"),
+        tu_section(files, "bool saved_game_file_write_blocking(long saved_game_file_index, wchar_t const *new_display_name,"
+                    " void *buffer, long size)\n{"),
+        tu_section(profiles, "#define THIS_FILE", "in_out_io_completion) : false;\n\n\treturn success;\n}"),
+        tu_section(profiles, "void player_profile_initialize_default(s_player_profile *out_profile)\n{",
+                   "success = saved_game_file_write_blocking(player_profile_index, profile->name, profile, "
+                   "sizeof(s_player_profile));\n\n\treturn success;\n}"),
+    ]), encoding="utf-8")
+    (directory / "unicode.inc").write_text("\n".join([
+        tu_section("text/unicode.cpp", "#define THIS_FILE", "\n"),
+        tu_section("text/unicode.cpp", "wchar_t *ustrnzcpy("),
+    ]), encoding="utf-8")
+    unicode_object = directory / "tu_unicode.o"
+    subprocess.run([*cpp, "-I", directory, "-c", PORT / "src/text/unicode.cpp", "-o", unicode_object], check=True)
+    check_tu_probe(directory, cpp, "tu_profiles", unicode_object)
+
+
 def check_tu_probe(directory, cpp, name, *objects):
     exe = directory / (name + ".exe" if WINDOWS else name)
     inputs = ["-x", "none", *objects] if objects else []
@@ -245,6 +271,7 @@ def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
     check_tu_time(directory, compiled["game/game_time.cpp"], cpp)
     check_tu_audio(directory, cpp)
     check_tu_render(directory, cpp)
+    check_tu_profiles(directory, cpp)
     if not {ENTRY, "shell/shell.cpp", "cache/physical_memory_map.cpp"} <= compiled.keys():
         return
 

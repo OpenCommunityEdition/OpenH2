@@ -40,6 +40,7 @@ disc and temporary data local.
 | [Entry](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L45-L91) and [shell](../versions/02.09.27.09809_TU1.5/source/shell/shell.cpp#L47-L107) | `main` entered `shell_initialize` and opened tags before the harness stopped at `main_loop`. The harness supplied launch, preferences, readiness, device and other unrelated startup callbacks. It called disposal separately. |
 | [Physical memory](../versions/02.09.27.09809_TU1.5/source/cache/physical_memory_map.cpp#L183-L204) | TU requested `0x30E4000` bytes at physical `0x61000` read-only. The allocator enables writes before the Debug fill. The replay checks page permissions for tag transfers. The earlier writable Shipping reservation would miss this transition. |
 | [Squad status and joins](m0-network-services.md#tu-debug-join-checks) | The pinned TU executable and x86 probe agreed on protocol 2, Debug type 2, build and minimum 9809, 30 build decisions and 19 remote join checks. No packets were sent. |
+| [Profile records](m2-integration.md#tu-profile-records-and-completion) | The x86 and executable checks matched 13 in-memory results, including failed reads, rejected writes and rollback requests. |
 | [Frame and layer order](m0-comparisons.md#tu-frame-and-layer-order) | The executable and x86 tests agreed on five frame transitions and 50 layer decisions. Seven original scene calls checked layer order with simulated renderers. |
 | [Audio setup and pitch](m0-mcpx.md#tu-debug-audio-decisions) | The local executable requested light four-channel HRTF and zero device Doppler. The x86 and executable tests agreed on 13 pitch shifts. Device calls were simulated. |
 | [Clock and campaign seed](m0-comparisons.md#tu-clock-and-campaign-seed) | Compared 39 frames and 71 completed ticks across 60 Hz, 50 Hz and missing vblank inputs. The elapsed time, fractional tick, game time and simulation seed matched the expected values. |
@@ -72,7 +73,7 @@ BSP load, rendering or gameplay was exercised.
 | --- | --- |
 | Shell and memory | The [isolated TU entry](m2-integration.md#tu-entry-and-shell) now drives [physical memory](m2-physical-memory.md). Repeat with real services, debug tracking, faults and same-process restart. |
 | Files and tags | Repeat through the native worker with cold and persistent slots. Verify failed reads, shared resource use, BSP changes and cleanup. |
-| Storage | Check TU save and profile layouts, failed writes and restart with isolated data. |
+| Storage | Repeat TU reads and writes with an isolated disk, worker failures and restart. Check campaign saves separately. |
 | Simulation, rendering and audio | Extend the clock and seed checks to gameplay and checkpoint state. Compare device draw order, applied pitch, spatial routing and effects in actual output. |
 | Networking | Check party and clan scoring, variant settings and weighted draws. Verify packet admission, actual joins and server decisions separately. |
 
