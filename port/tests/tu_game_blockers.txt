@@ -9,7 +9,6 @@ both bink/bink_playback.cpp
 both cache/cache_file_verification.cpp
 both cache/cache_files.cpp
 both cache/cache_files_windows.cpp
-both cache/physical_memory_map.cpp
 both cache/predicted_resources.cpp
 both cache/xbox_geometry_cache.cpp
 both cache/xbox_sound_cache.cpp

@@ -4,7 +4,12 @@
 #include "cache/physical_memory_map.h"
 #include "cseries/cseries_errors.h"
 
+#ifdef OPENH2_NATIVE
+/* port: use the native page services for the fixed physical reservation. */
+#include "xbox/physical_memory.h"
+#else
 #include <xtl.h>
+#endif
 
 /* ---------- constants */
 

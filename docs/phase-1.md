@@ -96,7 +96,7 @@ blocked.
 | Package | State | Evidence or next result |
 | --- | --- | --- |
 | M2.1 · [Boot inventory](m2-boot-symbols.md) | TU link pending | Measure TU symbols when the entry compiles. Keep the earlier September survey separate. |
-| M2.2 · [Physical memory](m2-physical-memory.md) | Isolated | TU starts read-only. Verify page changes and stage bounds through native services. |
+| M2.2 · [Physical memory](m2-physical-memory.md) | TU allocator isolated | Check the read-only reservation, Debug fill and stage rollback through TU shell startup. |
 | M2.3 · [DVD reads](m2-file-reads.md#reading-order) | Isolated | Reproduce the TU header and short-read results through native file services. |
 | M2.4 · [Threaded copies](m2-file-reads.md#threaded-map-copies) | Isolated | Priorities, retries and cancellation. Verify the pending precache case against TU Debug. |
 | M2.5 · [Utility drives](m2-file-reads.md#utility-drives-and-persistent-recovery) | Isolated | Six slots and restart recovery. Repeat with persistent preferences, real storage and renderer pressure. |

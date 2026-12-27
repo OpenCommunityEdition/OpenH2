@@ -34,8 +34,9 @@ builds pinned SDL3 and checks the x86 ABI. Run from the repository root.
    Linux moves enum definitions from this same tree into a temporary
    prefix to preserve the original declarations.
 2. Count complete i386 objects in `objects` that correspond to `units`.
-   Exclude the nine host services. No September code, replacements or
-   partial definitions contribute to the [progress table](../README.md#native-compilation).
+   Exclude the host services, including the [physical page services](m2-physical-memory.md).
+   No September code, replacements or partial definitions contribute to
+   the [progress table](../README.md#native-compilation).
    Inspect `blocked` for each first error and `causes` for common dependencies.
 3. A `blocked` link has no unresolved symbol measurement. The first
    dependency for `shell/shell_xbox.cpp` is `xtl.h` through

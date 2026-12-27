@@ -12,7 +12,7 @@ static void *reservation;
 
 /* ---------- public code */
 
-bool physical_pages_allocate(void *base, unsigned long size)
+bool physical_pages_allocate(void *base, unsigned long size, bool writable)
 {
 	SYSTEM_INFO system;
 	GetSystemInfo(&system);
@@ -24,7 +24,7 @@ bool physical_pages_allocate(void *base, unsigned long size)
 	void *block = VirtualAlloc(base, size, MEM_RESERVE, PAGE_NOACCESS);
 	if (!block)
 		return false;
-	if (VirtualAlloc(base, size, MEM_COMMIT, PAGE_READWRITE) != base)
+	if (VirtualAlloc(base, size, MEM_COMMIT, writable ? PAGE_READWRITE : PAGE_READONLY) != base)
 	{
 		VirtualFree(block, 0, MEM_RELEASE);
 		return false;
