@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="#current-progress">Progress</a> ·
+  <a href="#progress">Progress</a> ·
   <a href="#try-the-desktop-host">Build the host</a> ·
   <a href="docs/phase-1.md">Roadmap</a> ·
   <a href="#contributing">Contribute</a>
@@ -29,11 +29,101 @@ desktop parity and the desktop enhancements are complete.
 standalone desktop host today. OpenH2 includes no game files. Playing will require
 your own copy of Halo 2.
 
-## Current progress
+## Progress
 
-We're connecting the September 27 Xbox engine to native services. The full game
-still has [unresolved dependencies](docs/m2-integration.md#reading-the-native-report)
-and doesn't link. The checks below run separately.
+**[M2.8 · Player storage and tags](docs/m2-integration.md#player-storage-and-built-in-profiles)**
+
+`████░░░░░░░░░░░░░░░░` **2 of 9 milestones reviewed** · Engine integration in progress
+
+The next step is to discover custom player profiles and queue reads through
+the original saved-game code. The first interactive menu is planned for M3.
+
+<details>
+<summary>Progress by milestone</summary>
+
+| [Milestone](docs/phase-1.md#implementation-order) | Status | What it delivers |
+| --- | --- | --- |
+| [M0 · Reference tests](docs/m0-review.md) | ✅ Reviewed | Xbox retail comparisons and automated Windows and Linux checks |
+| [M1 · Desktop host](docs/m1-review.md) | ✅ Reviewed | A standalone window with graphics, input, audio and disc access |
+| **[M2 · Engine integration](docs/phase-1.md#m2-work-packages)** | **🔵 In progress** | **Connect the original engine to native graphics, audio, storage, physics and networking** |
+| M3 · First boot | ⬜ Planned | An interactive main menu with sound, profiles and settings |
+| M4 · First playable mission | ⬜ Planned | Play through one mission, including combat, driving and checkpoint recovery |
+| M5 · Full campaign and multiplayer | ⬜ Planned | All missions, co-op, split-screen, System Link and online play |
+| [M6 · Xbox parity](docs/phase-1.md#m6-release-rehearsal) | ⬜ Planned | Verify the full Xbox experience on Windows and Linux |
+| [M7 · Desktop features](docs/phase-1.md#m7-essential-desktop-enhancements) | ⬜ Planned | MCC and Vista data support, display options and custom controls |
+| [M8 · Android and release](docs/phase-1.md#m8-android-arm64) | ⬜ Planned | Test Android ARM64 and verify all three platforms before release |
+
+</details>
+
+### Native compilation
+
+| Target | Source files compiled | % | Files | Blocked | Replaced |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Windows x86 | `███████████████░░░░░` | 75.88% | 598 / 788 | 187 | 3 |
+| Linux x86 | `██████████████░░░░░░` | 73.73% | 581 / 788 | 204 | 3 |
+
+These [Windows and Linux results](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52041603188)
+count the September 27 source files that compile in full. The game still has
+[unresolved dependencies](docs/m2-integration.md#reading-the-native-report)
+and doesn't link. Neither file counts nor milestone counts measure time to release.
+
+<details>
+<summary>Progress by source folder</summary>
+
+| Folder | Windows x86 | Files | Linux x86 | Files |
+| --- | --- | ---: | --- | ---: |
+| `ai` | `███████████████████░` | 57 / 58 | `██████████████████░░` | 54 / 58 |
+| `animations` | `█████████████░░░░░░░` | 6 / 9 | `█████████████░░░░░░░` | 6 / 9 |
+| `bink` | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 |
+| `bitmaps` | `████████████████████` | 7 / 7 | `████████████████████` | 7 / 7 |
+| `cache` | `██████████████░░░░░░` | 7 / 10 | `██████████████░░░░░░` | 7 / 10 |
+| `camera` | `████████████████████` | 9 / 9 | `████████████████████` | 9 / 9 |
+| `creatures` | `██████████░░░░░░░░░░` | 1 / 2 | `██████████░░░░░░░░░░` | 1 / 2 |
+| `cseries` | `████████░░░░░░░░░░░░` | 8 / 20 | `████████░░░░░░░░░░░░` | 8 / 20 |
+| `cutscene` | `████████████████░░░░` | 5 / 6 | `████████████████░░░░` | 5 / 6 |
+| `data_mining` | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 |
+| `debug` | `████████████████████` | 8 / 8 | `████████████████████` | 8 / 8 |
+| `decorators` | `░░░░░░░░░░░░░░░░░░░░` | 0 / 4 | `░░░░░░░░░░░░░░░░░░░░` | 0 / 4 |
+| `devices` | `███████████████░░░░░` | 3 / 4 | `███████████████░░░░░` | 3 / 4 |
+| `dialogs` | `████████████████████` | 1 / 1 | `████████████████████` | 1 / 1 |
+| `editor` | `████████████████████` | 3 / 3 | `██████░░░░░░░░░░░░░░` | 1 / 3 |
+| `effects` | `██████████████████░░` | 19 / 21 | `██████████████████░░` | 19 / 21 |
+| `errors` | `████████████████████` | 1 / 1 | `████████████████████` | 1 / 1 |
+| `game` | `████████████████░░░░` | 27 / 32 | `████████████████░░░░` | 27 / 32 |
+| `geometry` | `██████████░░░░░░░░░░` | 1 / 2 | `██████████░░░░░░░░░░` | 1 / 2 |
+| `hs` | `█████████████░░░░░░░` | 6 / 9 | `█████████████░░░░░░░` | 6 / 9 |
+| `input` | `█████████████░░░░░░░` | 2 / 3 | `█████████████░░░░░░░` | 2 / 3 |
+| `interface` | `██████████████████░░` | 118 / 125 | `██████████████████░░` | 117 / 125 |
+| `items` | `████████████████░░░░` | 5 / 6 | `████████████████░░░░` | 5 / 6 |
+| `libtiff` | `█████████░░░░░░░░░░░` | 9 / 19 | `█████████░░░░░░░░░░░` | 9 / 19 |
+| `main` | `████████████░░░░░░░░` | 7 / 11 | `████████████░░░░░░░░` | 7 / 11 |
+| `math` | `██████████████████░░` | 11 / 12 | `██████████████████░░` | 11 / 12 |
+| `memory` | `█████████████████░░░` | 14 / 16 | `█████████████████░░░` | 14 / 16 |
+| `models` | `████████████████████` | 5 / 5 | `████████████████████` | 5 / 5 |
+| `networking` | `█████████████████░░░` | 89 / 99 | `████████████████░░░░` | 80 / 99 |
+| `objects` | `████████████░░░░░░░░` | 11 / 18 | `████████████░░░░░░░░` | 11 / 18 |
+| `physics` | `██████░░░░░░░░░░░░░░` | 14 / 44 | `██████░░░░░░░░░░░░░░` | 14 / 44 |
+| `rasterizer` | `████░░░░░░░░░░░░░░░░` | 11 / 52 | `████░░░░░░░░░░░░░░░░` | 11 / 52 |
+| `render` | `████████████░░░░░░░░` | 16 / 25 | `████████████░░░░░░░░` | 16 / 25 |
+| `saved_games` | `███████████████░░░░░` | 6 / 8 | `████████████░░░░░░░░` | 5 / 8 |
+| `scenario` | `████████████████░░░░` | 4 / 5 | `████████████████░░░░` | 4 / 5 |
+| `shaders` | `████████████████████` | 2 / 2 | `████████████████████` | 2 / 2 |
+| `shell` | `█████████████░░░░░░░` | 2 / 3 | `█████████████░░░░░░░` | 2 / 3 |
+| `simulation` | `███████████████████░` | 36 / 37 | `███████████████████░` | 36 / 37 |
+| `sound` | `███████████░░░░░░░░░` | 16 / 28 | `███████████░░░░░░░░░` | 16 / 28 |
+| `structures` | `███████████████░░░░░` | 6 / 8 | `███████████████░░░░░` | 6 / 8 |
+| `tag_files` | `█████████████████░░░` | 6 / 7 | `██████████████░░░░░░` | 5 / 7 |
+| `test` | `████████████████████` | 3 / 3 | `████████████████████` | 3 / 3 |
+| `text` | `█████████████░░░░░░░` | 4 / 6 | `█████████████░░░░░░░` | 4 / 6 |
+| `toolbox` | `███████████████░░░░░` | 3 / 4 | `███████████████░░░░░` | 3 / 4 |
+| `units` | `█████████████░░░░░░░` | 8 / 12 | `█████████████░░░░░░░` | 8 / 12 |
+| `visibility` | `████████████████████` | 7 / 7 | `████████████████████` | 7 / 7 |
+| `zlib` | `██████████████████░░` | 14 / 15 | `██████████████████░░` | 14 / 15 |
+
+</details>
+
+<details>
+<summary>What runs today in separate tests</summary>
 
 | Area | What works today |
 | --- | --- |
@@ -43,8 +133,7 @@ and doesn't link. The checks below run separately.
 | [Engine startup](docs/m2-integration.md#m27-combined-review) | Run the original startup, shutdown and restart paths in isolation, including failure cases. |
 | [Player profiles](docs/m2-integration.md#player-storage-and-built-in-profiles) | Load built-in profiles and restore remembered controller selections in tests. |
 
-**Next in M2.8** — discover custom player profiles and queue reads through the
-original saved-game code.
+</details>
 
 ## Try the desktop host
 
