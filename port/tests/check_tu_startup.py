@@ -18,6 +18,10 @@ SCENARIO_INDEX = 0x9BF018
 GAME_GLOBALS = 0xD69720
 SCENARIO = 0xD69724
 OPEN_MAP = 0x1415DA0
+NO_BSP = 0xFFFF
+BSP_INDEX = 0x9BF01C
+BSP_GLOBALS = 0xD69710
+BSP_HEADER = CACHE_GLOBALS + 0x80C
 NAME_OFFSETS = 0xD6FC18
 PHYSICAL = 0x80061000
 RESERVATION = 0x30E4000
@@ -180,6 +184,100 @@ def replay(stream, worker=None):
     service("_XMemFree@8", free_digest)
     service("_XcSHAInit@4", lambda addr, *_: digests.update({addr: hashlib.sha1(usedforsecurity=False)}))
     service("_XcSHAUpdate@12", lambda addr, data, size, *_: digests[addr].update(cpu.mem_read(data, size)))
+    service("_XcSHAFinal@8", lambda addr, out, *_: cpu.mem_write(out, digests[addr].digest()))
+
+    # Observe game callbacks around the real TU switch, geometry fixup and unload.
+    events = []
+    active = NO_BSP
+
+    def dispose_bsp(*_):
+        nonlocal active
+        events.append(("dispose", active))
+        active = NO_BSP
+
+    def start_bsp(*_):
+        nonlocal active
+        active = words(BSP_INDEX)[0] & 0xFFFF
+        events.append(("start", active))
+
+    service("geometry_cache_flush_tag", lambda tag, *_: events.append(("flush", tag)))
+    service("game_get_active_structure_bsp_index", lambda *_: active)
+    service("game_prepare_to_switch_structure_bsp", lambda index, *_: events.append(("prepare", index & 0xFFFF)))
+    service("game_dispose_from_old_structure_bsp", dispose_bsp)
+    service("game_initialize_for_new_structure_bsp", start_bsp)
+    service("main_time_reset", lambda *_: events.append(("reset", active)))
+
+    def check_bsps(path, instances, tag_count):
+        nonlocal short_read
+        count, references = words(words(SCENARIO)[0] + 0x210, 2)
+
+        def unloaded():
+            return (active == NO_BSP and words(BSP_INDEX)[0] & 0xFFFF == NO_BSP and
+                    not words(BSP_HEADER)[0] and not any(words(BSP_GLOBALS, 4)))
+
+        require(count and unloaded(), f"{path} initial BSP")
+        previous = []
+
+        def binding(tag):
+            require((tag & 0xFFFF) < tag_count, "BSP tag outside table")
+            instance = instances + (tag & 0xFFFF) * 16
+            require(words(instance + 4)[0] == tag, "wrong BSP datum")
+            return words(instance + 8)[0]
+
+        events.clear()
+        requests.clear()
+        require(not run("scenario_switch_structure_bsp", count) and not events and not requests and
+                len(errors) == 1 and "out of range" in errors[0], f"{path} accepted an invalid BSP")
+        errors.clear()
+
+        # A failed BSP read must not publish pointers.
+        short_read = 1
+        require(not run("scenario_structure_bsp_load", 0, references), f"{path} accepted a short BSP read")
+        short_read = None
+        require(len(requests) == 1 and unloaded() and not binding(words(references + 20)[0]) and
+                len(errors) == 2 and "blocking read failed" in errors[0] and "failed to load structure bsp" in errors[1],
+                f"{path} failure state {errors}")
+        errors.clear()
+
+        for index in [*range(count), NO_BSP]:
+            events.clear()
+            requests.clear()
+            expected = [("prepare", index)]
+            if active != NO_BSP:
+                expected.append(("dispose", active))
+                expected.extend(("flush", tag) for tag in previous)
+            if index != NO_BSP:
+                expected.append(("start", index))
+            expected.append(("reset", index))
+
+            require(run("scenario_switch_structure_bsp", index), f"{path} switch to {index} failed")
+            require(events == expected and active == index, f"{path} BSP {index} callbacks {events}")
+            require(not errors, f"{path} BSP {index} errors {errors}")
+            if index == NO_BSP:
+                require(not requests and unloaded() and
+                        all(not binding(tag) for tag in previous), f"{path} BSP unload")
+                break
+
+            tree, collision, lightmap, bsp = words(BSP_GLOBALS, 4)
+            offset, size, address, _, _, bsp_tag, _, light_tag = words(references + 68 * index, 8)
+            require(requests == [(path, offset, (size + 511) & ~511, address)], f"{path} BSP read {index}")
+            require(address == words(BSP_HEADER)[0] and bsp == words(address + 4)[0] == binding(bsp_tag) and
+                    address <= bsp < address + size and tree == collision and address <= tree < address + size,
+                    f"{path} BSP pointers {index}")
+            current = [bsp_tag]
+            if light_tag != 0xFFFFFFFF:
+                current.append(light_tag)
+                require(lightmap == words(address + 8)[0] == binding(light_tag) and address <= lightmap < address + size,
+                        f"{path} lightmap {index}")
+            else:
+                require(not lightmap, "unexpected lightmap")
+            require(all(not binding(tag) for tag in previous if tag not in current), "previous BSP still bound")
+            previous = current
+            events.clear()
+            requests.clear()
+            require(run("scenario_switch_structure_bsp", index) and not events and not requests and active == index,
+                    f"{path} reloaded current BSP {index}")
+        return count
 
     def check_slots(expected="111111"):
         require(dvd_reads == list(range(len(slots))), "expected one DVD comparison per cache slot")
@@ -200,6 +298,7 @@ def replay(stream, worker=None):
         protections.clear()
 
     def check_scenario(path):
+        nonlocal bsp_total
         header = caches[path]
         cpu.mem_write(NAME, header[0x1BC:0x2BC])
         tags, table, data, total = struct.unpack_from("<4I", header, 0x10)
@@ -224,6 +323,7 @@ def replay(stream, worker=None):
             require(actual == int.from_bytes(group, "big") and identifier == index and
                     words(address)[0] == base and PHYSICAL + total - data <= base < base + size <= PHYSICAL + total,
                     f"{path} incorrect {group!r} instance")
+        bsp_total += check_bsps(path, instances, tag_count)
         run("scenario_unload")
         release_level()
         require(not errors, f"{path} logged {errors}")
@@ -292,6 +392,7 @@ def replay(stream, worker=None):
     print("TU returned the index result on a short string ID data read")
 
     counts = [0, 0, 0]
+    bsp_total = 0
     entries = 0
     run("physical_memory_stage_push", 2)
     for short_read in (5, 6):
@@ -321,6 +422,8 @@ def replay(stream, worker=None):
     run("physical_memory_dispose")
     require(not allocated, "physical reservation still allocated")
     require(counts == [15, 12, 1] and not errors, "incomplete scenario replay")
+    require(bsp_total == 78, "incomplete BSP replay")
+    print(bsp_total, "BSPs loaded and unloaded")
     print(sum(counts), "scenarios loaded and unloaded,", entries, "tag entries")
 
 

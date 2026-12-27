@@ -12,7 +12,8 @@ tag loads and unloads, including a [native worker run](m2-file-reads.md#tu-tag-r
 and [client ranking](m0-network-services.md#tu-debug-ranking-and-playlists)
 run in isolation. [Native queued reads](m2-file-reads.md#tu-queued-map-reads) now cover
 all four map routes and [persistent slot discovery](m2-file-reads.md#tu-persistent-slots).
-Verify BSP transitions and the remaining R3 cases.
+The [TU replay](m0-retail.md#tu-structure-bsp-switches) switches through all 78 BSPs.
+Repeat with live game services and complete the remaining R3 cases.
 
 The [standalone host](m1-review.md) runs separately. Earlier [memory](m2-physical-memory.md),
 [file](m2-file-reads.md), [shell](m2-integration.md#m27-combined-review) and
