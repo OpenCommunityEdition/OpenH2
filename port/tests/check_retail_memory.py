@@ -264,6 +264,7 @@ def check(image):
     cpu.mem_map(menu, 0x6C000)
     cpu.mem_write(0x47FF38, bytes(4))
     run(0x21569B, 0x215718, limit=256)
+    run(0x215883, 0x215888, 0x6BF00)
     cpu.reg_write(x86.UC_X86_REG_EAX, menu)
     run(0x21588A, 0x2158F2, limit=100000)
     if words(menu + 0x4BEFC, 1) != (123,) or words(0x55C15C, 1) != (124,):
@@ -293,6 +294,15 @@ def check(image):
         expected[0x118] = expected[0x11B] = 10
         if not cpu.reg_read(x86.UC_X86_REG_AL) or cpu.mem_read(profile, len(expected)) != expected:
             raise ValueError(f"Shipping {display} profile differs")
+    # Compare UTF-16 code units with Shipping's C-locale _wcsicmp.
+    cpu.ctl_flush_tb()
+    for left, right, difference in (("\u9810\u8a2dZ", "\u9810\u8a2dz", 0), ("\u00c9", "\u00e9", -32)):
+        cpu.mem_write(name, (left + "\0").encode("utf-16le"))
+        cpu.mem_write(profile, (right + "\0").encode("utf-16le"))
+        cpu.mem_write(stack + 4, struct.pack("<II", name, profile))
+        run(0x320E4C, 0x320ED3)
+        if cpu.reg_read(x86.UC_X86_REG_EAX) != difference & 0xFFFFFFFF:
+            raise ValueError("Shipping profile name comparison differs")
     print("Verified Shipping menu storage, remembered controller name, Default and Guest profiles")
 
 

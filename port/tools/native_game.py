@@ -432,7 +432,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         retail_image = Path(retail_image).resolve()
     env.pop("OPENH2_UTILITY_ROOT", None)
     for name in ("OPENH2_TEST_RESTART", "OPENH2_TEST_OCCUPIED_RANGE", "OPENH2_TEST_REJECT_CODE",
-                 "OPENH2_LAUNCH_TITLE", "OPENH2_TEST_NO_UTILITY",
+                 "OPENH2_LAUNCH_TITLE", "OPENH2_TEST_NO_UTILITY", "OPENH2_TEST_BAD_PROFILE_NAME",
                  "OPENH2_TEST_SEMAPHORE_FAILURE", "OPENH2_TEST_WARM", "OPENH2_TEST_SAVE", "OPENH2_TEST_READ_FAILURE",
                  "OPENH2_TEST_SHELL_FAULT", "OPENH2_TEST_SHELL_FAILURE", "OPENH2_TEST_FONT_WARM",
                  "OPENH2_TEST_FONT_SAVE", "OPENH2_TEST_FONT_FIXTURE", "OPENH2_TEST_FONT_READ",
@@ -475,7 +475,15 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         run(dict(dummy, OPENH2_TEST_WARM="1"), storage=storage)
         if saved != record.read_bytes():
             raise ValueError("Warm startup changed the saved preferences")
-        print("Verified player storage, menu profiles and remembered controller selection")
+        # Keep the record valid so lookup sees the unterminated first slot.
+        data = saved[20:44] + "A".encode("utf-16le") * 32 + saved[108:]
+        malformed = hmac.digest(key.read_bytes(), data, "sha256")[:20] + data
+        record.write_bytes(malformed)
+        run(dict(dummy, OPENH2_TEST_WARM="1", OPENH2_TEST_BAD_PROFILE_NAME="1"), storage=storage,
+            diagnostic="unterminated player profile name in preferences")
+        if record.read_bytes() != malformed:
+            raise ValueError("Profile lookup rewrote the preference record")
+        print("Verified player storage, menu allocation failure, retry and bounded profile lookup")
         record.write_bytes(saved[:-1])
         run(dict(dummy, OPENH2_TEST_READ_FAILURE="1"), storage=storage,
             diagnostic="Cannot read z-preferences.dat")

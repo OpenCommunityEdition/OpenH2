@@ -765,17 +765,18 @@ The [entry test](../port/tests/entry_profiles.cpp) calls them inside the test
    checks the index directory `N:\sgf`. The [utility drive](../port/src/files/utility_drive.cpp)
    exposes this virtual directory only while the secondary drive is mounted.
    The hard drive reported by input has a separate player root, `U:\`.
-2. The multiplayer memory configuration used by the menu allocates
-   `0x6BF00` bytes. With no loaded string list, the test passes `NONE` to
+2. The multiplayer memory configuration used by the menu requests
+   `0x6BF00` bytes for saved games. With no loaded string list, the test passes `NONE` to
    `saved_game_files_initialize_from_main_menu`. English gives one built-in
    Default profile. Excluding defaults gives an empty list. An empty name
    with an output profile builds Guest without assigning an index.
-3. [Preferences](../versions/02.09.27.09809/source/main/game_preferences.cpp#L181-L198)
-   store four 32-unit names. The test saves distinct names, checks termination
-   and padding, then reopens the authenticated record. Controller 1's
+3. [Preferences](../versions/02.09.27.09809/source/main/game_preferences.cpp#L181-L210)
+   store four names of up to 31 UTF-16 units plus a terminator. The test saves
+   distinct names, checks termination and padding, then reopens the
+   authenticated record. Controller 1's
    `dEfAuLt` resolves through [player_profile_get_by_name](../versions/02.09.27.09809/source/saved_games/player_profile.cpp)
-   on both starts. Releasing and allocating menu memory restores the page
-   budget and changes the index salt from 123 to 124. Resolve the name again
+   on both starts. Popping the map stage restores the page budget. A second
+   allocation changes the index salt from 123 to 124. Resolve the name again
    each time. [Native text operations](../port/src/text/unicode.cpp) use
    16-bit units and C-locale case comparison on both desktops.
 
@@ -783,7 +784,23 @@ The [local Shipping replay](../port/tests/check_retail_memory.py) skips the
 directory check, supplies English and provides the menu allocation. It runs
 default enumeration at `0x216760`, the preference setter and getter at
 `0x120DF0` and `0x120E20`, and profile reads at `0x1A0540`. Both checks
-verify the first index and every byte of the two 480-byte profiles.
+verify the allocation size, first index and every byte of the two 480-byte
+profiles. At `0x320E4C`, Shipping folds ASCII case after a non-ASCII prefix
+and distinguishes U+00C9 from U+00E9.
+
+Two native guards cover failures in the isolated callers.
+
+- The desktop allocator can return null when the map arena is full.
+  `saved_game_files_memory_initialize_internal` throws `std::bad_alloc` before
+  construction in that case. The test catches it, pops the map stage
+  and retries without consuming a profile index salt.
+  Repeat with all eight callbacks in `main_game_configure_map_memory` when
+  the full map transition runs.
+- `global_preferences_make_safe` writes to the old controller names before
+  the loaded data replaces them. The native getter checks the selected
+  slot before name comparison. A signed test record with no terminator in
+  slot 0 must produce a diagnostic and `NONE`, preserve slot 1's selection
+  and leave the file unchanged.
 
 The [native source selection](../port/tools/native_sources.py) leaves the
 dashboard image and Xbox device calls outside the partial unit. The entry

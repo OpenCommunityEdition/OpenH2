@@ -7,6 +7,7 @@
 #include "saved_games/saved_game_files_async_windows.h"
 #include "text/text_group.h"
 
+#include <new>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -39,11 +40,34 @@ static void check_profile(s_player_profile const *profile, wchar_t const *name)
 	CHECK(!memcmp(profile, &expected, sizeof(expected)));
 }
 
-void check_player_profiles(void)
+/* Freeing a block releases its pages. Popping the stage restores the budget. */
+static void check_menu_allocation_failure(void)
+{
+	physical_memory_stage_push(_memory_stage_map_configuration);
+	void *pressure = _physical_memory_malloc(_memory_stage_map_configuration, "test",
+		physical_memory_get_remaining(), 0, __FILE__, __LINE__);
+	CHECK(pressure);
+	physical_memory_free(pressure);
+	CHECK(!physical_memory_get_remaining());
+	try
+	{
+		saved_game_files_memory_initialize(_map_memory_configuration_multiplayer);
+		CHECK(false);
+	}
+	catch (std::bad_alloc const &)
+	{
+		saved_game_files_memory_dispose();
+	}
+	physical_memory_stage_pop(_memory_stage_map_configuration);
+}
+
+void check_player_profiles(bool bad_name)
 {
 	char root[8];
 	saved_game_files_initialize();
 	CHECK(!strcmp(saved_game_files_build_ascii_memory_unit_pathname(_memory_unit_hard_drive, root, sizeof(root)), "u:\\"));
+	CHECK(!ustricmp(L"\x9810\x8a2dZ", L"\x9810\x8a2dz"));
+	CHECK(ustricmp(L"\x00C9", L"\x00E9") == -32);
 	s_player_profile profile;
 	long index;
 	memset(&profile, 0xA5, sizeof(profile));
@@ -51,11 +75,13 @@ void check_player_profiles(void)
 	check_profile(&profile, L"Guest");
 	CHECK(!player_profile_get_by_name(L"Default", NULL, &index) && index == NONE);
 	long remaining = physical_memory_get_remaining();
+	check_menu_allocation_failure();
+	CHECK(physical_memory_get_remaining() == remaining);
 	for (long pass = 0; pass < 2; pass++)
 	{
 		physical_memory_stage_push(_memory_stage_map_configuration);
 		saved_game_files_memory_initialize(_map_memory_configuration_multiplayer);
-		CHECK(physical_memory_get_remaining() < remaining);
+		CHECK(remaining - physical_memory_get_remaining() == physical_memory_round_up_allocation_size(0x6BF00));
 		saved_game_files_initialize_for_new_map();
 		saved_game_files_initialize_from_main_menu(NONE);
 		long slots[2] = { NONE, NONE };
@@ -71,6 +97,11 @@ void check_player_profiles(void)
 		index = NONE;
 		global_preferences_get_last_used_player_profile(_controller1, &index);
 		CHECK(index == slots[0]);
+		if (bad_name)
+		{
+			global_preferences_get_last_used_player_profile(_controller0, &index);
+			CHECK(index == NONE);
+		}
 		CHECK(!player_profile_get(slots[0] | (1 << 8), &profile));
 		CHECK(!player_profile_get_by_name(L"Missing", &profile, &index) && index == NONE);
 		saved_game_files_dispose_from_old_map();

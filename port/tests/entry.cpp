@@ -86,7 +86,7 @@ decltype(rasterizer_is_initialized) host_rasterizer_is_initialized;
 decltype(rasterizer_dispose) host_rasterizer_dispose;
 void check_input_initialize(SDL_Window *window, bool fail);
 void check_input_dispose(void);
-void check_player_profiles(void);
+void check_player_profiles(bool bad_name);
 void check_sound_initialize(void);
 void check_sound_disposed(void);
 void host_sound_dispose(void);
@@ -153,6 +153,12 @@ bool vulkan_preinitialize(int width, int height, bool *presented)
 
 void error(e_error_priority priority, char const *format, ...)
 {
+	if (priority == _error_silent && SDL_getenv("OPENH2_TEST_BAD_PROFILE_NAME") &&
+		!strcmp(format, "unterminated player profile name in preferences"))
+	{
+		fprintf(stderr, "%s\n", format);
+		return;
+	}
 	if (!reservation_failed && SDL_getenv("OPENH2_TEST_OCCUPIED_RANGE") && priority == _error_log &&
 		!strcmp(format, "physical_memory_initialize could not reserve the cached address range"))
 	{
@@ -461,7 +467,7 @@ void main_loop(void)
 {
 	record_call(__func__);
 	if (SDL_getenv("OPENH2_TEST_SAVE") || SDL_getenv("OPENH2_TEST_WARM"))
-		check_player_profiles();
+		check_player_profiles(SDL_getenv("OPENH2_TEST_BAD_PROFILE_NAME") != NULL);
 	if (SDL_getenv("OPENH2_TEST_MAP_SAVE"))
 		global_preferences_flush();
 	/* Even the XDEMOS command ends in a space. Preserve the original
@@ -849,8 +855,8 @@ void system_exit(int code)
 	}
 	CHECK(code == EXIT_SUCCESS && !physical_memory_get_remaining());
 	CHECK(cseries_disposed && !runtime_buffer && !*shell_get_command_line());
-	CHECK(!dvd_file_count() && !XMountSecondaryUtilityDrive());
 	CHECK(!utility_saved_games_directory("n:\\sgf"));
+	CHECK(!dvd_file_count() && !XMountSecondaryUtilityDrive());
 	CHECK(!utility_font_directory);
 	for (long i = 0; i < k_public_font_id_count; i++)
 		CHECK(font_get_font_index((e_font_id)i) == _font_index_fallback);
