@@ -17,8 +17,9 @@ The full game link remains blocked.
 [sound manager startup and disposal](m2-integration.md#sound-manager-startup-and-disposal).
 The combined checks cover startup, shutdown, faults and same-process restart.
 **[M2.8 is underway](m2-integration.md#player-storage-and-built-in-profiles).**
-The first checks cover menu storage, built-in profiles and remembered controller
-selections. Custom profile files on `U:` are next.
+The checks cover menu storage, built-in profiles, remembered controller selections
+and [custom profile discovery and queued reads](m2-integration.md#custom-player-profiles)
+on `U:`. Creation and saving remain open.
 The DirectSound and MCPX implementation remains in M2.10.
 NV2A draws and render targets remain in M2.9.
 

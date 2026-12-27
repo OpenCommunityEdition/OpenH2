@@ -2,6 +2,9 @@
 
 #include "entry_profiles.inc"
 #include "cache/physical_memory_map.h"
+#include "cseries/async.h"
+#include "files/dvd.h"
+#include "files/player_storage.h"
 #include "input/input.h"
 #include "main/game_preferences.h"
 #include "saved_games/saved_game_files_async_windows.h"
@@ -22,11 +25,19 @@ static_assert(__builtin_offsetof(s_player_profile, appearance) == 0x118);
 
 /* ---------- code */
 
-/* Built-in profiles need neither a loaded string list nor a disk read. */
+/* The blocking caller idles sound on the waiting thread. There is no
+   game tick or live mixer in the isolated shell. */
+static SDL_ThreadID waiting_thread;
+
+void sound_idle(void)
+{
+	CHECK(waiting_thread == SDL_GetCurrentThreadID());
+}
+
+/* No loaded string list in the isolated shell. */
 bool multilingual_unicode_string_list_test_string(long, string_id) { abort(); }
 char const *string_id_get_string_const(string_id) { abort(); }
 void error(e_error_category, e_error_priority, char const *, ...) { abort(); }
-bool saved_game_async_queue_read(char const *, void *, long, bool, s_saved_game_io_completion *) { abort(); }
 
 /* Compare every byte that Shipping writes, including the unused fields. */
 static void check_profile(s_player_profile const *profile, wchar_t const *name)
@@ -59,6 +70,72 @@ static void check_menu_allocation_failure(void)
 		saved_game_files_memory_dispose();
 	}
 	physical_memory_stage_pop(_memory_stage_map_configuration);
+}
+
+static void check_custom_profiles(long salt)
+{
+	long slots[7];
+	word count = NUMBEROF(slots);
+	/* A second update without a device change must keep the same indices. */
+	saved_game_files_update();
+	player_profiles_enumerate_available_to_controller(_controller2, &count, slots, true);
+	CHECK(count == NUMBEROF(slots));
+	for (long i = 0; i < count - 1; i++)
+		CHECK(slots[i] == (salt << 22 | i << 8));
+	CHECK(slots[count - 1] == (salt << 22 | 1 << 21));
+	long index = NONE;
+	global_preferences_get_last_used_player_profile(_controller2, &index);
+	CHECK(index == slots[0]);
+	CHECK(!player_profile_exists("u:\\..\\000000001\\profile"));
+	CHECK(!player_profile_exists("u:\\000000000001\\profile.bak"));
+
+	s_player_profile profiles[2] = {};
+	s_saved_game_io_completion reads[2] = {};
+	CHECK(!saved_game_file_read_nonblocking(slots[0] | (1 << _saved_game_file_index_memory_unit_first_bit),
+		&profiles[0], sizeof(profiles[0]), &reads[0]));
+	waiting_thread = SDL_GetCurrentThreadID();
+	{
+		/* Hold the same lock the worker takes before invoking each callback. */
+		c_dvd_lock lock;
+		for (int i = 0; i < 2; i++)
+		{
+			CHECK(saved_game_file_read_nonblocking(slots[i], &profiles[i], sizeof(profiles[i]), &reads[i]));
+			CHECK(!reads[i].done && !reads[i].success && reads[i].progress == -1.0f);
+		}
+		CHECK(!strcmp(reads[0].full_path, "u:\\000000000001\\profile"));
+		CHECK(!strcmp(reads[1].full_path, "u:\\000000000002\\profile"));
+	}
+	for (int i = 1; i >= 0; i--)
+	{
+		async_yield_until_done(&reads[i].done, true);
+		CHECK(reads[i].success && reads[i].error == _saved_game_file_error_none);
+		s_player_profile expected = {};
+		ustrnzcpy(expected.name, i ? L"Sierra" : L"\x9810\x8a2d", NUMBEROF(expected.name));
+		expected.controller_settings.look_sensitivity = 5 + i;
+		CHECK(!memcmp(&profiles[i], &expected, sizeof(expected)));
+	}
+	s_player_profile profile = {};
+	CHECK(player_profile_get_by_name(L"sIeRrA", &profile, &index) && index == slots[1]);
+	CHECK(!memcmp(&profile, &profiles[1], sizeof(profile)));
+	for (int i = 2; i < 5; i++)
+	{
+		saved_game_files_reset_last_error();
+		CHECK(!saved_game_file_read_blocking(slots[i], &profile, sizeof(profile)));
+		CHECK(saved_game_files_get_last_error() == _saved_game_file_error_corrupt);
+		CHECK(!memcmp(&profile, &profiles[1], sizeof(profile)));
+	}
+	/* An unknown dashboard prefix cannot select a language for the read. */
+	CHECK(!saved_game_file_read_nonblocking(slots[5], &profile, sizeof(profile), &reads[0]));
+	/* A file may become unavailable between enumeration and dispatch. */
+	FILE *held = player_profile_open(reads[0].full_path);
+	CHECK(held);
+	CHECK(!saved_game_file_read_blocking(slots[0], &profile, sizeof(profile)));
+	CHECK(saved_game_files_get_last_error() == _saved_game_file_error_unknown);
+	CHECK(!memcmp(&profile, &profiles[1], sizeof(profile)));
+	CHECK(!fclose(held));
+	saved_game_files_reset_last_error();
+	CHECK(player_profile_get(slots[0], &profile) && !memcmp(&profile, &profiles[0], sizeof(profile)));
+	waiting_thread = 0;
 }
 
 void check_player_profiles(bool bad_name)
@@ -104,6 +181,15 @@ void check_player_profiles(bool bad_name)
 		}
 		CHECK(!player_profile_get(slots[0] | (1 << 8), &profile));
 		CHECK(!player_profile_get_by_name(L"Missing", &profile, &index) && index == NONE);
+		saved_game_files_make_up_to_date();
+		if (SDL_getenv("OPENH2_PLAYER_ROOT"))
+			check_custom_profiles(123 + pass);
+		else
+		{
+			count = NUMBEROF(slots);
+			player_profiles_enumerate_available_to_controller(_controller1, &count, slots, false);
+			CHECK(!count);
+		}
 		saved_game_files_dispose_from_old_map();
 		saved_game_files_memory_dispose();
 		physical_memory_stage_pop(_memory_stage_map_configuration);

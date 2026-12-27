@@ -10,6 +10,7 @@
 #include "cseries/profile.h"
 #include "cseries/runtime_state.h"
 #include "files/dvd.h"
+#include "files/player_storage.h"
 #include "files/utility_drive.h"
 #include "game/campaign.h"
 #include "input/controllers.h"
@@ -288,7 +289,6 @@ void physical_memory_dispose(void)
 }
 
 void profile_enter_private(profile_section *) { abort(); }
-void sound_idle(void) { abort(); }
 void profile_exit_private(profile_section *) { abort(); }
 
 static e_async_completion read_header(s_async_task *task)
@@ -856,6 +856,7 @@ void system_exit(int code)
 	CHECK(code == EXIT_SUCCESS && !physical_memory_get_remaining());
 	CHECK(cseries_disposed && !runtime_buffer && !*shell_get_command_line());
 	CHECK(!utility_saved_games_directory("n:\\sgf"));
+	CHECK(!player_profile_exists("u:\\000000000001\\profile"));
 	CHECK(!dvd_file_count() && !XMountSecondaryUtilityDrive());
 	CHECK(!utility_font_directory);
 	for (long i = 0; i < k_public_font_id_count; i++)

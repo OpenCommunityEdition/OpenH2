@@ -305,6 +305,42 @@ def check(image):
             raise ValueError("Shipping profile name comparison differs")
     print("Verified Shipping menu storage, remembered controller name, Default and Guest profiles")
 
+    # Supply only the directory and dashboard name returned by the device.
+    # Run the retail prefix parser, cached lookup and queue submission up to
+    # the first request for a free worker slot.
+    unit_map = menu + 0xBEF8
+    entry = unit_map + 4
+    dashboard, completion = stack + 0x300, stack + 0x400
+    directory = b"u:\\000000000001\\"
+    cpu.mem_write(unit_map, struct.pack("<I", 1) + directory.ljust(64, b"\0"))
+    for label, language, display in (("Unknown: Other", 255, "Unknown: Other"),
+                                     ("Perfil: Sierra", 4, "Sierra"),
+                                     ("Profile: \u9810\u8a2d", 0, "\u9810\u8a2d")):
+        cpu.mem_write(dashboard, (label + "\0").encode("utf-16le"))
+        cpu.mem_write(stack + 4, struct.pack("<4I", dashboard, 0, entry + 61, entry + 20))
+        run(0x216E50, 0x216F41 if language == 255 else 0x216F78, limit=16384)
+        expected = (display + "\0").encode("utf-16le")
+        if cpu.mem_read(entry + 61, 1)[0] != language or cpu.mem_read(entry + 20, len(expected)) != expected:
+            raise ValueError(f"Shipping dashboard lookup differs for {label}")
+        cpu.mem_write(stack + 4, struct.pack("<I", completion))
+        cpu.reg_write(x86.UC_X86_REG_EDX, 123 << 22)
+        cpu.reg_write(x86.UC_X86_REG_EBX, profile)
+        cpu.reg_write(x86.UC_X86_REG_EAX, 480)
+        if language == 255:
+            run(0x2162B0, 0x2163CC)
+            if cpu.reg_read(x86.UC_X86_REG_AL):
+                raise ValueError("Shipping accepted an unknown dashboard prefix")
+            continue
+        cpu.mem_write(completion, b"\xA5" * 0x10C)
+        run(0x2162B0, 0x1A182C, limit=4096)
+        task = cpu.reg_read(x86.UC_X86_REG_ESP) + 8  # saved EDI and ESI
+        if (words(task, 3) != (0x2ACCD0, profile, 480) or cpu.mem_read(task + 12, 1)[0] or
+                words(task + 16, 1) != (completion,) or cpu.mem_read(task + 39, 1)[0] != 16 or
+                cpu.mem_read(completion, 3) != bytes(3) or words(completion + 0x108, 1) != (0xBF800000,) or
+                cpu.mem_read(completion + 8, len(directory) + 8) != directory + b"profile\0"):
+            raise ValueError("Shipping queued profile read differs")
+    print("Verified Shipping dashboard prefixes, U: path and queued profile read context")
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

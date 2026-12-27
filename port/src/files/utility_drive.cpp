@@ -26,6 +26,7 @@
 
 enum e_private_file_access
 {
+	_open_read_only,
 	_open_existing,
 	_open_always,
 	_open_for_delete
@@ -74,11 +75,13 @@ static wchar_t *wide_path(char const *name)
 static FILE *open_private_file(char const *name, e_private_file_access access)
 {
 	bool create = access == _open_always;
+	bool read_only = access == _open_read_only;
+	char const *mode = read_only ? "rb" : "r+b";
 #ifdef _WIN32
 	wchar_t *path = wide_path(name);
 	if (!path)
 		return NULL;
-	HANDLE handle = CreateFileW(path, GENERIC_READ | GENERIC_WRITE | (access == _open_for_delete ? DELETE : 0),
+	HANDLE handle = CreateFileW(path, GENERIC_READ | (read_only ? 0 : GENERIC_WRITE) | (access == _open_for_delete ? DELETE : 0),
 		0, NULL, create ? OPEN_ALWAYS : OPEN_EXISTING,
 		FILE_FLAG_OPEN_REPARSE_POINT, NULL);
 	SDL_free(path);
@@ -88,23 +91,23 @@ static FILE *open_private_file(char const *name, e_private_file_access access)
 	int fd = -1;
 	if (GetFileInformationByHandle(handle, &info) && info.nNumberOfLinks == 1 &&
 		!(info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)))
-		fd = _open_osfhandle((intptr_t)handle, _O_RDWR | _O_BINARY);
+		fd = _open_osfhandle((intptr_t)handle, (read_only ? _O_RDONLY : _O_RDWR) | _O_BINARY);
 	if (fd == -1)
 	{
 		CloseHandle(handle);
 		return NULL;
 	}
-	FILE *file = _fdopen(fd, "r+b");
+	FILE *file = _fdopen(fd, mode);
 	if (!file)
 		_close(fd);
 #else
-	int fd = open(name, O_RDWR | (create ? O_CREAT : 0) | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0600);
+	int fd = open(name, (read_only ? O_RDONLY : O_RDWR) | (create ? O_CREAT : 0) | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0600);
 	if (fd == -1)
 		return NULL;
 	struct stat info;
 	FILE *file = NULL;
 	if (!fstat(fd, &info) && S_ISREG(info.st_mode) && info.st_nlink == 1 && !flock(fd, LOCK_EX | LOCK_NB))
-		file = fdopen(fd, "r+b");
+		file = fdopen(fd, mode);
 	if (!file)
 		close(fd);
 #endif
@@ -118,24 +121,32 @@ static FILE *open_private_file(char const *name, e_private_file_access access)
 
 /* ---------- public code */
 
-bool utility_drives_mount(char const *directory, s_utility_slot const (&slots)[k_utility_slot_count])
+FILE *private_file_open_read(char const *name)
 {
-	if (root || !dvd_file_count() || !directory || !directory[0])
-		return false;
+	return open_private_file(name, _open_read_only);
+}
 
+bool private_directory_valid(char const *directory)
+{
 #ifdef _WIN32
 	wchar_t *path = wide_path(directory);
 	if (!path)
 		return false;
 	DWORD attributes = GetFileAttributesW(path);
 	SDL_free(path);
-	if (!(attributes & FILE_ATTRIBUTE_DIRECTORY) || (attributes & FILE_ATTRIBUTE_REPARSE_POINT))
-		return SDL_SetError("Expected a private utility directory");
+	return (attributes & FILE_ATTRIBUTE_DIRECTORY) && !(attributes & FILE_ATTRIBUTE_REPARSE_POINT);
 #else
 	struct stat info;
-	if (lstat(directory, &info) || !S_ISDIR(info.st_mode))
-		return SDL_SetError("Expected a private utility directory");
+	return !lstat(directory, &info) && S_ISDIR(info.st_mode);
 #endif
+}
+
+bool utility_drives_mount(char const *directory, s_utility_slot const (&slots)[k_utility_slot_count])
+{
+	if (root || !dvd_file_count() || !directory || !directory[0])
+		return false;
+	if (!private_directory_valid(directory))
+		return SDL_SetError("Expected a private utility directory");
 
 	char *name = NULL;
 	if (SDL_asprintf(&name, "%s/cache.lock", directory) < 0)
