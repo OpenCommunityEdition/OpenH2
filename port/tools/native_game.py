@@ -241,11 +241,12 @@ def check_tu_profiles(directory, cpp):
     ]), encoding="utf-8")
     (directory / "unicode.inc").write_text("\n".join([
         tu_section("text/unicode.cpp", "#define THIS_FILE", "\n"),
-        tu_section("text/unicode.cpp", "wchar_t *ustrnzcpy("),
+        *functions("text/unicode.cpp", "ustrnlen ustrnzcpy ustrnzcat", root=TU_SOURCE),
     ]), encoding="utf-8")
     unicode_object = directory / "tu_unicode.o"
     subprocess.run([*cpp, "-I", directory, "-c", PORT / "src/text/unicode.cpp", "-o", unicode_object], check=True)
     check_tu_probe(directory, cpp, "tu_profiles", unicode_object)
+    return unicode_object
 
 
 def tu_reads():
@@ -308,13 +309,47 @@ def tu_reads():
     ])
 
 
-def check_tu_reads(directory, compiled, cpp, sdl, library):
+def tu_profile_io():
+    files = "tag_files/files.cpp"
+    paths = "tag_files/files_windows.cpp"
+    saves = "saved_games/saved_game_files.cpp"
+    return "\n".join([
+        tu_section(CSERIES, "#define THIS_FILE", "\n"),
+        # TU undefines the Debug comparison macro before defining its wrapper.
+        '#pragma push_macro("memcmp")', "#undef memcmp", tu_section(CSERIES, "int csmemcmp("),
+        '#pragma pop_macro("memcmp")', "#undef THIS_FILE",
+        tu_section(files, "#define THIS_FILE", "\n"),
+        tu_section(files, "char file_location_volume_names[", ";"),
+        *functions(files, "file_reference_get_info file_reference_create file_reference_create_from_path "
+                   "file_reference_set_name file_reference_add_directory file_reference_get_fullpath", root=TU_SOURCE),
+        "#undef THIS_FILE",
+        tu_section(paths, "#define THIS_FILE", "\n"),
+        tu_section(paths, "enum\n{\n\tDIRECTORY_SEPARATOR", "\n};"),
+        *functions(paths, "string_is_absolute_path file_location_get_full_path file_path_add_name "
+                   "file_path_remove_name", root=TU_SOURCE),
+        "#undef THIS_FILE",
+        tu_section(ASYNC_HELPERS, "#define THIS_FILE", "\n"),
+        tu_section(ASYNC_HELPERS, "struct s_async_simple_callback_task", "\n};"),
+        *functions(ASYNC_HELPERS, "async_simple_callback_task_callback async_queue_simple_callback", root=TU_SOURCE),
+        "#undef THIS_FILE",
+        tu_section(saves, "#define THIS_FILE", "\n"),
+        tu_section(saves, "wchar_t const *k_dashboard_separator_string =", "\n"),
+        *functions(saves, "saved_game_file_get_file_name get_saved_game_full_path", root=TU_SOURCE),
+        "#undef THIS_FILE",
+    ])
+
+
+def check_tu_reads(directory, compiled, cpp, sdl, library, unicode_object):
+    (directory / "tu_storage.inc").write_text(tu_profile_io(), encoding="utf-8")
+    (directory / "saved_game_io.inc").write_text(saved_game_io(tu=True), encoding="utf-8")
     (directory / "tu_reads.inc").write_text(tu_reads(), encoding="utf-8")
     (directory / "async_queue.inc").write_text(queue(tu=True), encoding="utf-8")
     exe = directory / ("tu_reads.exe" if WINDOWS else "tu_reads")
     paths = [*TU_MEMORY, *MANIFEST["files"], "cseries/async_task_buffer.cpp"]
     objects = [compiled[path] for path in paths]
-    for source in (PORT / "src/cseries/async_io.cpp", PORT / "tests/tu_reads.cpp"):
+    objects.append(unicode_object)
+    for source in (PORT / "src/cseries/async_io.cpp", PORT / SAVED_IO, PORT / PLAYER_STORAGE,
+                   PORT / "src/xbox/secure_signature.cpp", PORT / "tests/tu_reads.cpp"):
         target = directory / (source.stem + ".o")
         subprocess.run([*cpp, "-DOPENH2_TEST_ASYNC", "-I", directory, "-I", PORT / "src", "-I", sdl / "include",
                         "-c", source, "-o", target], check=True)
@@ -346,9 +381,9 @@ def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
     check_tu_time(directory, compiled["game/game_time.cpp"], cpp)
     check_tu_audio(directory, cpp)
     check_tu_render(directory, cpp)
-    check_tu_profiles(directory, cpp)
+    unicode_object = check_tu_profiles(directory, cpp)
     shutil.copyfile(runtime, directory / runtime.name)
-    check_tu_reads(directory, compiled, cpp, sdl, library)
+    check_tu_reads(directory, compiled, cpp, sdl, library, unicode_object)
     if not {ENTRY, "shell/shell.cpp", "cache/physical_memory_map.cpp"} <= compiled.keys():
         return
 

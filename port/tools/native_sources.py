@@ -131,20 +131,22 @@ def saved_game_files():
     ]
 
 
-def saved_game_io():
+def saved_game_io(*, tu=False):
+    root, select = (TU_SOURCE, tu_section) if tu else (SOURCE, section)
     source = "saved_games/saved_game_files_async_windows.cpp"
     return "\n".join([
-        *functions("saved_games/saved_game_files.cpp", "get_hardcoded_player_profile_display_name_string"),
-        section(source, "#ifdef _XBOX\n#define NON_ROAMABLE_TITLE_DATA_PATH", "#endif"),
-        section(source, "struct s_saved_game_read_context", "\n};"),
-        section(source, "struct s_saved_game_write_context", "\n};"),
-        section(source, "static e_async_completion saved_game_read_async_callback(", ");"),
-        section(source, "static e_async_completion saved_game_write_async_callback(", ");"),
-        section(source, "c_saved_game_metadata_updater::c_saved_game_metadata_updater(long saved_game_file_index, "
+        *functions("saved_games/saved_game_files.cpp", "get_hardcoded_player_profile_display_name_string", root=root),
+        select(source, "#define THIS_FILE", "\n") if tu else
+        select(source, "#ifdef _XBOX\n#define NON_ROAMABLE_TITLE_DATA_PATH", "#endif"),
+        select(source, "struct s_saved_game_read_context", "\n};"),
+        select(source, "struct s_saved_game_write_context", "\n};"),
+        select(source, "static e_async_completion saved_game_read_async_callback(", ");"),
+        select(source, "static e_async_completion saved_game_write_async_callback(", ");"),
+        select(source, "c_saved_game_metadata_updater::c_saved_game_metadata_updater(long saved_game_file_index, "
                 "s_enumerated_saved_game_file const *original_save_file) :", "\n}"),
         *functions(source, "get_metadata_updater_pointer c_saved_game_metadata_updater::get_full_file_path "
-                   "saved_game_async_queue_write saved_game_write_async_callback"),
-        *functions(source, "saved_game_async_queue_read saved_game_read_async_callback"),
+                   "saved_game_async_queue_write saved_game_write_async_callback", root=root),
+        *functions(source, "saved_game_async_queue_read saved_game_read_async_callback", root=root),
     ])
 
 

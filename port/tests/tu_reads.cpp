@@ -1,6 +1,12 @@
 /* ---------- headers */
 
 #include "files/dvd.h"
+#include "files/player_storage.h"
+#include "xbox/preferences.h"
+#include "xbox/saved_games.h"
+#include "saved_games/player_profile.h"
+#include "saved_games/saved_game_files_async_windows.h"
+#include "text/unicode.h"
 #include "files/utility_drive.h"
 #include "cache/retail.h"
 #include "scenario/scenario.h"
@@ -16,6 +22,7 @@
 #include "cseries/cseries_windows.h"
 #include "cseries/profile.h"
 
+#include <new>
 #include <stddef.h>
 #include <stdexcept>
 #include <stdio.h>
@@ -100,6 +107,7 @@ void system_debug_memory_internal(char const *, char const *file, long line)
 #endif
 #include "tu_memset.inc"
 #include "tu_reads.inc"
+#include "tu_storage.inc"
 
 /* ---------- private code */
 
@@ -244,12 +252,89 @@ static void check_slots(void)
 	printf(" %ld\n", completions);
 }
 
+static void check_profile(char const *path, char const *operation)
+{
+	bool collision = !SDL_strcmp(operation, "collision");
+	bool create = collision || !SDL_strcmp(operation, "create");
+	bool replace = !SDL_strcmp(operation, "replace");
+	bool corrupt = !SDL_strcmp(operation, "corrupt");
+	bool missing = !SDL_strcmp(operation, "missing");
+	CHECK(create || replace || corrupt || missing || !SDL_strcmp(operation, "read"));
+	CHECK(player_storage_mount(path));
+	CHECK(preferences_key_initialize());
+
+	s_enumerated_saved_game_file file = {};
+	file.type = _saved_game_file_type_player_profile;
+	char directory[20];
+	CHECK(XCreateSaveGame("u:\\", L"Profile: Test \u03A9", create ? CREATE_NEW : OPEN_EXISTING,
+		0, directory, sizeof(directory)) == ERROR_SUCCESS);
+	file.directory_path.set(directory);
+	c_static_string<256> full;
+	CHECK(get_saved_game_full_path(file.directory_path, file.type, &full));
+
+	s_player_profile expected = {};
+	ustrnzcpy(expected.name, L"Test \u03A9", k_maximum_player_profile_name_length);
+	expected.controller_settings.look_sensitivity = replace || create ? 7 : 8;
+	e_saved_game_file_error error = corrupt ? _saved_game_file_error_corrupt :
+		(missing ? _saved_game_file_error_unknown : _saved_game_file_error_none);
+	if (create)
+	{
+		CHECK(player_profile_create(full.get_string()));
+		if (collision)
+		{
+			/* A second writer publishes the name before our queued write. */
+			char *dashboard;
+			CHECK(SDL_asprintf(&dashboard, "%s/%.12s.name", path, directory + 3) > 0);
+			CHECK(private_file_publish(dashboard, "busy", 4, false));
+			SDL_free(dashboard);
+			error = _saved_game_file_error_need_more_space;
+		}
+	}
+	else
+	{
+		s_player_profile profile;
+		SDL_memset(&profile, 0xA5, sizeof(profile));
+		s_player_profile untouched = profile;
+		s_saved_game_io_completion read = {};
+		CHECK(saved_game_async_queue_read(full.get_string(), &profile, sizeof(profile), false, &read));
+		async_yield_until_done(&read.done, false);
+		CHECK(read.done && read.success == (error == _saved_game_file_error_none) && read.error == error);
+		CHECK(!SDL_memcmp(&profile, read.success ? &expected : &untouched, sizeof(profile)));
+	}
+
+	if (create || replace || corrupt || missing)
+	{
+		if (!create)
+			expected.controller_settings.look_sensitivity = replace ? 8 : 9;
+		s_saved_game_io_completion write = {};
+		auto *metadata = new (write.full_path) c_saved_game_metadata_updater(0, &file);
+		CHECK(saved_game_async_queue_write(metadata, &expected, sizeof(expected), false, &write));
+		async_yield_until_done(&write.done, false);
+		CHECK(write.done && write.success == (error == _saved_game_file_error_none) && write.error == error);
+	}
+	if (collision)
+		CHECK(XDeleteSaveGame("u:\\", L"Profile: Test \u03A9") == ERROR_SUCCESS);
+	CHECK(!async_tasks_in_queue() && !retries && !errors);
+}
+
 /* ---------- public code */
 
 int main(int argc, char **argv)
 {
 	CHECK(argc >= 3);
 	main_thread = SDL_GetCurrentThreadID();
+	if (argc == 5 && !SDL_strcmp(argv[2], "--profile"))
+	{
+		CHECK(dvd_open(argv[1]));
+		CHECK(retail_mount_utility_drives(argv[3]) && XMountSecondaryUtilityDrive());
+		async_initialize();
+		check_profile(argv[3], argv[4]);
+		async_dispose();
+		preferences_key_dispose();
+		player_storage_unmount();
+		dvd_close();
+		return 0;
+	}
 	if (argc == 4 && (!SDL_strcmp(argv[2], "--slots") || !SDL_strcmp(argv[2], "--read")))
 	{
 		CHECK(dvd_open(argv[1]));
