@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from boot_symbols import ENTRY, PROFILE, SOURCE, enum_headers, inputs, read_symbols
+from boot_symbols import ENTRY, PROFILE, SOURCE, TARGET, enum_headers, inputs, read_symbols
 from check_x86 import compiler
 from native_game import (ENUMS, TU_SOURCE, accept_build, build_game, changes, check_regressions, cseries_definitions,
                          path_definitions, select_sources, tu_inputs)
@@ -23,7 +23,8 @@ class NativeGame(unittest.TestCase):
         self.assertEqual(len(units), 810)
         self.assertEqual(units[ENTRY]["group"], "executable")
         self.assertTrue(all(set(unit) == {"group", "tu_object"} for unit in units.values()))
-        self.assertEqual(host, MANIFEST["host"] + MANIFEST["files"])
+        self.assertEqual(host, MANIFEST["host"] + MANIFEST["files"] +
+                         ["src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp"])
         with patch("native_game.TU_MANIFEST", PROFILE), self.assertRaises(ValueError):
             tu_inputs()
 

@@ -33,6 +33,7 @@ ENUMS = [
 ]
 TU_MANIFEST = ROOT / "config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json"
 TU_SOURCE = ROOT / "versions/02.09.27.09809_TU1.5/source"
+TU_MEMORY = ["src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp"]
 SEP27 = MANIFEST["sep27_verification"]
 OUTPUT = BUILD / TARGET
 PREINITIALIZE = "src/rasterizer/rasterizer_preinitialize.cpp"
@@ -92,8 +93,9 @@ def tu_inputs():
     units = manifest_units(TU_MANIFEST, TU_SOURCE, "tu_object")
     if len(units) != 810 or units.get(ENTRY, {}).get("group") != "executable":
         raise ValueError("Review the TU 1.5 Debug manifest and entry")
-    check_port_sources(HOST)
-    return units, HOST
+    files = [*HOST, *TU_MEMORY]
+    check_port_sources(files)
+    return units, files
 
 
 def select_sources(units, host):
@@ -172,6 +174,30 @@ def sep27_includes(directory):
     (directory / "sound_startup.inc").write_text(sound_startup(), encoding="utf-8")
     (directory / "saved_game_io.inc").write_text(saved_game_io(), encoding="utf-8")
     (directory / "unicode.inc").write_text(unicode_strings(), encoding="utf-8")
+
+
+def check_tu_memory(directory, objects, cpp):
+    # Use the same complete objects as the game. Isolate only the Debug memset
+    # while cseries.cpp still requires the Xbox debug monitor.
+    compiled = {path: directory / obj for obj, path in objects.items()}
+    paths = ["cache/physical_memory_map.cpp", *TU_MEMORY]
+    text = (TU_SOURCE / CSERIES).read_text(encoding="utf-8")
+
+    def section(start, end):
+        first = text.index(start)
+        return text[first:text.index(end, first) + len(end)]
+
+    (directory / "tu_memset.inc").write_text("\n".join([
+        section("enum\n{\n\tMAXIMUM_MEMCPY_SIZE", "\n};"),
+        section("#define THIS_FILE", "\n"),
+        section("void *csmemset(", "\n}"),
+    ]), encoding="utf-8")
+    exe = directory / ("tu_memory.exe" if WINDOWS else "tu_memory")
+    options = ["-Wl,/largeaddressaware"] if WINDOWS else ["-no-pie"]
+    subprocess.run([*cpp, "-I", PORT / "src", "-I", directory, PORT / "tests/tu_physical_memory.cpp",
+                    "-x", "none", *(compiled[p] for p in paths), "-fuse-ld=lld", *options, "-o", exe], check=True)
+    check_image(exe, sys.platform)
+    subprocess.run([exe], cwd=directory, timeout=15, check=True)
 
 
 def check_tu_zlib(directory, objects):
@@ -824,6 +850,8 @@ def build_game(report_only, previous, test_vulkan=False, *, verify_sep27=False):
             check_regressions(report)
         if verify_sep27:
             check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan)
+        elif "blocked" not in units["cache/physical_memory_map.cpp"]:
+            check_tu_memory(directory, objects, flags["cpp"])
         if not accept_build(report, report_only):
             print("Inventory only. No game executable installed.")
             return

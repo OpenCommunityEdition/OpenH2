@@ -134,6 +134,7 @@ The percentages measure compilation only.
 | --- | --- |
 | [Desktop host](docs/m1-desktop-host.md) | Open a Vulkan window, process keyboard, mouse and controller input, and play test audio through SDL3. |
 | [Game data](docs/m1-offline-startup.md) | Start offline and validate a player-supplied Xbox retail ISO without modifying it. |
+| [TU Debug physical memory](docs/m2-physical-memory.md) | Reserve read-only pages, allocate and free level memory, and restart with the original TU allocator. |
 | [TU Debug cache readers](docs/m0-retail.md#repeat-the-tu-checks) | Run 21 header cases and check short string reads on both desktops. The real-disc replay runs locally on Windows. |
 
 The following tests preserve earlier September code for verification only.

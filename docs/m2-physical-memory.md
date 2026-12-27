@@ -1,9 +1,36 @@
 # M2 physical memory and stages
 
-This check exercises the sep27 port hooks. [TU Debug](../versions/02.09.27.09809_TU1.5/source/cache/physical_memory_map.cpp#L92)
-requests read-only pages initially. The [TU replay](m0-retail.md#observed-on-windows)
-confirmed a protection change before the Debug fill. Reproduce this order
-in the native allocator and verify the first write on both desktops.
+## TU Debug on desktop x86
+
+Run `python port/build.py game --report-only` from the repository root
+(`python3` on Linux). The [driver](../port/tools/native_game.py) links a
+[temporary test](../port/tests/tu_physical_memory.cpp) with the same full
+TU allocator and two page service objects it compiled for the game.
+The test isolates TU’s `csmemset` from `cseries.cpp` and catches fatal
+assertions at `system_exit`. These test functions stay outside the game.
+
+1. [TU startup](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L35-L49)
+   calls [physical_memory_initialize](../versions/02.09.27.09809_TU1.5/source/cache/physical_memory_map.cpp#L86-L99).
+   The [replay](m0-retail.md#observed-on-windows) observed a read-only
+   reservation. The old desktop service rejected that request.
+   [XPhysicalAlloc](../port/src/xbox/physical_memory.cpp) now passes
+   the requested access to [Windows](../port/src/windows/physical_pages.cpp)
+   or [Linux](../port/src/linux/physical_pages.cpp) at allocation time.
+2. TU owns the stage bounds and journal. A fixed 4,097-byte tag allocation
+   enables writes on two low pages before TU fills them with `0xbeefbabe`.
+   A write-combined allocation takes a high page. The host records the
+   write-combine flag for queries on ordinary RAM. Freeing protects the
+   pages again. Popping the level stage restores the parent bounds.
+3. The [OS checks](../port/tests/physical_memory_checks.h) use `VirtualQuery`
+   on Windows and a one-byte pipe read on Linux. The test checks an occupied
+   range, the Debug fill, adjacent pages, minidump selection, repeated levels,
+   disposal and restart. A collision reaches TU assertion 173 and preserves
+   the existing mapping.
+
+The test calls the allocator directly. Repeat these cases through the
+linked shell, including the fatal startup path, before signing off R3.
+
+## September code verification
 
 Run the [x86 toolchain](phase-1.md#run-the-x86-check-locally) from the
 repository root with `python port/build.py memory` on Windows or

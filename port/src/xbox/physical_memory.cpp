@@ -23,9 +23,9 @@ static word *physical_memory_protection;
 
 void *__stdcall XPhysicalAlloc(unsigned long size, unsigned long physical_address, unsigned long alignment, unsigned long protection)
 {
-	/* Only the initial fixed allocation belongs to this service. sep27
-	   adds the cached bit itself before dereferencing any allocation. */
-	if (physical_memory_base || !size || alignment || protection != PAGE_READWRITE ||
+	/* TU Debug reserves read-only pages. September verification starts writable. */
+	if (physical_memory_base || !size || alignment ||
+		(protection != PAGE_READONLY && protection != PAGE_READWRITE) ||
 		((size | physical_address) & k_physical_memory_page_mask) ||
 		physical_address >= k_physical_memory_cached_address_bit ||
 		size > k_physical_memory_cached_address_bit - physical_address)
@@ -37,7 +37,7 @@ void *__stdcall XPhysicalAlloc(unsigned long size, unsigned long physical_addres
 		return NULL;
 
 	byte *base = (byte *)(physical_address | k_physical_memory_cached_address_bit);
-	if (!physical_pages_allocate(base, size))
+	if (!physical_pages_allocate(base, size, protection == PAGE_READWRITE))
 	{
 		free(pages);
 		return NULL;

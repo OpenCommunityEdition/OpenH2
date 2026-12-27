@@ -883,7 +883,7 @@ int main(void)
 	if (SDL_getenv("OPENH2_TEST_OCCUPIED_RANGE"))
 	{
 		byte *occupied = (byte *)(0x80061000 + 16 * k_physical_memory_page_size);
-		CHECK(physical_pages_allocate(occupied, k_physical_memory_page_size));
+		CHECK(physical_pages_allocate(occupied, k_physical_memory_page_size, true));
 		*occupied = 37;
 		CHECK(host_main() == EXIT_FAILURE && reservation_failed && !next_call);
 		CHECK(!physical_memory_get_remaining() && !dvd_file_count() && !XMountSecondaryUtilityDrive());
