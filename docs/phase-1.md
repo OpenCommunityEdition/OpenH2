@@ -299,7 +299,7 @@ M5 load.
 
 ## NV2A graphics through Vulkan
 
-Keep pass selection in the TU 1.5 engine. Both Direct3D draws and direct push-buffer writes feed one
+Keep [frame order and pass selection](m0-comparisons.md#tu-frame-and-layer-order) in the TU 1.5 engine. Both Direct3D draws and direct push-buffer writes feed one
 ordered NV2A state, resource and Vulkan pipeline implementation. Pass the [two-path draw and
 frame checks](m2-integration.md#nv2a-graphics-through-vulkan) before claiming rendering
 parity. Never select fixes by asset identity.

@@ -207,6 +207,22 @@ def check_tu_audio(directory, cpp):
     check_tu_probe(directory, cpp, "tu_audio")
 
 
+def check_tu_render(directory, cpp):
+    render = "render/render.cpp"
+    exposure = "rasterizer/xbox/rasterizer_xbox_autoexposure.cpp"
+    (directory / "tu_render.inc").write_text("\n".join([
+        tu_section(exposure, "c_rasterizer_autoexposure_settings::c_rasterizer_autoexposure_settings("),
+        tu_section(exposure, "void c_rasterizer_autoexposure_settings::reset_to_default_state("),
+        tu_section(render, "#define THIS_FILE", "\n"),
+        tu_section(render, "double render_time_get(void)\n{"),
+        tu_section(render, "static void render_frame_begin(long player_window_count)\n{"),
+        tu_section(render, "void render_frame(long frame_type,"),
+        tu_section(render, "void render_compute_split_screen_lod_parameters("),
+        tu_section(render, "void render_scene_geometry(long collection_type,"),
+    ]), encoding="utf-8")
+    check_tu_probe(directory, cpp, "tu_render")
+
+
 def check_tu_probe(directory, cpp, name, *objects):
     exe = directory / (name + ".exe" if WINDOWS else name)
     inputs = ["-x", "none", *objects] if objects else []
@@ -228,6 +244,7 @@ def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
     ]), encoding="utf-8")
     check_tu_time(directory, compiled["game/game_time.cpp"], cpp)
     check_tu_audio(directory, cpp)
+    check_tu_render(directory, cpp)
     if not {ENTRY, "shell/shell.cpp", "cache/physical_memory_map.cpp"} <= compiled.keys():
         return
 
