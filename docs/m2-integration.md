@@ -1,6 +1,6 @@
 # M2 engine integration
 
-**M2.7 runs the original [entry](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L106)
+**M2.7 runs the sep27 [entry](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L106)
 in an isolated test.** The full game link still fails on missing providers.
 Use the [work packages](phase-1.md#m2-work-packages) to track integration.
 
@@ -18,10 +18,10 @@ builds pinned SDL3 and checks the x86 ABI. Run from the repository root.
 
 | Command | Result |
 | --- | --- |
-| `python port/build.py game` | Build the game. Return failure on any blocked unit or failed link. Only a complete, inspected PE32 or ELF32 executable can be installed beside SDL3. |
-| `python port/build.py game --report-only` | Run the same compilation and link. Check for regressions and run the isolated entry with SDL dummy video. Never install a game executable. |
+| `python port/build.py game` | Stop before compilation until the TU 1.5 Debug game target is wired up. Only a complete, inspected TU executable may be installed beside SDL3. |
+| `python port/build.py game --report-only` | Compile sep27 for code verification, attempt the link and run the isolated entry with SDL dummy video. Never install a game executable. |
 | `python port/build.py game --report-only --test-vulkan` | Also require a hidden 640 × 480 presentation and restart. Linux CI uses `SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 port/build.py game --report-only --test-vulkan` with Mesa. |
-| `python port/build.py game --report-only --previous previous.json` | Compare with a saved copy of a previous native report from the same target, compiler, standard library, linker and flags. |
+| `python port/build.py game --report-only --previous previous.json` | Compare reports with the same Xbox configuration, source list, target, compiler, standard library, linker and flags. Older reports without a configuration are ineligible. |
 
 Read `build/port/windows/native-game.json` or `build/port/linux/native-game.json`.
 CI publishes only the report in `native-game-Windows-x86` or `native-game-Linux-x86`.
@@ -55,7 +55,7 @@ new references into the link. Keep these counts separate from TU progress.
 | Windows x86 | 618 | 3 | 167 | 1,543 |
 | Linux x86 | 599 | 3 | 186 | 605 |
 
-1. Check `revision`, tool versions and `flags`. Use `units` for all 788
+1. Check `configuration` (`sep27`), `revision`, tool versions and `flags`. Use `units` for all 788
    [Profile paths](../config/halo2_xbox_02.09.27.09809_Sep_27_2004_profile/objects.json).
    Each contributes a complete object, an explicit replacement or its first
    blocking diagnostic. `causes` groups first failures. Check the next

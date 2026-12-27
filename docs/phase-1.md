@@ -182,7 +182,7 @@ Use the same three results in every PR and milestone review.
 | Step | Scope and evidence |
 | --- | --- |
 | R0 · Preserve the baseline | [OpenH2 after PR #37](https://github.com/OpenCommunityEdition/OpenH2/commit/6d441e32f18cdd477843a3d22edb99b33b5013ff) preserves the three 2004 comparisons, native services and M2.8 profile work. [Desktop checks](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52109212529) cover the reviewed PR. |
-| R1 · Integrate upstream | Merge [upstream main](https://github.com/OpenCommunityEdition/halo2/commit/205484852cab12954805af9f66aa8576d8ad7ead) with both histories intact. Keep the [Xbox Profile manifest](m2-integration.md#reading-the-native-report) as the native source list. Verify port hooks, caller tests and both desktop inventories. |
+| R1 · Integrate upstream | Merge [upstream main](https://github.com/OpenCommunityEdition/halo2/commit/205484852cab12954805af9f66aa8576d8ad7ead) with both histories intact. Use the [Xbox Profile manifest](m2-integration.md#reading-the-native-report) only to verify sep27 port hooks, caller tests and both desktop inventories. |
 | R2 · Verify Xbox objects | Require the [four matching results](m0-retail.md#fresh-xbox-object-matching) and record data and standalone differences separately. Verify TU Debug against its own executable. Keep the existing sep27 desktop checks reproducible. |
 | R3 · Verify TU behaviour with retail data | Pending. Trace TU startup, map and tag readers, saves, simulation, network admission and ranking. Test TU expectations with retail data. Record the first incompatible input, responsible module and next test in the [audit](m0-retail.md). |
 
