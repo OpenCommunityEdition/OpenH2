@@ -208,7 +208,7 @@ def check_profile_io(exe, image):
         for damaged in (after[:-1], after[:0x102] + b"\x09" + after[0x103:], after + b"\0"):
             profile.write_bytes(damaged)
             run("corrupt")
-            if profile.read_bytes() != damaged:
+            if profile.read_bytes() != damaged or name.read_bytes() != dashboard:
                 raise ValueError("damaged profile replaced")
         profile.rename(profile.with_suffix(".damaged"))
         run("missing")

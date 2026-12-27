@@ -292,14 +292,18 @@ static void check_profile(char const *path, char const *operation)
 	}
 	else
 	{
-		s_player_profile profile;
-		SDL_memset(&profile, 0xA5, sizeof(profile));
-		s_player_profile untouched = profile;
+		byte profile[sizeof(s_player_profile)];
+		byte untouched[sizeof(profile)];
+		SDL_memset(profile, 0xA5, sizeof(profile));
+		SDL_memset(untouched, 0xA5, sizeof(untouched));
 		s_saved_game_io_completion read = {};
-		CHECK(saved_game_async_queue_read(full.get_string(), &profile, sizeof(profile), false, &read));
+		CHECK(saved_game_async_queue_read(full.get_string(), profile, sizeof(profile), false, &read));
 		async_yield_until_done(&read.done, false);
 		CHECK(read.done && read.success == (error == _saved_game_file_error_none) && read.error == error);
-		CHECK(!SDL_memcmp(&profile, read.success ? &expected : &untouched, sizeof(profile)));
+		if (read.success)
+			CHECK(!SDL_memcmp(profile, &expected, sizeof(profile)));
+		else
+			CHECK(!SDL_memcmp(profile, untouched, sizeof(profile)));
 	}
 
 	if (create || replace || corrupt || missing)
