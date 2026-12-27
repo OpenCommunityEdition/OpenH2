@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the x86 desktop host or run the memory and sep27 integration checks."""
+"""Build the x86 desktop host, TU 1.5 game or isolated verification checks."""
 
 import argparse
 import shutil
@@ -56,7 +56,7 @@ def check_memory():
     windows = sys.platform == "win32"
     platform = "windows" if windows else "linux"
     source = PORT.parent / "versions/02.09.27.09809/source"
-    files = MANIFEST["memory"]
+    files = MANIFEST["sep27_memory"]
     flags = [*compiler(), "-std=c++17", "-O2", "-msse2", "-fms-extensions", "-fasm-blocks",
              "-fno-operator-names", "-DOPENH2_NATIVE", "-D_XBOX", "-I", "include", "-I", "src", "-I", source]
     if windows:
@@ -75,16 +75,17 @@ def check_memory():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("target", choices=["host", "memory", "game"])
-    parser.add_argument("--report-only", action="store_true", help="verify sep27 code without installing a game")
+    parser.add_argument("target", choices=["host", "memory", "game", "verify-sep27"])
+    parser.add_argument("--report-only", action="store_true", help="inventory TU 1.5 compilation and linking without installing a game")
     parser.add_argument("--previous", type=Path, help="compare with a previous game report")
     parser.add_argument("--test-vulkan", action="store_true", help="require real presentation in the entry check")
     args = parser.parse_args()
-    if args.test_vulkan and not args.report_only:
-        parser.error("--test-vulkan requires game --report-only")
-    if args.target == "game":
+    if args.test_vulkan and args.target != "verify-sep27":
+        parser.error("--test-vulkan requires verify-sep27")
+    if args.target in ("game", "verify-sep27"):
         from native_game import build_game
-        build_game(args.report_only, args.previous, args.test_vulkan)
+        verify = args.target == "verify-sep27"
+        build_game(args.report_only or verify, args.previous, args.test_vulkan, verify_sep27=verify)
     elif args.report_only or args.previous:
         parser.error("report options require the game target")
     elif args.target == "memory":

@@ -70,7 +70,7 @@ fails startup. Use dummy audio only for an explicitly simulated run.
    slots, clears held state on focus loss and consumes relative deltas
    once per update. On connection or focus return, read current gamepad
    buttons and axes. A held control may produce no new event.
-   The [sep27 loop](../versions/02.09.27.09809/source/main/main.cpp#L259-L263)
+   The [TU Debug loop](../versions/02.09.27.09809_TU1.5/source/main/main.cpp#L259-L263)
    polls before abstraction. Keep host handles on the desktop side when
    connecting that boundary. Game bindings and rumble are still open.
 4. [Vulkan](../port/src/gpu/gpu_vulkan.cpp) loads through SDL, finds a

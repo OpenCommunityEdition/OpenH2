@@ -1,5 +1,10 @@
 # About the project
 
+OpenH2 builds the [native game](m2-integration.md#native-game-target)
+from `tu15_debug` alone. The retail ISO supplies game data. The other
+versions below describe matching targets. All three September Xbox
+configurations are for code verification only.
+
 ## The versions
 
 | Version | Source | Executable | Main flags | |

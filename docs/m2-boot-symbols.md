@@ -1,13 +1,13 @@
 # M2 boot symbol inventory
 
 **Historical sep27 inventory.** Both x86 checks use the same 788 paths for
-code verification. Build a separate [TU Debug inventory](phase-1.md#tu-15-migration)
-before measuring native game progress.
+code verification. Use the [TU Debug inventory](m2-integration.md#reading-the-native-report)
+for native game progress.
 
 [The sep27 entry point](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L106)
 depends on Xbox services before the first game frame. The [M1 executable](m1-desktop-host.md)
 has its own test entry point. Keep running it separately. The
-[sep27 verification driver](m2-integration.md#native-game-target) uses the original entry with the desktop
+[sep27 verification driver](m2-integration.md#september-code-verification-only) uses the original entry with the desktop
 services and records the actual executable link separately from this survey.
 
 ## Reproduce on each desktop

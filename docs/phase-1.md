@@ -1,31 +1,21 @@
 # OpenH2 Phase 1 — Public release on Windows, Linux and Android
 
-**Current work · M2 engine integration.** The [desktop host](m1-review.md),
-[memory check](m2-physical-memory.md) and [file checks](m2-file-reads.md) run separately.
-The [entry check](m2-integration.md#startup-and-shutdown) runs sep27 `main`,
-`shell_initialize` and `shell_dispose` with test callbacks for unavailable services.
-The full game link remains blocked.
+**Current work · M2 engine integration, [R3](#tu-15-migration).**
+[TU 1.5 Debug](#establish-the-reference) supplies all game code and defines
+behaviour. The Xbox retail ISO supplies the data. Both desktop
+[game builds](m2-integration.md#native-game-target) measure all 810 TU units.
+The original entry still blocks the native link.
 
-**[TU 1.5 migration](#tu-15-migration)** — TU 1.5 Debug is the sole game
-source and behavioural authority. The retail ISO supplies the game data.
-The existing sep27 desktop results document earlier work. They provide
-code verification only and cannot establish TU parity.
+The [local TU replay](m0-retail.md#r3--tu-behaviour-with-retail-data)
+checked startup through tag file opening, 30 retail headers and 28 scenario
+tag loads and unloads with simulated services. Repeat through native I/O,
+then verify BSP transitions and the remaining R3 cases.
 
-**[M2.7 reviewed in isolation](m2-integration.md#m27-combined-review)** — the original shell reaches
-[font table selection](m2-integration.md#font-startup),
-[character and pixel caches](m2-integration.md#font-cache-lifetime),
-[tag files](m2-integration.md#tag-file-startup-and-shutdown),
-[animation cache](m2-integration.md#animation-cache-lifetime),
-[game state](m2-integration.md#game-state-startup-and-shutdown),
-[the rasterizer device](m2-integration.md#rasterizer-device-lifetime),
-[the first input sample](m2-integration.md#input-startup-and-disposal) and
-[sound manager startup and disposal](m2-integration.md#sound-manager-startup-and-disposal).
-The combined checks cover startup, shutdown, faults and same-process restart.
-**[M2.8 is underway](m2-integration.md#player-storage-and-built-in-profiles).**
-The isolated checks cover menu storage, built-in profiles, remembered controller
-selections, [custom profile discovery](m2-integration.md#custom-player-profiles),
-[creation, queued reads and writes](m2-integration.md#creating-and-saving-profiles)
-and reload after restart. Profile removal and renaming remain open.
+The [standalone host](m1-review.md) runs separately. Earlier [memory](m2-physical-memory.md),
+[file](m2-file-reads.md), [shell](m2-integration.md#m27-combined-review) and
+[profile](m2-integration.md#creating-and-saving-profiles) checks preserve
+September code verification. Repeat the profile and fault cases through
+TU callers before counting them towards parity. Profile removal and renaming remain open.
 The DirectSound and MCPX implementation remains in M2.10.
 NV2A draws and render targets remain in M2.9.
 
@@ -94,8 +84,8 @@ Budget M7 and M8 separately after stock sign-off.
 
 ### M2 work packages
 
-M2.1–M2.8 results below describe the sep27 verification work. Repeat the
-checks with TU Debug before counting them towards game parity.
+Only TU Debug results count towards game parity. The isolated September
+checks remain available for [code verification](m2-integration.md#september-code-verification-only).
 
 Use [the integration guide](m2-integration.md) for the build, original startup sequence and
 acceptance tests. These are work packages within M2. Group related changes for review when
@@ -105,13 +95,13 @@ blocked.
 
 | Package | State | Evidence or next result |
 | --- | --- | --- |
-| M2.1 · [Boot inventory](m2-boot-symbols.md) | Established | Keep the original survey and compare native progress separately. |
-| M2.2 · [Physical memory](m2-physical-memory.md) | Isolated | Allocation and stage checks passed. Exercise all real map callbacks in the shell. |
-| M2.3 · [DVD reads](m2-file-reads.md#reading-order) | Isolated | Header, short read, shared and scenario routes. Verify actual tag loading next. |
+| M2.1 · [Boot inventory](m2-boot-symbols.md) | TU link pending | Measure TU symbols when the entry compiles. Keep the earlier September survey separate. |
+| M2.2 · [Physical memory](m2-physical-memory.md) | Isolated | TU starts read-only. Verify page changes and stage bounds through native services. |
+| M2.3 · [DVD reads](m2-file-reads.md#reading-order) | Isolated | Reproduce the TU header and short-read results through native file services. |
 | M2.4 · [Threaded copies](m2-file-reads.md#threaded-map-copies) | Isolated | Priorities, retries and cancellation. Verify the pending precache case against TU Debug. |
 | M2.5 · [Utility drives](m2-file-reads.md#utility-drives-and-persistent-recovery) | Isolated | Six slots and restart recovery. Repeat with persistent preferences, real storage and renderer pressure. |
-| M2.6 · [Native game target](m2-integration.md#native-game-target) | sep27 inventory only | Build the TU target from its own manifest. Resolve each missing provider with its owning subsystem. |
-| M2.7 · [Entry and shell](m2-integration.md#m27-combined-review) | Reviewed in isolation | Startup, shutdown and fault retries through the original entry. Repeat with the actual loop, halt and exit in M2.14. |
+| M2.6 · [Native game target](m2-integration.md#native-game-target) | TU compilation measured | Resolve the entry’s Xbox dependencies before measuring unresolved symbols. |
+| M2.7 · [Entry and shell](m0-retail.md#observed-on-windows) | TU startup replay | Verify native startup, shutdown and fault retries. Repeat with the actual loop, halt and exit in M2.14. |
 | **M2.8 · [Storage and tags](m2-integration.md#player-storage-and-built-in-profiles)** | **In progress** | Connect player storage, preferences, profiles, fonts, caches and tag loading. Account for resources in the executable. |
 | M2.9 · [NV2A](#nv2a-graphics-through-vulkan) | Planned | Compare the same textured quad through indexed and push-buffer submissions. |
 | M2.10 · [MCPX](#mcpx-audio-through-sdl3) | Reference gaps | Verify spatial PCM from DirectSound through the mixer and SDL3. |
@@ -136,7 +126,8 @@ and passing desktop jobs on the latest revision. Require Android CI from M8.
 The [workflow](../.github/workflows/port.yml) runs on pull requests to `main` and pushes
 to `main`. Keep clean, SDK-free builds and asset-free tests on both hosts, including
 deliberate comparison failures, ABI checks, allocator correctness and the boot survey. Retain
-the native game diagnostics and add Havok tests as each group of functions is integrated. Keep all private inputs
+the [TU game report](m2-integration.md#reading-the-native-report) separately from the
+September diagnostics. Add Havok tests as each group of functions is integrated. Keep all private inputs
 out of CI. Publish diagnostic results only. Arrange real Linux GPU, audio, controller, retail
 data and mixed-machine tests alongside hosted Linux checks.
 
@@ -185,9 +176,9 @@ Use the same three results in every PR and milestone review.
 | Step | Scope and evidence |
 | --- | --- |
 | R0 · Preserve the baseline | [OpenH2 after PR #37](https://github.com/OpenCommunityEdition/OpenH2/commit/6d441e32f18cdd477843a3d22edb99b33b5013ff) preserves the three 2004 comparisons, native services and M2.8 profile work. [Desktop checks](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52109212529) cover the reviewed PR. |
-| R1 · Integrate upstream | Merge [upstream main](https://github.com/OpenCommunityEdition/halo2/commit/205484852cab12954805af9f66aa8576d8ad7ead) with both histories intact. Use the [Xbox Profile manifest](m2-integration.md#reading-the-native-report) only to verify sep27 port hooks, caller tests and both desktop inventories. |
+| R1 · Integrate upstream | Merge [upstream main](https://github.com/OpenCommunityEdition/halo2/commit/205484852cab12954805af9f66aa8576d8ad7ead) with both histories intact. Keep [September checks](m2-integration.md#september-code-verification-only) isolated. |
 | R2 · Verify Xbox objects | Require the [four matching results](m0-retail.md#fresh-xbox-object-matching) and record data and standalone differences separately. Verify TU Debug against its own executable. Keep the existing sep27 desktop checks reproducible. |
-| R3 · Verify TU behaviour with retail data | Pending. Trace TU startup, map and tag readers, saves, simulation, network admission and ranking. Test TU expectations with retail data. Record the first incompatible input, responsible module and next test in the [audit](m0-retail.md). |
+| R3 · Verify TU behaviour with retail data | In progress. [Startup, map headers and tag loads](m0-retail.md#r3--tu-behaviour-with-retail-data) replayed locally. Verify native readers, saves, simulation, audio, rendering, network admission and ranking. Record the first difference, owner and next test. |
 
 Migrate native callers and tests using the [TU manifest](../config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json).
 Verify guest layouts and repeat each check on both desktops. Keep the old
@@ -204,8 +195,8 @@ Record missing content explicitly. Keep all M0–M8 release gates in force.
 Use the March 20, 2007 Debug executable for TU object matching and callback traces.
 Keep `halo2debug.xbe`, `halo2debug.map`, `build_info.txt` and `debug_menu_init.txt`
 under ignored `orig/references/tu-1.5-debug/`. Its relationship to the public update remains
-unverified. Confirm differences such as [page
-protection](m2-physical-memory.md#shipping-comparison) and [XP
+unverified. Reproduce the [observed page
+protection](m2-physical-memory.md) natively and verify [XP
 thresholds](m0-network-services.md#client-cases) against TU Debug.
 
 ### M0 Profile vs Shipping parity audit

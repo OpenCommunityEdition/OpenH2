@@ -1,7 +1,7 @@
 # M2 native file reads and map copies
 
-These sep27 tests provide code verification only. Repeat them through
-[TU Debug callers](phase-1.md#tu-15-migration) with retail data.
+These sep27 tests provide code verification only. The [TU Debug replay](m0-retail.md#observed-on-windows)
+exercises the original readers with simulated services. Repeat it with native I/O.
 
 Build the [desktop host](m1-desktop-host.md#build-and-run) first for its
 pinned SDL3 library. Use the [game toolchain](m2-integration.md#build-boundaries)
@@ -121,8 +121,8 @@ the cancellation point.
    header after resizing.
 4. For correctly sized slots, the native reader rejects unterminated paths
    and names and invalid usage flags before sep27 verifies the header.
-   As in [Shipping](m0-retail.md#map-and-save-evidence), only slot 1 also
-   requires a matching DVD checksum at startup. Discovery does not rescan
+   Only slot 1 requires a matching DVD checksum in the [2004 check](m0-retail.md#map-and-save-evidence).
+   [TU Debug](m0-retail.md#observed-on-windows) checks all six warm slots. Discovery does not rescan
    the body. A new copy checks shared creation dates before transferring
    the body and the realtime checksum before publishing a header.
 5. [main_loading_idle](../versions/02.09.27.09809/source/main/loading.cpp#L84-L185)
@@ -149,8 +149,8 @@ Windows x86 read all 30 [retail](m0-retail.md) cache headers through
 `cache_file_read_header_from_dvd`. Each matched the bytes at the indexed
 DVD extent. Both the fixture and retail runs exercised the three shared
 routes, a two-step scenario read, an interrupted retry and remount.
-This compares the callers with disc data. Shipping execution, loading
-tags and reaching gameplay remain unverified.
+This checks September callers with disc data. Native TU tag loading
+and gameplay remain unverified.
 
 After a process restart on Windows, the main menu, two shared maps,
 tutorial and introduction matched all 854,248,448 bytes after their

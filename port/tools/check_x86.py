@@ -39,8 +39,8 @@ def sep27_section(path, start, end):
     return text[first:text.index(end, first) + len(end)]
 
 
-def sep27_cpp_flags():
-    """Allow sep27 enum declarations and dependent base lookup on Linux."""
+def xbox_cpp_flags():
+    """Allow Xbox enum declarations and dependent base lookup on Linux."""
     flags = ["-fno-operator-names", "-fdelayed-template-parsing"]
     if sys.platform == "linux":
         # Retain Clang's GNU version macros for Linux system headers.

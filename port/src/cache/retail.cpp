@@ -8,7 +8,7 @@
 
 /* ---------- types */
 
-/* Only the fields used for startup. See sep27 s_cache_file_header. */
+/* Only the fields used for startup. See TU 1.5 Debug s_cache_file_header. */
 #pragma pack(push, 4)
 struct s_retail_cache_header
 {
@@ -64,7 +64,7 @@ static bool verify_title(void)
 	return true;
 }
 
-/* sep27 cache_files_windows.cpp, indexed by e_scenario_type. */
+/* TU 1.5 Debug cache_files_windows.cpp, indexed by e_scenario_type. */
 static constexpr long maximum_sizes[] = { 0x11800000, 0x5000000, 0x5000000, 0xB400000, 0x20800000 };
 
 static bool read_header(s_dvd_file const &file, s_retail_cache_header *header)
@@ -105,7 +105,7 @@ bool retail_mount_utility_drives(char const *directory)
 	return utility_drives_mount(directory, slots);
 }
 
-/* Persistent headers reach sep27's string functions and bool array
+/* Persistent headers reach the game's string functions and bool array
    before we can trust either. Leave cache validity to the game. */
 bool retail_cache_header_safe(void const *buffer, unsigned long size)
 {

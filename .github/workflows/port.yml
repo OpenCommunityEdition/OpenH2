@@ -44,7 +44,7 @@ jobs:
         run: ${{ matrix.python }} port/tools/check_x86.py
       - name: Exercise sep27 physical memory and the game state buffer on x86
         run: ${{ matrix.python }} port/build.py memory
-      - name: Test the retail inventory, comparisons and local network service
+      - name: Test TU Debug cache callers, the retail inventory, comparisons and local network service
         run: ${{ matrix.python }} -m unittest discover -s port/tests -v
       - name: Replay sep27 scoring and random state on x86
         run: ${{ matrix.python }} port/tests/check_sep27_replay.py
@@ -67,7 +67,7 @@ jobs:
         run: ${{ matrix.python }} port/build.py host
       - name: Inventory sep27 compile blockers and x86 boot symbols
         run: ${{ matrix.python }} port/tools/boot_symbols.py
-      - name: Select LLVM 23 for Windows sep27 checks with the MSVC standard library
+      - name: Select LLVM 23 for Windows x86 checks with the MSVC standard library
         if: runner.os == 'Windows'
         shell: bash
         run: |
@@ -82,16 +82,18 @@ jobs:
           test -f "$compiler"
           "$compiler" --version
           cygpath -aw "$(dirname "$compiler")" >> "$GITHUB_PATH"
+      - name: Compile TU 1.5 Debug for desktop x86 and report the game link
+        run: ${{ matrix.python }} port/build.py game --report-only
       - name: Exercise sep27 file reads, threaded copies and utility drive recovery
         run: ${{ matrix.python }} port/tests/check_file_reads.py
       - name: Verify the sep27 Windows link inventory and entry after device failure
         if: runner.os == 'Windows'
-        run: ${{ matrix.python }} port/build.py game --report-only
+        run: ${{ matrix.python }} port/build.py verify-sep27
       - name: Verify the sep27 Linux link inventory and entry with and without Vulkan
         if: runner.os == 'Linux'
         env:
           SDL_VIDEO_DRIVER: x11
-        run: xvfb-run -a python3 port/build.py game --report-only --test-vulkan
+        run: xvfb-run -a python3 port/build.py verify-sep27 --test-vulkan
       - name: Retain the symbol inventory only
         if: always()
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
@@ -99,7 +101,14 @@ jobs:
           name: boot-symbols-${{ matrix.platform }}-x86
           path: build/port/*/boot-symbols.json
           if-no-files-found: error
-      - name: Retain the native diagnostics only
+      - name: Retain sep27 verification separately
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: sep27-verification-${{ matrix.platform }}-x86
+          path: build/port/*/sep27-verification.json
+          if-no-files-found: error
+      - name: Retain TU 1.5 Debug native diagnostics only
         if: always()
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:

@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 from test_retail_inventory import SECTOR, fixture
-from check_x86 import check_image, compiler, sep27_cpp_flags, sep27_section as section
+from check_x86 import check_image, compiler, xbox_cpp_flags, sep27_section as section
 from libraries import BUILD
 from native_sources import ASYNC, MANIFEST, PORT, SOURCE, cache_startup, file_paths, functions, queue, unicode_strings
 
@@ -189,7 +189,7 @@ def check(directory, image):
     # sep27 writes a default-constructed header after resizing a slot.
     # Keep uninitialised stack bytes out of persistent files.
     subprocess.run([*compiler(), "-ftrivial-auto-var-init=zero", "-std=c++17", "-O2", "-msse2", "-fms-extensions", "-fasm-blocks",
-                    "-DOPENH2_TEST_ASYNC", "-DOPENH2_NATIVE", "-D_XBOX", "-fshort-wchar", *sep27_cpp_flags(),
+                    "-DOPENH2_TEST_ASYNC", "-DOPENH2_NATIVE", "-D_XBOX", "-fshort-wchar", *xbox_cpp_flags(),
                     "-fuse-ld=lld", *flags, "-I", directory, "-I", BUILD / "source/SDL/include", "-I", "src", "-I", "include",
                     "-I", SOURCE, *MANIFEST["files"], ASYNC, SOURCE / "cseries/async_task_buffer.cpp",
                     "src/files/file_references.cpp", "src/files/player_storage.cpp", "src/text/unicode.cpp",

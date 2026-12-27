@@ -1,0 +1,182 @@
+"""Compile the TU Debug cache and string ID callers on desktop x86 without an SDK."""
+
+import struct
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+PORT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PORT / "tools"))
+from check_x86 import run_probe
+from retail_inventory import SECTOR
+
+
+def probe_source():
+    source = PORT.parent / "versions/02.09.27.09809_TU1.5/source"
+
+    def section(path, start, end="\n}"):
+        text = (source / path).read_text(encoding="utf-8")
+        first = text.index(start)
+        return text[first:text.index(end, first) + len(end)]
+
+    header = "cache/cache_files.h"
+    cache = "cache/cache_files.cpp"
+    windows = "cache/cache_files_windows.cpp"
+    strings = "tag_files/tag_groups.cpp"
+    return "\n".join((
+        r"""
+#include <assert.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <string.h>
+
+#define NONE (-1)
+#define NUMBEROF(a) (sizeof(a)/sizeof((a)[0]))
+#define match_halt(file, line) assert(false)
+#define match_assert(file, line, test) assert(test)
+#define match_vassert(file, line, test, message) assert(test)
+typedef unsigned char byte;
+
+/* Only storage and accessors used by the header checks. */
+template<long N> struct c_static_string
+{
+	char data[N];
+	char const *get_string() const { return data; }
+	operator char const *() const { return data; }
+};
+template<class T, long N> struct c_static_array { T data[N]; };
+enum { _error_log };
+static long errors;
+static void error(int, char const *, ...) { ++errors; }
+""",
+        section("shell/shell.h", "#define BUILD_NUMBER", '\n#define BUILD_CONFIGURATION "debug"'),
+        section("shell/shell.cpp", "struct s_compatible_build\n", "\n};"),
+        section("shell/shell.cpp", "static s_compatible_build const k_compatible_builds", "\n};"),
+        section("shell/shell.cpp", "bool shell_build_string_is_compatible("),
+        section("scenario/scenario.h", "enum e_scenario_type\n", "\n};"),
+        section("cseries/cseries.h", "enum e_language\n", "\n};"),
+        section("tag_files/files.h", "struct s_file_last_modification_date\n", "\n};"),
+        "void get_current_file_time(s_file_last_modification_date *date) { *date = {}; }",
+        section(header, "enum\n{\n\tk_cache_file_header_signature", "\n};"),
+        section(header, "enum e_shared_resource_database_type\n", "\n};"),
+        section(header, "struct s_cache_file_header\n", "\n};"),
+        section(cache, "enum\n{\n\tk_cache_file_structure_bsp_header_signature", "static bool const k_tracked_build = true;"),
+        section(windows, "enum\n{\n\tCACHE_FILE_PAGE_SIZE", "\n};"),
+        section(windows, "enum\n{\n\tk_cache_file_single_player_maximum_size", "\n};"),
+        section(windows, "long cache_file_get_maximum_size("),
+        section(windows, "long cache_file_round_up_read_size("),
+        section(cache, "bool cache_file_header_verify("),
+        section(cache, "bool cache_file_header_verify_and_version("),
+        section(strings, "enum\n{\n\tSTRING_ID_INDEX_BITS", "\n};"),
+        section(strings, "static char g_string_id_storage[", "static long g_string_id_buffers_offset;"),
+        r"""
+static_assert(sizeof(void *) == 4 && sizeof(s_cache_file_header) == 2048);
+static_assert(offsetof(s_cache_file_header, size) == 0x8);
+static_assert(offsetof(s_cache_file_header, tags_offset) == 0x10);
+static_assert(offsetof(s_cache_file_header, path) == 0x20);
+static_assert(offsetof(s_cache_file_header, build_number) == 0x120);
+static_assert(offsetof(s_cache_file_header, scenario_type) == 0x140);
+static_assert(offsetof(s_cache_file_header, checksum) == 0x144);
+static_assert(offsetof(s_cache_file_header, string_id_count) == 0x164);
+static_assert(offsetof(s_cache_file_header, shared_map_usage) == 0x174);
+static_assert(offsetof(s_cache_file_header, name) == 0x198);
+static_assert(offsetof(s_cache_file_header, tag_path) == 0x1BC);
+static_assert(offsetof(s_cache_file_header, debug_tag_name_count) == 0x2C0);
+
+static long reads;
+static long failed_read;
+
+static bool cache_file_blocking_read(long tag_index, long offset, long size, void *buffer)
+{
+	++reads;
+	assert(tag_index == NONE);
+	if (reads == 1)
+		assert(offset == 2048 && size == 512 && buffer == g_string_id_index_buffer);
+	else
+		assert(reads == 2 && offset == 2560 && size == 1024 && buffer == g_string_id_storage);
+	return reads != failed_read;
+}
+""",
+        section(strings, "bool string_id_load_strings("),
+        r"""
+int main(int argc, char **argv)
+{
+	if (argc != 2)
+		return 1;
+#ifdef _WIN32
+	FILE *file;
+	if (fopen_s(&file, argv[1], "rb"))
+		return 1;
+#else
+	FILE *file = fopen(argv[1], "rb");
+#endif
+	if (!file)
+		return 1;
+
+	s_cache_file_header header;
+	while (fread(&header, sizeof(header), 1, file) == 1)
+	{
+		errors = 0;
+		bool valid = cache_file_header_verify_and_version(&header, "test", false);
+		assert(errors == !valid);
+		printf("%d\n", valid);
+	}
+	if (ferror(file) || fclose(file))
+		return 1;
+
+	header = {};
+	header.string_id_count = 128;
+	header.string_id_data_count = 513;
+	header.string_id_index_offset = 2048;
+	header.string_id_data_offset = 2560;
+	for (failed_read = 0; failed_read <= 2; ++failed_read)
+	{
+		reads = 0;
+		bool loaded = string_id_load_strings(&header);
+		/* TU returns the index read result even when string data fails. */
+		assert(loaded == (failed_read != 1));
+		assert(reads == (failed_read == 1 ? 1 : 2));
+	}
+	return 0;
+}
+""",
+    ))
+
+
+def check_headers(headers):
+    headers = tuple(headers)
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "headers.bin"
+        if any(len(header) != SECTOR for header in headers):
+            raise ValueError("Expected complete cache headers")
+        path.write_bytes(b"".join(headers))
+        return run_probe(probe_source(), str(path)).splitlines()
+
+
+def header_cases():
+    header = bytearray(SECTOR)
+    struct.pack_into("<4sii", header, 0, b"daeh", 8, SECTOR)
+    header[0x120:0x12E] = b"02.09.27.09809"
+    header[-4:] = b"toof"
+    yield bytes(header), True
+    for offset, field, valid in (
+        (0, b"!", False), (SECTOR - 4, b"!", False), (4, b"\7", False),
+        (8, struct.pack("<i", -1), False), (8, bytes(4), True),
+        (0x120, b"1", False), (0x140, b"\xff\xff", False), (0x140, b"\5", False),
+        (0x198, b"x" * 31, True), (0x198, b"x" * 32, False),
+    ):
+        changed = header.copy()
+        changed[offset:offset + len(field)] = field
+        yield bytes(changed), valid
+    for kind, maximum in enumerate((0x11800000, 0x5000000, 0x5000000, 0xB400000, 0x20800000)):
+        struct.pack_into("<h", header, 0x140, kind)
+        for size in (maximum, maximum + 1):
+            struct.pack_into("<i", header, 8, size)
+            yield bytes(header), size == maximum
+
+
+class TUCache(unittest.TestCase):
+    def test_tu_debug_header_and_string_reads(self):
+        headers, expected = zip(*header_cases())
+        self.assertEqual(check_headers(headers), [str(int(valid)) for valid in expected])
