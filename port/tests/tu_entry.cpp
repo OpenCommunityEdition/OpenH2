@@ -1,0 +1,210 @@
+/* ---------- headers */
+
+#include <SDL3/SDL_stdinc.h>
+#include "cache/physical_memory_map.h"
+#include "cseries/cseries_errors.h"
+#include "cseries/debug_memory.h"
+#include "main/main.h"
+#include "networking/online/voice_xbox.h"
+#include "rasterizer/xbox/rasterizer_xbox_main.h"
+#include "shell/shell.h"
+#include "shell/shell_xbox.h"
+#include "sound/sound_xbox_shell.h"
+#include "xbox/physical_memory.h"
+#include "xbox/tu_shell.h"
+#include "tu_memset.inc"
+#include "tu_strings.inc"
+
+#include <stdio.h>
+
+/* ---------- constants */
+
+#define CHECK(test) do { if (!(test)) { fprintf(stderr, "line %d failed: %s\n", __LINE__, #test); exit(1); } } while (0)
+
+/* ---------- globals */
+
+bool g_catch_exceptions = true;
+static long next_call;
+static bool halted;
+static bool tracked;
+static bool ready;
+static bool fault;
+static long debug_calls;
+
+/* ---------- code */
+
+/* Observe missing services in the order required by TU shell_initialize and shell_dispose. */
+static void called(char const *name)
+{
+	static char const *const calls[] =
+	{
+		"rasterizer_preinitialize", "cseries_initialize", "runtime_state_shell_initialize",
+		"errors_initialize", "real_math_initialize", "async_initialize", "global_preferences_initialize",
+		"font_initialize", "tag_files_open", "animation_cache_new", "game_state_initialize",
+		"rasterizer_initialize", "rasterizer_is_initialized", "input_initialize", "sound_initialize",
+		"main_loop", "game_state_dispose", "sound_dispose", "input_dispose", "rasterizer_dispose",
+		"animation_cache_delete", "real_math_dispose", "tag_files_close", "errors_dispose",
+		"font_dispose", "async_dispose", "runtime_state_shell_dispose", "cseries_dispose"
+	};
+	CHECK(next_call < NUMBEROF(calls) && !strcmp(name, calls[next_call]));
+	next_call++;
+}
+
+#define OBSERVE(name) void name(void) { called(#name); }
+OBSERVE(cseries_initialize)
+OBSERVE(runtime_state_shell_initialize)
+OBSERVE(errors_initialize)
+OBSERVE(real_math_initialize)
+OBSERVE(async_initialize)
+OBSERVE(global_preferences_initialize)
+OBSERVE(font_initialize)
+OBSERVE(tag_files_open)
+OBSERVE(animation_cache_new)
+OBSERVE(game_state_initialize)
+OBSERVE(rasterizer_initialize)
+OBSERVE(sound_initialize)
+OBSERVE(game_state_dispose)
+OBSERVE(sound_dispose)
+OBSERVE(input_dispose)
+OBSERVE(rasterizer_dispose)
+OBSERVE(animation_cache_delete)
+OBSERVE(real_math_dispose)
+OBSERVE(tag_files_close)
+OBSERVE(errors_dispose)
+OBSERVE(font_dispose)
+OBSERVE(async_dispose)
+OBSERVE(runtime_state_shell_dispose)
+OBSERVE(cseries_dispose)
+#undef OBSERVE
+
+bool rasterizer_preinitialize(void)
+{
+	CHECK(tracked && debug_calls == 4);
+	char const *mode = SDL_getenv("OPENH2_TEST_ENTRY");
+	ready = strcmp(mode, "reject") != 0;
+	fault = !strcmp(mode, "fault");
+	called("rasterizer_preinitialize");
+	return true;
+}
+
+bool rasterizer_is_initialized(void)
+{
+	called("rasterizer_is_initialized");
+	CHECK(XQueryMemoryProtect(physical_memory_map_physical_address(0x61000)) == PAGE_READONLY);
+	return ready;
+}
+
+bool input_initialize(void)
+{
+	called("input_initialize");
+	return true;
+}
+
+void main_loop(void)
+{
+	called("main_loop");
+	if (fault)
+		throw 1;
+}
+
+void main_halt_and_catch_fire(void)
+{
+	CHECK(fault && !halted && next_call == 16);
+	halted = true;
+}
+
+void system_debug_memory_internal(char const *, char const *, long line)
+{
+	if (!debug_calls)
+		CHECK(line == 101);
+	debug_calls++;
+}
+
+void debug_track_nonheap_alloc(void const *base, unsigned int size, debug_memory_type type,
+	char const *, long line, char const *name, char const *, char const *)
+{
+	CHECK(!tracked && debug_calls == 2 && type == _debug_memory_type_normal && line == 253);
+	CHECK(!strcmp(name, "code") && (unsigned long)main_loop - (unsigned long)base < size);
+	void const *data;
+	unsigned long length;
+	CHECK(!shell_get_code_module(&tracked, &data, &length));
+	tracked = true;
+}
+
+bool is_debugger_present(void) { return false; }
+void display_assert(char const *, char const *, long, bool) { CHECK(false); }
+void error(e_error_priority, char const *, ...) { CHECK(false); }
+void main_time_reset(void) { CHECK(false); }
+
+/* Check the original allocation switches without allocating sound or voice data. */
+static DWORD attributes;
+static long owner;
+static long operation;
+
+static void check_route(long actual, long step, DWORD value)
+{
+	CHECK(actual == owner && operation == step && value == attributes);
+	operation++;
+}
+
+static DWORD attribute_word(XALLOC_ATTRIBUTES flags)
+{
+	DWORD word;
+	memcpy(&word, &flags, sizeof(word));
+	return word;
+}
+
+#define CHECK_ALLOCATOR(prefix, id) \
+	void *prefix##_allocate(unsigned long size, XALLOC_ATTRIBUTES flags) \
+	{ CHECK(size == 17); check_route(id, 0, attribute_word(flags)); return &owner; } \
+	unsigned long prefix##_size(void *address, XALLOC_ATTRIBUTES flags) \
+	{ CHECK(address == &owner); check_route(id, 1, attribute_word(flags)); return 17; } \
+	void prefix##_free(void *address, XALLOC_ATTRIBUTES flags) \
+	{ CHECK(address == &owner); check_route(id, 2, attribute_word(flags)); }
+
+CHECK_ALLOCATOR(shell_sound_memory, 1)
+CHECK_ALLOCATOR(voice_memory, 2)
+#undef CHECK_ALLOCATOR
+
+void *XMemAlloc_Internal(unsigned long size, unsigned long flags)
+{
+	CHECK(size == 17);
+	check_route(0, 0, flags);
+	return &owner;
+}
+
+unsigned long XMemSize_Internal(void *address, unsigned long flags)
+{
+	CHECK(address == &owner);
+	check_route(0, 1, flags);
+	return 17;
+}
+
+void XMemFree_Internal(void *address, unsigned long flags)
+{
+	CHECK(address == &owner);
+	check_route(0, 2, flags);
+}
+
+void system_exit(int code)
+{
+	CHECK(code == EXIT_SUCCESS && halted == fault);
+	CHECK(next_call == (!ready ? 13 : fault ? 16 : 28));
+	CHECK(!physical_memory_get_remaining() && !XQueryMemoryProtect((void *)0x80061000));
+	char const *title = SDL_getenv("OPENH2_LAUNCH_TITLE");
+	CHECK(!strcmp(shell_get_command_line(), title && !strcmp(title, "XDEMOS") ? "xdemo " : ""));
+	CHECK(SDL_UnsetEnvironmentVariable(SDL_GetEnvironment(), "OPENH2_LAUNCH_TITLE"));
+	CHECK(shell_platform_initialize() && !*shell_get_command_line());
+
+	for (long id = 0; id < 256; id++)
+	{
+		owner = id == 0x82 ? 1 : (id == 0x89 || id == 0x8a) ? 2 : 0;
+		attributes = 0xa5001234 | (id << 16);
+		operation = 0;
+		void *pointer = XMemAlloc(17, attributes);
+		CHECK(pointer == &owner && XMemSize(pointer, attributes) == 17);
+		XMemFree(pointer, attributes);
+		CHECK(operation == 3);
+	}
+	puts("Verified TU entry, title launch, allocator routing and physical disposal");
+}

@@ -24,7 +24,8 @@ class NativeGame(unittest.TestCase):
         self.assertEqual(units[ENTRY]["group"], "executable")
         self.assertTrue(all(set(unit) == {"group", "tu_object"} for unit in units.values()))
         self.assertEqual(host, MANIFEST["host"] + MANIFEST["files"] +
-                         ["src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp"])
+                         ["src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp",
+                          f"src/{TARGET}/code_pages.cpp", "src/xbox/title_launch.cpp"])
         with patch("native_game.TU_MANIFEST", PROFILE), self.assertRaises(ValueError):
             tu_inputs()
 
@@ -65,14 +66,13 @@ class NativeGame(unittest.TestCase):
             self.assertIsNone(changes(old, new)["unresolved"])
         self.assertEqual(changes(blocked, before)["blocked"]["resolved"], [ENTRY])
 
-    def test_tu_blocked_entry_is_an_inventory_only(self):
+    def test_tu_must_reach_the_linker(self):
         report = dict(configuration="tu15_debug", units={ENTRY: {"blocked": {}}},
                       link=dict(status="blocked", errors=[], unresolved=[]))
-        self.assertFalse(accept_build(report, True))
-        with self.assertRaises(SystemExit):
-            accept_build(report, False)
-        report["units"]["unexpected.cpp"] = {"blocked": {}}
-        with self.assertRaisesRegex(SystemExit, "unexpected.cpp"):
+        for report_only in (True, False):
+            with self.assertRaises(SystemExit):
+                accept_build(report, report_only)
+        with self.assertRaisesRegex(SystemExit, ENTRY):
             check_regressions(report)
 
     def test_sep27_verification_sources(self):
