@@ -39,6 +39,39 @@ connection state and suppress diagnostic output. Verify packet handling,
 actual joins and play in both directions separately on System Link and
 Blam-Network.
 
+## TU Debug ranking and playlists
+
+**Skill index 20 starts at 3,000 XP.** Under the TU built-in rules a
+player at 20 drops to 19 at 2,875 XP and stays at 20 at 2,876. The
+[September check](#client-cases) used 7,750 and 7,751. Use the TU values
+for the port. The first promotion threshold that differs is index 3
+(300 XP in TU, 400 in September). These indices are zero-based.
+
+| Original TU path | Verified with the pinned executable and desktop probe |
+| --- | --- |
+| [Leaderboard defaults](../versions/02.09.27.09809_TU1.5/source/networking/network_configuration.cpp#L310-L473) | Checked the 2,316-byte record, thresholds 0–49 and the XP just below each promotion. At each of 49 demotion midpoints checked the midpoint and both neighbours. Index 49 starts at 10,250 XP. |
+| [Pairwise scoring](../versions/02.09.27.09809_TU1.5/source/networking/logic/network_leaderboard.cpp#L1498-L1540) | All 7,500 win, tie and loss deltas for skills 0–49 matched the independent calculations. Against another player at index 20 the deltas are +100, 0 and −75 XP before any match aggregation. |
+| [Hopper construction](../versions/02.09.27.09809_TU1.5/source/game/multiplayer_game_hopper_file.cpp#L819-L966) | Slots 0–6 were valid. Slots 7–15 were empty. Compared all 16 records including skill limits and start delays without UI tags. |
+| [Playlist selection](../versions/02.09.27.09809_TU1.5/source/game/multiplayer_game_hopper.cpp#L508-L575) | The seven lists held 14, 24, 6, 12, 24, 12 and 24 entries in order. Compared all 116 map IDs, preferences and built-in variant choices. |
+| [Candidate order](../versions/02.09.27.09809_TU1.5/source/networking/logic/logic_matchmaking_seeker.cpp#L1024-L1068) | Compared all 36 ordered pairs. Higher desirability wins. Only the first candidate's completed default QoS test enables the lower ping comparison. Then prefer a smaller skill gap and fewer players needed. Reversing mixed completion flags can change which fields decide. |
+
+Run `python -m unittest discover -s port/tests -p test_tu_matchmaking.py -v`
+with the desktop compiler. The [probe](../port/tests/test_tu_matchmaking.py)
+compiles the TU initializers, decision functions and playlist table selection
+in isolation. It omits localised strings and variant construction.
+
+Run `python port/tests/check_tu_matchmaking.py` locally with the [same TU
+files and Unicorn](m0-retail.md#repeat-the-tu-checks). The [executable replay](../port/tests/check_tu_matchmaking.py)
+constructs the configuration storage interface and uses the default data
+callback. It observes variant requests in the original playlist builder.
+Both tests verify SHA-256 digests of the leaderboard, all hopper records
+and the ordered little-endian tuples of slot, map ID, preference and variant
+ID (four 32-bit integers). The digests identify test results only.
+
+Verify complete variants, party and clan outcomes, weighted draws, downloaded
+overrides and persistent awards separately. These defaults cannot establish
+which rules a historical server deployed.
+
 ## Run the checks
 
 The remaining 2004 checks preserve September code verification only.
@@ -237,7 +270,7 @@ required local game files. No service may supply a missing game installation.
 ### Ranking and match assembly
 
 Carry the two rule versions from round registration through persistence.
-Replay [the client cases](#client-cases) against TU Debug, the port and
+Replay the [TU client cases](#tu-debug-ranking-and-playlists) against the port and
 the authorised service with identical inputs. Preserve eligible opponents,
 team placements, signed averaging, multipliers and XP limits. Score clan
 matches by opposing clan. Keep player, clan, custom and unranked results
@@ -271,5 +304,5 @@ There is no authorised Blam-Network endpoint, test account set or historical
 server trace. No game client, live peers, original hardware, headset routing
 or mixed Windows/Linux match was exercised. Step 8's reported same-PC test
 does not establish [transport compatibility](phase-1.md#multiplayer-and-blam-network).
-Recheck [admission](m0-retail.md#remaining-r3-checks) against the TU client. No matching source, packet, protocol or game behaviour changes
-in this baseline.
+Repeat [admission](m0-retail.md#remaining-r3-checks) through actual sessions.
+The tests leave matching sources, packets, protocol and game behaviour unchanged.

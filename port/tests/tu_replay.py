@@ -37,6 +37,9 @@ class TUReplay:
         for symbol in linker_map.symbols:
             if symbol.segment == 1 and symbol.function:
                 name = symbol.name.split("@@")[0].lstrip("?")
+                # The compiler reuses static initializer names across objects.
+                if name.startswith("_$E"):
+                    name = f"{symbol.object}:{name}"
                 if name == "error" and symbol.name != "?error@@YAXW4e_error_priority@@PBDZZ":
                     continue
                 self.targets.setdefault(name, set()).add(text.va + symbol.offset)
@@ -64,14 +67,18 @@ class TUReplay:
     def string(self, address):
         return bytes(self.cpu.mem_read(address, 256)).split(b"\0", 1)[0].decode("ascii")
 
-    def run(self, name, *args, offset=0, stop=RETURN):
+    def run(self, name, *args, offset=0, stop=RETURN, instruction_limit=0):
         cpu = self.cpu
         start = self.target(name) + offset
         sp = STACK + 0xF0000
         cpu.reg_write(x86.UC_X86_REG_ESP, sp)
         cpu.mem_write(sp, struct.pack(f"<{len(args)+1}I", RETURN, *args))
         try:
-            cpu.emu_start(start, stop, timeout=30_000_000)
+            # Avoid starting a watchdog thread for each short, instruction-bounded call.
+            if instruction_limit:
+                cpu.emu_start(start, stop, count=instruction_limit)
+            else:
+                cpu.emu_start(start, stop, timeout=30_000_000)
         except uc.UcError as exc:
             raise ValueError(f"TU {name} stopped at {cpu.reg_read(x86.UC_X86_REG_EIP):#x}: {exc}") from exc
         pc = cpu.reg_read(x86.UC_X86_REG_EIP)
