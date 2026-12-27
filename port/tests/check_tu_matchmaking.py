@@ -4,7 +4,6 @@ import hashlib
 import struct
 
 import unicorn as uc
-
 from unicorn import x86_const as x86
 
 from test_tu_matchmaking import CANDIDATES, COUNTS, HOPPERS, LEADERBOARD, PLAYLISTS, deltas, levels, order
@@ -24,7 +23,8 @@ def replay():
     board = cpu.mem_read(0xB9987C, 2316)
     require(hashlib.sha256(board).hexdigest() == LEADERBOARD, "TU leaderboard defaults")
     for args, expected in levels():
-        result = tu.run("network_leaderboard_calculate_skill_level", *args, instruction_limit=10000)
+        tu.run("network_leaderboard_calculate_skill_level", *args, instruction_limit=10000)
+        result = cpu.reg_read(x86.UC_X86_REG_EAX)
         require(result == expected, f"skill {args} returned {result}, expected {expected}")
     for args, expected in deltas():
         standing, skill, opponent_standing, opponent = args

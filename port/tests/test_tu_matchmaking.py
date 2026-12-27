@@ -22,7 +22,7 @@ CANDIDATES = (
     (150, 1, 75, 2, 1), (150, 1, 75, 2, 2), (150, 0, 90, 0, 1),
 )
 THRESHOLDS = [*range(0, 1300, 100), 1400, 1600, 1800, *range(2000, 10251, 250)]
-BONUS = [0, 8, 15, 21, 26, 30, 34, 37, 40, 42, 44, 46, 47, 48, 49, 50]
+GAP_ADJUSTMENT = [0, 8, 15, 21, 26, 30, 34, 37, 40, 42, 44, 46, 47, 48, 49, 50]
 LOSS = [0, 2, 5, 7, 10, 15, 20, 27, 35, 40, 45, 50, 55, 57, 60, 62, 65, 67,
         70, 72, 75, 77, 80, 82, 85, 87, 90, 92, 95, 97] + [100] * 20
 WIN = [100] * 41 + [95, 90, 85, 80, 70, 65, 60, 55, 50]
@@ -41,7 +41,7 @@ def levels():
 def deltas():
     for skill in range(50):
         for opponent in range(50):
-            adjustment = BONUS[min(15, abs(skill - opponent))]
+            adjustment = GAP_ADJUSTMENT[min(15, abs(skill - opponent))]
             if skill > opponent:
                 adjustment = -adjustment
             # Xbox integer division truncates towards zero, including losses.
@@ -164,8 +164,9 @@ int main()
 	print_record(hoppers, sizeof(hoppers));
 	for (long i = 0; i < k_network_game_hopper_count; i++)
 	{
-		assert(hoppers[i].is_valid() == (i < 7));
-		if (hoppers[i].is_valid())
+		bool valid = hoppers[i].is_valid();
+		assert(valid == (i < 7));
+		if (valid)
 			print_playlist(i);
 	}
 	static long const levels[][2] = {
