@@ -49,6 +49,7 @@ disc and temporary data local.
 | [Cache slots](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L417-L572) | `tag_files_open` reached `cached_map_files_open_all`. On a cold start TU resized all six simulated slots and requested one header write per slot. On a warm start TU read the disc header for **all six** slots. Changing only the cached checksum cleared the affected header in each case. Reopening with the correct header restored it. The [native worker](m2-file-reads.md#tu-persistent-slots) reproduced all six sets of dependent slot decisions after restart. The older [slot 1 rule](m2-file-reads.md#utility-drives-and-persistent-recovery) applies only to the September check. |
 | [Header and version](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L195-L267) | The original executable and x86 probe accepted all 30 headers. Both matched 21 synthetic cases covering signatures, version, build, name termination, scenario type and length boundaries. TU's header check accepts size zero. Keep the [disc reader](../port/src/cache/retail.cpp) checks on actual extents before reading data. |
 | [Tag loading](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L304-L475) | The harness invoked [scenario_load](../versions/02.09.27.09809_TU1.5/source/scenario/scenario.cpp#L137-L168) for the menu, 15 solo and 12 multiplayer maps. All 28 completed `scenario_tags_load`, [scenario_tags_fixup](../versions/02.09.27.09809_TU1.5/source/scenario/scenario.cpp#L945-L975) and unload. The two shared files served as dependencies. A short read of either debug name block made the load fail. TU closed the map and released the allocation before the next attempt. |
+| [Level geometry](#tu-structure-bsp-switches) | The TU replay switched through all 78 BSPs in the 28 scenarios. It checked failed reads, repeated selection, tag bindings and unload. |
 | [Read routing](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L306-L341) | With a solo slot open, the four high-bit selectors routed one sector fragment apiece to the active map, menu, multiplayer shared and campaign shared files. Each 512-byte result matched the disc at offset 2048. |
 | [String IDs](../versions/02.09.27.09809_TU1.5/source/tag_files/tag_groups.cpp#L128-L153) | A short index read logged a failure and returned false. A short second read also logged a failure but the function returned true. Preserve this distinction in the caller. Never report a short transfer as complete in the file service. |
 
@@ -64,16 +65,40 @@ read-only before the harness reset its mappings. Shutdown released the
 physical reservation. The replay did not validate every individual tag or
 resource.
 
+### TU structure BSP switches
+
+A structure BSP holds level geometry. The [startup replay](../port/tests/check_tu_startup.py)
+runs [the TU switch](../versions/02.09.27.09809_TU1.5/source/scenario/scenario.cpp#L552-L648)
+for every section in file order after the scenario tags load. It also runs
+with [native worker reads](m2-file-reads.md#tu-tag-reads-through-the-worker).
+The guest addresses come from the pinned executable. The [x86 check](../port/tests/tu_reads.cpp)
+verifies the scenario and reference offsets against TU declarations.
+
+| Input | Observed in TU Debug on the reference disc |
+| --- | --- |
+| First index beyond the list | The switch failed before any read or game callback. |
+| First BSP read shortened by 512 bytes | The [loader](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L477-L531) failed without publishing the header or binding the BSP tag. A full read then succeeded. |
+| Select a different section | TU requested preparation, disposal and geometry flushes for the previous section before starting the new one and resetting time. The BSP, lightmap where present and collision addresses pointed into the loaded range. |
+| Select the same section again | No read, disposal, geometry flush or time reset. |
+| Select `NONE` | TU [released the tag bindings](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L533-L559) and cleared the active BSP, lightmap and collision pointers without another read. |
+
+For example, Cairo Station loaded six sections. The two Windows runs covered
+78 loads, 78 repeated selections, 28 rejected indices, 28 short transfers and
+28 final unloads each. The replay observes game lifecycle, geometry cache
+flush and time reset requests. It supplies those services and the platform
+digest calls. Rendering, collision queries and live game transitions remain
+unverified.
+
 ### Remaining R3 checks
 
 The [Windows worker run](m2-file-reads.md#tu-tag-reads-through-the-worker) repeats the tag loads with native reads from temporary slots. The replay still supplies header callbacks and waits synchronously for each transfer.
 No native game loop, original hardware, complete disc integrity decision,
-BSP load, rendering or gameplay was exercised.
+rendering or gameplay was exercised.
 
 | Owner | Next check |
 | --- | --- |
 | Shell and memory | The [isolated TU entry](m2-integration.md#tu-entry-and-shell) now drives [physical memory](m2-physical-memory.md). Repeat with real services, debug tracking, faults and same-process restart. |
-| Files and tags | Repeat with one live worker and copied maps. Verify failed resource loads, BSP changes and cleanup. |
+| Files and tags | Repeat with one live worker and copied maps. Verify resource failures, live BSP transitions and cleanup with actual game callbacks. |
 | Storage | Repeat TU reads and writes with an isolated disk, worker failures and restart. Check campaign saves separately. |
 | Simulation, rendering and audio | Extend the clock and seed checks to gameplay and checkpoint state. Compare device draw order, applied pitch, spatial routing and effects in actual output. |
 | Networking | Check party and clan scoring, variant settings and weighted draws. Verify packet admission, actual joins and server decisions separately. |

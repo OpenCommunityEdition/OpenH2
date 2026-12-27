@@ -16,6 +16,7 @@
 #include "cseries/cseries_windows.h"
 #include "cseries/profile.h"
 
+#include <stddef.h>
 #include <stdexcept>
 #include <stdio.h>
 #include <stdlib.h>
@@ -101,6 +102,13 @@ void system_debug_memory_internal(char const *, char const *file, long line)
 #include "tu_reads.inc"
 
 /* ---------- private code */
+
+/* The pinned TU replay reads these fields from guest memory. */
+static_assert(offsetof(scenario, structure_bsp_references) == 0x210);
+static_assert(sizeof(scenario_structure_bsp_reference) == 68);
+static_assert(offsetof(scenario_structure_bsp_reference, structure_bsp) == 16);
+static_assert(offsetof(scenario_structure_bsp_reference, structure_lightmap) == 24);
+static_assert(offsetof(tag_reference, index) == 4);
 
 static_assert(sizeof(s_read_position_task) == sizeof(s_async_task));
 static_assert(CACHE_FILE_PAGE_SIZE == 512 && sizeof(s_cache_file_header) == 2048);
