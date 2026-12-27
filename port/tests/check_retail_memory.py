@@ -314,7 +314,7 @@ def check(image):
     directory = b"u:\\000000000001\\"
     cpu.mem_write(unit_map, struct.pack("<I", 1) + directory.ljust(64, b"\0"))
     for label, language, display in (("Unknown: Other", 255, "Unknown: Other"),
-                                     ("Perfil: Sierra", 4, "Sierra"),
+                                     ("Perfil: Sierra\U0001f680", 4, "Sierra\U0001f680"),
                                      ("Profile: \u9810\u8a2d", 0, "\u9810\u8a2d")):
         cpu.mem_write(dashboard, (label + "\0").encode("utf-16le"))
         cpu.mem_write(stack + 4, struct.pack("<4I", dashboard, 0, entry + 61, entry + 20))

@@ -68,6 +68,18 @@ static wchar_t *wide_path(char const *name)
 {
 	return (wchar_t *)SDL_iconv_string("UTF-16LE", "UTF-8", name, SDL_strlen(name) + 1);
 }
+
+static bool private_file_valid(HANDLE handle)
+{
+	BY_HANDLE_FILE_INFORMATION info;
+	return GetFileInformationByHandle(handle, &info) && info.nNumberOfLinks == 1 &&
+		!(info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT));
+}
+#else
+static bool private_file_valid(struct stat const &info)
+{
+	return S_ISREG(info.st_mode) && info.st_nlink == 1;
+}
 #endif
 
 /* Keep the directory lock and each file exclusive. Never follow a link
@@ -87,10 +99,8 @@ static FILE *open_private_file(char const *name, e_private_file_access access)
 	SDL_free(path);
 	if (handle == INVALID_HANDLE_VALUE)
 		return NULL;
-	BY_HANDLE_FILE_INFORMATION info;
 	int fd = -1;
-	if (GetFileInformationByHandle(handle, &info) && info.nNumberOfLinks == 1 &&
-		!(info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)))
+	if (private_file_valid(handle))
 		fd = _open_osfhandle((intptr_t)handle, (read_only ? _O_RDONLY : _O_RDWR) | _O_BINARY);
 	if (fd == -1)
 	{
@@ -106,7 +116,7 @@ static FILE *open_private_file(char const *name, e_private_file_access access)
 		return NULL;
 	struct stat info;
 	FILE *file = NULL;
-	if (!fstat(fd, &info) && S_ISREG(info.st_mode) && info.st_nlink == 1 && !flock(fd, LOCK_EX | LOCK_NB))
+	if (!fstat(fd, &info) && private_file_valid(info) && !flock(fd, LOCK_EX | LOCK_NB))
 		file = fdopen(fd, mode);
 	if (!file)
 		close(fd);
@@ -120,6 +130,27 @@ static FILE *open_private_file(char const *name, e_private_file_access access)
 }
 
 /* ---------- public code */
+
+/* Enumeration must not compete with the worker's exclusive data handle.
+   The actual read checks the opened file again before transferring data. */
+bool private_file_exists(char const *name)
+{
+#ifdef _WIN32
+	wchar_t *path = wide_path(name);
+	if (!path)
+		return false;
+	HANDLE handle = CreateFileW(path, 0, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+	SDL_free(path);
+	if (handle == INVALID_HANDLE_VALUE)
+		return false;
+	bool valid = private_file_valid(handle);
+	CloseHandle(handle);
+	return valid;
+#else
+	struct stat info;
+	return !lstat(name, &info) && private_file_valid(info);
+#endif
+}
 
 FILE *private_file_open_read(char const *name)
 {

@@ -820,8 +820,9 @@ allocations per boot and repeats them after a same-process restart.
    supplies dashboard names and virtual directories in ID order. sep27
    identifies the file type, parses the localized prefix and builds the
    controller list. An unknown prefix leaves the language invalid and
-   prevents a read. Native guards reject an unsupported memory unit before
-   indexing the single map and keep dashboard text out of error formats.
+   prevents a read. The native search reports malformed UTF-16 names and
+   skips them before indexing. Native guards reject an unsupported memory
+   unit before indexing the single map and keep names out of error formats.
 3. [player_profile_get_by_name](../versions/02.09.27.09809/source/saved_games/player_profile.cpp#L106)
    can resolve a remembered name without reading the profile. Requesting
    the data uses the original blocking wrapper around
@@ -831,7 +832,9 @@ allocations per boot and repeats them after a same-process restart.
 4. The [native reader](../port/src/saved_games/saved_game_reads.cpp) validates
    the entire record before copying it. A failed open returns the unknown
    error. A short, oversized or incorrectly authenticated record returns
-   the corrupt error. The test holds two requests pending, waits in reverse
+   the corrupt error. Discovery checks file metadata so an exclusive read
+   in progress cannot hide the profile. Both paths reject links. The
+   test holds two requests pending, waits in reverse
    order, verifies every byte, checks failure and retry, and confirms that
    no file changed. The waiting thread can idle sound. The test observes
    this call without running a game tick or mixer.

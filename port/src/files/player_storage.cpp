@@ -33,15 +33,40 @@ static bool valid_id(char const *id)
 	return true;
 }
 
-static FILE *open_save(char const *id, char const *extension)
+static char *save_path(char const *id, char const *extension)
 {
 	char *name;
 	if (!player_root || !valid_id(id) ||
 		SDL_asprintf(&name, "%s/%.*s.%s", player_root, k_id_length, id, extension) < 0)
 		return NULL;
-	FILE *file = private_file_open_read(name);
-	SDL_free(name);
-	return file;
+	return name;
+}
+
+static char *profile_path(char const *path)
+{
+	if (!path || SDL_strncasecmp(path, "u:\\", 3) || SDL_strlen(path + 3) != k_id_length + sizeof("\\profile") - 1 ||
+		SDL_strcasecmp(path + 3 + k_id_length, "\\profile"))
+		return NULL;
+	return save_path(path + 3, "profile");
+}
+
+static bool valid_dashboard_name(wchar_t const *name, size_t bytes)
+{
+	if (bytes < 2 * sizeof(*name) || bytes % sizeof(*name))
+		return false;
+	size_t end = bytes / sizeof(*name) - 1;
+	for (size_t i = 0; i < end; i++)
+	{
+		if (!name[i] || (name[i] >= 0xDC00 && name[i] <= 0xDFFF))
+			return false;
+		if (name[i] >= 0xD800 && name[i] <= 0xDBFF)
+		{
+			i++;
+			if (i == end || name[i] < 0xDC00 || name[i] > 0xDFFF)
+				return false;
+		}
+	}
+	return !name[end];
 }
 
 static SDL_EnumerationResult SDLCALL collect_save(void *context, char const *, char const *name)
@@ -82,16 +107,18 @@ void player_storage_unmount(void)
 
 FILE *player_profile_open(char const *path)
 {
-	if (!path || SDL_strncasecmp(path, "u:\\", 3) || SDL_strlen(path + 3) != k_id_length + sizeof("\\profile") - 1 ||
-		SDL_strcasecmp(path + 3 + k_id_length, "\\profile"))
-		return NULL;
-	return open_save(path + 3, "profile");
+	char *name = profile_path(path);
+	FILE *file = name ? private_file_open_read(name) : NULL;
+	SDL_free(name);
+	return file;
 }
 
 bool player_profile_exists(char const *path)
 {
-	FILE *file = player_profile_open(path);
-	return file && !fclose(file);
+	char *name = profile_path(path);
+	bool exists = name && private_file_exists(name);
+	SDL_free(name);
+	return exists;
 }
 
 namespace xbox
@@ -120,20 +147,23 @@ BOOL XFindNextSaveGame(HANDLE handle, XGAME_FIND_DATA *data)
 	while (search->next < search->count)
 	{
 		char const *name = search->ids[search->next++];
-		FILE *file = open_save(name, "name");
+		char *path = save_path(name, "name");
+		FILE *file = path ? private_file_open_read(path) : NULL;
+		SDL_free(path);
 		if (!file)
+		{
+			SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Cannot open private dashboard name %s.name", name);
 			continue;
+		}
 		/* One bounded, terminated UTF-16LE dashboard name. The worker
 		   reads the profile itself only when a caller requests it. */
 		size_t bytes = fread(data->szSaveGameName, 1, sizeof(data->szSaveGameName), file);
-		bool valid = fgetc(file) == EOF && !ferror(file) && bytes >= 4 && !(bytes % 2);
+		bool valid = fgetc(file) == EOF && !ferror(file) && valid_dashboard_name(data->szSaveGameName, bytes);
 		if (fclose(file) || !valid)
+		{
+			SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Invalid UTF-16 dashboard name %s.name", name);
 			continue;
-		size_t length = 0;
-		while (length < bytes / 2 && data->szSaveGameName[length])
-			length++;
-		if (length + 1 != bytes / 2)
-			continue;
+		}
 		SDL_snprintf(data->szSaveGameDirectory, sizeof(data->szSaveGameDirectory), "u:\\%s\\", name);
 		return true;
 	}

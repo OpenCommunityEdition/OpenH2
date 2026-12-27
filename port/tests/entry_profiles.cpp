@@ -74,12 +74,12 @@ static void check_menu_allocation_failure(void)
 
 static void check_custom_profiles(long salt)
 {
-	long slots[7];
+	long slots[8];
 	word count = NUMBEROF(slots);
 	/* A second update without a device change must keep the same indices. */
 	saved_game_files_update();
 	player_profiles_enumerate_available_to_controller(_controller2, &count, slots, true);
-	CHECK(count == NUMBEROF(slots));
+	CHECK(count == 7);
 	for (long i = 0; i < count - 1; i++)
 		CHECK(slots[i] == (salt << 22 | i << 8));
 	CHECK(slots[count - 1] == (salt << 22 | 1 << 21));
@@ -88,6 +88,8 @@ static void check_custom_profiles(long salt)
 	CHECK(index == slots[0]);
 	CHECK(!player_profile_exists("u:\\..\\000000001\\profile"));
 	CHECK(!player_profile_exists("u:\\000000000001\\profile.bak"));
+	CHECK(!player_profile_exists("u:\\00000000000F\\profile"));
+	CHECK(!player_profile_open("u:\\00000000000F\\profile"));
 
 	s_player_profile profiles[2] = {};
 	s_saved_game_io_completion reads[2] = {};
@@ -110,12 +112,12 @@ static void check_custom_profiles(long salt)
 		async_yield_until_done(&reads[i].done, true);
 		CHECK(reads[i].success && reads[i].error == _saved_game_file_error_none);
 		s_player_profile expected = {};
-		ustrnzcpy(expected.name, i ? L"Sierra" : L"\x9810\x8a2d", NUMBEROF(expected.name));
+		ustrnzcpy(expected.name, i ? L"Sierra\xD83D\xDE80" : L"\x9810\x8a2d", NUMBEROF(expected.name));
 		expected.controller_settings.look_sensitivity = 5 + i;
 		CHECK(!memcmp(&profiles[i], &expected, sizeof(expected)));
 	}
 	s_player_profile profile = {};
-	CHECK(player_profile_get_by_name(L"sIeRrA", &profile, &index) && index == slots[1]);
+	CHECK(player_profile_get_by_name(L"sIeRrA\xD83D\xDE80", &profile, &index) && index == slots[1]);
 	CHECK(!memcmp(&profile, &profiles[1], sizeof(profile)));
 	for (int i = 2; i < 5; i++)
 	{
@@ -126,9 +128,11 @@ static void check_custom_profiles(long salt)
 	}
 	/* An unknown dashboard prefix cannot select a language for the read. */
 	CHECK(!saved_game_file_read_nonblocking(slots[5], &profile, sizeof(profile), &reads[0]));
-	/* A file may become unavailable between enumeration and dispatch. */
-	FILE *held = player_profile_open(reads[0].full_path);
+	/* A busy profile stays visible even if the next data read must retry. */
+	char const *path = "u:\\000000000001\\profile";
+	FILE *held = player_profile_open(path);
 	CHECK(held);
+	CHECK(player_profile_exists(path));
 	CHECK(!saved_game_file_read_blocking(slots[0], &profile, sizeof(profile)));
 	CHECK(saved_game_files_get_last_error() == _saved_game_file_error_unknown);
 	CHECK(!memcmp(&profile, &profiles[1], sizeof(profile)));
