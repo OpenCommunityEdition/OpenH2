@@ -1,0 +1,27 @@
+{
+    "memory": [
+        "../versions/02.09.27.09809/source/cache/physical_memory_map.cpp",
+        "src/xbox/physical_memory.cpp"
+    ],
+    "host": [
+        "src/gpu/gpu_window.cpp",
+        "src/gpu/gpu_input.cpp",
+        "src/gpu/gpu_vulkan.cpp",
+        "src/audio/audio_output.cpp",
+        "src/online/local_users.cpp"
+    ],
+    "files": [
+        "src/files/dvd.cpp",
+        "src/files/utility_drive.cpp",
+        "src/xbox/files.cpp",
+        "src/cache/retail.cpp"
+    ],
+    "game": {
+        "entry": "shell/shell_xbox.cpp",
+        "replacements": {
+            "cseries/async.cpp": "src/cseries/async_io.cpp",
+            "memory/secure_signature.cpp": "src/xbox/secure_signature.cpp",
+            "cseries/runtime_state_windows.cpp": "src/cseries/runtime_state.cpp"
+        }
+    }
+}

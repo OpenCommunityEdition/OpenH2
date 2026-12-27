@@ -1,0 +1,12 @@
+#ifndef __XBOX_PREFERENCES_H__
+#define __XBOX_PREFERENCES_H__
+#pragma once
+
+/* Shipping global_preferences_init reads a signature and version 8 data. */
+enum { k_global_preferences_file_size = 0x1FC };
+
+void global_preferences_reset(void);
+bool preferences_key_initialize(void);
+void preferences_key_dispose(void);
+
+#endif

@@ -45,7 +45,12 @@ enum
 
 /* ---------- types */
 
+#ifdef OPENH2_NATIVE
+/* port: use the host FILE type for byte_table_writer. */
+#include <stdio.h>
+#else
 typedef struct _iobuf FILE;
+#endif
 
 /* ---------- prototypes */
 

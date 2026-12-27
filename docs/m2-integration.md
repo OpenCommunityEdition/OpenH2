@@ -1,0 +1,935 @@
+# M2 engine integration
+
+**M2.7 runs the original [entry](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L106)
+in an isolated test.** The full game link still fails on missing providers.
+Use the [work packages](phase-1.md#m2-work-packages) to track integration.
+
+## Native game target
+
+Use the [desktop prerequisites](m1-desktop-host.md#build-and-run) and LLVM
+tools on PATH, including `llvm-nm`. Use `python3` and OpenSSL 3 development
+files for i386 (`libssl-dev:i386`) on Linux. The [driver](../port/build.py)
+builds pinned SDL3 and checks the x86 ABI. Run from the repository root.
+
+| Command | Result |
+| --- | --- |
+| `python port/build.py game` | Build the game. Return failure on any blocked unit or failed link. Only a complete, inspected PE32 or ELF32 executable can be installed beside SDL3. |
+| `python port/build.py game --report-only` | Run the same compilation and link. Check for regressions and run the isolated entry with SDL dummy video. Never install a game executable. |
+| `python port/build.py game --report-only --test-vulkan` | Also require a hidden 640 × 480 presentation and restart. Linux CI uses `SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 port/build.py game --report-only --test-vulkan` with Mesa. |
+| `python port/build.py game --report-only --previous previous.json` | Compare with a saved copy of a previous native report from the same target, compiler, standard library, linker and flags. |
+
+Read `build/port/windows/native-game.json` or `build/port/linux/native-game.json`.
+CI publishes only the report in `native-game-Windows-x86` or `native-game-Linux-x86`.
+Keep the [original survey](m2-boot-symbols.md#reading-the-report) separate.
+Its probes omit the host, native definitions and runtime libraries.
+
+### Reading the native report
+
+1. Check `revision`, tool versions and `flags`. Use `units` for all 788
+   [Profile paths](../config/halo2_xbox_02.09.27.09809_Sep_27_2004_profile/objects.json).
+   Each contributes a complete object, an explicit replacement or its first
+   blocking diagnostic. `causes` groups first failures. Check the next
+   diagnostic after resolving one.
+2. Follow `objects` from LLD's temporary names to full paths. Both
+   `shell/shell_xbox.cpp` and `shell/xbox/shell_xbox.cpp` must be accounted
+   for. Only the former owns `main`. The [native driver](../port/tools/native_game.py)
+   passes the compiled units, platform services, CRT and SDL3 to LLD. A
+   missing entry prevents the link. Other blocked units leave an incomplete
+   link attempt even if dead code removal hides the gap.
+3. Check `link.status`, `link.diagnostics` and `link.unresolved`. The key is
+   the exact linker symbol. Callers come from object references, including
+   references in discarded sections. Source candidates, subsystem names and
+   stage tags are leads. Confirm the signature, linkage and actual call.
+   Check `indirect` separately for the 68 game systems, eight memory pairs
+   and missing generated inputs. Trace virtual dispatch and executable
+   resources at their consumers. A link cannot prove these paths ran.
+4. With `--previous`, review new, resolved and remaining paths and symbols
+   in `changes`. Losing a caller can make symbols disappear. Recheck its
+   compilation and the corresponding runtime test before closing a gap.
+
+### First desktop results
+
+[PR #19 run](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/51942814690),
+test merge `27fae4c`. Both builds used the same 788 paths plus 12 native
+modules. LLD keeps different sections on the two platforms. Its unresolved
+counts cannot measure gameplay completion or relative progress.
+
+| Evidence | Windows x86 | Linux x86 |
+| --- | ---: | ---: |
+| Clang / LLD | 23.1.4 | 18.1.3 |
+| Standard library | MSVC 202609L | libstdc++ 20240904 |
+| Original survey compiled | 572 | 387 |
+| Native complete sep27 units | 592 | 567 |
+| Native partial replacements | 1 | 1 |
+| Native blocked units | 195 | 220 |
+| Unresolved linker names | 1660 | 717 |
+
+CI rejects newly blocked [source paths](../port/tests/game_blockers.txt),
+new unresolved entry symbols and unexpected linker errors. The driver checks
+the raw names from these two native links. For example, a missing
+`main_loop(long)` cannot inherit the known gap for `main_loop(void)`.
+Keep every blocked path in the build. Remove recovered paths from the
+baseline after verification. Compare the full symbol sets separately.
+
+Both first links identified eight missing operations directly referenced
+by the entry unit. M2.7 provides `write_protect_code`, `rasterizer_preinitialize`,
+`shell_platform_run`, `shell_platform_launch_title` and `csstrnzcat`. Three
+direct gaps remain. Trace `main_halt_and_catch_fire`, `main_loop` and `system_exit`.
+The Xbox debug monitor and XDK allocation callbacks stay in the Xbox build.
+Verify sound and voice allocation routing when their providers come online.
+The entry matched 10/10 sep27 functions locally before and after these hooks.
+The [complete Xbox comparison](m0-retail.md#phase-1-coverage) confirmed the
+existing `window_globals` data difference predates the native hooks.
+
+### Build boundaries
+
+- While the [cseries](../versions/02.09.27.09809/source/cseries/cseries.cpp#L144-L161)
+  and [thread](../versions/02.09.27.09809/source/cseries/threads_windows.cpp#L163-L169)
+  units remain blocked, the driver compiles their initialisers and disposers
+  with the original allocators, string helpers, formatting and language
+  suffix functions listed in
+  [CSERIES_FUNCTIONS](../port/tools/native_game.py) in a temporary `generated/cseries_partial.cpp`.
+  The driver retains each failure diagnostic and stops generating that
+  unit's definitions once it compiles. The thread pair is empty in sep27.
+  The async worker has a separate lifecycle.
+- [The manifest](../port/port.json) shares production sources with the host,
+  memory and file checks. The [queue generator](../port/tools/native_sources.py)
+  supplies original ordering and priority functions to [the SDL worker](../port/src/cseries/async_io.cpp).
+  This is a partial replacement of `cseries/async.cpp`. The complete
+  [async helpers](../versions/02.09.27.09809/source/cseries/async_helpers.cpp)
+  now use [native file handles](../port/include/xbox/files.h).
+  The comparator must see the same read callback address.
+  Never link both queues or include the file harness,
+  test callbacks or a test entry in the game.
+- The Windows game uses LLVM 23.1.4 with the MSVC library. The original
+  hosted survey encountered nine Clang 20 version errors. Use `<cmath>`
+  for floating-point `abs` overloads. Verify the resulting arithmetic against
+  retail before accepting gameplay. Compile legacy C as GNU89 and reject
+  undeclared calls.
+- Linux includes the original string IDs and moves exact enum definitions
+  into a temporary prefix. The corresponding temporary headers preserve line
+  numbers. [Tests](../port/tests/test_native_game.py) compare the definitions
+  with sep27. [Layout checks](../port/tests/game_layout.cpp) enforce the
+  sizes and offsets of game options, screen setup and peer properties.
+  A local compile with the sep27 entry flags and original Xbox compiler
+  confirmed the 12 assertions using equivalent array bounds and `offsetof`.
+  Keep two-byte guest text and eight-byte guest long doubles out of
+  incompatible Linux CRT calls.
+- [The ABI check](../port/tests/game_abi.cpp) links only its own game-side
+  and host-side objects. Exercise the shell callback type, stack reuse,
+  virtual dispatch, bitfields, wide text, C++ exception handling and x87/SSE
+  control state. This fixture cannot verify platform fault handling.
+
+## Ownership and reuse
+
+Review [GuvenHuso's patch](m0-step8.md) by subsystem. Reuse each working,
+cleared component with its attribution and dependencies. Preserve the
+existing workflow and driver. Keep private inputs local. Files named only
+in the archive, including `check_xbox_path.py` and `check_startup.py`, are
+reference material until reviewed and integrated.
+
+| Boundary | Current implementation | Integration requirement |
+| --- | --- | --- |
+| Desktop | [SDL3 window, Vulkan, input and PCM](m1-desktop-host.md#implementation-and-ownership) | Reuse one host. Keep `gpu_input_dispose` separate from the Xbox symbol. Verify both lifetimes. |
+| Memory and storage | [Native pages](m2-physical-memory.md), [DVD and utility drives](m2-file-reads.md) | One address service and one Xbox file interface for all consumers. Keep platform handles, paths and page mapping details in their owners. |
+| Rendering, input and media | Device output and event handling only | Review Step 8 draw, program, texture, control and decoder code. Use shared game-facing services and platform-specific device code. |
+| Physics | sep27 callers and [candidate review](m0-havok.md) | Proposed `port/src/havok_adapter/` for the cleared subset. Keep approved upstream files and notices unchanged under `third_party/havok/`. |
+| Networking | [Local users](../port/src/online/local_users.cpp) and test fixtures | Extend `port/src/online/` for tasks. Review transport separately. Select one [network heap](m0-network-allocator.md#selection-checks) after real caller tests. |
+
+Preserve the 32-bit guest representation for addresses, handles and stored
+fields. Distinguish addresses from file offsets and host pointers. Keep
+the current x86 fixed address, cached bit and 4 KiB page requirements in
+the [memory service](m2-physical-memory.md#ownership-and-lifetime). Check
+bounds, aliasing, protection, journal exhaustion, rollback and reuse at both
+ends. Measure game, driver and port address space under load. Defer Android
+translation and device work until M8.
+
+## Startup and shutdown
+
+### Before the shell
+
+The [audited Shipping image](m0-retail.md) enters `main` at `0x12190`.
+It calls `rasterizer_preinitialize` at `0x12420` and continues to
+`physical_memory_initialize` regardless of the result. Profile also walks
+the debug monitor's sections around `write_protect_code`. Shipping omits
+that walk. The [native check](../port/src/xbox/shell.cpp) requires the loader
+to have mapped that function read-only and executable. It checks the live
+mapping with [VirtualQuery](../port/src/windows/code_pages.cpp) or
+[/proc/self/maps](../port/src/linux/code_pages.cpp) and exits if verification
+fails. It leaves execute access and the separate physical arena alone.
+
+The [display adapter](../port/src/rasterizer/rasterizer_preinitialize.cpp)
+uses the [sep27 decisions](../versions/02.09.27.09809/source/rasterizer/xbox/rasterizer_xbox_main.cpp#L257-L370)
+and the video flag tests in Shipping at `0x123b0`. Until launch settings
+are wired up, use a non-PAL 4:3 cold boot with flags clear. Only PAL sets
+the rate here. Non-PAL leaves it untouched for later initialisation.
+
+[Vulkan](../port/src/gpu/gpu_vulkan.cpp) opens a temporary hidden SDL video
+window, requests immediate presentation when available (FIFO otherwise),
+attempts one black clear and present, then releases the device, window and
+video reference before memory allocation. Device creation determines the
+return value. Shipping returns directly on creation failure and discards
+the presentation result. Keep diagnostics in SDL because Shipping omits the
+Profile error service. The clear is a port
+choice. Persistent Xbox buffers, device caps, depth targets and rendered
+frame parity still need verification. The Xbox rasterizer unit remains
+in the compile inventory.
+
+The [entry test](../port/tests/entry.cpp) reuses the production shell,
+adapters and rasterizer globals. The [driver](../port/tools/native_game.py)
+compiles the entry as `host_main` so one test process can call it twice.
+It recompiles the physical memory map, code page, Vulkan, runtime buffer,
+cseries, periodic functions, file, preferences, font group, input, sound and async providers
+with test-only names for observed calls. The production link never sees
+those names.
+
+Both jobs check the live code and data mappings, force a rejection in a
+separate process and require an early exit. With dummy video, the entry
+must continue after creation fails, allocate at the game initialisation
+stage and dispose memory even when `shell_initialize` returns false. Linux also
+requires an actual present on startup and again after teardown. A separate
+injected missed present checks the adapter's return value on both desktops.
+Run the Vulkan command on Windows with a working x86 driver. The report's
+`runtime` field describes the full game, which remains untested.
+
+### Shell boundary and title launch
+
+At `0x121c9` Shipping directly calls `shell_initialize` and checks its
+return before entering the loop and disposing the shell. The [Profile
+filter](../versions/02.09.27.09809/source/cseries/cseries_windows_debug.cpp#L88-L178)
+includes debugger and crash reporting paths absent from this retail entry.
+The [native boundary](../port/src/xbox/shell.cpp) routes a C++ exception
+escaping any of the three calls to the original halt callback once. For
+standard C++ exceptions it first writes the diagnostic to stderr. Windows
+structured faults and Linux signals stay with the host. The checks use a
+synthetic structured exception and a raised signal under temporary test
+handlers. They establish routing only. Actual crash reporting remains open.
+
+Ordinary desktop launches have no title data. A parent process can supply
+the title string in `OPENH2_LAUNCH_TITLE` before startup. This is a native
+input for title launches only. An unset or empty value means no title.
+The [original caller](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L108-L160)
+owns the eight-byte command line. Native startup clears it on entry and
+disposal so a failed or previous launch cannot affect the next one.
+
+Shipping at `0x12200` checks for a successful title launch and compares all
+seven bytes of `XDEMOS` including the terminator. An exact match appends
+`xdemo ` with a trailing space. The [startup decision](../versions/02.09.27.09809/source/main/main.cpp#L976-L1001)
+at `0x12bf90` compares against `xdemo` without that space. Preserve the
+resulting masking sequence when playback is initially inactive.
+
+Run `python port/build.py game --report-only`. The test links both original
+shell functions and exercises the startup decision in isolation. The driver
+checks the observed command line, final service and whether the shell
+returned or halted. It covers normal, repeated and near-match launches, failed
+rasterizer initialisation and exceptions during startup, loop and disposal.
+Only the test supplies missing service callbacks, the loop, halt and exit.
+The test halt returns so the entry can pop its stage and release memory.
+Real media playback and a complete shell startup remain unverified.
+
+### Cseries and runtime state
+
+Shipping enters `shell_initialize` at `0x12000`, calls
+`XMountSecondaryUtilityDrive` at `0x2d5d0a` and requests `0x23000` writable
+bytes before `shell_platform_initialize`. The native guard in
+`cseries_initialize` skips Profile counter calibration. The original code
+still clears `profile_global_enable` and ignores the mount result.
+[The secondary drive](m2-file-reads.md#utility-drives-and-persistent-recovery)
+requires a validated DVD and a private directory. The entry test supplies
+a synthetic image and tests startup with and without the directory.
+The [native shell](#dvd-and-global-preferences) owns both mounts.
+
+The [original runtime state](../versions/02.09.27.09809/source/cseries/runtime_state.cpp#L31-L90)
+owns the buffer, used size, lock and checksum. The [native provider](../port/src/cseries/runtime_state.cpp)
+replaces only `runtime_state_windows.cpp`. It supplies zeroed, page-aligned
+storage outside the physical arena. A failed allocation raises
+`std::bad_alloc` at the shell boundary before platform startup. Normal
+`shell_dispose` clears the command line, releases the buffer and disposes
+cseries. If startup returns false or the halt handler returns, the native
+boundary repeats that order for cleanup before the entry pops its memory
+stage. Allocation failure still requires cseries disposal even though
+there is no buffer to release.
+
+The entry test checks secondary access before allocation and forces a
+separate allocation failure. On success the test supplies nonzero storage,
+checks that the provider clears it and requests one byte then 16 bytes
+aligned to 16. The original allocator charges 32 bytes including padding.
+The test checks that usage until sound starts and the increased size
+through `async_dispose`. It observes the actual free and verifies cseries
+disposal exactly once, including on failure. Map locking and pools remain open.
+
+### Real math and async startup
+
+After platform setup, sep27 Profile calls
+[`errors_initialize`](../versions/02.09.27.09809/source/cseries/cseries_errors.cpp#L342-L372).
+The [retail executable](m0-retail.md#disc-inventory) goes directly to
+`_control87(0x9001f, 0xfffff)` at `0x1202e`. Shutdown at `0x12080` also
+omits `errors_dispose`. Two native guards in the
+[shell](../versions/02.09.27.09809/source/shell/shell.cpp#L53-L120) keep
+Profile's report cache, mutex, stack walker and exit handler out of this path.
+Other calls to `error` still need individual review.
+
+The [original math initialiser](../versions/02.09.27.09809/source/math/real_math.cpp#L118-L127)
+resets precision before periodic functions start. Replaying the retail routine
+at `0x3212d6` in Unicorn x86 with five initial control words selected 53-bit
+precision, round-to-nearest and masked x87 exceptions every time. MXCSR stayed
+at `0x5f80`. The [native reset](../port/src/math/real_math.cpp) uses `fldcw`
+so the desktop CRT cannot change SSE rounding. The entry test starts with
+downward x87 and upward SSE rounding and checks both at periodic startup.
+The native periodic header uses the host's `FILE` type for the table writer.
+
+Shipping calls `async_initialize` at `0x120a90` before preferences. The
+[worker](m2-file-reads.md#threaded-map-copies) prepares all 150 entries and
+the [sep27 task buffer](../versions/02.09.27.09809/source/cseries/async_task_buffer.cpp#L35-L49)
+before launching the SDL thread. The default buffer is 32 KiB. The native
+worker shares one recursive queue mutex and uses the host thread stack.
+Shipping creates two mutexes and requests a 16 KiB stack.
+
+At `0x120b42` Shipping passes priority 1 to `SetThreadPriority`. Windows
+requests `THREAD_PRIORITY_ABOVE_NORMAL` directly because SDL's high setting
+selects `THREAD_PRIORITY_HIGHEST`. The test reads the priority inside the
+worker. Linux requests SDL high priority and logs a warning if the host
+denies it. Queue ordering still applies at the available priority.
+
+The entry test queues a synthetic DVD header read and waits for completion at
+the preferences callback. A missing mount and a forced semaphore allocation
+failure must each report their cause and stop before preferences. A fault in
+the preferences callback skips the wait. Both the normal
+shell and failure cleanup must drain work and join the thread before freeing
+runtime storage. The file test verifies the default buffer immediately after
+shutdown and again on restart. The remaining async helpers and scheduling
+under gameplay load remain open.
+
+The [blocking save callers](../versions/02.09.27.09809/source/saved_games/game_state.cpp#L1243-L1282)
+pass stack storage to the worker. `async_yield_until_done` keeps that storage
+alive until completion. When asked to idle sound it releases the queue lock
+before yielding and calling [sound_idle](../versions/02.09.27.09809/source/sound/sound_manager.cpp#L653-L679).
+The file test uses this callback to resume a paused read. The game still needs
+the sound manager and live mixer to verify actual audio during a wait.
+
+### DVD and global preferences
+
+After code protection, [sep27 main](../versions/02.09.27.09809/source/shell/shell_xbox.cpp)
+calls [shell_platform_mount](../port/src/xbox/shell.cpp) on desktop. It opens the
+image read-only and checks the title, map headers and shared references with
+[retail_verify](../port/src/cache/retail.cpp) before opening writable storage or
+starting a worker. Use the [inventory](m0-retail.md#disc-inventory) for exact
+disc identity. The original cseries caller enables the secondary drive.
+
+For development, set `OPENH2_RETAIL_ISO` to a local image. The report-only
+command then adds a private entry run to the synthetic tests. All tests supply
+isolated storage independently of the user's `OPENH2_UTILITY_ROOT`. The native
+shell accepts an existing private directory there. Without one it reports
+session-only preferences. The player-facing [source picker](phase-1.md#day-one-player-experience)
+remains future work.
+
+Shipping `global_preferences_init` at `0x121350` opens `z:\preferences.dat`
+for exclusive sequential reads and writes. At `0x121446` it requests 508 bytes.
+The [original preferences code](../versions/02.09.27.09809/source/main/game_preferences.cpp)
+checks version 8, the signature over 488 bytes and the read count. Short or invalid
+records take the default path at `0x121528`. With a valid handle it flushes and resizes.
+The native worker drains queued operations before unmount clears the process globals.
+
+The native mount rejects inaccessible records, files larger than 508 bytes and
+missing keys for nonempty records. If the host returns fewer bytes than measured,
+the file service reports the failure and blocks writes and resizes on that handle.
+The test uses the same 507 bytes twice. An interrupted read preserves the file.
+A confirmed short file recovers the defaults on the next launch.
+
+The [native signature service](../port/src/xbox/secure_signature.cpp) handles the
+single update used by preferences. Windows CNG and Linux OpenSSL compute HMAC-SHA256
+with a random local key and store the first 20 bytes in the original field.
+Keep `z-preferences.dat` and `preferences.key` together in the private directory.
+Anyone controlling that directory can replace both files. Xbox-signed records
+and console save interchange are unsupported.
+
+The entry tests check normal solo and co-op difficulty, unset languages and build
+zero, then change language, solo difficulty and build through the original setters.
+They flush, restart, verify the saved values and exercise a short read, bad signature,
+old version and missing key. Invalid volumes, titles and map headers must stop before
+the utility lock.
+
+### Font startup
+
+[shell_initialize](../versions/02.09.27.09809/source/shell/shell.cpp) calls
+[font_initialize](../versions/02.09.27.09809/source/text/font_group.cpp)
+after preferences. Shipping at `0x121FC0` calls `cache_files_copy_fonts` at
+`0x121B00`, reads the cached table and loads distinct font headers before
+character and pixel allocation. The entry check runs the original font group
+and both cache initialisers, then calls `font_dispose` on normal shutdown.
+
+1. The [primary SDL locale](../port/src/cseries/language.cpp) supplies the
+   desktop language. sep27 selects the suffix and tests the DVD for a table.
+   For example, German uses the English table on the reference disc.
+   The game uses `cache_files_map_directory` from the full cache unit.
+   While `files_windows.cpp` remains blocked, `generated/file_paths.cpp`
+   supplies sep27's path helpers.
+2. [File references](../port/src/files/file_references.cpp) use the XDVDFS
+   volume creation date for DVD files. This is a native approximation of
+   file time. The [font reader](../port/src/files/font_files.cpp) bounds
+   the retail table to eleven IDs and at most ten distinct files, checks
+   the public headers at `0x200` and rejects conflicting case aliases.
+   [font_cache.cpp](../versions/02.09.27.09809/source/text/font_cache.cpp)
+   places the 65,536 four-byte indices after a 1,024-byte header. All 32 font
+   files on the reference disc fit that layout followed by 16 bytes per
+   character and the declared packed bytes. Check these extents before copying.
+3. The original worker callbacks write a terminated table and copy the
+   files in 64 KiB steps. [Utility storage](../port/src/files/utility_drive.cpp)
+   maps `z:\fonts\` to private slots `z-font00.dat` through `z-font10.dat`
+   in first-use order, or temporary files without a utility root.
+   A warm start checks language, date, lengths, table bytes and public headers.
+   Missing or stale copies force the original copy path. A failed write or
+   flush cannot publish a successful set. The mount holds the files until
+   the worker stops. Unmount clears the font group, validated table and
+   headers, then closes its files.
+
+Shipping marks a failed copy at `0x12202C` and resumes startup at `0x122068`.
+A failed table read at `0x1220F3` skips ID assignment. The damaged-media
+handler returns. On desktop, compare the bytes delivered by the worker with
+the validated table and headers. A short header read can leave a valid version.
+In that case the port invalidates the saved cache, restores every fallback ID
+and reports damaged media on the shell thread. This is a host failure policy.
+
+The [fixture checks](../port/tests/font_files.py) exercise duplicate IDs,
+language changes, warm reuse, damaged copies, malformed extents, short reads
+and restart after failure. They flush
+preferences explicitly to simulate a later save. With `OPENH2_RETAIL_ISO`,
+the entry check also compares every copied file with the local reference
+disc for English, Japanese, Korean and Traditional Chinese. CI uses generated
+data only. Glyph reads, text rendering, the executable's fallback font and
+the damaged-media display remain unverified.
+
+### Font cache lifetime
+
+Shipping calls `character_data_initialize` at `0x122294` and
+`pixel_data_initialize` at `0x122299`. Native [font_cache_new](../versions/02.09.27.09809/source/text/font_cache.cpp)
+skips the Profile status lines and follows that order, including when the
+damaged-media handler returns. The six requests use the original sizes.
+
+| Owner | Storage in allocation order |
+| --- | --- |
+| Character cache | 512 characters, 256 predictions and a 1,024-bucket hash table for 512 keys |
+| Pixel cache | 1,920 pages of 16 bytes, 512 pixel records and an LRU cache with 512 embedded blocks and the blend hole algorithm |
+
+The original `g_normal_allocation` routes the arrays, hash table and LRU
+cache to [system_malloc](../port/src/cseries/system_memory.cpp). The pixel
+buffer calls it directly. The port rounds requests to 4 KiB pages, asks SDL
+for aligned storage outside the fixed arena and clears the full allocation.
+Only `system_malloc` and `system_free` are connected here.
+The embedded block array uses `g_no_allocation` and has no separate free.
+The [LRU writer](../versions/02.09.27.09809/source/memory/lruv_cache.h)
+uses the host `FILE` for its diagnostic callback on Linux and Windows.
+
+The shell calls `font_dispose` before `async_dispose`. A text read can
+still target the pixel buffer or a completion flag inside a cache record.
+Native `font_cache_delete` waits for the [worker](../port/src/cseries/async_io.cpp)
+to retire the text category before releasing either cache. Shipping's
+pixel teardown at `0x141190` frees the LRU cache and pixel records but
+leaves the backing buffer allocated. Desktop teardown also frees that
+buffer and resets the cache age for the next startup.
+
+If allocation fails, `lruv_new` returns null before writing the embedded
+blocks. An incomplete cache raises `std::bad_alloc`. On a halt or a false startup result the
+[shell boundary](../port/src/xbox/shell.cpp) stops the worker, deletes
+any partial caches and then releases the mount.
+
+The [entry check](../port/tests/entry.cpp) links complete data and hash
+units with [selected sep27 definitions](../port/tools/native_game.py) for
+cache lifetime. The game compiles the full font and LRU units. The
+[cache checks](../port/tests/entry_cache.cpp) verify request sizes, alignment,
+zeroing of prefilled pages, hash collisions, block ownership, callbacks
+and reverse release at SDL. They fail each allocation separately and retry
+both caches in the same process. On normal shutdown with a valid table,
+the test holds a four-byte read from the terminal font until teardown waits.
+The worker must complete that read before the first free. This checks buffer
+lifetime only. Glyph decoding and eviction with active reads remain open.
+
+### Tag file startup and shutdown
+
+The [retail executable](m0-retail.md#disc-inventory) calls
+`cache_files_initialize` at `0x1204F`, between fonts and animation.
+Follow [tag_files_open and tag_files_close](../versions/02.09.27.09809/source/cache/cache_files.cpp#L538-L548)
+and the [six utility slots](m2-file-reads.md#utility-drives-and-persistent-recovery).
+
+1. Shipping clears the map and copy globals (0x385C and 0xB40 bytes),
+   sets the idle state and checks the language and build 9809 before
+   opening slots. For example, switching from English to German clears
+   the slots even when both use English fonts. Without utility storage
+   the shell continues with no loaded slots.
+2. The [file service](../port/src/files/file_references.cpp) converts SDL
+   time to the eight-byte file time used by sep27. Shipping's header
+   check at `0x122870` returns false without the Profile error log.
+   Native builds keep the checks and omit that log. An empty slot on
+   a warm start is a normal miss. After header validation, only the
+   [campaign shared slot](m0-retail.md#map-and-save-evidence) needs a
+   DVD checksum comparison.
+3. The [dynamic cache](../versions/02.09.27.09809/source/cache/cache_file_dynamic.cpp)
+   has empty initialisation and disposal routines. `cache_files_dispose`
+   only asserts that no scenario is open. The mount owns slot handles
+   through `tag_files_close` and worker shutdown. DVD teardown releases
+   them, including on a returning halt.
+
+The game compiles both full cache units. The isolated shell and file
+checks share [selected definitions](../port/tools/native_sources.py) to
+avoid pulling in BSP and renderer dependencies. The [restart check](../port/tests/tag_files.py)
+explicitly saves preferences, seeds headers in private slots and checks
+reuse and rejection through the original shell. Windows also accepted
+the two shared headers and main menu header from the local retail ISO
+with their slot paths set. This verifies discovery only. Loading scenario
+tags and unloading a BSP still require further integration.
+
+### Animation cache lifetime
+
+The [shell](../versions/02.09.27.09809/source/shell/shell.cpp#L77-L110)
+creates the animation cache after opening tag files and deletes it after
+rasterizer disposal. Shipping calls `animation_cache_new` at `0x12054`
+and `animation_cache_delete` at `0x120B3`.
+The [sep27 cache](../versions/02.09.27.09809/source/cache/xbox_animation_cache.cpp)
+uses the same three allocations and releases them in the order shown.
+
+| Allocation | State before a map opens |
+| --- | --- |
+| Animation blocks | 512 records of 16 bytes each, initially invalid |
+| Predictions | 128 records of 12 bytes each, initially invalid |
+| LRU cache | 512 embedded blocks, age algorithm and zero pages of 2 KiB |
+
+Shipping at `0x123180` skips the Profile status lines and log. Native
+startup follows Shipping and raises `std::bad_alloc` if any request fails.
+The [shell boundary](../port/src/xbox/shell.cpp) joins the worker and frees
+partial allocations before releasing the font caches. Normal shutdown
+waits for the animation reads first. A pending read can still write its
+completion flag inside a block record.
+
+The [worker](../port/src/cseries/async_io.cpp) publishes each completed
+read with a release store. The [native check](../port/include/xbox/async.h)
+reads the same one-byte flag with acquire ordering when polling for
+prediction, locking or eviction. As in Shipping at `0x1237A0` and
+`0x1238F0`, eviction promotes an unfinished read and waits before
+clearing the block index. It skips Profile timing and age statistics.
+
+The game compiles the complete unit. The [entry test](../port/tests/entry_cache.cpp)
+uses selected sep27 definitions and retries all nine font and animation
+allocation failures in the same process. A four-byte terminal font read
+stands in for the transfer so the test can hold the worker until teardown
+waits. The eviction tests check that only a pending read moves to
+`_async_priority_blocking_animation` and that it moves exactly once.
+On startup failure the worker must exit before either cache is freed.
+These tests cover record lifetime. The map stage still
+needs to exercise `animation_cache_memory_initialize` and
+`animation_cache_memory_dispose` with campaign and multiplayer data.
+Animation streaming, decoding and playback remain unverified.
+
+### Game state startup and shutdown
+
+The [shell](../versions/02.09.27.09809/source/shell/shell.cpp#L79-L110)
+creates game state after the animation cache and disposes it first.
+The desktop game compiles both sep27 game state files. The
+[entry check](../port/tests/entry_game_state.cpp) exercises selected
+definitions through those shell calls.
+
+1. [game_state_initialize](../versions/02.09.27.09809/source/saved_games/game_state.cpp#L158-L220)
+   clears `0x3FE000` bytes in the game initialisation stage. The
+   [Shipping replay](m2-physical-memory.md#shipping-comparison) verifies
+   a `0x1288`-byte header at the base and a four-byte allocator immediately
+   after it. The initial allocation checksum is `0x6520A449`. Shipping
+   skips the Profile allocation log on the title drive. On desktop an
+   exhausted arena raises `std::bad_alloc` before the clear or file opens.
+2. [game_state_create_or_open_file](../versions/02.09.27.09809/source/saved_games/game_state_xbox.cpp#L102-L153)
+   opens two temporary files through the worker. Shipping at `0x214F80`
+   requests `n:\savegame0.bin` and `n:\savegame1.bin` with read/write
+   access, open-always and no flags. It sizes each valid handle to
+   `0x40B000` bytes and continues to the next slot if an open fails.
+   [Utility storage](../port/src/files/utility_drive.cpp) accepts only those
+   names for this operation. It opens `n-savegame0.bin` and `n-savegame1.bin`
+   under the private utility root. A missing drive leaves both unavailable.
+   Linked or oversized files are rejected. Opening a slot never marks a
+   checkpoint valid.
+3. On failed startup or a returning halt the [desktop shell](../port/src/xbox/shell.cpp)
+   must dispose game state before joining the worker. The worker finishes
+   any temporary write from a borrowed texture buffer and closes the files.
+   Desktop teardown also clears the allocator pointer and stale file handles
+   so the process can restart.
+
+Run `python port/build.py game --report-only` for allocation failure, repeat
+initialisation, CPU and GPU allocation, slot reuse, rejected storage and
+cleanup. The test supplies a texture buffer and holds a temporary write
+in the queue until disposal waits for it after a simulated rasterizer fault.
+It checks the last byte on disk. A separate [resize failure](../port/tests/game_state.py)
+must leave the first slot unchanged and invalid for reads, let the second
+slot open and allow both files to reopen on the next start. M2.8 still
+needs persistent save discovery (`xbox::GetFileAttributes`), real texture
+cache callbacks and checkpoint save and restore. The full game link and
+campaign behaviour remain unverified.
+
+### Rasterizer device lifetime
+
+After game state starts, [the original shell](../versions/02.09.27.09809/source/shell/shell.cpp#L81-L108)
+calls `rasterizer_initialize`. Shipping calls it at `0x1205E`, then tests
+the device at `0x12063` before starting input and sound. This device must
+survive until `rasterizer_dispose` after input shutdown. The earlier
+preinitialisation window is already gone.
+
+1. The [desktop adapter](../port/src/rasterizer/rasterizer_preinitialize.cpp)
+   uses [sep27 globals and bounds](../versions/02.09.27.09809/source/rasterizer/rasterizer_globals.cpp#L312-L332).
+   The first frame index is one. A zero refresh rate becomes 60 Hz.
+   The 640×480 screen has margins of 48 and 36 pixels, or 32 and 24 when
+   both HDTV and progressive flags are set.
+2. [Vulkan](../port/src/gpu/gpu_vulkan.cpp) opens SDL video, the window,
+   device and swapchain. Stock interval one uses FIFO. Interval zero requests
+   immediate presentation when available. The device keeps that request
+   across swapchain recreation. A failed device open
+   releases partial state. As in [sep27](../versions/02.09.27.09809/source/rasterizer/xbox/rasterizer_xbox_main.cpp#L252-L255),
+   `rasterizer_is_initialized` tests device availability. Keep the separate
+   `rasterizer_globals.initialized` flag clear until the full renderer works.
+3. Normal disposal and [fault cleanup](../port/src/xbox/shell.cpp) close
+   game state before releasing the device, window and video reference.
+   Repeated initialisation retains the active device. Disposal allows a
+   fresh start in the same process.
+
+Run `python port/build.py game --report-only` for a failed Vulkan open
+with dummy video. The shell must skip input, sound and the main loop.
+Other headless cases use a hidden SDL window as a test stand-in. Add
+`--test-vulkan` for a real hidden swapchain, clear and present, fault
+cleanup and restart at both safe frame sizes. To check both presentation
+modes, inspect `info.presentMode` at `vkCreateSwapchainKHR` before and
+after the forced resize. On a surface supporting immediate presentation,
+expect immediate twice for interval zero and FIFO twice for interval one.
+Relative `OPENH2_RETAIL_ISO` paths start at the directory running the driver.
+The [local Shipping check](../port/tests/check_retail_memory.py)
+(`python port/tests/check_retail_memory.py --image <ISO>`) stops before
+CreateDevice and checks both readiness branches with supplied device values.
+It resumes after release to check the pointer clear.
+
+M2.9 still owns the first push-buffer submission, depth and colour targets,
+palettes, shader state, render caches, display filtering and frame comparisons.
+The test clear does not exercise an Xbox draw or measure presentation timing.
+
+### Input startup and disposal
+
+The [sep27 shell](../versions/02.09.27.09809/source/shell/shell.cpp#L86-L108)
+starts input after the device check and before sound. On shutdown it
+disposes sound, input and the rasterizer in that order. The desktop
+[fault path](../port/src/xbox/shell.cpp) also releases input before video.
+
+1. [Shipping startup](../port/tests/check_retail_memory.py) at `0x1248B0`
+   requests three device classes with four slots each. It omits the
+   [Profile debug keyboard queue](../versions/02.09.27.09809/source/input/input_xbox.cpp#L511-L549),
+   clears 432 bytes, marks the hard drive available and samples input.
+   The [native service](../port/src/input/input.cpp) owns an SDL gamepad
+   reference. An empty list is valid. The shell ignores the return value,
+   so an SDL service or enumeration failure enters the shell fault path.
+2. [SDL input](../port/src/gpu/gpu_input.cpp) owns the handles. Startup
+   and hotplug share the four slots. Opening a pad resets its trigger
+   zero points, so poll after opening the devices. Keep keyboard and mouse
+   events queued. A connected slot uses a nonzero index in the game state
+   and reports unknown hardware type. Digital face buttons supply zero or
+   full pressure. Right and left shoulders supply Black and White. Triggers
+   span 0–255 and stick Y is positive up.
+3. The [source selector](../port/tools/native_sources.py) keeps the sep27
+   globals through the last memory unit timestamp, the original accessors
+   and threshold update. Clear the globals on entry so earlier suppression
+   cannot hide a held button. On the first sample a held Start button has one
+   frame. A held A button has pressure but zero frames because the game
+   tests the previous pressure. The desktop releases all open pads, drops
+   its SDL reference and clears state on disposal so a restart is safe.
+
+Run `python port/build.py game --report-only` for the [entry checks](../port/tests/entry_input.cpp).
+They cover no pads, four virtual pads, suppression before and after startup,
+failed enumeration, faults during sound startup and input disposal, and
+restart with the same pads attached. Reopening resets SDL trigger values.
+The virtual driver needs a fresh axis report to replay a held trigger.
+
+Run `python port/tests/check_retail_memory.py --image <ISO>` locally to replay
+the same four synthetic samples and a 101 ms clock in Shipping. Both
+checks compare complete 72-byte records. The replay supplies device data
+and checks the close arguments without running Xbox device calls.
+
+The full `input/input_xbox.cpp` remains in the blocked inventory. M2.11 owns
+continuous [input and player mapping](#native-input-from-startup-to-gameplay),
+device change notifications, rumble and physical device checks. Check
+whether each driver reports a trigger held across restart before it moves.
+Voice devices and MCPX routing still need their own tests.
+
+### Sound manager startup and disposal
+
+The [sep27 shell](../versions/02.09.27.09809/source/shell/shell.cpp#L86-L108)
+calls [sound_initialize](../versions/02.09.27.09809/source/sound/sound_manager.cpp#L224-L339)
+after input. The final `sound_dispose` follows game state disposal and
+precedes input and video shutdown. The [native startup unit](../port/src/audio/sound_startup.cpp)
+uses [complete sep27 functions](../port/tools/native_sources.py) from the
+manager and playback controller. Both full units still require Xbox
+DirectSound types. The production link checks the owner of each shell call.
+
+1. The manager takes 528 bytes of runtime state. The [sound cache](../versions/02.09.27.09809/source/cache/xbox_sound_cache.cpp)
+   allocates 512 records, a least-recently-used cache and 192 physical
+   pages of 16 KiB. Shipping requests writable pages and omits Profile's
+   subsequent read-only protection and status lines. A failed block request
+   returns at `0x218AB5` without Profile's file dump and upload. Native shutdown
+   retires the physical memory journal entry before the stage pops.
+2. The original routines allocate 384 sounds, 128 channels, 64 playback
+   controllers and a default controller, 128 looping sounds, 16 effects
+   and 51 voices. With the test's 32-byte prefix this uses `0x1B7DC`
+   bytes before the platform call. [The clock services](../port/src/cseries/system_time.cpp)
+   supply wrapping milliseconds and epoch seconds to `generate_random_seed`.
+   The native [effect declaration](../versions/02.09.27.09809/source/sound/platform_sound_effect_definitions.h)
+   fixes the field width for Linux without assigning DSP effect values.
+3. On platform success the manager sets up 36 mono, 36 stereo and one
+   codec channel. Failure leaves the manager incomplete with zero active
+   channels. Both paths take a reference. A second reference preserves
+   the arrays and device until the last release.
+
+On a [shell fault](../port/src/xbox/shell.cpp) during cache allocation,
+only the partial cache and manager need cleanup. Once the sound arrays
+exist, a platform exception can leave a device open before the first
+reference is counted. The shell takes the final reference on behalf of
+all owners and calls `sound_dispose` before input shuts down.
+
+Run `python port/build.py game --report-only`. The [entry check](../port/tests/entry_sound.cpp)
+supplies **test-only** platform callbacks, using SDL dummy output for
+success and an unavailable driver for failure. It checks all channel
+records, both cache metadata failures, a physical allocation one page
+short, faults just after opening the device and with two references,
+and shutdown faults. The local
+[Shipping replay](../port/tests/check_retail_memory.py) starts at `0x12070`
+and checks disposal at `0x120A4`. It supplies the heap, clock and random
+inputs and both platform results. It does not execute DirectSound.
+
+The game link still needs `platform_sound_initialize` and
+`platform_sound_dispose`. M2.10 owns those calls, real packet and voice
+lifetimes and the [MCPX comparisons](m0-mcpx.md). SDL output alone cannot
+verify the mixer, light four-channel HRTF, Doppler or effects.
+
+### M2.7 combined review
+
+The self-review covers the original entry through the last shell release
+from `fb996f0` (M2.6) through `58ded61` (sound) and the changes below.
+The scope is an isolated shell on Windows and Linux x86. The three
+[entry gaps](#native-game-target) remain visible in the production link.
+
+Run `python port/build.py game --report-only` and repeat with
+`--test-vulkan` where available. The [entry check](../port/tests/entry.cpp)
+uses a private utility directory for each case and keeps it for the retry.
+
+| Boundary | Evidence and limits |
+| --- | --- |
+| Before stage push | With one page occupied inside the fixed arena, the allocator reported failure and the entry attempted an invalid stage push. The native entry now checks remaining capacity, unmounts the drives and returns failure. The test checks the occupant, releases it and runs the same entry successfully. |
+| Startup and loop | The test checks all 24 recorded service calls in order on a normal launch. It also forces failure at each service in separate cases. A false device readiness result skips the loop without invoking the halt callback. A C++ exception invokes the returning test halt once. |
+| Shutdown | Game state finishes a queued write before closing temporary files. Sound releases before input and video. Normal cache teardown drains pending reads. On a returning halt the worker joins before partial animation and font caches are freed. Runtime storage outlives the worker. |
+| Stage pop | The test allocates one page at startup. Freeing it retires its journal entry. Only the stage pop restores the full `0x30E4000` bytes. The test checks capacity after cseries shutdown and before disposal clears the bounds. The entry then unmounts the drives. |
+| Restart | After normal exit, rejected startup, service faults and each of 11 individual cache allocation failures, the test clears its observations and injection settings and calls the entry again. The second launch must reach the loop with an empty command line and finish normal shutdown. Both invocations share the same engine globals. |
+
+For the local retail check, run
+`python port/tests/check_retail_memory.py --image <ISO>` with the
+[audited disc and Unicorn](m0-retail.md). At `0x121CE` Shipping skips
+both the loop and disposal on failure. Success calls the loop, then
+`shell_dispose`. Both paths reach physical cleanup at `0x121DC`. The
+replay checks call destinations and return addresses beginning at
+`0x12040` and `0x120A4`, the font header clear, four worker handle
+closes and runtime release. It supplies the shell results and stops
+at external calls. Native exception recovery, joining the worker and
+retrying in one process are desktop safeguards. This replay cannot
+establish crash recovery on Xbox hardware.
+
+### Remaining checks
+
+Follow the [entry point](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L106),
+[shell](../versions/02.09.27.09809/source/shell/shell.cpp#L53-L120)
+and [main loop](../versions/02.09.27.09809/source/main/main.cpp).
+Use the [stage tests](m2-boot-symbols.md#first-integration-checks)
+and stop at the first missing behaviour. Report the caller and input.
+
+1. In M2.14 trace the actual loop, halt and exit through the game link.
+   Preserve temporary device release before physical memory allocation.
+   Recheck faults with real callbacks as each provider replaces a test boundary.
+2. Repeat sound shutdown with pending packets and a real platform
+   provider before closing M2.10.
+3. In M2.8 run cold and warm starts using actual preferences, isolated saves and
+   utility slots. Repeat cancellation, damaged input, short reads, worker
+   shutdown, failed loads and remount under texture pressure. Verify the
+   pending precache decision against Shipping. Preserve original validation
+   after bounding untrusted inputs. Keep process-exit results separate
+   from any claims about power loss. Exercise all eight real map memory
+   callback pairs.
+4. In M3 require a presented menu frame, audible output and visible response
+   to input, followed by a complete clean exit.
+
+### Player storage and built-in profiles
+
+M2.8 starts with the [saved-game system](../versions/02.09.27.09809/source/game/game.cpp#L238)
+and its [map memory callbacks](../versions/02.09.27.09809/source/main/main_game.cpp#L126).
+The [entry test](../port/tests/entry_profiles.cpp) calls them inside the test
+`main_loop` with input and the worker running. Run
+`python port/build.py game --report-only` for the isolated cold and warm starts.
+
+1. [saved_game_files_initialize](../versions/02.09.27.09809/source/saved_games/saved_game_files.cpp#L209)
+   checks the index directory `N:\sgf`. The [utility drive](../port/src/files/utility_drive.cpp)
+   exposes this virtual directory only while the secondary drive is mounted.
+   The hard drive reported by input has a separate player root, `U:\`.
+2. The multiplayer memory configuration used by the menu requests
+   `0x6BF00` bytes for saved games. With no loaded string list, the test passes `NONE` to
+   `saved_game_files_initialize_from_main_menu`. English gives one built-in
+   Default profile. Excluding defaults gives an empty list. An empty name
+   with an output profile builds Guest without assigning an index.
+3. [Preferences](../versions/02.09.27.09809/source/main/game_preferences.cpp#L181-L210)
+   store four names of up to 31 UTF-16 units plus a terminator. The test saves
+   distinct names, checks termination and padding, then reopens the
+   authenticated record. Controller 1's
+   `dEfAuLt` resolves through [player_profile_get_by_name](../versions/02.09.27.09809/source/saved_games/player_profile.cpp)
+   on both starts. Popping the map stage restores the page budget. A second
+   allocation changes the index salt from 123 to 124. Resolve the name again
+   each time. [Native text operations](../port/src/text/unicode.cpp) use
+   16-bit units and C-locale case comparison on both desktops.
+
+The [local Shipping replay](../port/tests/check_retail_memory.py) skips the
+directory check, supplies English and provides the menu allocation. It runs
+default enumeration at `0x216760`, the preference setter and getter at
+`0x120DF0` and `0x120E20`, and profile reads at `0x1A0540`. Both checks
+verify the allocation size, first index and every byte of the two 480-byte
+profiles. At `0x320E4C`, Shipping folds ASCII case after a non-ASCII prefix
+and distinguishes U+00C9 from U+00E9.
+
+Two native guards cover failures in the isolated callers.
+
+- The desktop allocator can return null when the map arena is full.
+  `saved_game_files_memory_initialize_internal` throws `std::bad_alloc` before
+  construction in that case. The test catches it, pops the map stage
+  and retries without consuming a profile index salt.
+  Repeat with all eight callbacks in `main_game_configure_map_memory` when
+  the full map transition runs.
+- `global_preferences_make_safe` writes to the old controller names before
+  the loaded data replaces them. The native getter checks the selected
+  slot before name comparison. A signed test record with no terminator in
+  slot 0 must produce a diagnostic and `NONE`, preserve slot 1's selection
+  and leave the file unchanged.
+
+The [native source selection](../port/tools/native_sources.py) leaves the
+dashboard image and Xbox device calls outside the partial unit. The entry
+test stops on unexpected disk reads or string-list access. Next, connect
+custom save discovery, validation and queued reads on isolated player
+storage. Creation, writes, removal, the loaded menu and online identity
+remain unverified. The full game link still reports the missing providers.
+
+### Data dependencies
+
+Read only from the player's retail ISO through M6. At each consumer record
+the required asset, format, bounds, lifetime and failure path. Review
+[all twelve Step 8 stand-ins](m0-step8.md#provenance-and-notices), including
+the fallback font, screen shader and UI samples. Trace the text and flat
+graphics program used by `d3d8_draw.cpp`, the DSP image and
+[physics startup data](m0-havok.md#startup-data-and-remaining-gates).
+Validate against real text, graphics, sound and physics output. Keep
+executable reads in the owning reader so the engine does not require an
+Xbox path at every call site. In M7 each additional source must satisfy
+the same requirements alone. Never distribute extracted data or accept
+stand-ins as parity evidence.
+
+## NV2A graphics through Vulkan
+
+Keep the game's pass selection and ordering. Trace both submission paths
+through the reviewed Direct3D layer and Vulkan renderer.
+[rasterizer_submit_indices](../versions/02.09.27.09809/source/rasterizer/xbox/rasterizer_xbox_submit.cpp)
+uses a Direct3D device draw. The [screen quad](../versions/02.09.27.09809/source/rasterizer/xbox/rasterizer_xbox_dynavobgeom.cpp)
+sets up its shaders and calls [rasterizer_dynamic_geometry_new](../versions/02.09.27.09809/source/rasterizer/xbox/rasterizer_xbox_dynamic_geometry.cpp),
+whose immediate path writes NV2A begin, inline vertex and end commands directly.
+Both paths must see the same ordered device state.
+
+1. Record state changes, resource references, push-buffer words and draws
+   with a frame and draw index. Decode the methods the game uses, including
+   [vertex attribute writes](../versions/02.09.27.09809/source/rasterizer/xbox/rasterizer_xbox_pushbuffer.h).
+   Validate lengths, indices, strides and primitive boundaries. Fail a test
+   on an unknown method or truncated stream. Preserve state across calls.
+2. Verify vertex declarations, constants, vertex programs, texture stages,
+   [pixel combiners](../versions/02.09.27.09809/source/rasterizer/xbox/rasterizer_xbox_shader_submit_new.cpp)
+   and final outputs. Check the generated GLSL and the [SPIR-V](https://docs.vulkan.org/spec/latest/chapters/shaders.html)
+   produced by glslang.
+   Test signed inputs, precision, saturation, alpha kill and changes to
+   constants between draws. Verify quad expansion, winding, clipping and
+   viewport transforms. Reuse pipelines only for equivalent state.
+3. Map texture layouts, compressed and swizzled data, mips, filtering, render
+   targets, tiling, depth/stencil, blending and resolves. Preserve resource
+   aliasing, CPU writes and GPU completion before reuse. Test a render target
+   sampled in the next pass and a resource released during a map change.
+4. **First proof.** Draw an asymmetric test texture through
+   `rasterizer_psuedo_dynamic_screen_quad_draw` and an equivalent indexed
+   draw. Compare coverage, orientation, texel centres, colour and alpha
+   against the reference. Change one constant between draws to catch stale
+   state. Then exercise the real UI, opaque and transparent world passes,
+   lighting, shadows and post-processing.
+
+Compare intermediate targets where available and the final presented
+sequence at Xbox resolution, aspect, gamma and cadence. Keep desktop scaling
+outside game rendering. Find the first divergent draw before adjusting a
+later pass. Never select a fix by map, shader name or texture identity.
+
+## Native input from startup to gameplay
+
+[input_get_mouse_state](../versions/02.09.27.09809/source/input/input_xbox.cpp)
+returns `NULL`. Both [UI event handling](../versions/02.09.27.09809/source/interface/user_interface_controller.cpp)
+and [player_control_get_controller_input](../versions/02.09.27.09809/source/game/player_control.cpp)
+check for a gamepad. Handle device ownership, profile selection and UI input
+as well as gameplay. A player with only a keyboard and mouse must never
+need a connected controller.
+
+Extend the existing SDL3 input path with per-player action mapping and menu
+pointer support. Defer user-facing rebinding and mouse settings to M7.
+Test a physical controller on each desktop as well as replayed input traces.
+
+- **Controllers.** Feed [SDL3 gamepads](https://wiki.libsdl.org/SDL3/CategoryGamepad)
+  through the original [input abstraction](../versions/02.09.27.09809/source/input/input_abstraction.cpp).
+  Preserve four player slots, saved layouts, Black and White actions, analog
+  thresholds, trigger ranges, dead zones, sensitivity, inversion, acceleration,
+  aim assist and rumble. Document differences on digital-only buttons.
+- **Mouse and keyboard.** Use [relative motion](https://wiki.libsdl.org/SDL3/SDL_SetWindowRelativeMouseMode)
+  in gameplay. Consume each delta once without stick emulation. Evaluate
+  the existing `aim_is_instantaneous` branch, which the Xbox controller path
+  leaves false. Verify zoom, stun, vehicles and targeting downstream.
+  Preserve gameplay rules. Review any proposed change to aim assistance
+  separately. Map keyboard, mouse buttons and wheel to actions with press,
+  hold and release timing. Keep desktop bindings and sensitivity per player
+  outside the original profile layout.
+- **Menus.** Support keyboard navigation, [text entry](https://wiki.libsdl.org/SDL3/SDL_StartTextInput),
+  pointer hover, click, scroll, accept and back. Use rendered widget bounds
+  for hit testing, including letterboxing and split-screen. Check prompts,
+  focus and modal dialogs with each device.
+- **First proof.** Replay a fixed mouse displacement at different frame rates,
+  including frames with zero or multiple ticks. Compare resulting yaw and
+  pitch. Replay controller inputs with retail data on both desktops and
+  against emulated retail where supported. Test simultaneous dual
+  wielding, tap versus hold, hotplug, alt-tab, capture release and mixed
+  local play without stuck inputs, double actions or reassigned profiles.
+
+## Time and media
+
+- **Time and physics.** Preserve input sampling, simulation and network order,
+  [game_time_update](../versions/02.09.27.09809/source/game/game_time.cpp),
+  `main_render` and `sound_render`. Replay identical inputs at different
+  presentation rates and compare tick counts and state. [havok_update](../versions/02.09.27.09809/source/physics/havok.cpp)
+  calls an external world simulation using `game_tick_length` and explicit
+  floating-point handling. Test the [native Havok adapter](phase-1.md#native-havok-adapter)
+  against the M0 reference cases. Compare falling bodies, contacts,
+  ray casts, constraints, vehicles and checkpoint restores tick by tick.
+- **Media.** Trace [Bink playback](../versions/02.09.27.09809/source/bink/bink_playback.cpp)
+  through video upload and sound routing. Verify decoding, pacing, channel
+  mapping, synchronisation, skip, interruption and return to gameplay. Test
+  engine-driven cinematics separately.
+
+Use one reviewed decoding and streaming path. Check [decoder inputs and
+distribution requirements](m0-step8.md#provenance-and-notices) before
+adoption. Send audio through the [shared mixer](m0-mcpx.md#packet-ownership-and-output).
+Check drift, starvation, device changes and unload without blocking the
+audio callback. Compare timing against the original tick sequence.
+
+## Engineering references
+
+- **OpenCE.** Compare [shared desktop services](https://github.com/OpenCommunityEdition/OpenCE/blob/cc6a0edaf0f5ebab09818519585bc76e04b13a18/port/windows/README.md),
+  [NV2A combiner decoding](https://github.com/OpenCommunityEdition/OpenCE/blob/cc6a0edaf0f5ebab09818519585bc76e04b13a18/port/linux/src/nv2a_psh.c)
+  and [HRTF measurements](https://github.com/OpenCommunityEdition/OpenCE/blob/cc6a0edaf0f5ebab09818519585bc76e04b13a18/tools/harness/tests/test_hrtf.py).
+  The measurement method is useful, but its Full HRTF reference differs
+  from the light four-channel mode selected by [sep27](phase-1.md#mcpx-audio-through-sdl3).
+- **[Kirklandsig's Halo 2 port](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/port/README.md#L370-L383).**
+  Check how it identifies missing symbols, translates graphics to Vulkan
+  and compares simulation ticks. Distinguish its native changes from its
+  decompilation of the retail executable.
+
+Record the upstream revision, sep27 callers and retail evidence for each decision.
+Review provenance and licensing before incorporating any third-party code.

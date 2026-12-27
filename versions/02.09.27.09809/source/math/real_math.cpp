@@ -126,6 +126,8 @@ void real_math_dispose(void)
 	periodic_functions_dispose();
 }
 
+#ifndef OPENH2_NATIVE
+/* port: the native provider sets the Xbox x87 control word without changing SSE. */
 void real_math_reset_precision(void)
 {
 	unsigned long control_word = _CW_DEFAULT;
@@ -143,6 +145,7 @@ void real_math_reset_precision(void)
 	_mm_setcsr(mxcsr);
 #endif
 }
+#endif
 
 real signed_angle_between_vectors2d(real_vector2d const *a, real_vector2d const *b)
 {

@@ -163,6 +163,14 @@ void game_state_initialize(void)
 
 		game_state_globals.base_address = game_state_allocate_buffer(k_game_state_cpu_size, k_game_state_gpu_size);
 		match_assert(THIS_FILE, 238, game_state_globals.base_address);
+#ifdef OPENH2_NATIVE
+		/* port: the desktop arena can reject this request before the first clear. */
+		if (!game_state_globals.base_address)
+		{
+			game_state_globals.allocation_size_checksum = 0;
+			throw std::bad_alloc();
+		}
+#endif
 		csmemset(game_state_globals.base_address, 0, k_game_state_file_size);
 
 		game_state_create_or_open_file();
@@ -197,6 +205,10 @@ void game_state_dispose(void)
 {
 	if (game_state_globals.initialized)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: the allocator lives inside the pages released below. */
+		g_gamestate_allocation = NULL;
+#endif
 		game_state_free_buffer();
 		game_state_close_file();
 #ifdef DEBUG
@@ -256,7 +268,10 @@ void *game_state_malloc(char const *name, char const *type, long unaligned_size)
 	match_assert(THIS_FILE, 374, !game_state_globals.locked);
 	match_assert(THIS_FILE, 377, game_state_globals.cpu_allocation_size+size<=k_game_state_cpu_size);
 
+#ifndef OPENH2_NATIVE
+	/* port: Shipping allocates without writing the Profile log on the title drive. */
 	game_state_allocation_record(name, type, size, false);
+#endif
 	address = (byte *)game_state_globals.base_address + game_state_globals.cpu_allocation_size;
 	game_state_globals.cpu_allocation_size = game_state_globals.cpu_allocation_size + size;
 	crc_checksum_buffer(&game_state_globals.allocation_size_checksum, &size, sizeof(size));
@@ -285,7 +300,10 @@ void *game_state_gpu_malloc(char const *name, char const *type, long size)
 	match_assert(THIS_FILE, 425, !game_state_globals.locked);
 	match_assert(THIS_FILE, 428, game_state_globals.gpu_allocation_size+size<=k_game_state_gpu_size);
 
+#ifndef OPENH2_NATIVE
+	/* port: keep the same Profile log off the host drive for GPU allocations. */
 	game_state_allocation_record(name, type, size, true);
+#endif
 	game_state_globals.gpu_allocation_size = game_state_globals.gpu_allocation_size + size;
 	address = (byte *)game_state_globals.base_address + k_game_state_file_size - game_state_globals.gpu_allocation_size;
 	crc_checksum_buffer(&game_state_globals.allocation_size_checksum, &size, sizeof(size));

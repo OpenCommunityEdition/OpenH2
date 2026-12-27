@@ -1,0 +1,52 @@
+#ifndef __UTILITY_DRIVE_H__
+#define __UTILITY_DRIVE_H__
+#pragma once
+
+#include <stdio.h>
+
+/* ---------- types */
+
+/* Paths and capacities come from sep27's map file table. */
+enum { k_utility_slot_count = 6 };
+
+struct s_utility_slot
+{
+	char path[32];
+	unsigned long capacity;
+};
+
+/* One table and the ten possible files in sep27's font group. */
+enum { k_utility_font_slot_count = 11 };
+
+struct s_utility_font
+{
+	char name[32];
+	FILE *file;
+	unsigned long capacity;
+	unsigned long size;
+	bool present;
+	bool busy;
+	bool failed;
+};
+
+extern s_utility_font utility_fonts[k_utility_font_slot_count];
+extern bool utility_font_directory;
+
+/* ---------- prototypes */
+
+/* Supply an existing private directory for this DVD before starting I/O. */
+bool utility_drives_mount(char const *directory, s_utility_slot const (&slots)[k_utility_slot_count]);
+bool XMountSecondaryUtilityDrive(void);
+bool utility_saved_games_directory(char const *path);
+void utility_drives_unmount(void);
+FILE *utility_file_open(char const *path, unsigned long *capacity, unsigned long *size);
+FILE *utility_game_state_open(char const *path, unsigned long *capacity, unsigned long *size);
+FILE *utility_preferences_open(unsigned long *size);
+bool utility_font_prepare(long index, char const *name, unsigned long capacity);
+s_utility_font *utility_font_find(char const *path);
+FILE *utility_key_open(bool create);
+bool utility_file_delete(char const *path);
+bool utility_file_resize(FILE *file, unsigned long size);
+bool utility_file_flush(FILE *file);
+
+#endif

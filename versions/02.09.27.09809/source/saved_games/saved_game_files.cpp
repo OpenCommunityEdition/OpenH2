@@ -390,6 +390,11 @@ static void saved_game_files_memory_initialize_internal(c_allocation_base *alloc
 
 	void *storage = allocation->ALLOCATE(sizeof(s_saved_game_files_main_menu_globals), THIS_FILE, 446, "saved game globals", "main menu", NULL);
 	match_assert(THIS_FILE, 447, storage);
+#ifdef OPENH2_NATIVE
+	/* port: the desktop arena can reject the allocation before placement new. */
+	if (!storage)
+		throw std::bad_alloc();
+#endif
 
 	g_saved_game_main_menu_globals = new(storage) s_saved_game_files_main_menu_globals;
 	g_saved_game_main_menu_globals->saved_game_file_index_salt = g_saved_game_files_globals.saved_game_file_index_salt;

@@ -23,6 +23,12 @@
 
 #include <stdarg.h>
 
+#ifdef OPENH2_NATIVE
+/* port: wait for pending animation reads and report allocation failure to the shell. */
+#include "xbox/async.h"
+#include <new>
+#endif
+
 /* ---------- constants */
 
 #define THIS_FILE "\\halo2\\source\\cache\\xbox_animation_cache.cpp"
@@ -481,7 +487,14 @@ void animation_cache_new(void)
 		xbox_animation_cache_globals.animation_cache_size_bytes = 0;
 		xbox_animation_cache_globals.cache_base_address = NULL;
 
+#ifdef OPENH2_NATIVE
+		/* port: Shipping has no Profile status lines or log. The shell releases partial caches. */
+		if (!xbox_animation_cache_globals.animation_blocks || !xbox_animation_cache_globals.predicted_animation ||
+			!xbox_animation_cache_globals.cache)
+			throw std::bad_alloc();
+#else
 		g_animation_cache_profile_data.init();
+#endif
 	}
 }
 
@@ -524,6 +537,11 @@ void animation_cache_delete(void)
 {
 	if (g_animation_cache_initialized)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: the worker writes completion flags inside the block array. */
+		async_wait_for_category(_async_category_cache_file_animation);
+		g_animation_cache_opened = false;
+#endif
 		if (xbox_animation_cache_globals.animation_blocks)
 		{
 			data_dispose(xbox_animation_cache_globals.animation_blocks, THIS_FILE, 619);
@@ -927,25 +945,39 @@ static bool wait_for_task_to_complete(s_animation_block_datum *animation_block_d
 
 	if (animation_block_datum->task_id != INVALID_ASYNC_TASK_ID)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: synchronise with the worker even when the read has already finished. */
+		if (!xbox::async_test_completion_flag(&animation_block_datum->animation_available))
+#else
 		if (!async_test_completion_flag((void *)&animation_block_datum->animation_available))
+#endif
 		{
+#ifndef OPENH2_NATIVE
+			/* port: Shipping raises the task priority without sampling the Profile timer. */
 			g_animation_cache_profile_data.begin_time_sample();
+#endif
 
 			async_task_change_priority(animation_block_datum->task_id, _async_priority_blocking_animation);
 			async_yield_until_done_attributed(&animation_block_datum->animation_available, false, _yield_for_animation_cache);
 			match_assert(THIS_FILE, 1172, animation_block_datum->animation_available);
 
 			blocked = true;
+#ifndef OPENH2_NATIVE
+			/* port: Shipping records no timing sample after the wait. */
 			g_animation_cache_profile_data.end_time_sample(record_type, animation_block_datum->block_info, animation_name);
+#endif
 		}
 
 		animation_block_datum->task_id = INVALID_ASYNC_TASK_ID;
 	}
 
+#ifndef OPENH2_NATIVE
+	/* port: Shipping returns the wait result without counting recycled blocks. */
 	if (!blocked)
 	{
 		g_animation_cache_profile_data.advance(_animation_cache_stat_recycles, 1.0f);
 	}
+#endif
 
 	return blocked;
 }
@@ -1020,7 +1052,13 @@ static bool animation_cache_locked_block_proc(long block_index)
 	bool locked = false;
 	s_animation_block_datum *animation_block_datum = animation_block_datum_get(block_index);
 
+#ifdef OPENH2_NATIVE
+	/* port: the worker can finish the read while the LRU checks this block. */
+	if (animation_block_datum->task_id != INVALID_ASYNC_TASK_ID &&
+		!xbox::async_test_completion_flag(&animation_block_datum->animation_available))
+#else
 	if (animation_block_datum->task_id != INVALID_ASYNC_TASK_ID && !animation_block_datum->animation_available)
+#endif
 	{
 		locked = true;
 	}
@@ -1033,6 +1071,10 @@ static void animation_cache_delete_block_proc(long block_index)
 	s_animation_block_datum *animation_block_datum = animation_block_datum_get(block_index);
 	match_assert(THIS_FILE, 1298, animation_block_datum->block_info->runtime_cache_block_index==block_index);
 
+#ifdef OPENH2_NATIVE
+	/* port: Shipping waits for the read without sampling the LRU age for Profile. */
+	wait_for_task_to_complete(animation_block_datum, _string_id_unknown, _animation_record_type_eviction);
+#else
 	if (wait_for_task_to_complete(animation_block_datum, _string_id_unknown, _animation_record_type_eviction))
 	{
 		g_animation_cache_profile_data.advance(_animation_cache_stat_stalled_evictions, 1.0f);
@@ -1044,6 +1086,7 @@ static void animation_cache_delete_block_proc(long block_index)
 	{
 		g_animation_cache_profile_data.advance(_animation_cache_stat_young_evictions, 1.0f);
 	}
+#endif
 
 	animation_block_datum->block_info->runtime_cache_block_index = NONE;
 	datum_delete(xbox_animation_cache_globals.animation_blocks, block_index);
@@ -1165,7 +1208,12 @@ static long animation_cache_count_incoming(void)
 	iterator.begin(xbox_animation_cache_globals.animation_blocks);
 	while (iterator.next())
 	{
+#ifdef OPENH2_NATIVE
+		/* port: observe worker completion just as the eviction callbacks do. */
+		if (!xbox::async_test_completion_flag(&iterator.get_datum()->animation_available))
+#else
 		if (!iterator.get_datum()->animation_available)
+#endif
 		{
 			count++;
 		}

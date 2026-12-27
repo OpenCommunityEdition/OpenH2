@@ -61,8 +61,11 @@ bool shell_initialize(void)
 	if (shell_platform_initialize())
 	{
 		system_debug_memory_internal("after shell_platform_initialize()", THIS_FILE, 61);
+#ifndef OPENH2_NATIVE
+		/* port: Shipping goes straight to real_math_initialize without Profile reporting. */
 		errors_initialize();
 		system_debug_memory_internal("after errors_initialize()", THIS_FILE, 65);
+#endif
 		real_math_initialize();
 		system_debug_memory_internal("after real_math_initialize()", THIS_FILE, 68);
 		async_initialize();
@@ -105,7 +108,10 @@ void shell_dispose(void)
 	animation_cache_delete();
 	real_math_dispose();
 	tag_files_close();
+#ifndef OPENH2_NATIVE
+	/* port: Shipping has no Profile error cache to flush. */
 	errors_dispose();
+#endif
 	font_dispose();
 	async_dispose();
 	shell_platform_dispose();

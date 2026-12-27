@@ -4,7 +4,12 @@
 #include "cache/physical_memory_map.h"
 #include "cseries/cseries_errors.h"
 
+#ifdef OPENH2_NATIVE
+/* port: use the desktop page service without Xbox headers. */
+#include "xbox/physical_memory.h"
+#else
 #include <xtl.h>
+#endif
 
 /* ---------- constants */
 
@@ -82,7 +87,15 @@ void physical_memory_initialize(void)
 {
 	long size = k_physical_memory_total_size;
 
-#ifdef DEBUG
+#ifdef OPENH2_NATIVE
+	/* port: Shipping requests writable pages. Publish the bounds only after
+	   the desktop has reserved the entire cached range. */
+	if (!XPhysicalAlloc(size, k_physical_memory_base_address & k_physical_memory_allocation_mask, 0, PAGE_READWRITE))
+	{
+		error(_error_log, "physical_memory_initialize could not reserve the cached address range");
+		return;
+	}
+#elif defined(DEBUG)
 	void *test = NULL;
 
 	for (long address = 0; test == NULL; address += k_physical_memory_page_size)
@@ -101,14 +114,28 @@ void physical_memory_initialize(void)
 	physical_memory_globals.low_stage_address[physical_memory_globals.current_stage] = physical_memory_globals.low_address;
 	physical_memory_globals.hi_stage_address[physical_memory_globals.current_stage] = physical_memory_globals.hi_address;
 
+#ifndef OPENH2_NATIVE
+	/* port: the native allocation must succeed before initialisation. */
 	void *initial_physical_allocation = XPhysicalAlloc(size, k_physical_memory_base_address & k_physical_memory_allocation_mask, 0, PAGE_READONLY);
 	match_vassert(THIS_FILE, 167, initial_physical_allocation != NULL, "initial physical allocation failed");
+#endif
 }
 
 void physical_memory_dispose(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: retain ownership on a failed release and allow failed startup cleanup. */
+	if (physical_memory_globals.low_address && !XPhysicalFree((void *)k_physical_memory_base_address))
+	{
+		error(_error_log, "physical_memory_dispose failed to release the cached address range");
+		return;
+	}
+#endif
 	csmemset(&physical_memory_globals, 0, sizeof(physical_memory_globals));
+#ifndef OPENH2_NATIVE
+	/* port: the native release precedes the reset. */
 	XPhysicalFree((void *)k_physical_memory_base_address);
+#endif
 }
 
 void physical_memory_stage_push(memory_stage stage)
@@ -116,6 +143,14 @@ void physical_memory_stage_push(memory_stage stage)
 	memory_stage new_stage = (memory_stage)(physical_memory_globals.current_stage + 1);
 
 	match_assert(THIS_FILE, 191, stage == new_stage);
+#ifdef OPENH2_NATIVE
+	/* port: the non-debug build drops the stage assertions. */
+	if (!physical_memory_globals.low_address || stage != new_stage || new_stage >= k_memory_stage_count)
+	{
+		error(_error_log, "invalid physical_memory_stage_push %d", stage);
+		return;
+	}
+#endif
 
 	physical_memory_globals.low_stage_address[physical_memory_globals.current_stage + 1] = physical_memory_globals.low_stage_address[physical_memory_globals.current_stage];
 	physical_memory_globals.hi_stage_address[physical_memory_globals.current_stage + 1] = physical_memory_globals.hi_stage_address[physical_memory_globals.current_stage];
@@ -129,6 +164,14 @@ void physical_memory_stage_pop(memory_stage stage)
 {
 	match_assert(THIS_FILE, 209, stage == physical_memory_globals.current_stage);
 	match_assert(THIS_FILE, 210, stage != _memory_stage_initial);
+#ifdef OPENH2_NATIVE
+	/* port: reject underflow and out-of-order rollback before indexing. */
+	if (stage != physical_memory_globals.current_stage || stage == _memory_stage_initial)
+	{
+		error(_error_log, "invalid physical_memory_stage_pop %d", stage);
+		return;
+	}
+#endif
 
 	bool physical_memory_was_not_released = false;
 
@@ -141,15 +184,32 @@ void physical_memory_stage_pop(memory_stage stage)
 	}
 
 	match_vassert(THIS_FILE, 223, !physical_memory_was_not_released, "failed to free physical memory before physical_memory_stage_pop");
+#ifdef OPENH2_NATIVE
+	/* port: prevent subsequent allocations from aliasing live journal entries. */
+	if (physical_memory_was_not_released)
+		return;
+#endif
 
 	physical_memory_globals.current_stage = (memory_stage)(physical_memory_globals.current_stage - 1);
+#ifndef OPENH2_NATIVE
+	/* port: Shipping restores the parent bounds without protecting the unused range. */
 	physical_memory_mark_free_as_read_only();
+#endif
 }
 
 void *_physical_memory_malloc(memory_stage stage, char const *name, long size, unsigned long flags, char const *file, long line)
 {
 	match_assert(THIS_FILE, 236, stage != _memory_stage_initial);
 	match_assert(THIS_FILE, 237, stage == physical_memory_globals.current_stage);
+#ifdef OPENH2_NATIVE
+	/* port: check capacity before rounding or advancing either end. */
+	if (stage == _memory_stage_initial || stage != physical_memory_globals.current_stage ||
+		size <= 0 || size > physical_memory_get_remaining())
+		return NULL;
+	s_physical_memory_journal_entry *journal_entry = physical_memory_get_free_journal_entry();
+	if (!journal_entry)
+		return NULL;
+#endif
 
 	void *result = NULL;
 	memory_stage current_stage = physical_memory_globals.current_stage;
@@ -194,12 +254,25 @@ void *_physical_memory_malloc(memory_stage stage, char const *name, long size, u
 			protection |= PAGE_WRITECOMBINE;
 		}
 
+#ifdef OPENH2_NATIVE
+		/* port: undo the allocation if the host cannot make the pages writable. */
+		if (!XPhysicalProtect(result, rounded_size, protection))
+		{
+			physical_memory_globals.low_stage_address[current_stage] = current_address_low;
+			physical_memory_globals.hi_stage_address[current_stage] = current_address_hi;
+			return NULL;
+		}
+#else
 		XPhysicalProtect(result, rounded_size, protection);
+#endif
 	}
 
 	if (result != NULL)
 	{
+#ifndef OPENH2_NATIVE
+		/* port: the native path already checked the journal before allocation. */
 		s_physical_memory_journal_entry *journal_entry = physical_memory_get_free_journal_entry();
+#endif
 
 #ifdef DEBUG
 		memory_set_4byte(result, 0xbeefbabe, rounded_size);
@@ -240,13 +313,29 @@ void physical_memory_free(void *base_address)
 	s_physical_memory_journal_entry *journal_entry = physical_memory_get_journal_entry(base_address);
 
 	match_assert(THIS_FILE, 332, journal_entry->stage == physical_memory_globals.current_stage);
+#ifdef OPENH2_NATIVE
+	/* port: reject stale and cross-stage frees before changing page access. */
+	if (!base_address || !journal_entry || journal_entry->stage != physical_memory_globals.current_stage ||
+		!XPhysicalProtect(journal_entry->address, journal_entry->size, PAGE_READONLY))
+	{
+		error(_error_log, "physical_memory_free failed for %p", base_address);
+		return;
+	}
+#else
 	XPhysicalProtect(journal_entry->address, journal_entry->size, PAGE_READONLY);
+#endif
 	physical_memory_free_journal_entry(journal_entry);
 }
 
 void *physical_memory_map_physical_address(unsigned long physical_address)
 {
 	match_assert(THIS_FILE, 345, (physical_address & k_physical_memory_allocation_mask)==physical_address);
+#ifdef OPENH2_NATIVE
+	/* port: only this allocation has a host mapping. */
+	if (physical_address < (unsigned long)physical_memory_globals.low_address ||
+		physical_address >= (unsigned long)physical_memory_globals.hi_address)
+		return NULL;
+#endif
 
 	return (void *)(physical_address | k_physical_memory_cached_address_bit);
 }
@@ -263,6 +352,14 @@ long physical_memory_get_remaining(void)
 
 bool physical_memory_range_writable(void *base, long length)
 {
+#ifdef OPENH2_NATIVE
+	/* port: include the final page of an unaligned request and reject overflow. */
+	if (length <= 0 || length > k_physical_memory_total_size ||
+		(unsigned long)base - k_physical_memory_base_address > (unsigned long)(k_physical_memory_total_size - length))
+		return false;
+	length += (unsigned long)base & k_physical_memory_page_mask;
+	base = (void *)((unsigned long)base & ~k_physical_memory_page_mask);
+#endif
 	bool writable = true;
 	long rounded_up_length = physical_memory_round_up_allocation_size(length);
 	long page_count = rounded_up_length / k_physical_memory_page_size;

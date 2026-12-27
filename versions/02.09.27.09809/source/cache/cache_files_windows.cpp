@@ -14,7 +14,14 @@
 #include "tag_files/files.h"
 #include "tag_files/tag_files.h"
 
+#ifdef OPENH2_NATIVE
+/* port: use the mounted DVD and utility drives and the desktop worker. */
+#include "xbox/async.h"
+#include "xbox/files.h"
+using namespace xbox;
+#else
 #include <xtl.h>
+#endif
 
 /* ---------- constants */
 
@@ -351,10 +358,15 @@ void cache_file_block_until_not_busy(void)
 
 	for (long index = 0; index < NUMBEROF(categories); index++)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: wait for the worker to retire this category before closing the map. */
+		async_wait_for_category(categories[index]);
+#else
 		while (async_category_in_queue(categories[index]))
 		{
 			SwitchToThread();
 		}
+#endif
 	}
 }
 
@@ -481,6 +493,11 @@ static void cached_map_files_open_all(void)
 		{
 			if (cached_map_file_read_header(map_file_index))
 			{
+#ifdef OPENH2_NATIVE
+				/* port: Shipping rechecks only the campaign shared slot against the DVD. */
+				if (map_file_index != _first_single_player_shared_cached_map_file)
+					continue;
+#endif
 				s_cached_map_file *cached_map_file = cached_map_file_get(map_file_index);
 				s_cache_file_header dvd_header;
 

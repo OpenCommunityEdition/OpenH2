@@ -13,7 +13,14 @@
 #include "text/font_fallback.h"
 #include "text/font_group.h"
 
+#ifdef OPENH2_NATIVE
+/* port: open the copied fonts through the same drive as the async helpers. */
+#include "xbox/files.h"
+#include "xbox/font_files.h"
+using namespace xbox;
+#else
 #include <xtl.h>
+#endif
 
 /* ---------- constants */
 
@@ -113,6 +120,19 @@ static e_font_index g_font_indices[k_public_font_id_count];
 static s_font_header_global font_header_globals[k_maximum_font_index_count];
 static bool g_fonts_initialized;
 
+#ifdef OPENH2_NATIVE
+/* port: a second title mount in this process must reacquire its font files. */
+void font_reset(void)
+{
+	g_fonts_initialized = false;
+	g_font_table_language = _language_invalid;
+	font_files_reset();
+	for (long font = 0; font < NUMBEROF(g_font_indices); font++)
+		g_font_indices[font] = _font_index_fallback;
+	csmemset(font_header_globals, 0, sizeof(font_header_globals));
+}
+#endif
+
 /* ---------- code */
 
 void font_initialize_emergancy(void)
@@ -156,6 +176,17 @@ void font_initialize(void)
 		font_table_path.append(font_table_name);
 		async_read_entire_file(font_table_path, buffer, sizeof(buffer) - 1, &file_size, _async_category_text, _async_priority_blocking_generic, &read, &done);
 		async_yield_until_done_attributed(&done, false, _yield_for_font_cache);
+#ifdef OPENH2_NATIVE
+		/* port: the worker reserves the last byte for a terminator. Check the
+		   actual table before its names can index font_header_globals. */
+		buffer[sizeof(buffer) - 1] = '\0';
+		read = success && read && font_table_matches(buffer, file_size);
+		if (success && !read)
+		{
+			font_invalidate_cached_fonts();
+			damaged_media_halt_and_display_error();
+		}
+#endif
 
 		if (read)
 		{
@@ -194,6 +225,16 @@ void font_initialize(void)
 					{
 						g_font_indices[font_table_index] = next_font_index;
 						font_load(next_font_index, name, true);
+#ifdef OPENH2_NATIVE
+						/* port: the media error returns to startup. Keep all IDs
+						   on the fallback font after a failed host read. */
+						if (font_header_globals[next_font_index].public_header.version != k_font_version)
+						{
+							font_reset();
+							damaged_media_halt_and_display_error();
+							break;
+						}
+#endif
 						next_font_index++;
 					}
 
@@ -288,6 +329,10 @@ static bool cache_files_copy_fonts(void)
 	last_font_language = global_preferences_get_last_font_language();
 	copy_fonts = file_compare_last_modification_dates(&last_modification_date, &font_modification_date) != 0;
 	copy_fonts = copy_fonts || last_font_language != get_font_table_language();
+#ifdef OPENH2_NATIVE
+	/* port: the local cache can be removed independently of preferences. */
+	copy_fonts = copy_fonts || !font_files_cached();
+#endif
 
 	if (copy_fonts)
 	{
@@ -301,6 +346,10 @@ static bool cache_files_copy_fonts(void)
 		global_preferences_flush();
 
 		success = read_font_table(&dvd_font_table_reference, sizeof(font_table_buffer), font_table_buffer);
+#ifdef OPENH2_NATIVE
+		/* port: check the second DVD read before using the names for the copy. */
+		success = success && font_table_matches(font_table_buffer, strlen(font_table_buffer) + 1);
+#endif
 		if (!success)
 		{
 			goto cleanup;
@@ -382,6 +431,12 @@ static bool cache_files_copy_fonts(void)
 			async_yield_until_done_attributed(&done, false, _yield_for_font_cache);
 		}
 
+#ifdef OPENH2_NATIVE
+		/* port: do not publish a partial copy after a host write or flush failure. */
+		success = font_files_cached();
+		if (!success)
+			goto cleanup;
+#endif
 		global_preferences_set_last_font_language(get_font_table_language());
 		global_preferences_set_last_fonts_modification_date(&font_modification_date);
 	}
@@ -486,6 +541,11 @@ static bool get_font_modification_date(s_file_last_modification_date *modificati
 		char text[k_maximum_font_table_size];
 
 		success = read_font_table(&font_table_file, sizeof(text), text);
+#ifdef OPENH2_NATIVE
+		/* port: bound the table before using its names and indices on the host. */
+		if (success)
+			success = font_files_prepare(font_table_name, text);
+#endif
 		if (success)
 		{
 			s_file_reference font_file_references[k_public_font_id_count];
@@ -610,6 +670,12 @@ static e_async_completion font_load_callback(s_async_task *in_task)
 		success = ReadFile(header->file.handle, &header->public_header, sizeof(header->public_header), &bytes_read, NULL);
 		match_assert(THIS_FILE, 671, success);
 		match_assert(THIS_FILE, 672, bytes_read == sizeof(header->public_header));
+#ifdef OPENH2_NATIVE
+		/* port: a short host read can leave the version intact. */
+		if (new_position != k_font_file_public_header_offset || !success ||
+			bytes_read != sizeof(header->public_header) || !font_header_matches(font, &header->public_header))
+			csmemset(&header->public_header, 0, sizeof(header->public_header));
+#endif
 
 		font_header_validate(&header->public_header);
 		done = true;

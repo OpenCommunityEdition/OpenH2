@@ -1,0 +1,728 @@
+"""Build sep27 with the native services and keep evidence from the executable link."""
+
+import hmac
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from boot_roots import roots
+from boot_symbols import (ENTRY, ROOT, TARGET, WINDOWS, check_machine, diagnostic, enum_headers,
+                          function_name, inputs, read_symbols, source_index)
+from check_x86 import check_image, compiler, sep27_cpp_flags
+from libraries import BUILD, make
+from native_sources import (ASYNC, ASYNC_HELPERS, MANIFEST, PORT, SOURCE, cache_startup,
+                            file_paths, functions, input_startup, queue, saved_game_files, section, sound_startup)
+
+
+ENUMS = [
+    ("e_user_interface_channel", "interface/user_interface_channel.h"),
+    ("e_main_menu_entry_point", "interface/user_interface.h"),
+    ("e_arbitration_status", "networking/logic/network_leaderboard.h"),
+    ("e_player_selection_type", "networking/online/online_messaging_xbox.h"),
+    ("e_online_player_feedback", "networking/online/online_friends_list_xbox.h"),
+    ("e_main_menu_item", "interface/screens/screen_main_menu.h"),
+    ("e_xbox_live_main_menu_item", "interface/screens/screen_xbox_live_main_menu.h"),
+    ("e_sound_class_ducker", "sound/sound_classes.h"),
+]
+GAME = MANIFEST["game"]
+OUTPUT = BUILD / TARGET
+PREINITIALIZE = "src/rasterizer/rasterizer_preinitialize.cpp"
+INPUT = "src/input/input.cpp"
+SOUND = "src/audio/sound_startup.cpp"
+UNICODE = "src/text/unicode.cpp"
+SAVED_FILES = "generated/saved_game_files.cpp"
+APPEARANCE = "generated/player_appearance.cpp"
+SYSTEM_TIME = "src/cseries/system_time.cpp"
+GPU_INPUT = "src/gpu/gpu_input.cpp"
+PERIODIC = "math/periodic_functions.cpp"
+CODE_PAGES = f"src/{TARGET}/code_pages.cpp"
+SHELL = "src/xbox/shell.cpp"
+PRECISION = "src/math/real_math.cpp"
+FONT_GROUP = "text/font_group.cpp"
+SYSTEM_MEMORY = "src/cseries/system_memory.cpp"
+FILE_REFERENCES = "src/files/file_references.cpp"
+FONT_FILES = "src/files/font_files.cpp"
+LANGUAGE = "src/cseries/language.cpp"
+STARTUP = [CODE_PAGES, SHELL, PREINITIALIZE, INPUT, SOUND, SYSTEM_TIME, PRECISION, FILE_REFERENCES,
+           FONT_FILES, LANGUAGE, SYSTEM_MEMORY, UNICODE]
+CSERIES = "cseries/cseries.cpp"
+RUNTIME_STATE = GAME["replacements"]["cseries/runtime_state_windows.cpp"]
+CSERIES_PARTIAL = "generated/cseries_partial.cpp"
+PATHS_PARTIAL = "generated/file_paths.cpp"
+PREFERENCES = "main/game_preferences.cpp"
+CSERIES_FUNCTIONS = {
+    "cseries/threads_windows.cpp": "threads_initialize threads_dispose",
+    CSERIES: ("cseries_initialize cseries_dispose csstrnzcat csstrnlen csstrnzcpy csstrtok csstrnlwr "
+              "csnzprintf cvsnzprintf csstricmp get_language_suffix get_current_language_suffix get_language_display_name "
+              "c_system_allocation::ALLOCATE c_system_allocation::DEALLOCATE "
+              "c_normal_allocation::ALLOCATE c_normal_allocation::DEALLOCATE "
+              "c_no_allocation::ALLOCATE c_no_allocation::DEALLOCATE"),
+}
+
+# Unresolved entry references from the first native x86 links. Use the
+# linker spelling so a different overload cannot inherit a known gap.
+ENTRY_GAPS = {
+    "windows": {
+        "?main_halt_and_catch_fire@@YAXXZ", "?main_loop@@YAXXZ", "?system_exit@@YAXH@Z",
+    },
+    "linux": {
+        "_Z24main_halt_and_catch_firev", "_Z9main_loopv", "_Z11system_exiti",
+    },
+}
+
+
+def select_sources(units, host):
+    if GAME["entry"] != ENTRY or ENTRY not in units:
+        raise ValueError("Expected the sep27 main unit")
+    files = [*host, *STARTUP, *GAME["replacements"].values(), f"src/{TARGET}/physical_pages.cpp"]
+    for name in MANIFEST["memory"]:
+        path = (PORT / name).resolve()
+        if path.is_relative_to(SOURCE):
+            if path.relative_to(SOURCE).as_posix() not in units:
+                raise ValueError(name)
+        else:
+            files.append(name)
+    paths = {(PORT / name).resolve() for name in files}
+    if len(paths) != len(files) or any(not path.is_relative_to(PORT / "src") for path in paths):
+        raise ValueError("Expected unique production sources")
+    for path, replacement in GAME["replacements"].items():
+        units[path]["replacement"] = replacement
+    return files
+
+
+def check_abi(directory, flags):
+    subprocess.run([*flags["cpp"], "-fsyntax-only", PORT / "tests/game_layout.cpp"], check=True)
+    source = PORT / "tests/game_abi.cpp"
+    caller = directory / "caller.o"
+    test = directory / ("abi.exe" if WINDOWS else "abi")
+    subprocess.run([*flags["cpp"], "-DGAME_CALLER", "-c", source, "-o", caller], check=True)
+    options = [] if WINDOWS else ["-no-pie"]
+    subprocess.run([*flags["native"], "-fuse-ld=lld", *options, source, caller, "-o", test], check=True)
+    check_image(test, sys.platform)
+    subprocess.run([test], cwd=directory, timeout=15, check=True)
+    print("Verified x86 layout, callback dispatch, stack reuse and floating-point control")
+
+
+def cseries_definitions(compiled=()):
+    definitions = []
+    if CSERIES not in compiled:
+        definitions.append(section(CSERIES, "static c_system_allocation system_allocation;",
+                                   "c_no_allocation *g_no_allocation = &no_allocation;"))
+    for path, names in CSERIES_FUNCTIONS.items():
+        if path not in compiled:
+            definitions.extend(functions(path, names))
+    return definitions
+
+
+def path_definitions(compiled=()):
+    definitions = []
+    if "tag_files/files_windows.cpp" not in compiled:
+        definitions.extend(file_paths())
+    if "cache/cache_files.cpp" not in compiled:
+        definitions.extend(functions("cache/cache_files.cpp", "cache_files_map_directory"))
+    return definitions
+
+
+def compile_partial(directory, cpp, name, definitions):
+    source = directory / name
+    source.parent.mkdir(exist_ok=True)
+    source.write_text("\n".join(definitions), encoding="utf-8")
+    target = directory / (source.stem + ".o")
+    subprocess.run([*cpp, "-I", PORT / "src", "-c", source, "-o", target], check=True)
+    check_machine(target)
+    return target.name
+
+
+def compile_cseries(directory, cpp, definitions, name=CSERIES_PARTIAL):
+    return compile_partial(directory, cpp, name, [
+        '#include <stdarg.h>', '#include <stdio.h>', '#ifndef _WIN32', '#define _vsnprintf vsnprintf', '#endif',
+        '#include <wctype.h>', '#include "cseries/cseries.h"', '#include "cseries/debug_memory.h"',
+        '#include "cseries/allocation.h"', '#include "cseries/cseries_system_memory.h"',
+        '#include "cseries/profile.h"', '#include "cseries/threads.h"', '#include "files/utility_drive.h"',
+        *definitions,
+    ])
+
+
+def compile_game(directory, units, files, sdl, vulkan):
+    (directory / "async_queue.inc").write_text(queue(), encoding="utf-8")
+    (directory / "input_startup.inc").write_text(input_startup(), encoding="utf-8")
+    (directory / "sound_startup.inc").write_text(sound_startup(), encoding="utf-8")
+    (directory / "unicode.inc").write_text("\n".join(functions("text/unicode.cpp", "ustrnlen ustrnzcpy")),
+                                           encoding="utf-8")
+    common = ["-O1", "-msse2", "-DOPENH2_NATIVE", "-ftrivial-auto-var-init=zero",
+              "-fno-color-diagnostics", "-I", PORT / "include"]
+    game = [*common, "-fms-extensions", "-fasm-blocks", "-fshort-wchar", "-ffunction-sections",
+            "-fdata-sections", "-Wno-microsoft-enum-forward-reference", "-I", SOURCE]
+    if not WINDOWS:
+        game += ["-malign-double", "-mlong-double-64", "-fno-pic", "-fno-pie"]
+    # Include the moved definitions before the game's own include directory.
+    enums = [] if WINDOWS else enum_headers(directory / "enums", ENUMS)
+    cpp = [*compiler(), *enums, *game, "-x", "c++", "-std=c++17", *sep27_cpp_flags()]
+    if WINDOWS:
+        # The UCRT header alone only declares integer abs overloads.
+        cpp += ["-include", "cmath"]
+    native = [*compiler(), *common, "-std=c++17", "-I", sdl / "include", "-I", vulkan / "include",
+              "-I", PORT / "src", "-I", SOURCE]
+    flags = {"cpp": cpp, "startup": [*cpp, "-I", directory],
+             "c": [*compiler(), *game, "-x", "c", "-std=gnu89", "-Werror=implicit-function-declaration"],
+             "native": native, "queue": [*native, "-I", directory, "-fms-extensions", "-fasm-blocks",
+                                          *sep27_cpp_flags()]}
+    check_abi(directory, flags)
+
+    def compile_one(job):
+        i, path = job
+        target = directory / f"u{i:04}.o"
+        if path in units:
+            source = SOURCE / path
+            kind = "c" if path.endswith(".c") else "cpp"
+        else:
+            source = PORT / path
+            kind = {ASYNC: "queue", SHELL: "queue", INPUT: "queue", FILE_REFERENCES: "queue", FONT_FILES: "queue",
+                    LANGUAGE: "queue", SOUND: "startup", UNICODE: "startup",
+                    PREINITIALIZE: "cpp", PRECISION: "cpp"}.get(path, "native")
+        result = subprocess.run([*flags[kind], "-c", source, "-o", target], capture_output=True,
+                                text=True, errors="replace")
+        if result.returncode:
+            if path not in units:
+                raise RuntimeError(result.stderr[:1600])
+            units[path]["blocked"] = diagnostic(result.stderr)
+            return None
+        check_machine(target)
+        return target.name, path
+
+    originals = sorted(units.keys() - GAME["replacements"].keys())
+    with ThreadPoolExecutor(max_workers=min(6, os.cpu_count() or 1)) as pool:
+        objects = dict(item for item in pool.map(compile_one, enumerate(originals + files)) if item)
+    # Each full unit supersedes only its own partial definitions.
+    definitions = cseries_definitions(objects.values())
+    if definitions:
+        objects[compile_cseries(directory, cpp, definitions)] = CSERIES_PARTIAL
+    definitions = path_definitions(objects.values())
+    if definitions:
+        objects[compile_partial(directory, cpp, PATHS_PARTIAL, ['#include "tag_files/files.h"', *definitions])] = PATHS_PARTIAL
+    if "saved_games/saved_game_files.cpp" not in objects.values():
+        objects[compile_partial(directory, cpp, SAVED_FILES, saved_game_files())] = SAVED_FILES
+    if "saved_games/playlist.cpp" not in objects.values():
+        objects[compile_partial(directory, cpp, "generated/playlist.cpp", playlist_lifetime())] = "generated/playlist.cpp"
+    if "game/players.cpp" not in objects.values():
+        objects[compile_partial(directory, cpp, APPEARANCE, [
+            '#include "game/players.h"', *functions("game/players.cpp", "player_appearance_initialize player_appearance_valid"),
+        ])] = APPEARANCE
+    return objects, flags
+
+
+def link_command():
+    options = (["-Wl,/subsystem:console,/largeaddressaware,/errorlimit:0,/demangle:no,/opt:ref"] if WINDOWS else
+               ["-no-pie", "-Wl,--gc-sections,--no-demangle,--error-limit=0,-rpath,$ORIGIN"])
+    return [*compiler(), "-fuse-ld=lld", *options, "-lbcrypt" if WINDOWS else "-lcrypto"]
+
+
+def entry_cache():
+    # Only the entry test isolates cache lifetime from map loading and debug drawing.
+    font = "text/font_cache.cpp"
+    animation = "cache/xbox_animation_cache.cpp"
+    lruv = "memory/lruv_cache.cpp"
+    return "\n".join([
+        section(lruv, "/* ---------- headers */", "bool lruv_lirp_enabled = true;"),
+        *functions(lruv, "lruv_new lruv_allocation_size lruv_initialize lruv_reset_failed_pages "
+                   "lruv_set_hole_algorithm lruv_delete"),
+        "#undef THIS_FILE",
+        section(font, "/* ---------- headers */", "s_font_cache_globals font_cache_globals;"),
+        *functions(font, "character_get font_cache_new font_cache_delete character_data_initialize "
+                   "character_data_terminate font_character_hash_function font_character_compare_function "
+                   "pixel_data_initialize pixel_data_terminate font_pixel_cache_delete_block_proc "
+                   "font_pixel_cache_locked_block_proc"),
+        "#undef THIS_FILE",
+        section(animation, "/* ---------- headers */", "static bool g_animation_cache_opened = false;"),
+        *functions(animation, "animation_cache_new animation_cache_delete animation_cache_open animation_cache_count_incoming "
+                   "animation_cache_locked_block_proc animation_cache_delete_block_proc wait_for_task_to_complete"),
+    ])
+
+
+def entry_sound():
+    # Isolate the original startup calls from map loads, rendering and mixing.
+    cache = "cache/xbox_sound_cache.cpp"
+    loops = "sound/looping_sound_manager.cpp"
+    effects = "sound/sound_effect_manager.cpp"
+    voices = "sound/sound_voice_manager.cpp"
+    return "\n".join([
+        section(cache, "/* ---------- headers */", "static s_xbox_sound_cache_globals xbox_sound_cache_globals;"),
+        *functions(cache, "sound_cache_new sound_cache_delete sound_cache_locked_block_proc sound_cache_delete_block_proc"),
+        "#undef THIS_FILE",
+        section(loops, "/* ---------- headers */", "bool can_play_details() const;\n};"),
+        "s_data_array *g_looping_sound_data;",
+        *functions(loops, "looping_sound_initialize looping_sound_dispose"),
+        "#undef THIS_FILE",
+        section(effects, "/* ---------- headers */", "s_sound_effect_definition const *sound_effect_definition;\n};"),
+        "s_data_array *g_sound_effect_data;",
+        *functions(effects, "sound_effect_manager_initialize sound_effect_manager_dispose"),
+        "#undef THIS_FILE",
+        section(voices, "/* ---------- headers */", "s_data_array *g_voice_data;"),
+        *functions(voices, "sound_voice_manager_initialize sound_voice_manager_dispose"),
+        *functions("math/random_math.cpp", "generate_random_seed"),
+    ])
+
+
+def entry_game_state():
+    # Leave persistent storage and map callbacks out of the isolated shell link.
+    state = "saved_games/game_state.cpp"
+    xbox = "saved_games/game_state_xbox.cpp"
+    return "\n".join([
+        section(state, "/* ---------- headers */", "static s_game_state_globals game_state_globals;"),
+        *functions(state, "game_state_initialize game_state_dispose game_state_malloc game_state_gpu_malloc "
+                   "c_gamestate_allocation::ALLOCATE c_gamestate_allocation::DEALLOCATE game_state_restore_internal"),
+        "#undef THIS_FILE",
+        # Both files declare NUMBER_OF_SAVED_GAME_FILES in their private enums.
+        section(xbox, "/* ---------- headers */", "enum\n{"),
+        section(xbox, "k_game_state_temporary_storage_file_size =", "static s_xbox_game_state_globals xbox_game_state_globals;"),
+        *functions(xbox, "game_state_allocate_buffer game_state_free_buffer game_state_create_or_open_file "
+                   "game_state_close_file game_state_write_to_file game_state_file_is_valid game_state_yield_until_done "
+                   "game_state_idle_save_game_block game_state_terminate_save_game_block"),
+    ])
+
+
+def playlist_lifetime():
+    return functions("saved_games/playlist.cpp", "playlists_initialize playlists_dispose")
+
+
+def entry_profiles():
+    # COFF also resolves the full units' editor, variant and profile write paths.
+    player = "saved_games/player_profile.cpp"
+    variant = "saved_games/game_variant.cpp"
+    return "\n".join([
+        section(player, "/* ---------- headers */", "/* ---------- code */"),
+        *functions(player, "player_profiles_initialize player_profiles_dispose player_profiles_enumerate_available_to_controller "
+                   "player_profile_get player_profile_get_by_name player_profile_initialize_default "
+                   "build_default_profile player_profile_read player_profile_fixup"),
+        '#include "saved_games/game_variant.h"',
+        *playlist_lifetime(),
+        section(variant, "struct s_game_variant_globals", "\n};"),
+        "static s_game_variant_globals game_variant_globals;",
+        *functions(variant, "game_variants_initialize game_variants_dispose"),
+    ])
+
+
+def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
+    compiled = {path: obj for obj, path in objects.items()}
+    paths = [ENTRY, "shell/shell.cpp", CSERIES_PARTIAL, "cseries/runtime_state.cpp", RUNTIME_STATE,
+             PREFERENCES, SAVED_FILES, APPEARANCE, "cseries/sort.cpp",
+             GAME["replacements"]["memory/secure_signature.cpp"],
+             "math/real_math.cpp", PERIODIC, "math/matrix_math.cpp",
+             ASYNC, "cseries/async_task_buffer.cpp", ASYNC_HELPERS, FONT_GROUP, "tag_files/files.cpp",
+             "memory/data.cpp", "memory/hashtable.cpp", "cache/cache_file_dynamic.cpp", "tag_files/tag_files.cpp",
+             "memory/crc.cpp", *MANIFEST["files"], *STARTUP, "src/gpu/gpu_vulkan.cpp",
+             "rasterizer/rasterizer_globals.cpp", GPU_INPUT, "input/input.cpp", "cache/physical_memory_map.cpp",
+             "sound/sound_preferences.cpp", "src/audio/audio_output.cpp",
+             "src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp"]
+    # Observe shutdown and host calls without changing the game link.
+    cpp = [*flags["cpp"], "-Dcseries_dispose=host_cseries_dispose"]
+    compiled[CSERIES_PARTIAL] = compile_cseries(directory, cpp, cseries_definitions(), "entry_cseries.cpp")
+    # Keep the entry check independent of the game's partial units and
+    # unrelated COFF dependencies on synchronous writes and the datastore.
+    compiled["tag_files/files.cpp"] = compile_partial(directory, cpp, "entry_references.cpp", [
+        '#include "tag_files/files.h"', *path_definitions(),
+        *functions("tag_files/files.cpp", "file_reference_create file_reference_create_from_path "
+                   "file_reference_copy file_reference_add_directory file_reference_set_name "
+                   "file_reference_get_fullpath file_reference_get_name find_files"),
+    ])
+    for path, kind, names in [(ENTRY, "cpp", ["main"]),
+                              ("cache/physical_memory_map.cpp", "cpp", ["physical_memory_dispose"]),
+                              (CODE_PAGES, "native", ["code_page_is_protected"]),
+                              (PREFERENCES, "cpp", ["global_preferences_initialize"]),
+                              (FONT_GROUP, "cpp", ["font_initialize", "font_dispose"]),
+                              (SYSTEM_MEMORY, "native", ["system_malloc", "SDL_aligned_alloc", "SDL_aligned_free"]),
+                              ("src/xbox/files.cpp", "native", ["utility_preferences_open", "utility_file_resize", "ReadFile"]),
+                              (PREINITIALIZE, "cpp", ["rasterizer_initialize", "rasterizer_is_initialized",
+                                                      "rasterizer_dispose"]),
+                              ("src/gpu/gpu_vulkan.cpp", "native", ["vulkan_preinitialize", "vulkan_window_new"]),
+                              (INPUT, "queue", ["input_initialize", "input_dispose", "SDL_GetTicks"]),
+                              (SOUND, "startup", ["sound_initialize", "sound_dispose"]),
+                              (GPU_INPUT, "native", ["SDL_GetGamepads", "SDL_GetKeyboardFocus"]),
+                              (RUNTIME_STATE, "native", ["SDL_aligned_alloc", "SDL_aligned_free"]),
+                              (PERIODIC, "cpp", ["periodic_functions_initialize", "periodic_functions_dispose"]),
+                              (ASYNC, "queue", ["async_initialize", "async_dispose", "async_task_change_priority",
+                                                "SDL_CreateSemaphore", "SDL_WaitCondition"])]:
+        compiled[path] = names[0] + ".o"
+        # Runtime state and the caches have independent SDL allocation lifetimes.
+        prefix = "cache" if path == SYSTEM_MEMORY else "host"
+        defines = [f"-D{name}={prefix}_{name}" for name in names]
+        source = (PORT if path.startswith("src/") else SOURCE) / path
+        subprocess.run([*flags[kind], *defines, "-c", source, "-o", compiled[path]],
+                       cwd=directory, check=True)
+    exe = directory / ("entry.exe" if WINDOWS else "entry")
+    (directory / "startup.inc").write_text("\n".join(functions("main/main.cpp", "main_startup_sequence")),
+                                         encoding="utf-8")
+    (directory / "entry_cache.inc").write_text(entry_cache(), encoding="utf-8")
+    (directory / "entry_sound.inc").write_text(entry_sound(), encoding="utf-8")
+    (directory / "entry_profiles.inc").write_text(entry_profiles(), encoding="utf-8")
+    (directory / "entry_maps.inc").write_text("\n".join(cache_startup()), encoding="utf-8")
+    (directory / "entry_game_state.inc").write_text(entry_game_state(), encoding="utf-8")
+    test = [*flags["cpp"], "-I", PORT / "src", "-I", sdl / "include", "-I", directory]
+    subprocess.run([*test, "-c", PORT / "tests/entry.cpp", "-o", "entry.o"], cwd=directory, check=True)
+    subprocess.run([*test, "-c", PORT / "tests/entry_input.cpp", "-o", "entry_input.o"], cwd=directory, check=True)
+    subprocess.run([*test, "-c", PORT / "tests/entry_sound.cpp", "-o", "entry_sound.o"], cwd=directory, check=True)
+    subprocess.run([*test, "-c", PORT / "tests/entry_profiles.cpp", "-o", "entry_profiles.o"], cwd=directory, check=True)
+    subprocess.run([*test, "-Dfont_cache_new=host_font_cache_new", "-Dfont_cache_delete=host_font_cache_delete",
+                    "-Danimation_cache_new=host_animation_cache_new", "-Danimation_cache_delete=host_animation_cache_delete",
+                    "-c", PORT / "tests/entry_cache.cpp",
+                    "-o", "entry_cache.o"], cwd=directory, check=True)
+    subprocess.run([*test, "-Dtag_files_open=host_tag_files_open", "-Dtag_files_close=host_tag_files_close",
+                    "-c", PORT / "tests/tag_files.cpp", "-o", "entry_maps.o"], cwd=directory, check=True)
+    subprocess.run([*test, "-Dgame_state_initialize=host_game_state_initialize",
+                    "-Dgame_state_dispose=host_game_state_dispose", "-c", PORT / "tests/entry_game_state.cpp",
+                    "-o", "entry_game_state.o"], cwd=directory, check=True)
+    subprocess.run([*link_command(), *(compiled[path] for path in paths),
+                    "entry.o", "entry_input.o", "entry_sound.o", "entry_profiles.o", "entry_cache.o", "entry_maps.o", "entry_game_state.o",
+                    library, "-o", exe],
+                   cwd=directory, check=True)
+    check_image(exe, sys.platform)
+    shutil.copyfile(runtime, directory / runtime.name)
+
+    sys.path.insert(0, str(PORT / "tests"))
+    from test_retail_inventory import SECTOR, fixture
+    from font_files import check_fonts, font_image
+    from game_state import check_game_state
+    from tag_files import check_tag_files
+
+    def run(env, *, command="", last="async_dispose", fault=None, diagnostic=None, vulkan=False,
+            storage=None, image=None, restart=None):
+        if fault:
+            env = dict(env, OPENH2_TEST_SHELL_FAULT=fault)
+        outcome = f"Halted in {fault}" if fault else f"Returned after {last}"
+        video = "and Vulkan presentation" if vulkan else "after device failure"
+        expected = [outcome]
+        if "OPENH2_TEST_SAVE" in env or "OPENH2_TEST_WARM" in env:
+            expected.insert(0, "Verified player storage")
+        if fault != "runtime_state_allocate_buffer":
+            expected.insert(0, f"Command line [{command}]")
+        if restart is None:
+            restart = fault is not None
+        if restart:
+            env = dict(env, OPENH2_TEST_RESTART="1")
+            expected += ["Command line []", "Returned after async_dispose"]
+        expected.append(f"Verified sep27 entry {video}")
+        with tempfile.TemporaryDirectory(dir=directory) as root:
+            if not image:
+                (Path(root) / "entry.iso").write_bytes(font_image())
+            env = dict(env, OPENH2_RETAIL_ISO=str(image or "entry.iso"),
+                       OPENH2_UTILITY_ROOT="" if "OPENH2_TEST_NO_UTILITY" in env else str(storage or root))
+            if storage and (Path(storage) / "n-cache004.map").exists():
+                env["OPENH2_TEST_MAP_WARM"] = "1"
+            result = subprocess.run([exe], cwd=root, timeout=60, env=env, capture_output=True, text=True)
+        actual = result.stdout.splitlines()
+        if result.returncode or actual != expected:
+            raise SystemExit(f"Entry check failed ({result.returncode}), expected {expected}\n"
+                             f"{result.stdout}{result.stderr}")
+        if diagnostic and diagnostic not in result.stderr:
+            raise SystemExit(f"Missing shell diagnostic {diagnostic!r}\n{result.stderr}")
+        if vulkan:
+            print(result.stderr, end="")
+        print(" | ".join(actual))
+
+    env = dict(os.environ, SDL_PREFERRED_LOCALES="en", SDL_AUDIO_DRIVER="dummy")
+    retail_image = env.pop("OPENH2_RETAIL_ISO", None)
+    if retail_image:
+        # Each entry runs in a different temporary directory.
+        retail_image = Path(retail_image).resolve()
+    env.pop("OPENH2_UTILITY_ROOT", None)
+    for name in ("OPENH2_TEST_RESTART", "OPENH2_TEST_OCCUPIED_RANGE", "OPENH2_TEST_REJECT_CODE",
+                 "OPENH2_LAUNCH_TITLE", "OPENH2_TEST_NO_UTILITY", "OPENH2_TEST_BAD_PROFILE_NAME",
+                 "OPENH2_TEST_SEMAPHORE_FAILURE", "OPENH2_TEST_WARM", "OPENH2_TEST_SAVE", "OPENH2_TEST_READ_FAILURE",
+                 "OPENH2_TEST_SHELL_FAULT", "OPENH2_TEST_SHELL_FAILURE", "OPENH2_TEST_FONT_WARM",
+                 "OPENH2_TEST_FONT_SAVE", "OPENH2_TEST_FONT_FIXTURE", "OPENH2_TEST_FONT_READ",
+                 "OPENH2_TEST_DAMAGED_MEDIA", "OPENH2_TEST_CACHE_FAILURE", "OPENH2_TEST_MAP_SLOTS",
+                 "OPENH2_TEST_MAP_SAVE", "OPENH2_TEST_MAP_WARM", "OPENH2_TEST_ANIMATION_EVICTION",
+                 "OPENH2_TEST_STATE_MEMORY", "OPENH2_TEST_STATE_REJECT", "OPENH2_TEST_STATE_WARM",
+                 "OPENH2_TEST_STATE_WRITE", "OPENH2_TEST_STATE_RESIZE", "OPENH2_TEST_GAMEPADS",
+                 "OPENH2_TEST_SOUND_MEMORY", "OPENH2_TEST_SOUND_PLATFORM_FAULT", "OPENH2_TEST_SOUND_SHARED_FAULT"):
+        env.pop(name, None)
+    rejected = subprocess.run([exe], cwd=directory, timeout=15, capture_output=True, text=True,
+                              env=dict(env, OPENH2_TEST_REJECT_CODE="1", SDL_VIDEO_DRIVER="dummy"))
+    if rejected.returncode != 1 or "could not verify read-only executable code" not in rejected.stderr:
+        raise SystemExit(f"Expected code protection to stop startup: {rejected.stderr}")
+    print("Verified early exit on rejected code mapping")
+    dummy = dict(env, SDL_VIDEO_DRIVER="dummy")
+
+    def reject_mount(storage, data, reason):
+        image = storage / "entry.iso"
+        image.write_bytes(data)
+        result = subprocess.run([exe], cwd=storage, timeout=15, capture_output=True, text=True,
+                                env=dict(dummy, OPENH2_RETAIL_ISO=str(image), OPENH2_UTILITY_ROOT=str(storage)))
+        if result.returncode != 1 or reason not in result.stderr or result.stdout:
+            raise ValueError(f"Expected mount rejection for {reason}: {result.stdout}{result.stderr}")
+
+    with tempfile.TemporaryDirectory(dir=directory) as folder:
+        storage = Path(folder)
+        record = storage / "z-preferences.dat"
+        key = storage / "preferences.key"
+        run(dummy, storage=storage)
+        defaults = record.read_bytes()
+        if len(defaults) != 508 or defaults[20:24] != (8).to_bytes(4, "little"):
+            raise ValueError("Expected the Shipping version 8 preference record")
+        run(dict(dummy, OPENH2_TEST_SAVE="1"), storage=storage)
+        saved = record.read_bytes()
+        names = ("Absent", "dEfAuLt", "\u9810\u8a2d", "0123456789012345678901234567890")
+        if saved[44:300] != b"".join(name.encode("utf-16le").ljust(64, b"\0") for name in names):
+            raise ValueError("Expected four separate, terminated profile names")
+        if saved == defaults or hmac.digest(key.read_bytes(), saved[20:], "sha256")[:20] != saved[:20]:
+            raise ValueError("Expected authenticated native preference changes")
+        run(dict(dummy, OPENH2_TEST_WARM="1"), storage=storage)
+        if saved != record.read_bytes():
+            raise ValueError("Warm startup changed the saved preferences")
+        # Keep the record valid so lookup sees the unterminated first slot.
+        data = saved[20:44] + "A".encode("utf-16le") * 32 + saved[108:]
+        malformed = hmac.digest(key.read_bytes(), data, "sha256")[:20] + data
+        record.write_bytes(malformed)
+        run(dict(dummy, OPENH2_TEST_WARM="1", OPENH2_TEST_BAD_PROFILE_NAME="1"), storage=storage,
+            diagnostic="unterminated player profile name in preferences")
+        if record.read_bytes() != malformed:
+            raise ValueError("Profile lookup rewrote the preference record")
+        print("Verified player storage, menu allocation failure, retry and bounded profile lookup")
+        record.write_bytes(saved[:-1])
+        run(dict(dummy, OPENH2_TEST_READ_FAILURE="1"), storage=storage,
+            diagnostic="Cannot read z-preferences.dat")
+        if record.read_bytes() != saved[:-1]:
+            raise ValueError("Preferences were overwritten after a host read failure")
+        old = (7).to_bytes(4, "little") + saved[24:]
+        for damaged in (saved[:-1], bytes(20) + saved[20:], hmac.digest(key.read_bytes(), old, "sha256")[:20] + old):
+            record.write_bytes(damaged)
+            run(dummy, storage=storage)
+            if record.read_bytes() != defaults:
+                raise ValueError("Invalid preferences survived startup")
+        oversized = bytes(509)
+        record.write_bytes(oversized)
+        reject_mount(storage, fixture(), "z-preferences.dat")
+        if record.read_bytes() != oversized:
+            raise ValueError("Oversized storage was overwritten")
+        record.unlink()
+        record.mkdir()
+        reject_mount(storage, fixture(), "z-preferences.dat")
+        record.rmdir()
+        record.write_bytes(saved)
+        key.unlink()
+        reject_mount(storage, fixture(), "preferences key")
+        if key.exists() or record.read_bytes() != saved:
+            raise ValueError("Lost key must leave both preference paths untouched")
+    print("Verified preference defaults, save, restart, short read, signature and version rejection")
+    print("Verified preference preservation on storage, read and key failures")
+    with tempfile.TemporaryDirectory(dir=directory) as folder:
+        storage = Path(folder)
+        for offset, reason in ((32 * SECTOR, "volume descriptor"), (35 * SECTOR + 0x208, "title certificate"),
+                               (36 * SECTOR, "cache header")):
+            data = fixture()
+            data[offset] ^= 1
+            reject_mount(storage, data, reason)
+            if (storage / "cache.lock").exists():
+                raise ValueError("Invalid DVD reached utility startup")
+    print("Verified invalid DVD, title and map rejection before worker startup")
+    check_fonts(run, directory, dummy, retail_image)
+    check_tag_files(run, directory, dummy, retail_image)
+    check_game_state(run, directory, dummy)
+    for eviction in ("pending", "complete"):
+        run(dict(dummy, OPENH2_TEST_ANIMATION_EVICTION=eviction))
+    run(dict(dummy, OPENH2_TEST_NO_UTILITY="1"))
+    demo = dict(dummy, OPENH2_LAUNCH_TITLE="XDEMOS")
+    run(dict(dummy, OPENH2_TEST_OCCUPIED_RANGE="1"), diagnostic="could not reserve the cached address range")
+    print("Verified occupied physical memory rejection, unmount and retry")
+    run(demo, command="xdemo ", restart=True)
+    run(dict(demo, OPENH2_TEST_SHELL_FAILURE="1"), command="xdemo ", last="rasterizer_is_initialized",
+        diagnostic="Could not create the startup surface", restart=True)
+    run(dummy, fault="input_initialize", diagnostic="Failed to enumerate test gamepads")
+    pads = dict(dummy, OPENH2_TEST_GAMEPADS="1")
+    run(pads)
+    run(pads, fault="sound_initialize")
+    run(pads, fault="sound_dispose")
+    run(dict(pads, OPENH2_TEST_SOUND_MEMORY="1"), fault="sound_initialize")
+    run(dict(pads, OPENH2_TEST_SOUND_PLATFORM_FAULT="1"), fault="sound_initialize",
+        diagnostic="Test fault after opening sound output")
+    run(dict(pads, OPENH2_TEST_SOUND_SHARED_FAULT="1"), fault="sound_initialize",
+        diagnostic="Test fault with two sound references")
+    run(dict(pads, SDL_AUDIO_DRIVER="invalid"), diagnostic="Sound output unavailable")
+    print("Verified sound cache, playback controllers, channels, voices, output failure and disposal")
+    run(pads, fault="input_dispose")
+    print("Verified first input sample, four gamepads, enumeration failure, shutdown and restart")
+    run(demo, command="xdemo ", fault="async_initialize", diagnostic="Mount the DVD before starting file I/O")
+    run(dict(demo, OPENH2_TEST_SEMAPHORE_FAILURE="1"), command="xdemo ", fault="async_initialize",
+        diagnostic="Failed to create test semaphore")
+    for service in ("runtime_state_allocate_buffer", "periodic_functions_initialize",
+                    "global_preferences_initialize", "font_initialize", "font_cache_new",
+                    "tag_files_open", "animation_cache_new",
+                    "game_state_initialize", "rasterizer_initialize", "rasterizer_is_initialized",
+                    "main_loop", "game_state_dispose", "rasterizer_dispose",
+                    "animation_cache_delete", "periodic_functions_dispose", "tag_files_close",
+                    "font_dispose", "font_cache_delete", "async_dispose"):
+        run(demo, command="xdemo ", fault=service)
+    for index in range(1, 12):
+        run(dict(dummy, OPENH2_TEST_CACHE_FAILURE=str(index)),
+            fault="font_cache_new" if index <= 6 else "animation_cache_new" if index <= 9 else "sound_initialize")
+    print("Verified same-process shell restart after normal exit, rejected startup and faults")
+    print("Verified font, animation and sound caches, pending reads at disposal and recovery from 11 allocation failures")
+    print("Verified secondary mount, runtime state, x87 precision, async I/O, host fault handling and title restart")
+    if test_vulkan:
+        run(env, vulkan=True, image=retail_image)
+        run(env, vulkan=True, fault="main_loop")
+        print("Verified persistent Vulkan presentation and restart after shutdown and a shell fault")
+
+
+def link_game(directory, objects, library):
+    exe = directory / ("openh2.exe" if WINDOWS else "openh2")
+    command = [*link_command(), *objects, library, "-o", exe.name]
+    result = subprocess.run(command, cwd=directory,
+                            capture_output=True, text=True, errors="replace")
+    if result.returncode == 0:
+        check_image(exe, sys.platform)
+    errors = []
+    unresolved = set()
+    for line in result.stderr.splitlines():
+        if ": error: undefined symbol: " in line:
+            unresolved.add(line.split(": error: undefined symbol: ", 1)[1])
+        elif "error:" in line and "linker command failed with exit code" not in line:
+            errors.append(line)
+    if result.returncode not in (0, 1) or (result.returncode and not errors and not unresolved):
+        raise RuntimeError(result.stderr[:1000])
+    return exe, dict(command=command,
+                     status="failed" if result.returncode else "linked", errors=errors,
+                     unresolved=sorted(unresolved), diagnostics=result.stderr.splitlines())
+
+
+def link_evidence(directory, objects, units, link):
+    defined, required, labels = read_symbols(directory, objects)
+    if link["status"] != "blocked" and defined.get("_main" if WINDOWS else "main") != {ENTRY}:
+        raise ValueError(f"Missing or ambiguous game entry: {units[ENTRY]}")
+    for windows, linux, owner in (
+            ("?saved_game_files_initialize@@YAXXZ", "_Z27saved_game_files_initializev", SAVED_FILES),
+            ("?saved_game_file_read_blocking@@YA_NJPAXJ@Z", "_Z29saved_game_file_read_blockinglPvl", SAVED_FILES),
+            ("?player_profile_get_by_name@@YA_NPB_WPAUs_player_profile@@PAJ@Z",
+             "_Z26player_profile_get_by_namePKwP16s_player_profilePl", "saved_games/player_profile.cpp"),
+            ("?sound_initialize@@YAXXZ", "_Z16sound_initializev", SOUND),
+            ("?sound_dispose@@YAXXZ", "_Z13sound_disposev", SOUND),
+            ("?input_initialize@@YA_NXZ", "_Z16input_initializev", INPUT),
+            ("?input_dispose@@YAXXZ", "_Z13input_disposev", INPUT),
+            ("?gpu_input_dispose@@YAXXZ", "_Z17gpu_input_disposev", GPU_INPUT)):
+        symbol = windows if WINDOWS else linux
+        if defined.get(symbol) != {owner}:
+            raise ValueError(f"Expected {symbol} from {owner}, got {defined.get(symbol)}")
+    candidates = source_index(units)
+    phases, systems, memory = roots()
+    evidence = {}
+    for symbol in link["unresolved"]:
+        label = labels.get(symbol, symbol)
+        name = function_name(label)
+        callers = sorted(required.get(symbol, ()))
+        providers = sorted(candidates.get(name, ()))
+        evidence[symbol] = dict(label=label, callers=callers, candidates=providers,
+                                stages=[k for k, names in phases.items() if name in names],
+                                owners=sorted({p.split("/")[0] for p in providers or callers}))
+    link["unresolved"] = evidence
+    return dict(systems=systems, map_memory=memory,
+                generated={p: u["blocked"]["header"] for p, u in units.items()
+                           if (u.get("blocked", {}).get("header") or "").startswith("generated/")})
+
+
+def blocked_paths(report):
+    return {p for p, unit in report["units"].items() if "blocked" in unit}
+
+
+def check_regressions(report):
+    # Never trade one previously working unit for an unrelated recovery.
+    baseline = (PORT / "tests/game_blockers.txt").read_text(encoding="utf-8")
+    known = {path for target, path in (line.split() for line in baseline.splitlines())
+             if target in ("both", TARGET)}
+    unexpected = blocked_paths(report) - known
+    if unexpected:
+        raise SystemExit(f"New native compilation failures: {sorted(unexpected)}")
+    missing = [key for key, item in report["link"]["unresolved"].items()
+               if ENTRY in item["callers"] and key not in ENTRY_GAPS[TARGET]]
+    if missing:
+        raise SystemExit(f"New unresolved entry references: {missing}")
+
+
+def changes(before, after):
+    if any(before[key] != after[key] for key in ("target", "compiler", "linker", "stdlib", "flags", "schema")):
+        raise ValueError("Expected a report from the same target and toolchain with identical flags")
+    result = {"revision": before["revision"]}
+    for key, collect in (("blocked", blocked_paths), ("unresolved", lambda data: set(data["link"]["unresolved"]))):
+        old, new = collect(before), collect(after)
+        result[key] = dict(new=sorted(new - old), resolved=sorted(old - new), remaining=sorted(new & old))
+    return result
+
+
+def version(command):
+    return subprocess.check_output([*command, "--version"], text=True).splitlines()[0]
+
+
+def standard_library():
+    macros = subprocess.check_output([*compiler(), "-std=c++17", "-x", "c++", "-E", "-dM", "-"],
+                                     input="#include <new>\n", text=True)
+    for line in macros.splitlines():
+        if line.startswith(("#define _MSVC_STL_UPDATE ", "#define __GLIBCXX__ ", "#define _LIBCPP_VERSION ")):
+            return line.removeprefix("#define ")
+    raise ValueError("Unknown standard library")
+
+
+def accept_build(report, report_only):
+    link = report["link"]
+    blocked = blocked_paths(report)
+    if link["errors"] or link["status"] == "blocked":
+        raise SystemExit("Unexpected game build failure")
+    if "changes" in report and report["changes"]["blocked"]["new"]:
+        raise SystemExit("Previously compiled units are blocked")
+    if report_only:
+        return False
+    if blocked or link["status"] != "linked":
+        raise SystemExit("Incomplete game")
+    return True
+
+
+def build_game(report_only, previous, test_vulkan=False):
+    units, host = inputs()
+    files = select_sources(units, host)
+    sdl, vulkan, library, runtime = make(OUTPUT)
+    check_image(runtime, sys.platform)
+    with tempfile.TemporaryDirectory() as temp:
+        directory = Path(temp)
+        objects, flags = compile_game(directory, units, files, sdl, vulkan)
+        if "blocked" in units[ENTRY]:
+            link = dict(status="blocked", errors=[units[ENTRY]["blocked"]], unresolved=[], diagnostics=[])
+        else:
+            exe, link = link_game(directory, objects, library)
+        blocked = {p: u["blocked"] for p, u in units.items() if "blocked" in u}
+        compiled = sum(path in units for path in objects.values())
+        print(f"{TARGET} x86: {compiled} compiled, {len(GAME['replacements'])} replaced, "
+              f"{len(blocked)} blocked, {len(files)} port units")
+        if CSERIES_PARTIAL in objects.values():
+            print(f"Partial units in {CSERIES_PARTIAL}:", [p for p in CSERIES_FUNCTIONS if p in blocked])
+        print("Link:", link["status"], len(link["unresolved"]), "unresolved", link["errors"][:4])
+        extra = link_evidence(directory, objects, units, link)
+        causes = Counter(b["header"] or b["reason"] for b in blocked.values())
+        print("First failures:", causes.most_common(12))
+        report = dict(schema=1, target=TARGET + "-x86", revision=subprocess.check_output(
+                          ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
+                      compiler=version(compiler()), stdlib=standard_library(),
+                      linker=version(["lld-link" if WINDOWS else "ld.lld"]),
+                      flags=flags, entry=ENTRY, units=units, objects=objects, causes=causes, link=link,
+                      indirect=extra, runtime="untested")
+        # Keep local build paths out of hosted reports and stable across runs.
+        data = json.dumps(report, default=lambda path: path.as_posix())
+        for path, label in ((directory, "<temp>"), (ROOT, ".")):
+            data = data.replace(path.as_posix(), label).replace(json.dumps(str(path))[1:-1], label)
+        report = json.loads(data)
+        if previous:
+            report["changes"] = changes(json.loads(previous.read_text(encoding="utf-8")), report)
+        destination = OUTPUT / "native-game.json"
+        destination.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        print(destination)
+        if report_only:
+            check_regressions(report)
+            check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan)
+        if not accept_build(report, report_only):
+            print("Inventory only. No game executable installed.")
+            return
+        shutil.copyfile(runtime, OUTPUT / runtime.name)
+        shutil.copy2(exe, OUTPUT / exe.name)

@@ -1,0 +1,121 @@
+name: Native port
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  x86:
+    name: ${{ matrix.platform }} x86
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows
+            host: windows/desktop_host.exe
+            runner: windows-2025
+            python: python
+          - platform: Linux
+            host: linux/desktop_host
+            runner: ubuntu-24.04
+            python: python3
+
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Install Linux x86 build and runtime dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld llvm g++-multilib cmake pkg-config \
+            libasound2-dev:i386 libx11-dev:i386 libxext-dev:i386 libxrandr-dev:i386 libxcursor-dev:i386 \
+            libxi-dev:i386 libxfixes-dev:i386 libxss-dev:i386 libxtst-dev:i386 libvulkan1:i386 \
+            mesa-vulkan-drivers:i386 libssl-dev:i386 xvfb xauth
+      - name: Compile, link, inspect and run the x86 probe
+        run: ${{ matrix.python }} port/tools/check_x86.py
+      - name: Exercise sep27 physical memory and the game state buffer on x86
+        run: ${{ matrix.python }} port/build.py memory
+      - name: Test the retail inventory, comparisons and local network service
+        run: ${{ matrix.python }} -m unittest discover -s port/tests -v
+      - name: Replay sep27 scoring and random state on x86
+        run: ${{ matrix.python }} port/tests/check_sep27_replay.py
+      - name: Check sep27 Profile build identifiers and compatibility on x86
+        run: ${{ matrix.python }} port/tools/check_retail_build.py --profile-only
+      - name: Fetch pinned allocator inputs for the M0 benchmark
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: kirklandsig/halo2-decompiled
+          ref: 75c48a9959e816cf8410e22a317778d2ecd3c321
+          path: build/allocator-reference
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /port/library/pages.c
+            /port/compat/symbol_names.h
+          persist-credentials: false
+      - name: Compare network heaps on x86
+        run: ${{ matrix.python }} port/benchmarks/network_heap/run.py build/allocator-reference
+      - name: Build and inspect the standalone desktop host and SDL3
+        run: ${{ matrix.python }} port/build.py host
+      - name: Inventory sep27 compile blockers and x86 boot symbols
+        run: ${{ matrix.python }} port/tools/boot_symbols.py
+      - name: Select LLVM 23 for the Windows file checks and game with the MSVC standard library
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.4/clang%2Bllvm-23.1.4-x86_64-pc-windows-msvc.tar.zst" -o llvm.tar.zst
+          echo "1a3f2f998e230b5791cc4e2bfe11a1f7c07fe42c96ff44f227c9db0bedfaf091  llvm.tar.zst" | sha256sum -c -
+          mkdir llvm23
+          # This archive uses a larger window than zstd's default limit.
+          zstd --long=31 -dc llvm.tar.zst | tar -xf - -C llvm23
+          compiler=$(find llvm23 -path '*/bin/clang++.exe' -print -quit)
+          test -f "$compiler"
+          "$compiler" --version
+          cygpath -aw "$(dirname "$compiler")" >> "$GITHUB_PATH"
+      - name: Exercise sep27 file reads, threaded copies and utility drive recovery
+        run: ${{ matrix.python }} port/tests/check_file_reads.py
+      - name: Check the Windows game link and entry after device failure
+        if: runner.os == 'Windows'
+        run: ${{ matrix.python }} port/build.py game --report-only
+      - name: Check the Linux game link and entry with and without Vulkan
+        if: runner.os == 'Linux'
+        env:
+          SDL_VIDEO_DRIVER: x11
+        run: xvfb-run -a python3 port/build.py game --report-only --test-vulkan
+      - name: Retain the symbol inventory only
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: boot-symbols-${{ matrix.platform }}-x86
+          path: build/port/*/boot-symbols.json
+          if-no-files-found: error
+      - name: Retain the native diagnostics only
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: native-game-${{ matrix.platform }}-x86
+          path: build/port/*/native-game.json
+          if-no-files-found: error
+      - name: Check offline startup and read-only DVD access with synthetic images
+        run: ${{ matrix.python }} port/tests/check_offline.py ./build/port/${{ matrix.host }}
+      - name: Exercise SDL input, audio and restart without a GPU
+        env:
+          SDL_AUDIO_DRIVER: dummy
+          SDL_VIDEO_DRIVER: dummy
+        run: ./build/port/${{ matrix.host }} --devices
+      - name: Present and resize with Mesa Vulkan on X11
+        if: runner.os == 'Linux'
+        env:
+          SDL_AUDIO_DRIVER: dummy
+          SDL_VIDEO_DRIVER: x11
+        run: xvfb-run -a ./build/port/linux/desktop_host --test
