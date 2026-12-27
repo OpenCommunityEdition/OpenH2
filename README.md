@@ -60,7 +60,7 @@ The native game still cannot link. The first interactive menu is planned for M3.
 
 ### Native compilation
 
-The [Windows and Linux builds](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52140900737)
+The [Windows and Linux builds](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52142909919)
 attempt to compile all [810 TU 1.5 Debug source files](config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json).
 Only complete x86 objects count. Host services, isolated tests and replacements
 contribute nothing to these totals. Both platforms are [blocked at the game entry](docs/m2-integration.md#reading-the-native-report).
@@ -68,8 +68,8 @@ The percentages measure compilation only.
 
 | Target | Source files compiled | % | Files | Blocked |
 | --- | --- | ---: | ---: | ---: |
-| Windows x86 | `██████████████░░░░░░` | 74.94% | 607 / 810 | 203 |
-| Linux x86 | `██████████████░░░░░░` | 70.86% | 574 / 810 | 236 |
+| Windows x86 | `███████████████░░░░░` | 75.06% | 608 / 810 | 202 |
+| Linux x86 | `██████████████░░░░░░` | 70.99% | 575 / 810 | 235 |
 
 <details>
 <summary>Progress by source folder</summary>
@@ -81,7 +81,7 @@ The percentages measure compilation only.
 | `animations` | `█████████████░░░░░░░` | 6 / 9 | `█████████████░░░░░░░` | 6 / 9 |
 | `bink` | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 |
 | `bitmaps` | `████████████████████` | 7 / 7 | `████████████████████` | 7 / 7 |
-| `cache` | `█████░░░░░░░░░░░░░░░` | 3 / 11 | `█████░░░░░░░░░░░░░░░` | 3 / 11 |
+| `cache` | `███████░░░░░░░░░░░░░` | 4 / 11 | `███████░░░░░░░░░░░░░` | 4 / 11 |
 | `camera` | `████████████████████` | 9 / 9 | `████████████████████` | 9 / 9 |
 | `creatures` | `██████████░░░░░░░░░░` | 1 / 2 | `██████████░░░░░░░░░░` | 1 / 2 |
 | `cseries` | `██████░░░░░░░░░░░░░░` | 7 / 21 | `██████░░░░░░░░░░░░░░` | 7 / 21 |

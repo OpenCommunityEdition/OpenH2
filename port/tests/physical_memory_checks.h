@@ -39,13 +39,15 @@ static void check_read_only(byte *address)
 	CHECK(VirtualQuery(address, &info, sizeof(info)) == sizeof(info));
 	CHECK(info.State == MEM_COMMIT && info.Protect == PAGE_READONLY);
 #else
-	/* Let the kernel attempt the write without delivering a signal. */
+	/* EFAULT alone would also accept an inaccessible page. */
+	byte value = *(volatile byte *)address;
 	int descriptors[2];
 	CHECK(pipe(descriptors) == 0);
 	CHECK(write(descriptors[1], "x", 1) == 1);
 	CHECK(read(descriptors[0], address, 1) == -1 && errno == EFAULT);
 	close(descriptors[0]);
 	close(descriptors[1]);
+	CHECK(*address == value);
 #endif
 }
 

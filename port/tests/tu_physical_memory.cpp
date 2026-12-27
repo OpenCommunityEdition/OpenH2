@@ -2,11 +2,12 @@
 
 #include "physical_memory_checks.h"
 #include "tu_memset.inc"
+#undef THIS_FILE
 
 /* ---------- globals */
 
 bool g_catch_exceptions = true;
-static long assertion_line;
+static bool expect_collision;
 
 /* ---------- code */
 
@@ -16,16 +17,16 @@ bool is_debugger_present(void)
 	return false;
 }
 
-void display_assert(char const *information, char const *file, long line, bool fatal)
+void display_assert(char const *, char const *, long line, bool fatal)
 {
-	CHECK(fatal && !assertion_line);
-	assertion_line = line;
+	CHECK(expect_collision && fatal && line == 173);
+	expect_collision = false;
 }
 
 void system_exit(int code)
 {
-	CHECK(code == NONE && assertion_line);
-	throw assertion_line;
+	CHECK(code == NONE && !expect_collision);
+	throw code;
 }
 
 void error(e_error_priority, char const *, ...)
@@ -38,15 +39,15 @@ static void check_occupied_range(void)
 	byte *occupied = (byte *)(k_base + 16 * k_page);
 	CHECK(physical_pages_allocate(occupied, k_page, true));
 	*occupied = 37;
+	expect_collision = true;
 	try
 	{
 		physical_memory_initialize();
 		CHECK(false);
 	}
-	catch (long line)
+	catch (int code)
 	{
-		CHECK(line == 173);
-		assertion_line = 0;
+		CHECK(code == NONE);
 	}
 	CHECK(!XQueryMemoryProtect(occupied) && *occupied == 37);
 	CHECK(physical_pages_free(occupied, k_page));
@@ -57,9 +58,9 @@ static void check_level(byte *first, byte *end)
 	physical_memory_stage_push(_memory_stage_level_initialize);
 	long remaining = physical_memory_get_remaining();
 	byte *tags = (byte *)_physical_memory_malloc(_memory_stage_level_initialize, "tag cache",
-		k_page + 1, FLAG(_physical_memory_fixed_address_bit) | FLAG(_physical_memory_minidump_bit), THIS_FILE, __LINE__);
+		k_page + 1, FLAG(_physical_memory_fixed_address_bit) | FLAG(_physical_memory_minidump_bit), __FILE__, __LINE__);
 	byte *texture = (byte *)_physical_memory_malloc(_memory_stage_level_initialize, "texture cache",
-		k_page, FLAG(_physical_memory_write_combine_bit), THIS_FILE, __LINE__);
+		k_page, FLAG(_physical_memory_write_combine_bit), __FILE__, __LINE__);
 	CHECK(tags == first && texture == end - k_page);
 	CHECK(physical_memory_get_remaining() == remaining - 3 * k_page);
 	CHECK(physical_memory_range_writable(tags, 2 * k_page));
