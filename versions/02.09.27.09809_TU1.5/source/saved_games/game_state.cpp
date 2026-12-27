@@ -321,7 +321,12 @@ void game_state_save(void)
 void game_state_prepare_for_revert(void)
 {
 	if (game_state_globals.saved_game_valid && game_state_globals.fallback_valid
+#ifdef OPENH2_NATIVE
+		/* port: TU compares the x87 product before rounding it to real. */
+		&& (double)(real)(game_time_get() - game_state_globals.game_time_at_last_save) * game_tick_length() < 8.0)
+#else
 		&& game_ticks_to_seconds((real)(game_time_get() - game_state_globals.game_time_at_last_save)) < 8.0f)
+#endif
 	{
 		game_state_globals.number_of_bad_reverts += 1;
 		if (debug_game_save)

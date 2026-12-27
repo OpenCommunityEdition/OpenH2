@@ -99,8 +99,8 @@ rendering or gameplay was exercised.
 | --- | --- |
 | Shell and memory | The [isolated TU entry](m2-integration.md#tu-entry-and-shell) now drives [physical memory](m2-physical-memory.md). The [same-process test](m2-integration.md#tu-entry-faults-and-restart) covers faults and relaunch. Repeat the [reservation collision](m2-physical-memory.md#tu-debug-on-desktop-x86) with the linked game, real debug tracking and fatal handling before R3 sign-off. |
 | Files and tags | Repeat with one live worker and copied maps. Verify resource failures, live BSP transitions and cleanup with actual game callbacks. |
-| Storage | Repeat from the menu through profile selection, queued I/O and rollback. Check campaign saves separately. |
-| Simulation, rendering and audio | Extend the clock and seed checks to gameplay and checkpoint state. Compare device draw order, applied pitch, spatial routing and effects in actual output. |
+| Storage | Repeat from the menu through profile selection, queued I/O and rollback. The [checkpoint test](m0-comparisons.md#tu-checkpoint-fallback) checks slot selection and header copies. Verify actual campaign writes and restore separately. |
+| Simulation, rendering and audio | Compare gameplay ticks and seeds after restoring the selected checkpoint. Compare device draw order, applied pitch, spatial routing and effects in actual output. |
 | Networking | Check native variant construction and awards. Repeat [weighted draws](m0-network-services.md#tu-debug-ranking-and-playlists) with installed content. Verify packet admission, actual joins and server decisions separately. |
 
 ## Disc inventory
