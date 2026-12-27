@@ -11,6 +11,7 @@
 #include "shell/shell_xbox.h"
 #include "sound/sound_xbox_shell.h"
 #include "xbox/physical_memory.h"
+#include "xbox/physical_pages.h"
 #include "xbox/tu_shell.h"
 #include "tu_memset.inc"
 #include "tu_strings.inc"
@@ -28,7 +29,8 @@ static long next_call;
 static bool halted;
 static bool tracked;
 static bool ready;
-static bool fault;
+static long fault;
+static bool expect_collision;
 static long debug_calls;
 
 /* ---------- code */
@@ -48,6 +50,8 @@ static void called(char const *name)
 	};
 	CHECK(next_call < NUMBEROF(calls) && !strcmp(name, calls[next_call]));
 	next_call++;
+	if (next_call == fault)
+		throw 1;
 }
 
 #define OBSERVE(name) void name(void) { called(#name); }
@@ -82,7 +86,13 @@ bool rasterizer_preinitialize(void)
 	CHECK(tracked && debug_calls == 4);
 	char const *mode = SDL_getenv("OPENH2_TEST_ENTRY");
 	ready = strcmp(mode, "reject") != 0;
-	fault = !strcmp(mode, "fault");
+	fault = 0;
+	if (!strcmp(mode, "startup"))
+		fault = 15; /* sound_initialize */
+	else if (!strcmp(mode, "fault"))
+		fault = 16; /* main_loop */
+	else if (!strcmp(mode, "shutdown"))
+		fault = 18; /* sound_dispose */
 	called("rasterizer_preinitialize");
 	return true;
 }
@@ -103,13 +113,11 @@ bool input_initialize(void)
 void main_loop(void)
 {
 	called("main_loop");
-	if (fault)
-		throw 1;
 }
 
 void main_halt_and_catch_fire(void)
 {
-	CHECK(fault && !halted && next_call == 16);
+	CHECK(fault && !halted && next_call == fault);
 	halted = true;
 }
 
@@ -132,7 +140,11 @@ void debug_track_nonheap_alloc(void const *base, unsigned int size, debug_memory
 }
 
 bool is_debugger_present(void) { return false; }
-void display_assert(char const *, char const *, long, bool) { CHECK(false); }
+void display_assert(char const *, char const *file, long line, bool fatal)
+{
+	CHECK(expect_collision && fatal && line == 173 && SDL_strstr(file, "physical_memory_map.cpp"));
+	expect_collision = false;
+}
 void error(e_error_priority, char const *, ...) { CHECK(false); }
 void main_time_reset(void) { CHECK(false); }
 
@@ -191,6 +203,7 @@ static void check_title(void)
 	char const *title = SDL_getenv("OPENH2_LAUNCH_TITLE");
 	CHECK(!strcmp(shell_get_command_line(), title && !strcmp(title, "XDEMOS") ? "xdemo " : ""));
 
+#ifndef OPENH2_TEST_RESTART
 	SDL_Environment *environment = SDL_GetEnvironment();
 	CHECK(SDL_UnsetEnvironmentVariable(environment, "OPENH2_LAUNCH_TITLE"));
 	CHECK(shell_platform_initialize() && !*shell_get_command_line());
@@ -206,12 +219,18 @@ static void check_title(void)
 	CHECK(SDL_SetEnvironmentVariable(environment, "OPENH2_LAUNCH_TITLE", text, true));
 	CHECK(XGetLaunchInfo(&type, &data) == ERROR_SUCCESS && type == LDT_TITLE);
 	CHECK(!strcmp((char const *)data.Data, text));
+#endif
 }
 
 void system_exit(int code)
 {
-	CHECK(code == EXIT_SUCCESS && halted == fault);
-	CHECK(next_call == (!ready ? 13 : fault ? 16 : 28));
+	if (code == NONE)
+	{
+		CHECK(!expect_collision && !halted && next_call == 1);
+		throw code;
+	}
+	CHECK(code == EXIT_SUCCESS && halted == (fault != 0));
+	CHECK(next_call == (!ready ? 13 : fault ? fault : 28));
 	CHECK(!physical_memory_get_remaining() && !XQueryMemoryProtect((void *)0x80061000));
 	check_title();
 
@@ -227,3 +246,65 @@ void system_exit(int code)
 	}
 	puts("TU system_exit verified");
 }
+
+#ifdef OPENH2_TEST_RESTART
+int tu_main(void);
+
+static void launch(char const *mode, char const *title)
+{
+	next_call = debug_calls = 0;
+	halted = tracked = false;
+	SDL_Environment *environment = SDL_GetEnvironment();
+	CHECK(SDL_SetEnvironmentVariable(environment, "OPENH2_TEST_ENTRY", mode, true));
+	CHECK(SDL_SetEnvironmentVariable(environment, "OPENH2_LAUNCH_TITLE", title, true));
+	CHECK(tu_main() == EXIT_SUCCESS);
+}
+
+int main(void)
+{
+	/* The reservation happens before the TU shell fault boundary. */
+	byte *occupied = (byte *)(0x80061000 + 16 * k_physical_memory_page_size);
+	CHECK(physical_pages_allocate(occupied, k_physical_memory_page_size, true));
+	*occupied = 37;
+	expect_collision = true;
+	try
+	{
+		launch("normal", "ordinary");
+		CHECK(false);
+	}
+	catch (int code)
+	{
+		CHECK(code == NONE && !expect_collision && !XQueryMemoryProtect(occupied) && *occupied == 37);
+	}
+	CHECK(physical_pages_free(occupied, k_physical_memory_page_size));
+
+	launch("normal", "XDEMOS");
+	launch("reject", "xdemos");
+	launch("normal", "ordinary");
+	launch("startup", "XDEMOS");
+	launch("normal", "ordinary");
+	launch("shutdown", "XDEMOS");
+	launch("normal", "ordinary");
+	launch("fault", "XDEMOS");
+	launch("normal", "ordinary");
+
+	/* A rethrow leaves the game stage owned by the caller. */
+	g_catch_exceptions = false;
+	try
+	{
+		launch("fault", "ordinary");
+		CHECK(false);
+	}
+	catch (int value)
+	{
+		CHECK(value == 1 && !halted && next_call == 16);
+		CHECK(physical_memory_get_remaining() && XQueryMemoryProtect((void *)0x80061000) == PAGE_READONLY);
+		physical_memory_stage_pop(_memory_stage_game_initialize);
+		physical_memory_dispose();
+	}
+	g_catch_exceptions = true;
+	launch("normal", "ordinary");
+	puts("TU restart verified");
+	return EXIT_SUCCESS;
+}
+#endif

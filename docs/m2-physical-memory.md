@@ -27,7 +27,9 @@ assertions at `system_exit`. These test functions stay outside the game.
    disposal and restart. A collision reaches TU assertion 173 and preserves
    the existing mapping.
 
-The direct test runs before the [TU entry check](m2-integration.md#tu-entry-and-shell).
+The [entry replay](m2-integration.md#tu-entry-faults-and-restart) also reaches
+assertion 173 with an occupied page, then restarts after the test releases it.
+It observes the exit request. The full game still has unresolved definitions.
 Repeat the collision through the linked game with real fatal handling
 before signing off R3.
 

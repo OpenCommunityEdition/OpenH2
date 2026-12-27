@@ -96,6 +96,29 @@ Repeat with `--asm XMemAlloc` for bits 16–23 and `-u cseries/debug_memory.cpp 
 for the ID table. DirectSound uses `0x82`, XVoice `0x89` and XHV `0x8A`.
 The remaining bits pass through without interpretation.
 
+### TU entry faults and restart
+
+The same command builds one extra [entry test](../port/tests/tu_entry.cpp).
+Only the extra copy of [the TU entry](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L45-L91)
+has a callable name so the driver can launch it 12 times in one process.
+The game inventory and the four standalone launches still use the original
+entry object. Between launches the driver resets its observations and changes
+the launch title. It leaves the game's command line and memory state intact
+for the next launch to check.
+
+| Input | Observed result |
+| --- | --- |
+| A page already occupies the reservation | Assertion 173 precedes the shell exception handler. The test catches the exit request, checks the original byte and releases its own page. |
+| Readiness rejected | No input, sound, loop or normal shell teardown. The caller releases the reservation. |
+| Throw in `sound_initialize`, `main_loop` or `sound_dispose` | The halt observer sees the exact last call. A returning halt skips any remaining shell disposal. The entry releases the reservation. |
+| Throw in the loop with `g_catch_exceptions` off | The exception propagates without a halt, stage pop, release or exit. The test releases the outstanding stage and reservation before launching again. |
+| Repeat normally after each case | The title, call order, code mapping and memory protections are checked again. Ten launches reach the successful exit observer. |
+
+Only the propagated exception needs manual stage cleanup in this test.
+Most shell services, the halt, assertion display and exit are observers.
+Repeat the [occupied-range check](m2-physical-memory.md#tu-debug-on-desktop-x86)
+with the linked game and actual fatal handling before R3 sign-off.
+
 ### TU profile records and completion
 
 Run `python port/build.py game --report-only` for the [desktop x86 test](../port/tests/tu_profiles.cpp).
