@@ -9,6 +9,7 @@
 #include "tu_memset.inc"
 #undef THIS_FILE
 
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 
