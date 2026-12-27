@@ -9,6 +9,7 @@ from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from compare import compare
+from check_tu_checkpoints import check_checkpoints
 
 
 class Frame(NamedTuple):
@@ -89,6 +90,7 @@ def original():
     tu.service("cinematic_in_progress", lambda *_: frame.cinematic)
     tu.service("game_is_networked", lambda *_: frame.available >= 0)
     tu.service("simulation_time_get_maximum_available", network)
+    tu.run("real_math_reset_precision")
     tu.run("random_math_initialize")
     tu.run("game_time_initialize")
     for hz in RATES:
@@ -180,3 +182,4 @@ if __name__ == "__main__":
     parser.add_argument("exe", nargs="?", type=Path)
     args = parser.parse_args()
     check(native(args.exe) if args.exe else original())
+    check_checkpoints(args.exe)

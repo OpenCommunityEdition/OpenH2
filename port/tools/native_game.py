@@ -191,6 +191,20 @@ def check_tu_time(directory, game_time, cpp):
         tu_section(game, "static void game_tick_pulse_random_seed_deterministic("
                    "struct simulation_update const *update)\n{"),
     ]), encoding="utf-8")
+    # Observe the TU save slots and headers without writing campaign data.
+    state = "saved_games/game_state.cpp"
+    (directory / "tu_checkpoints.inc").write_text("\n".join([
+        "#undef THIS_FILE",
+        tu_section(CSERIES, "#define THIS_FILE", "\n"),
+        tu_section(CSERIES, "void *csmemcpy("),
+        "enum { " + tu_section(state, "NUMBER_OF_SAVED_GAME_FILES =", "\n") + " };",
+        tu_section(state, "enum _game_state_test_option\n", "\n};"),
+        tu_section(state, "struct game_state_header\n", "\n};"),
+        tu_section(state, "struct s_game_state_globals\n", "\n};"),
+        tu_section(state, "static s_game_state_globals game_state_globals;", "\n"),
+        tu_section(state, "void game_state_save(void)\n{"),
+        tu_section(state, "void game_state_prepare_for_revert(void)\n{"),
+    ]), encoding="utf-8")
     check_tu_probe(directory, cpp, "tu_time", game_time)
 
 

@@ -76,6 +76,72 @@ unsigned long system_milliseconds(void) { CHECK(false); return 0; }
 void system_get_date_and_time(char *, short, bool) { CHECK(false); }
 char const *tag_name_strip_path(char const *) { CHECK(false); return NULL; }
 
+/* ---------- checkpoint observers */
+
+static long save_step;
+static short written_slot;
+static bool const debug_game_save = false;
+
+void console_printf(char const *, ...) { CHECK(false); }
+void console_warning(char const *, ...) { CHECK(false); }
+void game_state_call_before_save_procs(long flags) { CHECK(!flags && save_step++ == 0); }
+void game_state_write_to_file(short index)
+{
+	CHECK(save_step++ == 1);
+	written_slot = index;
+}
+void game_state_call_after_save_procs(long flags) { CHECK(!flags && save_step++ == 2); }
+void main_time_reset(void) { CHECK(save_step++ == 3); }
+
+#include "tu_checkpoints.inc"
+static_assert(sizeof(game_state_header) == 0x1288);
+static_assert(offsetof(s_game_state_globals, saved_game_valid) == 2);
+static_assert(offsetof(s_game_state_globals, fallback_valid) == 3);
+static_assert(offsetof(s_game_state_globals, current_saved_game_index) == 4);
+static_assert(offsetof(s_game_state_globals, saved_game_headers) == 8);
+static_assert(offsetof(s_game_state_globals, game_time_at_last_save) == 0x2518);
+static_assert(offsetof(s_game_state_globals, number_of_bad_reverts) == 0x251C);
+static_assert(offsetof(s_game_state_globals, header) == 0x2534);
+
+static void check_checkpoints(short rate)
+{
+	game_state_header header = {};
+	s_game_state_globals &state = game_state_globals;
+	state.header = &header;
+	options.game_tick_rate = rate;
+	game_time_initialize_for_new_map();
+	long tick, fill;
+	while (READ_VALUES("%ld %ld", &tick, &fill) == 2)
+	{
+		clock_state.time = tick;
+		save_step = 0;
+		if (fill)
+		{
+			memset(&header, (int)fill, sizeof(header));
+			game_state_save();
+			CHECK(save_step == 4 && written_slot == state.current_saved_game_index);
+		}
+		else
+		{
+			game_state_prepare_for_revert();
+			CHECK(!save_step);
+		}
+		printf("%d %d %d %d %lu", state.saved_game_valid, state.current_saved_game_index,
+			state.fallback_valid, state.number_of_bad_reverts, state.game_time_at_last_save);
+		for (game_state_header const &saved : state.saved_game_headers)
+		{
+			byte const *data = (byte const *)&saved;
+			for (unsigned int i = 1; i < sizeof(saved); i++)
+				CHECK(data[i] == data[0]);
+			printf(" %d", data[0]);
+		}
+		printf("\n");
+	}
+	CHECK(feof(stdin));
+	game_time_dispose_from_old_map();
+	state.header = NULL;
+}
+
 /* ---------- code */
 
 static unsigned int bits(real value)
@@ -85,9 +151,17 @@ static unsigned int bits(real value)
 	return result;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
 	game_time_initialize();
+	if (argc == 2)
+	{
+		short rate = (short)atoi(argv[1]);
+		CHECK(rate == 25 || rate == 30);
+		check_checkpoints(rate);
+		game_time_dispose();
+		return 0;
+	}
 	long rate;
 	while (READ_VALUES("%ld", &rate) == 1)
 	{

@@ -175,6 +175,37 @@ ends of the player mask, an empty mask and multiplayer. Other simulation
 fields are empty. The test does not run the whole [game tick](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L586-L661)
 or establish agreement between live peers.
 
+## TU checkpoint fallback
+
+The [clock commands](#tu-clock-and-campaign-seed) also run the same
+[19 decisions](../port/tests/check_tu_checkpoints.py) at 25 and 30 Hz.
+[Saving](../versions/02.09.27.09809_TU1.5/source/main/main.cpp#L517-L522)
+alternates two slots. When [game_lost](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L1249-L1258)
+first records a loss, [game_state_prepare_for_revert](../versions/02.09.27.09809_TU1.5/source/saved_games/game_state.cpp#L321-L364)
+counts losses less than eight seconds after saving. Five in a row select
+the older checkpoint if available. A new save restores the fallback.
+
+Save at ticks 100 and 200. Request reverts at 201 through 204, then at
+exactly eight nominal seconds after the second save.
+
+| Simulation | Fifth loss | TU Debug selection |
+| --- | --- | --- |
+| 25 Hz | Tick 400 | Count reaches five. Use the older slot once. |
+| 30 Hz | Tick 440 | Count resets to zero. Keep the newer slot. |
+
+The replay runs [real_math_reset_precision](../versions/02.09.27.09809_TU1.5/source/math/real_math.cpp#L147-L166).
+TU compares the x87 product of ticks and the stored
+[tick length](../versions/02.09.27.09809_TU1.5/source/game/game_time.cpp#L388-L402)
+before rounding to a 32-bit float. At 25 Hz the product is about
+7.99999982 seconds. Windows rounded it to 8 and kept the newer save.
+Only this native comparison uses a double product. Other clock users
+keep the original conversion.
+
+The x86 test uses the TU save and revert functions with the compiled clock.
+Both runs check callback order, slot, validity, save tick, count and both
+complete header copies after each operation. The harness supplies the ticks
+and observes file writes. Campaign data and the world state are never restored.
+
 ## TU frame and layer order
 
 Run `python port/build.py game --report-only` on desktop x86. The
@@ -228,7 +259,7 @@ identities separately. Keep 2004 replays for code verification only.
 Local TU checks include [startup and tag reads](m0-retail.md#observed-on-windows),
 [join decisions](m0-network-services.md#tu-debug-join-checks), [ranking and
 playlists](m0-network-services.md#tu-debug-ranking-and-playlists), the
-[clock and seed](#tu-clock-and-campaign-seed), [pitch and device calls](m0-mcpx.md#tu-debug-audio-decisions)
+[clock and seed](#tu-clock-and-campaign-seed), [checkpoint fallback](#tu-checkpoint-fallback), [pitch and device calls](m0-mcpx.md#tu-debug-audio-decisions)
 and [frame order](#tu-frame-and-layer-order).
 The configured emulator, firmware and disk paths were unavailable locally.
 No whole-system capture was made.
