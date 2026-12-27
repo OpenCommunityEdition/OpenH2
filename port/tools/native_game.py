@@ -17,7 +17,8 @@ from boot_symbols import (ENTRY, ROOT, TARGET, WINDOWS, check_machine, diagnosti
 from check_x86 import check_image, compiler, sep27_cpp_flags
 from libraries import BUILD, make
 from native_sources import (ASYNC, ASYNC_HELPERS, MANIFEST, PORT, SOURCE, cache_startup,
-                            file_paths, functions, input_startup, queue, saved_game_files, section, sound_startup)
+                            file_paths, functions, input_startup, queue, saved_game_files, saved_game_reads,
+                            section, sound_startup)
 
 
 ENUMS = [
@@ -37,6 +38,8 @@ INPUT = "src/input/input.cpp"
 SOUND = "src/audio/sound_startup.cpp"
 UNICODE = "src/text/unicode.cpp"
 SAVED_FILES = "generated/saved_game_files.cpp"
+SAVED_READS = "src/saved_games/saved_game_reads.cpp"
+PLAYER_STORAGE = "src/files/player_storage.cpp"
 APPEARANCE = "generated/player_appearance.cpp"
 SYSTEM_TIME = "src/cseries/system_time.cpp"
 GPU_INPUT = "src/gpu/gpu_input.cpp"
@@ -50,7 +53,7 @@ FILE_REFERENCES = "src/files/file_references.cpp"
 FONT_FILES = "src/files/font_files.cpp"
 LANGUAGE = "src/cseries/language.cpp"
 STARTUP = [CODE_PAGES, SHELL, PREINITIALIZE, INPUT, SOUND, SYSTEM_TIME, PRECISION, FILE_REFERENCES,
-           FONT_FILES, LANGUAGE, SYSTEM_MEMORY, UNICODE]
+           FONT_FILES, LANGUAGE, SYSTEM_MEMORY, UNICODE, PLAYER_STORAGE, SAVED_READS]
 CSERIES = "cseries/cseries.cpp"
 RUNTIME_STATE = GAME["replacements"]["cseries/runtime_state_windows.cpp"]
 CSERIES_PARTIAL = "generated/cseries_partial.cpp"
@@ -153,7 +156,8 @@ def compile_game(directory, units, files, sdl, vulkan):
     (directory / "async_queue.inc").write_text(queue(), encoding="utf-8")
     (directory / "input_startup.inc").write_text(input_startup(), encoding="utf-8")
     (directory / "sound_startup.inc").write_text(sound_startup(), encoding="utf-8")
-    (directory / "unicode.inc").write_text("\n".join(functions("text/unicode.cpp", "ustrnlen ustrnzcpy")),
+    (directory / "saved_game_reads.inc").write_text(saved_game_reads(), encoding="utf-8")
+    (directory / "unicode.inc").write_text("\n".join(functions("text/unicode.cpp", "ustrnlen ustrnzcpy ustrnzcat")),
                                            encoding="utf-8")
     common = ["-O1", "-msse2", "-DOPENH2_NATIVE", "-ftrivial-auto-var-init=zero",
               "-fno-color-diagnostics", "-I", PORT / "include"]
@@ -169,7 +173,8 @@ def compile_game(directory, units, files, sdl, vulkan):
         cpp += ["-include", "cmath"]
     native = [*compiler(), *common, "-std=c++17", "-I", sdl / "include", "-I", vulkan / "include",
               "-I", PORT / "src", "-I", SOURCE]
-    flags = {"cpp": cpp, "startup": [*cpp, "-I", directory],
+    flags = {"cpp": cpp, "startup": [*cpp, "-I", directory, "-I", PORT / "src"],
+             "storage": [*cpp, "-I", sdl / "include"],
              "c": [*compiler(), *game, "-x", "c", "-std=gnu89", "-Werror=implicit-function-declaration"],
              "native": native, "queue": [*native, "-I", directory, "-fms-extensions", "-fasm-blocks",
                                           *sep27_cpp_flags()]}
@@ -185,6 +190,7 @@ def compile_game(directory, units, files, sdl, vulkan):
             source = PORT / path
             kind = {ASYNC: "queue", SHELL: "queue", INPUT: "queue", FILE_REFERENCES: "queue", FONT_FILES: "queue",
                     LANGUAGE: "queue", SOUND: "startup", UNICODE: "startup",
+                    PLAYER_STORAGE: "storage", SAVED_READS: "startup",
                     PREINITIALIZE: "cpp", PRECISION: "cpp"}.get(path, "native")
         result = subprocess.run([*flags[kind], "-c", source, "-o", target], capture_output=True,
                                 text=True, errors="replace")
@@ -405,7 +411,10 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
             restart = fault is not None
         if restart:
             env = dict(env, OPENH2_TEST_RESTART="1")
-            expected += ["Command line []", "Returned after async_dispose"]
+            expected.append("Command line []")
+            if "OPENH2_PLAYER_ROOT" in env:
+                expected.append("Verified player storage")
+            expected.append("Returned after async_dispose")
         expected.append(f"Verified sep27 entry {video}")
         with tempfile.TemporaryDirectory(dir=directory) as root:
             if not image:
@@ -432,7 +441,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         retail_image = Path(retail_image).resolve()
     env.pop("OPENH2_UTILITY_ROOT", None)
     for name in ("OPENH2_TEST_RESTART", "OPENH2_TEST_OCCUPIED_RANGE", "OPENH2_TEST_REJECT_CODE",
-                 "OPENH2_LAUNCH_TITLE", "OPENH2_TEST_NO_UTILITY", "OPENH2_TEST_BAD_PROFILE_NAME",
+                 "OPENH2_LAUNCH_TITLE", "OPENH2_TEST_NO_UTILITY", "OPENH2_TEST_BAD_PROFILE_NAME", "OPENH2_PLAYER_ROOT",
                  "OPENH2_TEST_SEMAPHORE_FAILURE", "OPENH2_TEST_WARM", "OPENH2_TEST_SAVE", "OPENH2_TEST_READ_FAILURE",
                  "OPENH2_TEST_SHELL_FAULT", "OPENH2_TEST_SHELL_FAILURE", "OPENH2_TEST_FONT_WARM",
                  "OPENH2_TEST_FONT_SAVE", "OPENH2_TEST_FONT_FIXTURE", "OPENH2_TEST_FONT_READ",
@@ -475,6 +484,8 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
         run(dict(dummy, OPENH2_TEST_WARM="1"), storage=storage)
         if saved != record.read_bytes():
             raise ValueError("Warm startup changed the saved preferences")
+        from player_profiles import check_custom_profiles
+        check_custom_profiles(run, dummy, storage, key.read_bytes())
         # Keep the record valid so lookup sees the unterminated first slot.
         data = saved[20:44] + "A".encode("utf-16le") * 32 + saved[108:]
         malformed = hmac.digest(key.read_bytes(), data, "sha256")[:20] + data

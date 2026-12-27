@@ -2,6 +2,7 @@
 
 #include "tag_files/files.h"
 #include "files/dvd.h"
+#include "files/player_storage.h"
 #include "files/utility_drive.h"
 
 #include <stdexcept>
@@ -25,6 +26,8 @@ bool file_exists(s_file_reference const *file)
 		return utility_font_directory;
 	if (utility_saved_games_directory(path))
 		return true;
+	if (!SDL_strncasecmp(path, "u:", 2))
+		return player_profile_exists(path);
 	s_utility_font *font = utility_font_find(path);
 	return font ? font->present : dvd_find_file(path) != NULL;
 }

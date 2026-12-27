@@ -802,12 +802,60 @@ Two native guards cover failures in the isolated callers.
   slot 0 must produce a diagnostic and `NONE`, preserve slot 1's selection
   and leave the file unchanged.
 
-The [native source selection](../port/tools/native_sources.py) leaves the
-dashboard image and Xbox device calls outside the partial unit. The entry
-test stops on unexpected disk reads or string-list access. Next, connect
-custom save discovery, validation and queued reads on isolated player
-storage. Creation, writes, removal, the loaded menu and online identity
-remain unverified. The full game link still reports the missing providers.
+### Custom player profiles
+
+The [entry test](../port/tests/entry_profiles.cpp) runs the original menu
+callers against a private, read-only player directory. Run
+`python port/build.py game --report-only` from the repository root.
+The [fixture](../port/tests/player_profiles.py) supplies its own directory
+and key material from the temporary preference store. It checks two menu
+allocations per boot and repeats them after a same-process restart.
+
+1. The [shell](../port/src/xbox/shell.cpp) mounts `OPENH2_PLAYER_ROOT` as
+   `U:` when a utility directory and its preference key are available.
+   Omitting the player root leaves built-in profiles available. The worker
+   stops before the shell releases the root and key.
+2. [saved_game_files_update](../versions/02.09.27.09809/source/saved_games/saved_game_files.cpp#L261)
+   scans dirty memory units. The [native search](../port/src/files/player_storage.cpp)
+   supplies dashboard names and virtual directories in ID order. sep27
+   identifies the file type, parses the localized prefix and builds the
+   controller list. An unknown prefix leaves the language invalid and
+   prevents a read. The native search reports malformed UTF-16 names and
+   skips them before indexing. Native guards reject an unsupported memory
+   unit before indexing the single map and keep names out of error formats.
+3. [player_profile_get_by_name](../versions/02.09.27.09809/source/saved_games/player_profile.cpp#L106)
+   can resolve a remembered name without reading the profile. Requesting
+   the data uses the original blocking wrapper around
+   `saved_game_file_read_nonblocking`. The [selected sep27 code](../port/tools/native_sources.py)
+   queues `saved_game_read_async_callback` at important non-blocking
+   priority. The caller owns the completion and output until `done`.
+4. The [native reader](../port/src/saved_games/saved_game_reads.cpp) validates
+   the entire record before copying it. A failed open returns the unknown
+   error. A short, oversized or incorrectly authenticated record returns
+   the corrupt error. Discovery checks file metadata so an exclusive read
+   in progress cannot hide the profile. Both paths reject links. The
+   test holds two requests pending, waits in reverse
+   order, verifies every byte, checks failure and retry, and confirms that
+   no file changed. The waiting thread can idle sound. The test observes
+   this call without running a game tick or mixer.
+
+**Native storage format.** For example, `000000000002.name` contains
+`Perfil: Sierra` in null-terminated UTF-16LE. The matching
+`000000000002.profile` supplies `u:\000000000002\profile`. IDs use 12
+uppercase hexadecimal digits. The search considers up to 4,096 candidate
+names. Flat files keep guest paths out of host directory traversal. Each
+profile contains the 480-byte sep27 record followed by the first 20 bytes
+of HMAC-SHA256 over that record using the installation's preference key.
+This format is local to OpenH2. Xbox-signed save imports remain unsupported.
+
+**Retail comparison.** The [Shipping replay](../port/tests/check_retail_memory.py)
+supplies synthetic dashboard names and a cached directory. It exercises
+the prefix parser at `0x216E50` and the read path at `0x2162B0` through
+queue preparation at `0x1A182C`. It checks the language, display name,
+path, 480-byte request, callback and completion state. It stops before
+worker allocation. Xbox device enumeration, file I/O and signatures are
+outside that replay. Creation, writes, removal, the loaded menu and online
+identity remain open.
 
 ### Data dependencies
 

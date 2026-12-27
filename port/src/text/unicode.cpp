@@ -28,6 +28,14 @@ wchar_t *ustrncpy(wchar_t *dest, wchar_t const *src, long count)
 	return dest;
 }
 
+int ustrncmp(wchar_t const *left, wchar_t const *right, long count)
+{
+	for (long i = 0; i < count; i++)
+		if (!left[i] || left[i] != right[i])
+			return left[i] - right[i];
+	return 0;
+}
+
 /* _wcsicmp in the C locale folds only ASCII. */
 static int lowercase(wchar_t c)
 {

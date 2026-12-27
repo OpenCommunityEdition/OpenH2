@@ -34,6 +34,10 @@ extern bool utility_font_directory;
 
 /* ---------- prototypes */
 
+bool private_directory_valid(char const *directory);
+bool private_file_exists(char const *name);
+FILE *private_file_open_read(char const *name);
+
 /* Supply an existing private directory for this DVD before starting I/O. */
 bool utility_drives_mount(char const *directory, s_utility_slot const (&slots)[k_utility_slot_count]);
 bool XMountSecondaryUtilityDrive(void);

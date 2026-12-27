@@ -80,10 +80,12 @@ def sound_startup():
 
 
 def saved_game_files():
-    """Keep menu storage independent of the Xbox dashboard image and device APIs."""
+    """Use the native U: drive without the Xbox dashboard image."""
     source = "saved_games/saved_game_files.cpp"
     return [
         section(source, "/* ---------- headers */", "#include <new>"),
+        '#include "xbox/saved_games.h"',
+        'using namespace xbox;',
         section(source, "#define THIS_FILE", "long m_enumerated_index;\n};"),
         section(source, "/* ---------- prototypes */",
                 "get_hardcoded_default_player_profile_name_string(e_language language);"),
@@ -99,11 +101,14 @@ def saved_game_files():
                    "saved_game_file_get_display_name saved_game_file_read_blocking saved_game_file_read_nonblocking "
                    "saved_game_index_compare saved_game_files_build_ascii_memory_unit_pathname "
                    "find_and_create_directory_if_necessary enumerate_default_player_profiles "
+                   "saved_game_files_update saved_game_files_make_up_to_date memory_unit_has_changed "
+                   "enumerate_memory_unit parse_full_saved_game_display_name "
                    "get_cached_saved_game_file_entry build_saved_game_file_index saved_game_file_get_file_name "
                    "saved_game_file_get_display_id saved_game_is_default_from_saved_game_file_index "
                    "enumerated_index_from_saved_game_file_index memory_unit_from_saved_game_file_index "
                    "type_from_saved_game_file_index salt_from_saved_game_file_index saved_game_files_get_last_error "
                    "saved_game_files_reset_last_error saved_game_files_set_last_error get_saved_game_full_path"),
+        section(source, "c_saved_game_file_initializer::c_saved_game_file_initializer", "return result;\n}"),
         section(source, "c_saved_game_file_enumerator::c_saved_game_file_enumerator", "return found;\n}"),
         *functions(source, "string_list_get_hardcoded_normal_string_by_language "
                    "get_hardcoded_player_profile_display_name_string get_hardcoded_slayer_display_name_string "
@@ -113,6 +118,15 @@ def saved_game_files():
                    "get_hardcoded_assault_display_name_string get_hardcoded_territories_display_name_string "
                    "get_hardcoded_playlist_display_name_string get_hardcoded_default_player_profile_name_string"),
     ]
+
+
+def saved_game_reads():
+    source = "saved_games/saved_game_files_async_windows.cpp"
+    return "\n".join([
+        section(source, "struct s_saved_game_read_context", "\n};"),
+        section(source, "static e_async_completion saved_game_read_async_callback(", ");"),
+        *functions(source, "saved_game_async_queue_read saved_game_read_async_callback"),
+    ])
 
 
 def queue():

@@ -187,10 +187,10 @@ def check(directory, image):
     # sep27 writes a default-constructed header after resizing a slot.
     # Keep uninitialised stack bytes out of persistent files.
     subprocess.run([*compiler(), "-ftrivial-auto-var-init=zero", "-std=c++17", "-O2", "-msse2", "-fms-extensions", "-fasm-blocks",
-                    "-DOPENH2_TEST_ASYNC", "-DOPENH2_NATIVE", *sep27_cpp_flags(),
+                    "-DOPENH2_TEST_ASYNC", "-DOPENH2_NATIVE", "-fshort-wchar", *sep27_cpp_flags(),
                     "-fuse-ld=lld", *flags, "-I", directory, "-I", BUILD / "source/SDL/include", "-I", "src", "-I", "include",
                     "-I", SOURCE, *MANIFEST["files"], ASYNC, SOURCE / "cseries/async_task_buffer.cpp",
-                    "src/files/file_references.cpp", "tests/file_reads.cpp", library, "-o", exe],
+                    "src/files/file_references.cpp", "src/files/player_storage.cpp", "tests/file_reads.cpp", library, "-o", exe],
                    cwd=PORT, check=True)
     check_image(exe, sys.platform)
     data = copy_fixture()

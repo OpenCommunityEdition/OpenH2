@@ -17,9 +17,10 @@
 
 /* ---------- globals */
 
-/* sep27 uses this service only for preferences. The native record belongs
-   to one private storage directory and never uses an Xbox signing key. */
+/* The key stays fixed from mount until the file worker has stopped.
+   Only the preference caller uses the incremental state below. */
 static unsigned char key[32];
+static bool key_loaded;
 static enum
 {
 	_signature_unavailable,
@@ -60,6 +61,7 @@ bool preferences_key_initialize(void)
 		preferences_key_dispose();
 		return SDL_SetError("Cannot load the local preferences key");
 	}
+	key_loaded = true;
 	state = _signature_ready;
 	return true;
 }
@@ -67,6 +69,7 @@ bool preferences_key_initialize(void)
 void preferences_key_dispose(void)
 {
 	SDL_memset(key, 0, sizeof(key));
+	key_loaded = false;
 	state = _signature_unavailable;
 }
 
@@ -87,6 +90,17 @@ bool secure_signature_process_update(unsigned int buffer_size, unsigned char *bu
 	state = _signature_ready;
 	if (!buffer || buffer_size != k_global_preferences_file_size - sizeof(result))
 		return false;
+	/* Returning an invalid signature here would trigger a default write. */
+	if (!native_record_signature(buffer_size, buffer, &result))
+		throw std::runtime_error("Cannot sign native preferences");
+	state = _signature_updated;
+	return true;
+}
+
+bool native_record_signature(unsigned int buffer_size, unsigned char *buffer, s_secure_signature *signature)
+{
+	if (!key_loaded)
+		return false;
 	bool updated = false;
 	unsigned char digest[32];
 #ifdef _WIN32
@@ -100,12 +114,9 @@ bool secure_signature_process_update(unsigned int buffer_size, unsigned char *bu
 	updated = EVP_Q_mac(NULL, "HMAC", NULL, "SHA256", NULL, key, sizeof(key), buffer, buffer_size,
 		digest, sizeof(digest), NULL) != NULL;
 #endif
-	/* Returning an invalid signature here would trigger a default write. */
-	if (!updated)
-		throw std::runtime_error("Cannot sign native preferences");
-	SDL_memcpy(result.data, digest, sizeof(result.data));
-	state = _signature_updated;
-	return true;
+	if (updated)
+		SDL_memcpy(signature->data, digest, sizeof(signature->data));
+	return updated;
 }
 
 bool secure_signature_process_end(s_secure_signature *signature)

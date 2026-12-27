@@ -1126,6 +1126,10 @@ static void enumerate_memory_unit(e_memory_unit memory_unit, s_saved_game_file_m
 			}
 			else
 			{
+#ifdef OPENH2_NATIVE
+				/* port: keep untrusted dashboard text out of the error format string. */
+				error(_error_silent, "unrecognized saved game in '%s'", find_data.szSaveGameDirectory);
+#else
 				wchar_t message[256];
 				char ascii_message[256];
 
@@ -1133,6 +1137,7 @@ static void enumerate_memory_unit(e_memory_unit memory_unit, s_saved_game_file_m
 					find_data.szSaveGameName, find_data.wfd.cFileName);
 				wchar_string_to_ascii_string(message, ascii_message, NUMBEROF(ascii_message));
 				error(_error_silent, ascii_message);
+#endif
 			}
 		}
 
@@ -1197,6 +1202,13 @@ static bool get_cached_saved_game_file_entry(long saved_game_file_index, s_enume
 		{
 			e_memory_unit memory_unit = memory_unit_from_saved_game_file_index(saved_game_file_index);
 			long enumerated_index = enumerated_index_from_saved_game_file_index(saved_game_file_index);
+#ifdef OPENH2_NATIVE
+			/* port: the packed index can name a controller slot outside the single hard-drive map. */
+			if (memory_unit >= k_number_of_supported_memory_units)
+			{
+				return false;
+			}
+#endif
 			s_saved_game_file_memory_unit_map const *memory_unit_map = &g_saved_game_main_menu_globals->memory_unit_maps[memory_unit];
 			long count = memory_unit_map->saved_game_files.count();
 
