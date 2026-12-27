@@ -216,7 +216,10 @@ def check_tu_startup(directory, objects, cpp, sdl, library, runtime):
     shutil.copyfile(runtime, directory / runtime.name)
     for mode, title in (("normal", ""), ("normal", "XDEMOS"), ("reject", "xdemos"), ("fault", "")):
         env = dict(os.environ, OPENH2_TEST_ENTRY=mode, OPENH2_LAUNCH_TITLE=title)
-        subprocess.run([exe], env=env, cwd=directory, timeout=15, check=True)
+        result = subprocess.run([exe], env=env, cwd=directory, timeout=15, check=True, stdout=subprocess.PIPE, text=True)
+        if result.stdout.strip() != "TU system_exit verified":
+            raise ValueError(f"TU {mode} launch did not verify disposal")
+    print("Verified TU shell order, title launch, allocator routing, readiness, fault and disposal")
 
 
 def check_tu_zlib(directory, objects):
@@ -767,9 +770,12 @@ def check_regressions(report):
     if unexpected:
         raise SystemExit(f"New native compilation failures: {sorted(unexpected)}")
     if tu:
-        return
+        gaps = (PORT / "tests/tu_entry_gaps.txt").read_text(encoding="utf-8")
+        known_symbols = {symbol for target, symbol in (line.split() for line in gaps.splitlines()) if target == TARGET}
+    else:
+        known_symbols = ENTRY_GAPS[TARGET]
     missing = [key for key, item in report["link"]["unresolved"].items()
-               if ENTRY in item["callers"] and key not in ENTRY_GAPS[TARGET]]
+               if ENTRY in item["callers"] and key not in known_symbols]
     if missing:
         raise SystemExit(f"New unresolved entry references: {missing}")
 

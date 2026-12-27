@@ -186,15 +186,34 @@ void XMemFree_Internal(void *address, unsigned long flags)
 	check_route(0, 2, flags);
 }
 
+static void check_title(void)
+{
+	char const *title = SDL_getenv("OPENH2_LAUNCH_TITLE");
+	CHECK(!strcmp(shell_get_command_line(), title && !strcmp(title, "XDEMOS") ? "xdemo " : ""));
+
+	SDL_Environment *environment = SDL_GetEnvironment();
+	CHECK(SDL_UnsetEnvironmentVariable(environment, "OPENH2_LAUNCH_TITLE"));
+	CHECK(shell_platform_initialize() && !*shell_get_command_line());
+
+	LAUNCH_DATA data;
+	DWORD type;
+	char text[sizeof(data.Data) + 1];
+	memset(text, 'x', sizeof(text));
+	text[sizeof(data.Data)] = 0;
+	CHECK(SDL_SetEnvironmentVariable(environment, "OPENH2_LAUNCH_TITLE", text, true));
+	CHECK(XGetLaunchInfo(&type, &data) != ERROR_SUCCESS);
+	text[sizeof(data.Data) - 1] = 0;
+	CHECK(SDL_SetEnvironmentVariable(environment, "OPENH2_LAUNCH_TITLE", text, true));
+	CHECK(XGetLaunchInfo(&type, &data) == ERROR_SUCCESS && type == LDT_TITLE);
+	CHECK(!strcmp((char const *)data.Data, text));
+}
+
 void system_exit(int code)
 {
 	CHECK(code == EXIT_SUCCESS && halted == fault);
 	CHECK(next_call == (!ready ? 13 : fault ? 16 : 28));
 	CHECK(!physical_memory_get_remaining() && !XQueryMemoryProtect((void *)0x80061000));
-	char const *title = SDL_getenv("OPENH2_LAUNCH_TITLE");
-	CHECK(!strcmp(shell_get_command_line(), title && !strcmp(title, "XDEMOS") ? "xdemo " : ""));
-	CHECK(SDL_UnsetEnvironmentVariable(SDL_GetEnvironment(), "OPENH2_LAUNCH_TITLE"));
-	CHECK(shell_platform_initialize() && !*shell_get_command_line());
+	check_title();
 
 	for (long id = 0; id < 256; id++)
 	{
@@ -206,5 +225,5 @@ void system_exit(int code)
 		XMemFree(pointer, attributes);
 		CHECK(operation == 3);
 	}
-	puts("Verified TU entry, title launch, allocator routing and physical disposal");
+	puts("TU system_exit verified");
 }

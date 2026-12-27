@@ -17,8 +17,10 @@
 #include "sound/sound_xbox_shell.h"
 
 #include <stdlib.h>
-#ifndef OPENH2_NATIVE
-/* port: only the console walks modules through the Xbox debug monitor. */
+#ifdef OPENH2_NATIVE
+/* port: report loader failures before TU error services start. */
+#include <stdio.h>
+#else
 #include <xtl.h>
 #include <xbdm.h>
 #endif
@@ -150,9 +152,12 @@ static void write_protect_code(void)
 	void const *base;
 	unsigned long size;
 	if (!shell_get_code_module((void const *)write_protect_code, &base, &size))
-		system_exit(EXIT_FAILURE);
-	else
-		debug_track_nonheap_alloc(base, size, _debug_memory_type_normal, THIS_FILE, 253, "code", "OpenH2", NULL);
+	{
+		/* port: TU system_exit enters the halt path, which needs initialized devices. */
+		fprintf(stderr, "OpenH2 could not verify read-only executable code at startup\n");
+		exit(EXIT_FAILURE);
+	}
+	debug_track_nonheap_alloc(base, size, _debug_memory_type_normal, THIS_FILE, 253, "code", "OpenH2", NULL);
 #else
 	PDM_WALK_MODSECT walk_modsect = NULL;
 	DWORD previous_protection;

@@ -75,6 +75,17 @@ class NativeGame(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, ENTRY):
             check_regressions(report)
 
+    def test_tu_checks_exact_entry_symbols_separately(self):
+        name = "?rasterizer_preinitialize@@YA_NXZ" if TARGET == "windows" else "_Z24rasterizer_preinitializev"
+        symbols = {name: dict(callers=[ENTRY])}
+        report = dict(configuration="tu15_debug", units={}, link=dict(unresolved=symbols))
+        check_regressions(report)
+        with self.assertRaisesRegex(SystemExit, "entry references"):
+            check_regressions(dict(report, configuration="sep27"))
+        symbols[name + "_other"] = dict(callers=[ENTRY])
+        with self.assertRaisesRegex(SystemExit, "entry references"):
+            check_regressions(report)
+
     def test_sep27_verification_sources(self):
         units, host = inputs()
         files = select_sources(units, host)
