@@ -15,6 +15,7 @@ from check_x86 import run_probe, tu_section as section
 LEADERBOARD = "a7e3b5429cd08e442f537d26133fb927982af50ff464705de59e7a4efc9841d5"
 HOPPERS = "62a2b8332ba5b43c8ddc6208a850af30be3e111dbab702e8de12f774e632f753"
 PLAYLISTS = "40903a03c25138d547d988665ec89508771d06b11fca04f29252a85967bc14b5"
+ENTRIES = "13dc4f8c5597f3346d636355d348e502a02c8599e44a7b64fbce484bd19470ff"
 COUNTS = (14, 24, 6, 12, 24, 12, 24) + (0,) * 9
 # Desirability, default QoS complete, median ping, skill gap, players needed.
 CANDIDATES = (

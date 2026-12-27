@@ -91,6 +91,12 @@ unverified.
 
 ### Remaining R3 checks
 
+**R3 sign-off is blocked by the native game link.** The
+[link reports](m2-integration.md#reading-the-native-report) for both desktops
+list `system_debug_memory_internal`, `main_halt_and_catch_fire`, `system_exit`
+and `main_loop` among the missing definitions. The entry test intercepts the
+exit request, so it cannot verify how the game terminates.
+
 The [Windows worker run](m2-file-reads.md#tu-tag-reads-through-the-worker) repeats the tag loads with native reads from temporary slots. The replay still supplies header callbacks and waits synchronously for each transfer.
 No native game loop, original hardware, complete disc integrity decision,
 rendering or gameplay was exercised.
@@ -99,9 +105,9 @@ rendering or gameplay was exercised.
 | --- | --- |
 | Shell and memory | The [isolated TU entry](m2-integration.md#tu-entry-and-shell) now drives [physical memory](m2-physical-memory.md). The [same-process test](m2-integration.md#tu-entry-faults-and-restart) covers faults and relaunch. Repeat the [reservation collision](m2-physical-memory.md#tu-debug-on-desktop-x86) with the linked game, real debug tracking and fatal handling before R3 sign-off. |
 | Files and tags | Repeat with one live worker and copied maps. Verify resource failures, live BSP transitions and cleanup with actual game callbacks. |
-| Storage | Repeat from the menu through profile selection, queued I/O and rollback. The [checkpoint test](m0-comparisons.md#tu-checkpoint-fallback) checks slot selection and header copies. Verify actual campaign writes and restore separately. |
-| Simulation, rendering and audio | Compare gameplay ticks and seeds after restoring the selected checkpoint. Compare device draw order, applied pitch, spatial routing and effects in actual output. |
-| Networking | Check native variant construction and awards. Repeat [weighted draws](m0-network-services.md#tu-debug-ranking-and-playlists) with installed content. Verify packet admission, actual joins and server decisions separately. |
+| Storage | Repeat the [queued profile checks](m2-integration.md#tu-profile-io-on-disk) from the menu through selection and rollback. The [checkpoint test](m0-comparisons.md#tu-checkpoint-fallback) checks slot selection and header copies. Verify actual campaign writes and restore separately. |
+| Simulation, rendering and audio | Compare gameplay ticks and seeds after restoring the selected checkpoint. Compare [draw order](m0-comparisons.md#tu-frame-and-layer-order) and [pitch, spatial routing and effects](m0-mcpx.md#tu-debug-audio-decisions) in actual output. |
+| Networking | [Admission](m0-network-services.md#tu-debug-join-checks), [ranking and draws](m0-network-services.md#tu-debug-ranking-and-playlists) and [all 116 default entries](m0-network-services.md#tu-built-in-variants) have isolated checks. Repeat with installed content. Verify actual joins in both directions, service decisions and persistent awards. |
 
 ## Disc inventory
 
