@@ -22,9 +22,15 @@ s_rasterizer_debug_options rasterizer_debug_options =
 {
 	false, /* floating_point_zbuffer */
 	false, /* allow_lazy_swap */
+#ifdef TAG_BUILD
+	0, /* vblank_interval */
+	0, /* flicker_filter */
+	false, /* soft_display_filter */
+#else
 	1, /* vblank_interval */
 	3, /* flicker_filter */
 	true, /* soft_display_filter */
+#endif
 	{ 0 }, /* unknown9 */
 	0, /* stats */
 	0, /* mode */
@@ -36,6 +42,26 @@ s_rasterizer_debug_options rasterizer_debug_options =
 	false, /* debug_transparents */
 	false, /* debug_meter_shader */
 	true, /* models */
+#ifdef TAG_BUILD
+	false, /* model_transparents */
+	true, /* draw_first_person_weapon_first */
+	false, /* stencil_mask */
+	true, /* environment */
+	false, /* decals */
+	false, /* water */
+	false, /* lens_flares */
+	0, /* lens_flares_dof_region */
+	false, /* dynamic_unlit_geometry */
+	false, /* dynamic_lit_geometry */
+	true, /* draw_dynamic_screen_geometry */
+	false, /* draw_hud_motion_sensor */
+	false, /* detail_objects */
+	true, /* debug_geometry */
+	false, /* debug_geometry_multipass */
+	true, /* fog_atmosphere */
+	false, /* fog_plane */
+	false, /* bump_mapping */
+#else
 	true, /* model_transparents */
 	true, /* draw_first_person_weapon_first */
 	true, /* stencil_mask */
@@ -54,11 +80,31 @@ s_rasterizer_debug_options rasterizer_debug_options =
 	true, /* fog_atmosphere */
 	true, /* fog_plane */
 	true, /* bump_mapping */
+#endif
 	1.0f, /* lightmap_ambient */
 	0, /* _lightmap_mode */
 	0, /* pad3 */
 	0, /* taco_salad */
 	0, /* anisotropic_binormal */
+#ifdef TAG_BUILD
+	false, /* lightmap_incident_radiosity */
+	true, /* lightmap_filtering */
+	0.0f, /* model_lighting_ambient */
+	true, /* environment_alpha_testing */
+	false, /* environment_specular_mask */
+	false, /* shadows_convolution */
+	false, /* shadows_debug */
+	false, /* water_mipmapping */
+	false, /* active_camouflage */
+	false, /* active_camouflage_multipass */
+	false, /* plasma_energy */
+	false, /* lens_flares_occlusion */
+	false, /* lens_flares_occlusion_debug */
+	false, /* ray_of_buddha */
+	true, /* lens_flares_occluded_by_active_camo */
+	false, /* screen_flashes */
+	false, /* screen_effects */
+#else
 	true, /* lightmap_incident_radiosity */
 	true, /* lightmap_filtering */
 	0.0f, /* model_lighting_ambient */
@@ -76,6 +122,7 @@ s_rasterizer_debug_options rasterizer_debug_options =
 	true, /* lens_flares_occluded_by_active_camo */
 	true, /* screen_flashes */
 	true, /* screen_effects */
+#endif
 	false, /* DXTC_noise */
 	false, /* profile_log */
 	0.4f, /* detail_objects_offset_multiplier */
@@ -87,8 +134,13 @@ s_rasterizer_debug_options rasterizer_debug_options =
 	0.00390625f, /* decal_z_geometry_offset */
 	0, /* decal_debug_draw_grid */
 	false, /* safe_frame_bounds */
+#ifdef TAG_BUILD
+	true, /* zsprites */
+	false, /* filthy_decal_fog_hack */
+#else
 	false, /* zsprites */
 	true, /* filthy_decal_fog_hack */
+#endif
 	true, /* smart */
 	false, /* splitscreen_VB_optimization */
 	false, /* counters_enabled */
@@ -136,12 +188,20 @@ s_rasterizer_debug_options rasterizer_debug_options =
 	true, /* sort */
 	NONE, /* sort_force_layer */
 	NONE, /* sort_force_order */
+#ifdef TAG_BUILD
+	false, /* shadow_buffer_use_offsets */
+#else
 	true, /* shadow_buffer_use_offsets */
+#endif
 	550.0f, /* shadow_buffer_z_offset */
 	2.0f, /* shadow_buffer_z_slope */
 	550.0f, /* shadow_buffer_env_z_offset */
 	2.0f, /* shadow_buffer_env_z_slope */
+#ifdef TAG_BUILD
+	0.0f, /* shadow_buffer_blur */
+#else
 	0.75f, /* shadow_buffer_blur */
+#endif
 	false, /* shadow_buffer_cinematic_debug */
 	3.0f, /* shadow_buffer_lod_resolution_area_scale */
 	0.125f, /* shadow_buffer_lod_resolution_light_bias_scale */
@@ -157,6 +217,17 @@ s_rasterizer_debug_options rasterizer_debug_options =
 	0.16f, /* dynamic_gamma_light_adjust_dt */
 	0.2f, /* dynamic_gamma_contrast_adjust_dt */
 	0.0f, /* dynamic_gamma_dark_threshold */
+#ifdef TAG_BUILD
+	0.05f, /* dynamic_gamma_light_threshold */
+	1.0f, /* dynamic_gamma_bloom_scale */
+	false, /* dynamic_gamma_debug */
+	4.0f, /* vision_distance */
+	1.0f, /* vision_jitter_scale */
+	1.0f, /* vision_noise_scale */
+	1.0f, /* vision_scan_scale */
+	1.0f, /* vision_scan_speed */
+	0.66f, /* bloom_default_threshold */
+#else
 	0.01f, /* dynamic_gamma_light_threshold */
 	1.0f, /* dynamic_gamma_bloom_scale */
 	false, /* dynamic_gamma_debug */
@@ -166,6 +237,7 @@ s_rasterizer_debug_options rasterizer_debug_options =
 	1.0f, /* vision_scan_scale */
 	1.0f, /* vision_scan_speed */
 	0.9f, /* bloom_default_threshold */
+#endif
 	0.25f, /* selfibloomination_scale */
 	0.0f, /* selfibloomination_to_bloom_amount */
 	false, /* selfibloomination_is_fogged */

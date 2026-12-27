@@ -68,8 +68,11 @@ enum
 
 /* ---------- macros */
 
+#define input_key_is_down(key_code) (input_key_frames_down(key_code) > 0)
 #define DEGREES_TO_RADIANS(degrees) ((degrees) * (_pi / 180.0f))
 #define MAXIMUM_PLAYER_PITCH DEGREES_TO_RADIANS(85.5f)
+#define MOUSE_YAW_SCALE (_pi / 1000.0f)
+#define MOUSE_PITCH_SCALE (_pi / 1000.0f)
 
 /* ---------- types */
 
@@ -239,6 +242,25 @@ void player_control_update(real world_seconds_elapsed, real game_seconds_elapsed
 
 	profile_enter(player_control_update_section);
 	collision_log_begin_period(_collision_period_player_input);
+
+#ifndef _XBOX
+	if (input_key_frames_down(_key_f1) == 1)
+	{
+		g_simulated_controller_index = 0;
+	}
+	else if (input_key_frames_down(_key_f2) == 1)
+	{
+		g_simulated_controller_index = 1;
+	}
+	else if (input_key_frames_down(_key_f3) == 1)
+	{
+		g_simulated_controller_index = 2;
+	}
+	else if (input_key_frames_down(_key_f4) == 1)
+	{
+		g_simulated_controller_index = 3;
+	}
+#endif
 
 	user_action_mask = 0;
 	for (user_index = 0; user_index < k_number_of_users; user_index++)
@@ -532,13 +554,69 @@ static void player_control_get_controller_input(long input_user_index, e_control
 		aim_is_instantaneous = false;
 		found_control_input = true;
 	}
+#ifndef _XBOX
+	else if (input_controller_index == g_simulated_controller_index)
+	{
+		mouse_state const *mouse = input_get_mouse_state();
+
+		*out_input_state = NULL;
+		csmemset(&input_state, 0, sizeof(input_state));
+		aim_is_instantaneous = true;
+
+		if (mouse)
+		{
+			input_state.yaw = mouse->dx * -MOUSE_YAW_SCALE;
+			input_state.lookstick_pitch = input_state.pitch = mouse->dy * -MOUSE_PITCH_SCALE;
+		}
+
+		input_state.forward_movement = (real)(input_key_is_down(_key_w) - input_key_is_down(_key_s));
+		input_state.strafe = (real)(input_key_is_down(_key_a) - input_key_is_down(_key_d));
+		input_state.button_frames[_button_jump] = input_key_frames_down(_key_space);
+		input_state.button_msec[_button_jump] = input_key_msec_down(_key_space);
+		input_state.button_frames[_button_switch_grenade] = input_key_frames_down(_key_c);
+		input_state.button_msec[_button_switch_grenade] = input_key_msec_down(_key_c);
+		input_state.button_frames[_button_action_reload] = input_key_frames_down(_key_f);
+		input_state.button_msec[_button_action_reload] = input_key_msec_down(_key_f);
+		input_state.button_frames[_button_switch_weapon] = input_key_frames_down(_key_r);
+		input_state.button_msec[_button_switch_weapon] = input_key_msec_down(_key_r);
+		input_state.button_frames[_button_melee_attack] = input_key_frames_down(_key_v);
+		input_state.button_msec[_button_melee_attack] = input_key_msec_down(_key_v);
+		input_state.button_frames[_button_flashlight] = input_key_frames_down(_key_x);
+		input_state.button_msec[_button_flashlight] = input_key_msec_down(_key_x);
+		input_state.button_frames[_button_start] = input_key_frames_down(_key_return);
+		input_state.button_msec[_button_start] = input_key_msec_down(_key_return);
+		input_state.button_frames[_button_back] = input_key_frames_down(_key_f6);
+		input_state.button_msec[_button_back] = input_key_msec_down(_key_f6);
+		input_state.button_frames[_button_crouch] = input_key_frames_down(_key_control);
+		input_state.button_msec[_button_crouch] = input_key_msec_down(_key_control);
+		input_state.button_frames[_button_lean_left] = input_key_frames_down(_key_q);
+		input_state.button_msec[_button_lean_left] = input_key_msec_down(_key_q);
+		input_state.button_frames[_button_lean_right] = input_key_frames_down(_key_e);
+		input_state.button_msec[_button_lean_right] = input_key_msec_down(_key_e);
+		input_state.button_frames[_button_accept] = input_key_frames_down(_key_a);
+		input_state.button_msec[_button_accept] = input_key_msec_down(_key_a);
+		input_state.button_frames[_button_cancel] = input_key_frames_down(_key_b);
+		input_state.button_msec[_button_cancel] = input_key_msec_down(_key_b);
+		input_state.button_frames[_button_throw_grenade] = input_mouse_button_ticks_down(_mouse_button_right);
+		input_state.button_msec[_button_throw_grenade] = input_mouse_button_msec_down(_mouse_button_right);
+		input_state.button_frames[_button_fire] = input_mouse_button_ticks_down(_mouse_button_left);
+		input_state.button_msec[_button_fire] = input_mouse_button_msec_down(_mouse_button_left);
+		input_state.button_frames[_button_scope_zoom] = MAX(input_key_frames_down(_key_z), input_mouse_button_ticks_down(_mouse_button_middle));
+		input_state.button_msec[_button_scope_zoom] = MAX(input_key_msec_down(_key_z), input_mouse_button_msec_down(_mouse_button_middle));
+		input_state.left_trigger = input_mouse_button_ticks_down(_mouse_button_right) > 0 ? 1.0f : 0.0f;
+		input_state.right_trigger = input_mouse_button_ticks_down(_mouse_button_left) > 0 ? 1.0f : 0.0f;
+		found_control_input = true;
+	}
+#endif
 
 	if (found_control_input)
 	{
 		byte button_frames[NUMBER_OF_CONTROL_BUTTONS];
 		word button_msec[NUMBER_OF_CONTROL_BUTTONS];
 		real_euler_angles2d look_angular_velocity;
+#ifdef _XBOX
 		long secondary_fire_button_frames;
+#endif
 
 		csmemset(button_frames, 0, sizeof(button_frames));
 		csmemset(button_msec, 0, sizeof(button_msec));
@@ -742,10 +820,10 @@ static void player_control_get_controller_input(long input_user_index, e_control
 
 						if (rigid_body_index != NONE)
 						{
-							real_matrix4x3 local_physics_transform;
+							real_matrix4x3 body_transform;
 
-							havok_component->get_rigid_body_transform(rigid_body_index, &local_physics_transform);
-							local_physics_forward = local_physics_transform.forward;
+							havok_component->get_rigid_body_transform(rigid_body_index, &body_transform);
+							local_physics_forward = body_transform.forward;
 
 							if (local_physics_object_index == player_control->last_local_physics_object_index)
 							{
@@ -846,6 +924,7 @@ static void player_control_get_controller_input(long input_user_index, e_control
 			SET_BIT(input->player_control_flags, _player_control_zoom_down_bit, button_frames[_button_scope_zoom]);
 		}
 
+#ifdef _XBOX
 		if (input_state.triggers_swapped)
 		{
 			input->primary_trigger = input_state.left_trigger;
@@ -895,6 +974,30 @@ static void player_control_get_controller_input(long input_user_index, e_control
 		SET_BIT(input->unit_control_flags, _unit_control_boost_bit, secondary_fire_button_frames);
 		SET_BIT(input->unit_control_flags, _unit_control_e_brake_bit, secondary_fire_button_frames);
 		SET_BIT(input->unit_control_flags, _unit_control_throw_grenade_bit, button_frames[_button_throw_grenade]);
+#else
+		input->primary_trigger = input_state.right_trigger;
+		input->secondary_trigger = input_state.left_trigger;
+
+		SET_BIT(input->unit_control_flags, _unit_control_primary_weapon_primary_trigger_bit, button_frames[_button_fire]);
+
+		if (!game_is_multiplayer())
+		{
+			SET_BIT(input->unit_control_flags, _unit_control_tertiary_weapon_bit, button_frames[input_state.tertiary_fire_button]);
+		}
+
+		SET_BIT(input->unit_control_flags, _unit_control_secondary_weapon_primary_trigger_bit, button_frames[_button_throw_grenade]);
+		SET_BIT(input->unit_control_flags, _unit_control_primary_weapon_secondary_trigger_bit, button_frames[_button_throw_grenade]);
+		SET_BIT(input->unit_control_flags, _unit_control_boost_bit, button_frames[_button_throw_grenade]);
+		SET_BIT(input->unit_control_flags, _unit_control_e_brake_bit, button_frames[_button_throw_grenade]);
+
+		if (player_control->unit_index != NONE && unit_is_dual_wielding(player_control->unit_index))
+		{
+			button_frames[_button_throw_grenade] = 0;
+		}
+
+		SET_BIT(input->unit_control_flags, _unit_control_throw_grenade_bit, button_frames[_button_throw_grenade]);
+#endif
+
 		SET_BIT(input->unit_control_flags, _unit_control_lean_left_bit, button_frames[_button_lean_left]);
 		SET_BIT(input->unit_control_flags, _unit_control_lean_right_bit, button_frames[_button_lean_right]);
 		SET_BIT(input->unit_control_flags, _unit_control_vision_mode_bit, button_frames[_button_flashlight]);
@@ -912,6 +1015,7 @@ static void player_control_get_controller_input(long input_user_index, e_control
 		SET_BIT(input->player_control_flags, _player_control_cancel_bit, button_frames[_button_cancel]);
 		SET_BIT(input->player_action_flags, _player_action_skip_cinematic_bit, button_frames[_button_accept] == 1);
 
+#ifdef _XBOX
 		if (input_controller_index != NONE)
 		{
 			gamepad_state const *gamepad = input_get_gamepad_state((short)input_controller_index);
@@ -921,6 +1025,7 @@ static void player_control_get_controller_input(long input_user_index, e_control
 				SET_BIT(input->player_control_flags, _player_control_lower_weapon_toggle_bit, true);
 			}
 		}
+#endif
 
 		{
 			s_game_globals_player_control const *constants = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_control, 0, s_game_globals_player_control);
@@ -964,7 +1069,7 @@ static void player_control_get_controller_input(long input_user_index, e_control
 	}
 
 	player_control_action_test_input(&input_state, input);
-	match_assert_valid_real(THIS_FILE, 966, input->primary_trigger);
+	match_assert_valid_real(THIS_FILE, 970, input->primary_trigger);
 }
 
 real_euler_angles2d const *player_control_get_facing_angles(long output_user_index)
@@ -1023,8 +1128,8 @@ void player_control_get_unit_camera_info(long output_user_index, s_unit_camera_i
 		if (unit->unit.parent_seat_index != NONE)
 		{
 			unit_datum const *parent_unit = unit_get(unit->object.parent_object_index);
-			unit_definition const *definition = unit_definition_get(parent_unit->definition_index);
-			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, unit->unit.parent_seat_index, unit_seat);
+			unit_definition const *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&parent_unit_definition->unit.seats, unit->unit.parent_seat_index, unit_seat);
 
 			camera_info->unit_index = unit->object.parent_object_index;
 			camera_info->unit_camera = &seat->camera;

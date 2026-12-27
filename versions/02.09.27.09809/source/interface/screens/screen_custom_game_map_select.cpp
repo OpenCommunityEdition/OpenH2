@@ -106,7 +106,7 @@ void c_custom_game_map_list::try_setting_list_to_last_used_profile()
 
 void c_custom_game_map_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
 {
-	match_assert(THIS_FILE, 140, item!=NULL);
+	match_assert(THIS_FILE, 137, item!=NULL);
 
 	long datum_index = item->get_data_index();
 	if (datum_index != NONE)

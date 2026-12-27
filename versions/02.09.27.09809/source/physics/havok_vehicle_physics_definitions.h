@@ -118,5 +118,16 @@ hkShape const *havok_vehicle_physics_get_phantom_shape(s_havok_vehicle_physics_d
 bool havok_vehicle_physics_get_phantom_aabb(s_havok_vehicle_physics_definition const *physics, real_rectangle3d *aabb);
 bool havok_vehicle_physics_has_suspension(s_havok_vehicle_physics_definition const *physics);
 void havok_vehicle_physics_definition_fixup(s_havok_vehicle_physics_definition *physics);
+#ifdef TAG_BUILD
+void havok_vehicle_physics_definition_postprocess(long vehicle_definition_index);
+#endif
+
+#ifdef TAG_BUILD
+/* ---------- tag definitions */
+
+extern tag_struct_definition havok_vehicle_physics_struct;
+
+void havok_vehicle_physics_definition_postprocess(long vehicle_definition_index);
+#endif
 
 #endif // __HAVOK_VEHICLE_PHYSICS_DEFINITIONS_H__

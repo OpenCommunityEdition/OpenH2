@@ -5,8 +5,8 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
-#include "cseries/cseries_wrapped.h"
 #include "memory/static_arrays.h"
+#include "sound/sound_definitions.h"
 
 /* ---------- constants */
 
@@ -27,50 +27,7 @@ enum
 	k_number_of_sound_cache_entry_flags
 };
 
-enum e_sound_chunk_flag_bit
-{
-	_sound_chunk_address_valid_bit = 0,
-	_sound_chunk_can_transition_bit,
-	k_number_of_sound_chunk_flags
-};
-
 /* ---------- types */
-
-class c_sound_chunk_flags_and_sample_size : private c_long_designator<2, 0>
-{
-public:
-	long get_sample_size() const
-	{
-		return get_primary_index();
-	}
-
-	long get_flags() const
-	{
-		return get_secondary_index();
-	}
-};
-
-struct s_sound_permutation_chunk
-{
-	long get_sample_size() const
-	{
-		return chunk_size_and_flags.get_sample_size();
-	}
-
-	long get_flags() const
-	{
-		return chunk_size_and_flags.get_flags();
-	}
-
-	bool test_flag(e_sound_chunk_flag_bit flag) const
-	{
-		return TEST_BIT(get_flags(), flag);
-	}
-
-	long file_offset;
-	c_sound_chunk_flags_and_sample_size chunk_size_and_flags;
-	long cache_block_index;
-};
 
 /* Counts the references the sound code knows of, to compare them with those of the cache. */
 class c_sound_cache_debugger
@@ -100,6 +57,10 @@ void sound_cache_open(void);
 void sound_cache_flush(void);
 void sound_cache_close(void);
 void sound_cache_idle(void);
+#ifdef TAG_BUILD
+/* write_proc gets the samples as the Xbox wants them, for example to put them into a cache file. */
+void sound_cache_sound_new(long tag_index, s_sound_permutation_chunk *sound, bool (*write_proc)(void *user_data, void *samples, long sample_size, s_sound_permutation_chunk *sound), void *user_data);
+#endif
 void sound_cache_sound_delete(s_sound_permutation_chunk *sound);
 bool sound_cache_sound_loaded(s_sound_permutation_chunk *sound);
 bool sound_cache_sound_add_reference(s_sound_permutation_chunk *sound);

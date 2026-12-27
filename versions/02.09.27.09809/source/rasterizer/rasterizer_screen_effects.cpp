@@ -5,6 +5,7 @@
 #include "cseries/cseries_errors.h"
 #include "math/real_math.h"
 #include "rasterizer/rasterizer_globals.h"
+#include "rasterizer/rasterizer_screen_effect_definitions.h"
 #include "rasterizer/rasterizer_screen_effects.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_porn_dof.h"
@@ -15,104 +16,16 @@
 #include "shaders/shader_postprocess_definitions.h"
 #include "tag_files/tag_groups.h"
 
-#include <xtl.h>
+#include "cseries/system_headers.h"
 
 /* ---------- constants */
 
 #define THIS_FILE "\\halo2\\source\\rasterizer\\rasterizer_screen_effects.cpp"
 
-#define SCREEN_EFFECT_DEFINITION_TAG 'egor'
-
 enum
 {
 	k_screen_effect_input_count = 4,
-	k_screen_effect_texture_stage_count = 4,
 	k_screen_effect_minimum_convolution_size = 64
-};
-
-/* s_screen_effect_pass.target */
-enum
-{
-	_screen_effect_target_framebuffer = 0,
-	_screen_effect_target_texaccum,
-	_screen_effect_target_texaccum_small,
-	_screen_effect_target_texaccum_tiny
-};
-
-/* s_screen_effect_pass.texcoord_generation */
-enum
-{
-	_screen_effect_texcoord_default = 0,
-	_screen_effect_texcoord_viewport_normalized,
-	_screen_effect_texcoord_viewport_relative,
-	_screen_effect_texcoord_framebuffer_relative,
-	_screen_effect_texcoord_zero
-};
-
-/* s_screen_effect_texcoord_offsets.flags */
-enum
-{
-	_screen_effect_texcoord_scaled_by_z_far_bit = 0
-};
-
-/* s_screen_effect_convolution.flags */
-enum
-{
-	_screen_effect_convolution_only_when_primary_active_bit = 0,
-	_screen_effect_convolution_only_when_secondary_active_bit,
-	_screen_effect_convolution_zoom_bit
-};
-
-/* ---------- types */
-
-struct s_screen_effect_texcoord_offsets
-{
-	word flags[k_screen_effect_texture_stage_count];
-	real_vector4d offsets[k_screen_effect_texture_stage_count];
-};
-
-struct s_screen_effect_convolution
-{
-	word flags;
-	byte unknown2[0x42]; /* 0x02 */
-	real convolution_amount;
-	real filter_scale;
-	real filter_box_factor;
-	real zoom_falloff_radius;
-	real zoom_cutoff_radius;
-	real resolution_scale;
-};
-
-struct s_screen_effect_pass
-{
-	byte unknown0[0x8]; /* 0x00 */
-	short shader_pass_index;
-	byte unknownA[0x2]; /* 0x0A */
-	char primary_off_secondary_off_implementation_index;
-	char primary_on_secondary_off_implementation_index;
-	char primary_off_secondary_on_implementation_index;
-	char primary_on_secondary_on_implementation_index;
-	byte unknown10[0x40]; /* 0x10 */
-	word texcoord_generation[k_screen_effect_texture_stage_count];
-
-	/* s_screen_effect_texcoord_offsets */
-	tag_block texcoord_offsets;
-
-	word target;
-	byte unknown62[0x42]; /* 0x62 */
-
-	/* s_screen_effect_convolution */
-	tag_block convolutions;
-};
-
-struct s_screen_effect_definition
-{
-	byte unknown0[0x40]; /* 0x00 */
-	tag_reference shader;
-	byte unknown48[0x40]; /* 0x48 */
-
-	/* s_screen_effect_pass */
-	tag_block passes;
 };
 
 /* ---------- globals */
@@ -132,6 +45,7 @@ real rasterizer_screen_effect_get_input_value(long index)
 void rasterizer_screen_effect_draw(long shader_index, real const input_values[], long width, long height, s_rasterizer_screen_effect_vertex const *mesh_vertices)
 {
 	csmemcpy(x_rasterizer_screen_effect_inputs, input_values, sizeof(x_rasterizer_screen_effect_inputs));
+#ifdef _XBOX
 	match_assert(THIS_FILE, 46, mesh_vertices);
 
 	if (shader_index != NONE &&
@@ -139,8 +53,8 @@ void rasterizer_screen_effect_draw(long shader_index, real const input_values[],
 		render.camera.viewport_bounds.y0 < render.camera.viewport_bounds.y1 &&
 		global_rasterizer_state.rasterizer_target == _rasterizer_target_render_primary)
 	{
-		long const submit_type = _render_layer_transparent;
-		s_screen_effect_definition const *definition = (s_screen_effect_definition const *)tag_get(SCREEN_EFFECT_DEFINITION_TAG, shader_index);
+		long const render_layer = _render_layer_transparent;
+		s_rasterizer_screen_effect_definition const *definition = (s_rasterizer_screen_effect_definition const *)tag_get(SCREEN_EFFECT_DEFINITION_TAG, shader_index);
 		long viewport_size_x = render.camera.viewport_bounds.x1 - render.camera.viewport_bounds.x0;
 		long viewport_size_y = render.camera.viewport_bounds.y1 - render.camera.viewport_bounds.y0;
 		long texaccum_size_x = 0;
@@ -151,7 +65,7 @@ void rasterizer_screen_effect_draw(long shader_index, real const input_values[],
 		long scratch2_size_y = 0;
 		long scratch3_size_x = 0;
 		long scratch3_size_y = 0;
-		long shader_pass_count = shader_get_pass_count(definition->shader.index, 0, submit_type);
+		long shader_pass_count = shader_get_pass_count(definition->shader.index, 0, render_layer);
 		real_rectangle2d viewport_bounds;
 		long effect_pass_index;
 
@@ -167,7 +81,7 @@ void rasterizer_screen_effect_draw(long shader_index, real const input_values[],
 
 		for (effect_pass_index = 0; effect_pass_index < definition->passes.count; effect_pass_index++)
 		{
-			s_screen_effect_pass const *pass = TAG_BLOCK_GET_ELEMENT(&definition->passes, effect_pass_index, s_screen_effect_pass const);
+			s_rasterizer_screen_effect_pass_reference const *pass = TAG_BLOCK_GET_ELEMENT(&definition->passes, effect_pass_index, s_rasterizer_screen_effect_pass_reference const);
 			long shader_pass_index = effect_pass_index;
 			long implementation_index = 0;
 
@@ -226,10 +140,10 @@ void rasterizer_screen_effect_draw(long shader_index, real const input_values[],
 					break;
 				}
 
-				rendered = rasterizer_shader_submit_and_render_to_target(definition->shader.index, submit_type, shader_pass_index, implementation_index, target, false);
+				rendered = rasterizer_shader_submit_and_render_to_target(definition->shader.index, render_layer, shader_pass_index, implementation_index, target, false);
 				if (rendered)
 				{
-					s_screen_effect_texcoord_offsets const *texcoord_offsets = NULL;
+					s_rasterizer_screen_effect_texcoord_generation_advanced_control const *texcoord_offsets = NULL;
 					long strip_index;
 					long column_number;
 					long row_offset;
@@ -238,7 +152,7 @@ void rasterizer_screen_effect_draw(long shader_index, real const input_values[],
 
 					if (pass->texcoord_offsets.count > 0)
 					{
-						texcoord_offsets = TAG_BLOCK_GET_ELEMENT(&pass->texcoord_offsets, 0, s_screen_effect_texcoord_offsets const);
+						texcoord_offsets = TAG_BLOCK_GET_ELEMENT(&pass->texcoord_offsets, 0, s_rasterizer_screen_effect_texcoord_generation_advanced_control const);
 					}
 
 					for (strip_index = 0; strip_index < height - 1; strip_index++)
@@ -334,7 +248,7 @@ void rasterizer_screen_effect_draw(long shader_index, real const input_values[],
 
 					for (long convolution_index = 0; convolution_index < pass->convolutions.count; convolution_index++)
 					{
-						s_screen_effect_convolution const *convolution = TAG_BLOCK_GET_ELEMENT(&pass->convolutions, convolution_index, s_screen_effect_convolution const);
+						s_rasterizer_screen_effect_convolution const *convolution = TAG_BLOCK_GET_ELEMENT(&pass->convolutions, convolution_index, s_rasterizer_screen_effect_convolution const);
 						long scratch_target = NONE;
 						long temporary_target = NONE;
 						long output_target = target;
@@ -423,4 +337,5 @@ void rasterizer_screen_effect_draw(long shader_index, real const input_values[],
 		rasterizer_shader_submit_initialize();
 		csmemset(global_rasterizer_state.convolution_targets, NONE, sizeof(global_rasterizer_state.convolution_targets));
 	}
+#endif
 }

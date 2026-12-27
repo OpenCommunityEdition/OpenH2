@@ -1,3 +1,5 @@
+#ifdef _XBOX
+
 /* ---------- headers */
 
 #include "cseries/cseries.h"
@@ -381,3 +383,33 @@ static void rasterizer_debug_primitive_end(void)
 		rasterizer_debug_globals_primitive_type= _primitive_type_none;
 	}
 }
+
+#else
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "math/color_math.h"
+#include "math/integer_math.h"
+#include "math/real_math.h"
+#include "rasterizer/dx8/rasterizer_dx8.h"
+#include "rasterizer/rasterizer_debug.h"
+#include "rasterizer/xbox/rasterizer_xbox_main.h"
+
+/* ---------- code */
+
+void rasterizer_debug_linestrip_screenspace(point2d const *points, short point_count, real_argb_color const *color)
+{
+}
+
+void rasterizer_debug_draw_meter(real_rectangle2d const *bounds, real warning_value, real maximum_value, real value, char const *label)
+{
+}
+
+void rasterizer_debug_end_screenspace(void)
+{
+	global_d3d_device->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+	global_d3d_device->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+}
+
+#endif // _XBOX

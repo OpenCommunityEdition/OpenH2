@@ -253,6 +253,11 @@ hud_messaging_parameters_definition const *hud_msg_def_get(void)
 	return result;
 }
 
+static void render_state_text(rectangle2d *bounds, rectangle2d *cursor_bounds, wchar_t const *text, bool custom)
+{
+	rasterizer_draw_wchar_string_lite(bounds, text);
+}
+
 void hud_messaging_initialize(void)
 {
 	hud_messaging_globals = (hud_messaging_globals_definition *)game_state_malloc("hud messaging", NULL, sizeof(*hud_messaging_globals));
@@ -628,6 +633,26 @@ static hud_message *find_free_hud_message(hud_messaging_datum *datum, wchar_t co
 	return result;
 }
 
+static int __cdecl compare_messages(hud_message const *lhs, hud_message const *rhs)
+{
+	int result = 0;
+
+	if (rhs->valid && !lhs->valid)
+	{
+		result = 1;
+	}
+	else
+	{
+		result = rhs->time - lhs->time;
+		if (!result)
+		{
+			result = rhs->magic_number - lhs->magic_number;
+		}
+	}
+
+	return result;
+}
+
 void hud_broadcast_team_message(long victim_player_index, wchar_t const *message)
 {
 	if (game_is_multiplayer())
@@ -782,6 +807,18 @@ void hud_messaging_update(long user_index)
 			}
 		}
 	}
+}
+
+static void hud_messaging_build_bounds(long x, long y, wchar_t const *text, rectangle2d *text_bounds, rectangle2d *cursor_bounds)
+{
+	rectangle2d bounds;
+
+	bounds.x0 = (short)x;
+	bounds.y0 = (short)y;
+	bounds.x1 = (short)(x + 1000);
+	bounds.y1 = (short)(y + 1000);
+	draw_wchar_string_compute_bounds(&bounds, text, text_bounds, cursor_bounds, 1.0f);
+	*cursor_bounds = *text_bounds;
 }
 
 bool hud_messaging_character_permutation_proc(dynamic_screen_vertex *vertices, void *user_data)
@@ -1045,87 +1082,53 @@ void hud_messaging_render(long user_index)
 
 		{
 			hud_messaging_datum *player_messages = hud_messages_get(user_index);
-			long ticks = game_time_get();
-			real_argb_color primary_shadow = *global_real_argb_black;
-			long bottom_y = (render.camera.window_bounds.y1 - render.camera.viewport_bounds.y0) - 40;
-			real_argb_color text_color;
-			rectangle2d string_bounds;
-
-			text_color.rgb = *default_hud_color(user_index);
-			string_bounds.x0 = render.camera.window_bounds.x0 - render.camera.viewport_bounds.x0;
-			string_bounds.x1 = render.camera.window_bounds.x1 - render.camera.viewport_bounds.x0;
-			string_bounds.y0 = (short)bottom_y;
-			string_bounds.y1 = (short)(bottom_y + 5 * line_size);
-
-			if (ticks >= player_messages->primary_message_time && ticks < player_messages->primary_message_time + player_messages->primary_message_duration)
-			{
-				real primary_fade = 1.0f - (real)(ticks - player_messages->primary_message_time) / (real)(player_messages->primary_message_duration == 0 ? 1 : player_messages->primary_message_duration);
-
-				primary_fade = pow(primary_fade, 0.4f);
-				text_color.alpha = get_global_hud_fade(user_index) * primary_fade;
-				primary_shadow.alpha = get_global_hud_fade(user_index) * primary_fade;
-				draw_string_set_draw_mode(fid, _text_style_plain, _text_justification_center, 0, &text_color, &primary_shadow);
-				if (precache_wchar_string(player_messages->primary_message.msg))
-				{
-					rasterizer_draw_wchar_string_lite(&string_bounds, player_messages->primary_message.msg);
-				}
-			}
 
 			{
-				wchar_t text[256];
-				long const buffer_size = 256;
+				long ticks = game_time_get();
+				real_argb_color primary_shadow = *global_real_argb_black;
+				long bottom_y = (render.camera.window_bounds.y1 - render.camera.viewport_bounds.y0) - 40;
+				real_argb_color text_color;
+				rectangle2d string_bounds;
 
-				string_bounds.y0 += 18;
-				string_bounds.y1 += 18;
 				text_color.rgb = *default_hud_color(user_index);
-				text_color.alpha = get_global_hud_fade(user_index);
-				primary_shadow.alpha = get_global_hud_fade(user_index);
-				if (game_engine_hud_get_state_message(player_index_from_user_index(user_index), text, buffer_size, true))
+				string_bounds.x0 = render.camera.window_bounds.x0 - render.camera.viewport_bounds.x0;
+				string_bounds.x1 = render.camera.window_bounds.x1 - render.camera.viewport_bounds.x0;
+				string_bounds.y0 = bottom_y;
+				string_bounds.y1 = string_bounds.y0 + 5 * line_size;
+
+				if (ticks >= player_messages->primary_message_time && ticks < player_messages->primary_message_time + player_messages->primary_message_duration)
 				{
+					real primary_fade = 1.0f - (real)(ticks - player_messages->primary_message_time) / (real)(player_messages->primary_message_duration == 0 ? 1 : player_messages->primary_message_duration);
+
+					primary_fade = pow(primary_fade, 0.4f);
+					text_color.alpha = get_global_hud_fade(user_index) * primary_fade;
+					primary_shadow.alpha = get_global_hud_fade(user_index) * primary_fade;
 					draw_string_set_draw_mode(fid, _text_style_plain, _text_justification_center, 0, &text_color, &primary_shadow);
-					if (precache_wchar_string(text))
+					if (precache_wchar_string(player_messages->primary_message.msg))
 					{
-						rasterizer_draw_wchar_string_lite(&string_bounds, text);
+						rasterizer_draw_wchar_string_lite(&string_bounds, player_messages->primary_message.msg);
+					}
+				}
+
+				{
+					wchar_t text[256];
+					long const buffer_size = 256;
+
+					string_bounds.y0 += 18;
+					string_bounds.y1 += 18;
+					text_color.rgb = *default_hud_color(user_index);
+					text_color.alpha = get_global_hud_fade(user_index);
+					primary_shadow.alpha = get_global_hud_fade(user_index);
+					if (game_engine_hud_get_state_message(player_index_from_user_index(user_index), text, buffer_size, true))
+					{
+						draw_string_set_draw_mode(fid, _text_style_plain, _text_justification_center, 0, &text_color, &primary_shadow);
+						if (precache_wchar_string(text))
+						{
+							rasterizer_draw_wchar_string_lite(&string_bounds, text);
+						}
 					}
 				}
 			}
 		}
 	}
-}
-
-static void render_state_text(rectangle2d *bounds, rectangle2d *cursor_bounds, wchar_t const *text, bool custom)
-{
-	rasterizer_draw_wchar_string_lite(bounds, text);
-}
-
-static int __cdecl compare_messages(hud_message const *lhs, hud_message const *rhs)
-{
-	int result = 0;
-
-	if (rhs->valid && !lhs->valid)
-	{
-		result = 1;
-	}
-	else
-	{
-		result = rhs->time - lhs->time;
-		if (!result)
-		{
-			result = rhs->magic_number - lhs->magic_number;
-		}
-	}
-
-	return result;
-}
-
-static void hud_messaging_build_bounds(long x, long y, wchar_t const *text, rectangle2d *text_bounds, rectangle2d *cursor_bounds)
-{
-	rectangle2d bounds;
-
-	bounds.x0 = (short)x;
-	bounds.y0 = (short)y;
-	bounds.x1 = (short)(x + 1000);
-	bounds.y1 = (short)(y + 1000);
-	draw_wchar_string_compute_bounds(&bounds, text, text_bounds, cursor_bounds, 1.0f);
-	*cursor_bounds = *text_bounds;
 }

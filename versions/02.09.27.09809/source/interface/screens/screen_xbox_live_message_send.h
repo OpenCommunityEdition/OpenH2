@@ -33,6 +33,10 @@ enum e_xbox_live_message_send_item
 
 struct s_xuid;
 
+/* ---------- globals */
+
+extern dword g_voice_buffer_duration_milliseconds;
+
 /* ---------- classes */
 
 class c_xbox_live_message_send_list : public c_list_widget
@@ -82,6 +86,11 @@ public:
 	wchar_t const *get_message_text()
 	{
 		return m_message_text;
+	}
+
+	dword get_voice_attachment_duration_milliseconds()
+	{
+		return g_voice_buffer_duration_milliseconds;
 	}
 
 	long get_message_task_index()

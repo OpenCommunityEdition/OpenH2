@@ -25,7 +25,6 @@ enum e_main_pregame_frame
 void main_render(void);
 void main_render_start_blocking_frame(void);
 void main_render_blocking_load(real progress);
-void main_render_start_blocking_frame(void);
 void main_render_pregame(e_main_pregame_frame pregame_frame_type, char const *text);
 
 /* ---------- globals */

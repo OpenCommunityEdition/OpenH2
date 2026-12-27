@@ -96,11 +96,11 @@ c_mutex_lock::~c_mutex_lock()
 
 s_thread_handle thread_create(unsigned long stack_size, unsigned long (__stdcall *start_address)(void *), void *parameter)
 {
-	s_thread_handle thread;
+	s_thread_handle result;
 
-	thread.handle = CreateThread(NULL, stack_size, start_address, parameter, 0, NULL);
+	result.handle = CreateThread(NULL, stack_size, start_address, parameter, 0, NULL);
 
-	return thread;
+	return result;
 }
 
 void thread_dispose(s_thread_handle thread)
@@ -177,11 +177,11 @@ void sleep(unsigned long sleep_time_in_milliseconds)
 
 s_event_handle event_create(void)
 {
-	s_event_handle event;
+	s_event_handle handle;
 
-	event.handle = CreateEvent(NULL, TRUE, FALSE, NULL);
+	handle.handle = CreateEvent(NULL, TRUE, FALSE, NULL);
 
-	return event;
+	return handle;
 }
 
 void event_wait(s_event_handle event)
@@ -228,11 +228,11 @@ bool event_valid(s_event_handle event)
 
 s_semaphore_handle semaphore_create(unsigned long maximum_count)
 {
-	s_semaphore_handle semaphore;
+	s_semaphore_handle handle;
 
-	semaphore.handle = CreateSemaphore(NULL, 0, maximum_count, NULL);
+	handle.handle = CreateSemaphore(NULL, 0, maximum_count, NULL);
 
-	return semaphore;
+	return handle;
 }
 
 void semaphore_dispose(s_semaphore_handle semaphore)

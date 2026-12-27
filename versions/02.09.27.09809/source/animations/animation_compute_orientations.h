@@ -30,6 +30,15 @@ enum e_remap_settings
 	k_total_remap_settings
 };
 
+/* ---------- macros */
+
+/* the SSE code of the Xbox wants its orientations on 16 bytes */
+#ifdef _XBOX
+#define ORIENTATION_ALIGN __declspec(align(16))
+#else
+#define ORIENTATION_ALIGN
+#endif
+
 /* ---------- forward declarations */
 
 class c_animation_data;

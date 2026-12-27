@@ -12,7 +12,10 @@
 
 /* ---------- constants */
 
+/* decorator_brushes.cpp includes this file by its full path */
+#ifndef DECORATORS_H
 #define DECORATORS_H "..\\..\\source\\decorators\\decorators.h"
+#endif
 
 static real k_decorator_block_fade_distance = 10.0f * k_decorator_block_size / 2.0f;
 
@@ -30,6 +33,43 @@ struct s_decorator_projected_decal;
 
 /* ---------- types */
 
+#ifdef TAG_BUILD
+/* In the steps of the compressed positions. */
+struct s_decorator_group_bounds
+{
+	long x0;
+	long y0;
+	long z0;
+	long x1;
+	long y1;
+	long z1;
+};
+
+/* In blocks. */
+struct s_decorator_block_bounds
+{
+	long x0;
+	long y0;
+	long z0;
+	long x1;
+	long y1;
+	long z1;
+};
+
+/* Where a placement is stored. */
+struct s_decorator_placement_reference
+{
+	long cache_block_index;
+	long group_index;
+	long placement_index;
+};
+#endif
+
+#ifdef TAG_BUILD
+class c_decorator_cache_block;
+struct s_decorator_group_bounds;
+#endif
+
 /* Placements of the same permutation in the same cell and cluster. */
 struct s_decorator_group
 {
@@ -38,7 +78,7 @@ struct s_decorator_group
 	byte permutation_index;
 	byte compressed_radius;
 	short cluster_index;
-	short cache_block_index;
+	short m_decorator_cache_block_index;
 	short first_placement_index;
 	short placement_count;
 	word first_vertex_index;
@@ -48,6 +88,10 @@ struct s_decorator_group
 	unsigned long x : 10;
 	unsigned long y : 10;
 	unsigned long z : 12;
+
+#ifdef TAG_BUILD
+	void get_bounds(c_decorator_cache_block const &cache_block, s_decorator_group_bounds *bounds) const;
+#endif
 };
 
 /* Loaded by the geometry cache. */
@@ -57,11 +101,19 @@ struct s_decorator_cache_block_data
 	tag_block decal_vertices;
 	tag_block decal_indices;
 	rasterizer_vertex_buffer decal_vertex_buffer;
+#ifdef TAG_BUILD
+	triangle_buffer decal_triangle_buffer;
+#else
 	byte pad38[16];
+#endif
 	tag_block sprite_vertices;
 	tag_block sprite_indices;
 	rasterizer_vertex_buffer sprite_vertex_buffer;
+#ifdef TAG_BUILD
+	triangle_buffer sprite_triangle_buffer;
+#else
 	byte pad78[16];
+#endif
 };
 
 struct s_visible_cell
@@ -69,6 +121,10 @@ struct s_visible_cell
 	long cell_index;
 	real_point3d center;
 };
+
+#ifdef TAG_BUILD
+class c_decorator_placement_definition;
+#endif
 
 class c_decorator_cache_block
 {
@@ -88,7 +144,58 @@ public:
 		return &get_data()->sprite_vertex_buffer;
 	}
 
+#ifdef TAG_BUILD
+	triangle_buffer const *get_decal_triangle_buffer() const
+	{
+		return &get_data()->decal_triangle_buffer;
+	}
+
+	long get_decal_vertex_count() const
+	{
+		return get_data()->decal_vertices.count;
+	}
+
+	triangle_buffer const *get_sprite_triangle_buffer() const
+	{
+		return &get_data()->sprite_triangle_buffer;
+	}
+
+	long get_sprite_vertex_count() const
+	{
+		return get_data()->sprite_vertices.count;
+	}
+
+	void initialize();
+	long add_placement(s_decorator_placement const &placement);
+	void insert_placement(s_decorator_placement const &placement, long placement_index);
+	void set_placement(long placement_index, s_decorator_placement const &placement);
+	void delete_placement(long placement_index);
+	void delete_buffers();
+	void build_buffers(long owner_tag_index);
+
+	static bool postprocess(long tag_index, void *element, bool for_editing);
+	static void delete_element(tag_block *block, long element_index);
+#endif
+
+#ifdef TAG_BUILD
+	/* for the cache file builder */
+	tag_block &get_cache_data_block()
+	{
+		return m_cache_block_data;
+	}
+
+	geometry_block_info &get_geometry_block_info()
+	{
+		return m_geometry_block_info;
+	}
+#endif
+
 protected:
+#ifdef TAG_BUILD
+	friend class c_decorator_cell_collection;
+	friend class c_decorator_placement_definition;
+#endif
+
 	s_decorator_cache_block_data const *get_data() const;
 	s_decorator_cache_block_data *get_data();
 
@@ -102,9 +209,18 @@ class c_decorator_cell_collection
 public:
 	c_decorator_cell_collection();
 
+#ifdef TAG_BUILD
+	void reset();
+	long get_group(c_decorator_placement_definition &placement_definition, long decorator_set_index, long class_index, long permutation_index, bool always_add);
+	long add_placement_to_group(c_decorator_placement_definition &placement_definition, s_decorator_group *decorator_group, s_decorator_placement const &placement);
+	void delete_placement_from_group(c_decorator_placement_definition &placement_definition, s_decorator_group &decorator_group, long placement_index);
+	s_decorator_group &split_group(c_decorator_placement_definition &placement_definition, long group_index, s_decorator_group_bounds const &bounds);
+	s_decorator_placement_reference add_placement(s_decorator_placement const &placement, c_decorator_placement_definition &placement_definition, byte decorator_set_index);
+#endif
+
 	short m_child_indices[k_children_per_decorator_cell];
-	short m_cache_block_index;
-	short m_group_count;
+	short m_decorator_cache_block_index;
+	short m_decorator_group_count;
 	long m_first_group_index;
 };
 
@@ -119,7 +235,24 @@ public:
 	static void dispose_from_old_structure_bsp() {}
 	static void build_for_new_structure_bsp();
 
+#ifdef TAG_BUILD
+	typedef void (*t_cell_function)(c_decorator_placement_definition &placement_definition, c_decorator_cell_collection &collection, long cell_x, long cell_y, long cell_z, long dimension);
+#endif
+
+#ifdef TAG_BUILD
+	enum
+	{
+		k_maximum_cache_block_count = 4096,
+		k_maximum_group_count = 131072,
+		k_maximum_cell_collection_count = 65535,
+		k_maximum_projected_decal_count = 32768
+	};
+#endif
+
 	static c_decorator_placement_definition const &get();
+#ifdef TAG_BUILD
+	static c_decorator_placement_definition &get_for_editing();
+#endif
 	static c_decorator_placement_definition const &get_tag(long tag_index);
 	static void new_block_proc(void *block);
 
@@ -135,6 +268,37 @@ public:
 	static long get_decal_block_offset();
 
 	void prepare_for_cache(long owner_tag_index);
+#ifdef TAG_BUILD
+	long add_group();
+	s_decorator_group &insert_group(long group_index);
+	void delete_group(long group_index);
+	void placement_was_inserted(s_decorator_placement_reference const &reference);
+	void placement_was_deleted(s_decorator_placement_reference const &reference);
+	long add_cell_collection();
+	c_decorator_cell_collection &insert_cell_collection(long collection_index);
+	long add_cache_block();
+	void delete_buffers();
+	void build_buffers(long owner_tag_index);
+
+	void for_each_cell(t_cell_function function);
+	void merge_groups();
+	void split_groups_by_cluster();
+	void split_large_groups();
+	void print_status(char const *title);
+
+	long get_cell(long cell_x, long cell_y, long cell_z);
+	long get_cell(real_point3d const &point);
+	s_decorator_placement_reference add_placement(s_decorator_placement const &placement, long cell_x, long cell_y, long cell_z, byte decorator_set_index);
+	void add_placements_in_bounds(c_decorator_placement_definition const &source, s_decorator_block_bounds const &bounds);
+	long add_projected_decal(s_decorator_projected_decal const &decal);
+	void set_projected_decal(s_decorator_projected_decal const &decal, long decal_index);
+	void update_projected_decal(s_decorator_projected_decal const &decal, long decal_index);
+	void delete_projected_decal(long decal_index);
+	void choose_projected_decal_permutation(s_decorator_projected_decal &decal);
+	void rebuild(bool update_lighting, bool snap_to_structure, bool delete_unsupported);
+
+	static void build_for_structure_bsp();
+#endif
 	bool update_placement_lighting(s_decorator_placement &placement, long cell_x, long cell_y, long cell_z) const;
 
 	void process_visibility(render_camera const *camera) const;
@@ -156,10 +320,28 @@ public:
 	void debug_draw_visible_cells() const;
 	void debug_draw_visible_placements() const;
 
+#ifdef TAG_BUILD
+	/* for the cache file builder */
+	tag_block_definition const *get_cache_block_definition() const
+	{
+		return m_cache_blocks.definition;
+	}
+
+	long get_cache_block_count() const
+	{
+		return m_cache_blocks.count;
+	}
+#endif
+
 private:
+#ifdef TAG_BUILD
+	friend class c_decorator_brush;
+	friend class c_decorator_cell_collection;
+#endif
+
 	enum
 	{
-		k_maximum_visible_cells = 256
+		k_max_number_of_visible_cells = 256
 	};
 
 	void clip_aabb_to_cell(real_rectangle3d *result, real_rectangle3d const *bounds, real_point3d const *center, real size) const
@@ -192,19 +374,44 @@ private:
 		}
 	}
 
+#ifdef TAG_BUILD
+	long get_first_cell_x() const
+	{
+		return real_to_long_floor(m_grid_origin.x * k_decorator_block_inverse_size) - (m_cell_count_per_dimension >> 1);
+	}
+
+	long get_first_cell_y() const
+	{
+		return real_to_long_floor(m_grid_origin.y * k_decorator_block_inverse_size) - (m_cell_count_per_dimension >> 1);
+	}
+
+	long get_first_cell_z() const
+	{
+		return real_to_long_floor(m_grid_origin.z * k_decorator_block_inverse_size) - (m_cell_count_per_dimension >> 1);
+	}
+
+	void for_each_cell_helper(t_cell_function function, long collection_index, long cell_x, long cell_y, long cell_z, long dimension);
+	long get_cell_helper(long collection_index, long cell_x, long cell_y, long cell_z, long collection_origin_x, long collection_origin_y, long collection_origin_z, long collection_dimension);
+	void delete_duplicates_helper(long collection_index, long cell_x, long cell_y, long cell_z, long dimension);
+	void snap_to_structure_helper(long collection_index, long cell_x, long cell_y, long cell_z, long dimension, bool delete_unsupported);
+	void rebuild_helper(long collection_index, long cell_x, long cell_y, long cell_z, long dimension, bool update_lighting);
+	void add_placements_in_bounds_helper(c_decorator_placement_definition const &source, s_decorator_block_bounds const &bounds, long collection_index, long cell_x, long cell_y, long cell_z, long dimension);
+	void build_cache_block(long cache_block_index, long cell_x, long cell_y, long cell_z);
+#endif
+
 	void process_visibility_helper(short cell_index, real_plane3d const *planes, real_rectangle3d const *bounds, real_point3d const *center, real size) const;
 	bool frustum_cull_cell(real_point3d const *center, real size, real_plane3d const *planes) const;
 	void debug_draw_octree_helper(short cell_index, real_point3d const *center, real size) const;
 
 	static c_decorator_placement_definition g_placement;
-	static s_visible_cell m_visible_cells[k_maximum_visible_cells];
+	static s_visible_cell m_visible_cells[k_max_number_of_visible_cells];
 	static long m_number_of_visible_cells;
 
 	real_point3d m_grid_origin;
 	long m_cell_count_per_dimension;
 	tag_block m_cache_blocks;
 	tag_block m_groups;
-	tag_block m_cells;
+	tag_block m_decorator_cell_collections;
 	tag_block m_decals;
 };
 

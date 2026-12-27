@@ -80,13 +80,19 @@ enum
 
 /* ---------- types */
 
-struct geometry_vertex
+struct geometry_point
 {
 	real_point3d position;
-	byte unknownc[16];
+	long node_indices_OLD[MAXIMUM_NODES_PER_GEOMETRY_VERTEX];
 	real node_weights[MAXIMUM_NODES_PER_GEOMETRY_VERTEX];
-	long node_indices[MAXIMUM_NODES_PER_GEOMETRY_VERTEX];
-	byte unknown3c[8];
+	long node_indices_NEW[MAXIMUM_NODES_PER_GEOMETRY_VERTEX];
+	long use_new_node_indices;
+	long adjusted_compound_node_index;
+};
+
+struct geometry_vertex
+{
+	geometry_point point;
 	real_point2d texcoord;
 	real_vector3d normal;
 	real_vector3d binormal;
@@ -897,13 +903,13 @@ void rasterizer_vertex_write(
 			switch (register_mapping->attribute)
 			{
 			case _rasterizer_vertex_attribute_position:
-				rasterizer_vertex_write_real_point3d(register_mapping, &vertex->position, data);
+				rasterizer_vertex_write_real_point3d(register_mapping, &vertex->point.position, data);
 				break;
 			case _rasterizer_vertex_attribute_node_indices:
-				rasterizer_vertex_write_node_indices(register_mapping, vertex->node_indices, data);
+				rasterizer_vertex_write_node_indices(register_mapping, vertex->point.node_indices_NEW, data);
 				break;
 			case _rasterizer_vertex_attribute_node_weights:
-				rasterizer_vertex_write_node_weights(register_mapping, vertex->node_weights, data);
+				rasterizer_vertex_write_node_weights(register_mapping, vertex->point.node_weights, data);
 				break;
 			case _rasterizer_vertex_attribute_texcoord:
 				rasterizer_vertex_write_real_point2d(register_mapping, &vertex->texcoord, data);
@@ -1195,7 +1201,7 @@ long rasterizer_vertex_get_declaration_from_buffer_index(
 		{
 			switch (geometry_classification)
 			{
-			case _geometry_classification_worldspace:
+			case _geometry_classification_world:
 			case _geometry_classification_rigid:
 				vertex_declaration_index= _rasterizer_vertex_declaration_rigid;
 				break;

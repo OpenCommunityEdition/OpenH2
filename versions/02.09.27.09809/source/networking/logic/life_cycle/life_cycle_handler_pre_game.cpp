@@ -114,7 +114,7 @@ bool c_life_cycle_state_handler_pre_game::update()
 			break;
 
 		default:
-			match_unreachable(THIS_FILE, 120);
+			match_unreachable(THIS_FILE, 119);
 			break;
 		}
 	}
@@ -127,8 +127,8 @@ void c_life_cycle_state_handler_pre_game::enter(
 	long entry_data_size,
 	void *entry_data)
 {
-	match_assert(THIS_FILE, 132, entry_data_size==0);
-	match_assert(THIS_FILE, 133, entry_data==NULL);
+	match_assert(THIS_FILE, 131, entry_data_size==0);
+	match_assert(THIS_FILE, 132, entry_data==NULL);
 	c_life_cycle_state_handler::enter(from, 0, NULL);
 	m_last_countdown_timer = NONE;
 	m_last_countdown_timestamp = 0;
@@ -147,8 +147,8 @@ bool c_life_cycle_state_handler_pre_game::leader_update_countdown()
 	c_life_cycle_state_manager *manager = get_manager();
 	c_network_session *squad_session = manager->get_active_squad_session();
 
-	match_assert(THIS_FILE, 162, squad_session->session_mode()==_network_session_mode_idle);
-	match_assert(THIS_FILE, 163, squad_session->is_leader());
+	match_assert(THIS_FILE, 157, squad_session->session_mode()==_network_session_mode_idle);
+	match_assert(THIS_FILE, 158, squad_session->is_leader());
 
 	long countdown_timer = squad_session->get_countdown_timer();
 	if (countdown_timer != m_last_countdown_timer)
@@ -178,9 +178,9 @@ bool c_life_cycle_state_handler_pre_game::host_update_countdown()
 	c_life_cycle_state_manager *manager = get_manager();
 	c_network_session *squad_session = manager->get_active_squad_session();
 
-	match_assert(THIS_FILE, 201, squad_session->session_mode()==_network_session_mode_idle);
-	match_assert(THIS_FILE, 202, squad_session->is_host());
-	match_assert(THIS_FILE, 203, squad_session->established());
+	match_assert(THIS_FILE, 196, squad_session->session_mode()==_network_session_mode_idle);
+	match_assert(THIS_FILE, 197, squad_session->is_host());
+	match_assert(THIS_FILE, 198, squad_session->established());
 
 	long countdown_timer = squad_session->get_countdown_timer();
 	if (network_globals.skip_countdown)
@@ -226,7 +226,7 @@ bool c_life_cycle_state_handler_pre_game::host_update_countdown()
 			break;
 
 		default:
-			match_unreachable(THIS_FILE, 262);
+			match_unreachable(THIS_FILE, 257);
 			break;
 		}
 	}

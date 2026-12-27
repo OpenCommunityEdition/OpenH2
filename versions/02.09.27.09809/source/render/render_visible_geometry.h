@@ -30,7 +30,7 @@ enum
 	_render_visible_section_has_subpart_visibilty_bit,
 	_render_visible_section_planar_fog_bit,
 	_render_visible_section_no_planar_fog_bit,
-	_render_visible_section_object_bit,
+	_render_visible_section_is_strip_bit,
 	_render_visible_section_first_person_bit,
 	_render_visible_section_first_person_scale_hack_bit,
 	_render_visible_section_instanced_geometry_bit,

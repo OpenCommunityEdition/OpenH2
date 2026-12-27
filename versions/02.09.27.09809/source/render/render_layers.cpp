@@ -16,7 +16,9 @@
 #include "render/render_primitive.h"
 #include "shaders/shader_definitions.h"
 
-#include <xtl.h>
+#ifdef _XBOX
+#include "cseries/system_headers.h"
+#endif
 #include <string.h>
 
 /* ---------- constants */
@@ -291,11 +293,15 @@ bool render_layer_begin(long layer)
 			break;
 		case _render_layer_shadow_buffer_generate:
 			success = true;
+#ifdef _XBOX
 			rasterizer_shadowbuffer_generation_begin();
+#endif
 			break;
 		case _render_layer_shadow_buffer_apply:
 			success = true;
+#ifdef _XBOX
 			rasterizer_shadowbuffer_application_begin();
+#endif
 			break;
 		case _render_layer_fog:
 			success = render_layer_fog(true);
@@ -305,10 +311,12 @@ bool render_layer_begin(long layer)
 			break;
 		}
 
+#ifdef _XBOX
 		if (render_layer_multisampled(layer))
 		{
 			rasterizer_submit_renderstate(D3DRS_MULTISAMPLERENDERTARGETMODE, D3DMULTISAMPLEMODE_4X);
 		}
+#endif
 	}
 
 	if (!success)
@@ -338,7 +346,9 @@ static bool render_layer_lightmap(bool begin)
 	}
 	else
 	{
+#ifdef _XBOX
 		rasterizer_unset_hack_palette(0);
+#endif
 	}
 
 	return result;
@@ -350,7 +360,9 @@ static bool render_layer_selfibloomination(bool begin)
 
 	if (begin)
 	{
+#ifdef _XBOX
 		global_rasterizer_state.selfibloomination = true;
+#endif
 	}
 
 	return result;
@@ -368,7 +380,9 @@ void render_layer_draw(void)
 	match_assert(THIS_FILE, 549, g_render_layer_globals.current_render_layer!=_render_layer_none);
 
 	global_rasterizer_state.current_render_layer = g_render_layer_globals.current_render_layer;
+#ifdef _XBOX
 	rasterizer_shader_submit_initialize();
+#endif
 
 	if (FLAG(g_render_layer_globals.current_render_layer) & g_primitive_list_layers)
 	{
@@ -423,6 +437,7 @@ void render_layer_end(void)
 				real_to_long_round(stencilshadow_control.texture_diffuse * 255.0f));
 		}
 		break;
+#ifdef _XBOX
 	case _render_layer_lightmap_indirect:
 		render_layer_lightmap(false);
 		break;
@@ -438,13 +453,16 @@ void render_layer_end(void)
 	case _render_layer_selfibloomination:
 		render_layer_selfibloomination(false);
 		break;
+#endif
 	}
 
+#ifdef _XBOX
 	if (render_layer_multisampled(g_render_layer_globals.current_render_layer))
 	{
 		rasterizer_submit_renderstate(D3DRS_MULTISAMPLERENDERTARGETMODE, D3DMULTISAMPLEMODE_1X);
 	}
 
+#endif
 	rasterizer_profile_insert_section_end();
 
 	if (g_layer_settings[g_render_layer_globals.current_render_layer].profile != NONE)

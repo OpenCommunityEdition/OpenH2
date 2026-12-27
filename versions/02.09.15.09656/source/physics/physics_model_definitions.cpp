@@ -383,20 +383,20 @@ string_id physics_model_compute_best_material_rigid_body(long physics_model_inde
 	if (is_havok_shape_collection(shape))
 	{
 		hkShapeCollection const *shape_collection = static_cast<hkShapeCollection const *>(shape);
-		hkShapeCollection::AllocBuffer buffer;
-		hkShape const *child_shape = shape_collection->getChildShape(shape_collection->getFirstKey(), buffer);
+		hkShapeCollection::AllocBuffer alloc_buffer;
+		hkShape const *first_child = shape_collection->getChildShape(shape_collection->getFirstKey(), alloc_buffer);
 
-		if (child_shape->getType() == HK_SHAPE_BV)
+		if (first_child->getType() == HK_SHAPE_BV)
 		{
-			child_shape = static_cast<hkBvShape const *>(child_shape)->getBoundingVolumeShape();
+			first_child = static_cast<hkBvShape const *>(first_child)->getBoundingVolumeShape();
 		}
 
-		if (child_shape->getType() == HK_SHAPE_TRANSFORM)
+		if (first_child->getType() == HK_SHAPE_TRANSFORM)
 		{
-			child_shape = static_cast<hkTransformShape const *>(child_shape)->getChildShape();
+			first_child = static_cast<hkTransformShape const *>(first_child)->getChildShape();
 		}
 
-		physics_model_primitive = hkShape_get_primitive(child_shape);
+		physics_model_primitive = hkShape_get_primitive(first_child);
 	}
 	else
 	{

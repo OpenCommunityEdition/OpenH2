@@ -55,15 +55,15 @@ struct s_screen_layout_map
 
 struct s_window_pane_reference
 {
-	short unknown0;
+	short pad0;
 	short animation_index;
 	tag_block buttons;             /* s_button_widget_reference */
 	tag_block lists;               /* s_list_reference */
-	tag_block unknown14;
+	tag_block table_views;
 	tag_block text_blocks;         /* s_text_block_reference */
 	tag_block bitmap_blocks;       /* s_bitmap_block_reference */
 	tag_block model_scene_blocks;  /* s_ui_model_scene_reference */
-	tag_block unknown34;
+	tag_block text_value_blocks;
 	tag_block hud_blocks;          /* s_hud_block_reference */
 	tag_block player_blocks;       /* s_player_block_reference */
 };

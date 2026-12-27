@@ -131,12 +131,12 @@ void bungienet_user_begin_download(
 					if (xuid != NULL)
 					{
 						short current_action = g_bungienet_user_interface.get_current_action();
-						long user_data = 0;
+						long online_action_flags = 0;
 						xuid_copy = *xuid;
 						if (current_action == _network_storage_item_idle)
 						{
 							g_bungienet_user_interface.clear_ready_flag();
-							g_bungienet_user_interface.begin_download(controller_index, xuid_copy, user_data);
+							g_bungienet_user_interface.begin_download(controller_index, xuid_copy, online_action_flags);
 						}
 						else
 						{

@@ -105,7 +105,7 @@ struct role_set
 /* ---------- prototypes */
 
 static void fill_roles(ai_scene *scene, role_set *role_sets, short *role_set_count, short max_role_sets, short role_index, short role_count, long ai_index0, long ai_index1, long ai_index2);
-static real actor_can_fill_role(long actor_index, ai_scene_role *role, role_set *current_role_set, short role_index, string_id *out_variant_name, short *out_model_variant_index);
+static real actor_can_fill_role(long actor_index, ai_scene_role *role, role_set *current_set, short role_index, string_id *variant_name_out, short *model_variant_index_out);
 static string_id get_appropriate_dialogue_sound_effect_id(string_id current_string_id, string_id potential_string_id);
 static string_id get_default_mission_dialogue_sound_effect_id(void);
 

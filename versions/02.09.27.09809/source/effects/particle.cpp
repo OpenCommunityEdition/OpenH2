@@ -67,8 +67,8 @@ void c_particle::play_effect(long particle_definition_index, unsigned long effec
 
 real c_particle::calculate_effect_scale() const
 {
-	real const k_minimum_particle_velocity = 0.5f;
-	real const k_maximum_particle_velocity = 1.5f;
+	static real const k_minimum_particle_velocity = 0.5f;
+	static real const k_maximum_particle_velocity = 1.5f;
 
 	real scale = (magnitude3d(&m_velocity) - k_minimum_particle_velocity) / (k_maximum_particle_velocity - k_minimum_particle_velocity);
 

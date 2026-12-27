@@ -125,10 +125,10 @@ long c_environment_light_suppressor::get_light_render_list(s_incoming_light *lig
 					console_printf("flashlight #1! %s, rendering %d lights", object_get_tag_name(m_lights[last_index].light.object_index), m_light_count);
 				}
 
-				s_light_suppressor_light light = m_lights[index];
+				s_light_suppressor_light temp = m_lights[index];
 				/* an original bug: this should be first_index; a second flashlight moves the first one out of the protected part of the list */
 				m_lights[index] = m_lights[0];
-				m_lights[0] = light;
+				m_lights[0] = temp;
 				first_index++;
 				flashlight_found = true;
 			}
@@ -145,9 +145,9 @@ long c_environment_light_suppressor::get_light_render_list(s_incoming_light *lig
 						console_printf("fp #1! %s, rendering %d lights", object_get_tag_name(m_lights[index].light.object_index), m_light_count);
 					}
 
-					s_light_suppressor_light light = m_lights[index];
+					s_light_suppressor_light temp = m_lights[index];
 					m_lights[index] = m_lights[first_index];
-					m_lights[first_index] = light;
+					m_lights[first_index] = temp;
 					first_index++;
 					break;
 				}
@@ -163,9 +163,9 @@ long c_environment_light_suppressor::get_light_render_list(s_incoming_light *lig
 				{
 					m_lights[index].fade = 0.0f;
 
-					s_light_suppressor_light light = m_lights[index];
+					s_light_suppressor_light temp = m_lights[index];
 					m_lights[index] = m_lights[last_index];
-					m_lights[last_index] = light;
+					m_lights[last_index] = temp;
 
 					if (debug_light_suppressor == _debug_light_suppressor_decisions)
 					{
@@ -196,9 +196,9 @@ long c_environment_light_suppressor::get_light_render_list(s_incoming_light *lig
 				m_lights[index].fade = 0.0f;
 				m_lights[index].fade_velocity = -fade_rate;
 
-				s_light_suppressor_light light = m_lights[index];
+				s_light_suppressor_light temp = m_lights[index];
 				m_lights[index] = m_lights[last_index];
-				m_lights[last_index] = light;
+				m_lights[last_index] = temp;
 				/* an original bug: without index-- the light that came from the end is not looked at, so a third light of an object stays */
 				last_index--;
 			}
@@ -273,7 +273,7 @@ bool c_environment_light_suppressor::should_swap(long index0, long index1, e_sor
 		swap = m_lights[index0].light.screen_size < m_lights[index1].light.screen_size;
 		break;
 	default:
-		match_unreachable(THIS_FILE, 320);
+		match_unreachable(THIS_FILE, 313);
 		break;
 	}
 
@@ -288,9 +288,9 @@ void c_environment_light_suppressor::sort_list_by(e_sort_variable sort_variable,
 		{
 			if (should_swap(index - 1, index, sort_variable))
 			{
-				s_light_suppressor_light light = m_lights[index - 1];
+				s_light_suppressor_light temp = m_lights[index - 1];
 				m_lights[index - 1] = m_lights[index];
-				m_lights[index] = light;
+				m_lights[index] = temp;
 			}
 		}
 	}

@@ -4,6 +4,7 @@
 
 /* ---------- headers */
 
+#include "game/materials.h"
 #include "math/color_math.h"
 #include "tag_files/tag_groups.h"
 
@@ -58,7 +59,7 @@ struct s_planar_fog_definition
 	word flags;
 	short priority;
 	string_id global_material_name;
-	short runtime_global_material_type;
+	c_global_material_type runtime_global_material_type;
 	short pad;
 	real max_density;
 	real max_distance;

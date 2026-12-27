@@ -125,7 +125,7 @@ struct render_model_section_data
 	/* byte: the index in the model of every node the section uses */
 	tag_block node_map;
 
-	byte unknown6c[4];
+	byte pad6c[4];
 };
 
 struct render_model_section_group
@@ -193,7 +193,7 @@ struct render_model_node_render_leaves
 /* What precomputed radiance transfer needs. */
 struct prt_info
 {
-	short sh_order;
+	short m_sh_order;
 	short number_of_clusters;
 	short pca_vectors_per_cluster;
 	short number_of_rays;

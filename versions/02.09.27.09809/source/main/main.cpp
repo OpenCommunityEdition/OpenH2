@@ -147,19 +147,19 @@ static void main_loop_enter(void)
 	main_globals.startup_sequence = true;
 
 	main_loading_initialize();
-	system_debug_memory_internal("after main_loading_initialize()", THIS_FILE, 140);
+	system_debug_memory_internal("after main_loading_initialize()", THIS_FILE, 138);
 	main_game_initialize();
-	system_debug_memory_internal("after main_game_initialize()", THIS_FILE, 142);
+	system_debug_memory_internal("after main_game_initialize()", THIS_FILE, 140);
 	main_time_initialize();
-	system_debug_memory_internal("after main_time_initialize()", THIS_FILE, 144);
+	system_debug_memory_internal("after main_time_initialize()", THIS_FILE, 142);
 	console_initialize();
-	system_debug_memory_internal("after console_initialize()", THIS_FILE, 146);
+	system_debug_memory_internal("after console_initialize()", THIS_FILE, 144);
 	game_initialize();
-	system_debug_memory_internal("after game_initialize()", THIS_FILE, 148);
+	system_debug_memory_internal("after game_initialize()", THIS_FILE, 146);
 	console_execute_initial_commands();
-	system_debug_memory_internal("after console_execute_initial_commands()", THIS_FILE, 150);
+	system_debug_memory_internal("after console_execute_initial_commands()", THIS_FILE, 148);
 
-	system_debug_memory_internal("finished initialization, ready to launch main loop", THIS_FILE, 152);
+	system_debug_memory_internal("finished initialization, ready to launch main loop", THIS_FILE, 150);
 }
 
 static void main_loop_body(void)
@@ -467,7 +467,9 @@ void main_user_interface_save_files(void)
 
 void main_run_demos(void)
 {
+#ifdef _XBOX
 	main_globals.run_xdemos = true;
+#endif
 }
 
 static void main_revert_map_private(void)
@@ -605,7 +607,9 @@ static void main_user_interface_save_files_private(void)
 static void main_run_demos_private(void)
 {
 	main_globals.run_xdemos = false;
+#ifdef _XBOX
 	xbox_demos_launch();
+#endif
 }
 
 bool main_time_halted(void)
@@ -715,6 +719,7 @@ void main_halt_and_catch_fire(void)
 
 	if (!x_recursion_lock)
 	{
+#ifdef _XBOX
 		char messagebuf[24576];
 		long messagebuf_newline_count_to_skip = 0;
 		long messagebuf_offset = 0;
@@ -723,6 +728,7 @@ void main_halt_and_catch_fire(void)
 		bool uploading_debug = false;
 		bool upload_complete = false;
 		bool uploading_user_crash_input = false;
+#endif
 
 		x_recursion_lock = true;
 
@@ -735,6 +741,7 @@ void main_halt_and_catch_fire(void)
 		transport_initialize();
 		input_clear_all_rumblers();
 		progress_set_default_callbacks(NULL);
+#ifdef _XBOX
 		console_close();
 
 		if (game_state_debug_server_file_uploading_enabled())
@@ -800,6 +807,14 @@ void main_halt_and_catch_fire(void)
 				__debugbreak();
 			}
 		}
+#else
+		if (game_state_debug_server_file_uploading_enabled())
+		{
+			upload_debug_create_crash_archive();
+			crash_user_input_prompt();
+			upload_debug_launch_tool();
+		}
+#endif
 
 		x_recursion_lock = false;
 	}
@@ -813,11 +828,15 @@ void main_halt_and_catch_fire(void)
 
 			error(_error_log, "halt_and_catch_fire: recursion lock triggered!");
 
+#ifdef _XBOX
 			while (!is_debugger_present())
 			{
 				__asm nop
 			}
 			__debugbreak();
+#else
+			exit(NONE);
+#endif
 		}
 		else
 		{
@@ -932,9 +951,11 @@ void main_print_version(void)
 		long minor_version_number = 0;
 		e_language language = get_map_language();
 		char const *language_name = get_language_display_name(language);
+#ifdef _XBOX
 		s_cache_file_header const *header = cache_files_get_header();
 
 		minor_version_number = header->minor_version_number;
+#endif
 		console_printf("minor version %d cache file language %s", minor_version_number, language_name);
 	}
 }
@@ -942,7 +963,9 @@ void main_print_version(void)
 void main_prepare_for_xlaunch_new_image(void)
 {
 	error(_error_silent, "preparing for XLaunchNewImage()...");
+#ifdef _XBOX
 	cache_files_copy_halt();
+#endif
 	saved_game_files_finish_pending_io();
 }
 

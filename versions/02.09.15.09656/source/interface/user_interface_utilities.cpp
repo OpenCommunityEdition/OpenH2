@@ -68,7 +68,7 @@ struct s_ui_error_entry
 
 struct s_ui_error_category
 {
-	byte unknown0[0x4];
+	byte name[0x4];
 	short flags;
 	c_enum<e_default_error_button, byte, _default_error_button_none, k_default_error_button_count> default_button;
 	tag_reference string_list;

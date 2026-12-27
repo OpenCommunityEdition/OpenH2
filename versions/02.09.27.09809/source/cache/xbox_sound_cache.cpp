@@ -10,6 +10,13 @@
 #include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"
 #include "cseries/profile.h"
+#ifdef OPENH2_NATIVE
+/* port: use the desktop physical map and shell allocation failure path. */
+#include "xbox/physical_memory.h"
+#include <new>
+#else
+#include "cseries/system_headers.h"
+#endif
 #include "data_mining/data_mining.h"
 #include "interface/terminal.h"
 #include "main/console.h"
@@ -19,18 +26,21 @@
 #include "memory/static_arrays.h"
 #include "scenario/scenario.h"
 #include "sound/sound_definitions.h"
-
-#ifdef OPENH2_NATIVE
-/* port: use the desktop physical map and shell allocation failure path. */
-#include "xbox/physical_memory.h"
-#include <new>
-#else
-#include <xtl.h>
-#endif
+#include "tag_files/tag_files.h"
+#include "tag_files/tag_group_tags.h"
+#include "tag_files/tag_groups.h"
 
 /* ---------- constants */
 
 #define THIS_FILE "\\halo2\\source\\cache\\xbox_sound_cache.cpp"
+
+#ifdef _XBOX
+#define SOUND_STABBED_FILE_NAME "d:\\sound_stabbed.txt"
+#define STABBED_FILE_NAME "d:\\stabbed.txt"
+#else
+#define SOUND_STABBED_FILE_NAME "sound_stabbed.txt"
+#define STABBED_FILE_NAME "stabbed.txt"
+#endif
 
 enum
 {
@@ -38,6 +48,8 @@ enum
 	k_sound_cache_page_count = 192,
 	k_sound_cache_size = k_sound_cache_page_count << k_sound_cache_page_size_bits,
 	k_sound_cache_maximum_sound_count = c_sound_cache_debugger::k_number_of_reference_counts,
+
+	k_sound_cache_buffer_size = 65536,
 
 	k_sound_cache_close_timeout_milliseconds = 5000,
 	k_sound_cache_stabbed_interval_milliseconds = 10000
@@ -83,6 +95,9 @@ static char const *sound_cache_get_sound_cache_packet_name(char *buffer, long bu
 static void *sound_cache_get_sound_base_address(long cache_block_index);
 static void sound_cache_protect_sound(s_sound_permutation_chunk *sound, bool read_only);
 static void sound_cache_start_loading_sound(long tag_index, s_sound_permutation_chunk *sound);
+#ifdef TAG_BUILD
+void sound_byte_swap_samples(short compression, void *samples, long size);
+#endif
 static real_rgb_color const *sound_lruv_render_page_usage_callback(long row, unsigned char page_usage);
 
 /* ---------- globals */
@@ -122,7 +137,11 @@ void sound_cache_new(void)
 #endif
 	lruv_set_hole_algorithm(xbox_sound_cache_globals.cache, _lruv_hole_algorithm_blend);
 
+#ifdef _XBOX
 	xbox_sound_cache_globals.base_address = _physical_memory_malloc(_memory_stage_game_initialize, "sound cache", k_sound_cache_size, 0, THIS_FILE, 102);
+#else
+	xbox_sound_cache_globals.base_address = VirtualAlloc(NULL, k_sound_cache_size, MEM_COMMIT, PAGE_READWRITE);
+#endif
 	match_assert(THIS_FILE, 106, xbox_sound_cache_globals.base_address);
 
 #ifdef OPENH2_NATIVE
@@ -132,7 +151,9 @@ void sound_cache_new(void)
 #else
 	status_lines_initialize(sound_cache_lines, &debug_sound_cache, NUMBEROF(sound_cache_lines));
 
+#ifdef _XBOX
 	XPhysicalProtect(xbox_sound_cache_globals.base_address, k_sound_cache_size, PAGE_READONLY);
+#endif
 #endif
 }
 
@@ -179,23 +200,23 @@ void sound_cache_flush(void)
 void sound_cache_close(void)
 {
 	unsigned long start_msec = system_milliseconds();
-	c_data_iterator<s_cache_sound_datum> iterator;
+	c_data_iterator<s_cache_sound_datum> sound_iterator;
 
-	iterator.begin(xbox_sound_cache_globals.cache_sounds);
-	while (iterator.next())
+	sound_iterator.begin(xbox_sound_cache_globals.cache_sounds);
+	while (sound_iterator.next())
 	{
-		s_cache_sound_datum *sound = iterator.get_datum();
+		s_cache_sound_datum *sound = sound_iterator.get_datum();
 
 		match_assert(THIS_FILE, 170, sound->software_reference_count==0);
 
-		while (sound_cache_locked_block_proc(iterator.get_index()))
+		while (sound_cache_locked_block_proc(sound_iterator.get_index()))
 		{
 			async_idle();
 
 			if (system_milliseconds() - start_msec >= k_sound_cache_close_timeout_milliseconds)
 			{
 #ifdef DEBUG
-				long datum_index = iterator.get_index();
+				long datum_index = sound_iterator.get_index();
 				char packet_name[256];
 
 				error(
@@ -223,6 +244,35 @@ void sound_cache_idle(void)
 {
 	lruv_idle(xbox_sound_cache_globals.cache);
 }
+
+#ifdef TAG_BUILD
+void sound_cache_sound_new(long tag_index, s_sound_permutation_chunk *sound, bool (*write_proc)(void *user_data, void *samples, long sample_size, s_sound_permutation_chunk *sound), void *user_data)
+{
+	byte sound_buffer[k_sound_cache_buffer_size];
+
+	sound->cache_block_index = NONE;
+
+	if (write_proc)
+	{
+		bool success = false;
+
+		match_assert(THIS_FILE, 231, sizeof(sound_buffer)>=cache_file_round_up_read_size(sound->get_sample_size()));
+
+		if (tag_file_read(sound->file_offset, cache_file_round_up_read_size(sound->get_sample_size()), false, sound_buffer))
+		{
+			sound_definition const *definition = (sound_definition const *)tag_get(SOUND_DEFINITION_TAG, tag_index);
+
+			sound_byte_swap_samples((e_sound_compression)definition->compression, sound_buffer, sound->get_sample_size());
+			success = write_proc(user_data, sound_buffer, sound->get_sample_size(), sound);
+		}
+
+		if (!success)
+		{
+			error(_error_silent, "### WARNING: couldn't cache sound chunk from '%s'", tag_get_name(tag_index));
+		}
+	}
+}
+#endif
 
 void sound_cache_sound_delete(s_sound_permutation_chunk *sound)
 {
@@ -304,6 +354,11 @@ unsigned long _sound_cache_sound_request(long tag_index, s_sound_permutation_chu
 		{
 			if (!cache_sound->postprocessed)
 			{
+#ifdef TAG_BUILD
+				sound_definition const *definition = (sound_definition const *)tag_get(SOUND_DEFINITION_TAG, cache_sound->owner_tag_index);
+
+				sound_byte_swap_samples((e_sound_compression)definition->compression, sound_cache_get_sound_base_address(sound->cache_block_index), sound->get_sample_size());
+#endif
 				sound_cache_protect_sound(sound, true);
 				cache_sound->postprocessed = true;
 			}
@@ -415,6 +470,14 @@ static char const *sound_cache_get_sound_cache_packet_name(char *buffer, long bu
 		sound_permutation_chunk_get_debug_index(cache_sound->sound));
 }
 
+#ifdef TAG_BUILD
+/* blam.exe has this function here. Nothing calls it and no map names it: name and parameters are unknown. */
+bool sound_cache_unknown0(void)
+{
+	return false;
+}
+#endif
+
 static void *sound_cache_get_sound_base_address(long cache_block_index)
 {
 	return offset_pointer(xbox_sound_cache_globals.base_address, lruv_block_get_address(xbox_sound_cache_globals.cache, cache_block_index));
@@ -422,6 +485,7 @@ static void *sound_cache_get_sound_base_address(long cache_block_index)
 
 static void sound_cache_protect_sound(s_sound_permutation_chunk *sound, bool read_only)
 {
+#ifdef _XBOX
 	if (sound->cache_block_index != NONE)
 	{
 		unsigned long size = align_address(sound->get_sample_size(), k_sound_cache_page_size_bits);
@@ -429,6 +493,7 @@ static void sound_cache_protect_sound(s_sound_permutation_chunk *sound, bool rea
 
 		XPhysicalProtect(base_address, size, read_only ? PAGE_READONLY : PAGE_READWRITE);
 	}
+#endif
 }
 
 static void sound_cache_start_loading_sound(long tag_index, s_sound_permutation_chunk *sound)
@@ -475,7 +540,7 @@ static void sound_cache_start_loading_sound(long tag_index, s_sound_permutation_
 			terminal_printf(global_real_argb_purple, "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
 
 			lruv_debug_to_file(
-				"d:\\sound_stabbed.txt",
+				SOUND_STABBED_FILE_NAME,
 				sound_permutation_chunk_get_debug_name(sound),
 				sound->get_sample_size(),
 				xbox_sound_cache_globals.cache,
@@ -486,7 +551,7 @@ static void sound_cache_start_loading_sound(long tag_index, s_sound_permutation_
 			if (data_mine_tracking_event(_event_file_upload))
 			{
 				/* not the name of the file that was written above */
-				data_mine_upload_file(sound_permutation_chunk_get_debug_name(sound), "d:\\stabbed.txt");
+				data_mine_upload_file(sound_permutation_chunk_get_debug_name(sound), STABBED_FILE_NAME);
 			}
 		}
 	}

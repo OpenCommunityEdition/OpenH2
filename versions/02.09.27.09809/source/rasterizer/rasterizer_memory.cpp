@@ -49,8 +49,8 @@ struct s_rasterizer_memory_globals
 	long unknown4; /* 0x04 */
 	long CPU_memory_pool_size;
 	byte CPU_memory_pool[k_rasterizer_CPU_memory_pool_size_in_bytes];
-	long CPU_puddle_size;
-	byte CPU_puddle[k_rasterizer_CPU_puddle_size_in_bytes];
+	long CPU_memory_puddle_size;
+	byte CPU_memory_puddle[k_rasterizer_CPU_puddle_size_in_bytes];
 	long GPU_memory_pool_index;
 	long GPU_memory_pool_size;
 	long GPU_memory_pool_size_max;
@@ -89,13 +89,15 @@ void rasterizer_memory_initialize(
 	match_assert(THIS_FILE, 71, k_rasterizer_GPU_memory_pool_count<=(1<<RASTERIZER_MEMORY_DESIGNATOR_POOL_INDEX_BITS));
 
 	rasterizer_memory_globals.CPU_memory_pool_size= 0;
-	rasterizer_memory_globals.CPU_puddle_size= 0;
+	rasterizer_memory_globals.CPU_memory_puddle_size= 0;
 	csmemset(rasterizer_memory_globals.CPU_memory_pool, 0, sizeof(rasterizer_memory_globals.CPU_memory_pool));
-	csmemset(rasterizer_memory_globals.CPU_puddle, 0, sizeof(rasterizer_memory_globals.CPU_puddle));
+	csmemset(rasterizer_memory_globals.CPU_memory_puddle, 0, sizeof(rasterizer_memory_globals.CPU_memory_puddle));
+#ifdef _XBOX
 	rasterizer_memory_globals.GPU_memory_pool_index= 0;
 	rasterizer_memory_globals.GPU_memory_pool_size= 0;
 	rasterizer_memory_globals.GPU_memory_pool_size_max= 0;
 	rasterizer_memory_globals.GPU_memory_pool_size_max&= ~(k_rasterizer_memory_block_size_in_bytes - 1);
+#endif
 	rasterizer_memory_globals.vertex_buffer_index= 0;
 	csmemset(rasterizer_memory_globals.vertex_buffers, 0, sizeof(rasterizer_memory_globals.vertex_buffers));
 	rasterizer_memory_globals.initialized= true;
@@ -213,7 +215,7 @@ void rasterizer_memory_reset(
 	match_assert(THIS_FILE, 242, rasterizer_memory_globals.initialized);
 
 	rasterizer_memory_globals.CPU_memory_pool_size= 0;
-	rasterizer_memory_globals.CPU_puddle_size= 0;
+	rasterizer_memory_globals.CPU_memory_puddle_size= 0;
 	rasterizer_memory_globals.GPU_memory_pool_size= 0;
 	rasterizer_memory_globals.GPU_frontend_remaining= k_rasterizer_GPU_frontend_budget;
 }
@@ -271,9 +273,6 @@ long rasterizer_memory_allocate(
 					long k_reached= (long)((real)rasterizer_memory_globals.CPU_memory_pool_size/1024.0f);
 
 					data_mine_insert_memory_usage("CPU MEMORY POOL", k_reached);
-#ifdef DEBUG
-					error(_error_silent, "passed %dK in cpu memory pool", k_reached);
-#endif
 					CPU_memory_pool_warning_size= rasterizer_memory_globals.CPU_memory_pool_size + 2048;
 				}
 			}
@@ -342,10 +341,10 @@ void *rasterizer_memory_allocate_from_CPU_puddle(
 	match_assert(THIS_FILE, 413, element_count>=0);
 	match_assert(THIS_FILE, 414, element_size>0);
 
-	if (element_count*element_size + rasterizer_memory_globals.CPU_puddle_size<=k_rasterizer_CPU_puddle_size_in_bytes)
+	if (element_count*element_size + rasterizer_memory_globals.CPU_memory_puddle_size<=k_rasterizer_CPU_puddle_size_in_bytes)
 	{
-		result= &rasterizer_memory_globals.CPU_puddle[rasterizer_memory_globals.CPU_puddle_size];
-		rasterizer_memory_globals.CPU_puddle_size+= element_count*element_size;
+		result= &rasterizer_memory_globals.CPU_memory_puddle[rasterizer_memory_globals.CPU_memory_puddle_size];
+		rasterizer_memory_globals.CPU_memory_puddle_size+= element_count*element_size;
 	}
 
 	return result;
@@ -406,7 +405,9 @@ void rasterizer_memory_flush_cache(
 {
 	if (rasterizer_memory_globals.GPU_cache_dirty)
 	{
+#ifdef _XBOX
 		__asm wbinvd
+#endif
 		rasterizer_memory_globals.GPU_cache_dirty= false;
 	}
 }

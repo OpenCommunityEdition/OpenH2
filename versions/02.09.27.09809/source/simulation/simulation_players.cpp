@@ -3,6 +3,7 @@
 #include "cseries/cseries.h"
 #include "game/aim_assist.h"
 #include "game/game.h"
+#include "game/game_engine.h"
 #include "game/game_options.h"
 #include "game/game_time.h"
 #include "game/player_control.h"
@@ -259,8 +260,10 @@ bool c_simulation_player::generate_action(player_action *action)
 	}
 	else
 	{
-		real action_persist_time = 0.0f;
+		real action_persist_time = 2.0f;
+#ifndef DEBUG
 		action_persist_time = g_network_configuration.simulation.shared.action_persist_time;
+#endif
 
 		if (m_current_action_time != NONE &&
 			game_ticks_to_seconds((real)(game_time_get() - m_current_action_time)) < action_persist_time &&

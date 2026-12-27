@@ -176,7 +176,7 @@ void logic_matchmaking_advertisement_initialize(
 	c_life_cycle_state_manager *manager,
 	c_life_cycle_state_handler_matchmaking *handler)
 {
-	match_assert(THIS_FILE, 188, !g_logic_matchmaking_advertisement_globals.initialized);
+	match_assert(THIS_FILE, 186, !g_logic_matchmaking_advertisement_globals.initialized);
 	g_logic_matchmaking_advertisement_globals.matchmaking_advertiser.initialize(manager, handler);
 	g_logic_matchmaking_advertisement_globals.gateway_advertiser.initialize(manager);
 	g_logic_matchmaking_advertisement_globals.initialized = true;
@@ -184,7 +184,7 @@ void logic_matchmaking_advertisement_initialize(
 
 void logic_matchmaking_advertisement_dispose()
 {
-	match_assert(THIS_FILE, 197, g_logic_matchmaking_advertisement_globals.initialized);
+	match_assert(THIS_FILE, 195, g_logic_matchmaking_advertisement_globals.initialized);
 	g_logic_matchmaking_advertisement_globals.matchmaking_advertiser.dispose();
 	g_logic_matchmaking_advertisement_globals.gateway_advertiser.dispose();
 	g_logic_matchmaking_advertisement_globals.initialized = false;
@@ -192,7 +192,7 @@ void logic_matchmaking_advertisement_dispose()
 
 void logic_matchmaking_advertisement_update()
 {
-	match_assert(THIS_FILE, 206, g_logic_matchmaking_advertisement_globals.initialized);
+	match_assert(THIS_FILE, 204, g_logic_matchmaking_advertisement_globals.initialized);
 	g_logic_matchmaking_advertisement_globals.matchmaking_advertiser.update();
 	g_logic_matchmaking_advertisement_globals.gateway_advertiser.update();
 }
@@ -201,8 +201,8 @@ void c_session_advertiser::initialize(
 	c_life_cycle_state_manager *manager,
 	long session_slot)
 {
-	match_assert(THIS_FILE, 217, !m_initialized);
-	match_assert(THIS_FILE, 218, manager!=NULL);
+	match_assert(THIS_FILE, 215, !m_initialized);
+	match_assert(THIS_FILE, 216, manager!=NULL);
 
 	m_manager = manager;
 	m_advertising = false;
@@ -220,7 +220,7 @@ void c_session_advertiser::initialize(
 
 void c_session_advertiser::dispose()
 {
-	match_assert(THIS_FILE, 237, m_initialized);
+	match_assert(THIS_FILE, 235, m_initialized);
 	abort_advertisement_creation();
 	abort_advertisement_update();
 	m_initialized = false;
@@ -248,8 +248,8 @@ void c_session_advertiser::delete_advertisement()
 {
 	if (m_advertising)
 	{
-		match_assert(THIS_FILE, 270, *((qword *)m_advertised_game_session.id.data)!=0);
-		match_assert(THIS_FILE, 271, *((dword *)m_advertised_game_session.key.data)!=0);
+		match_assert(THIS_FILE, 268, *((qword *)m_advertised_game_session.id.data)!=0);
+		match_assert(THIS_FILE, 269, *((dword *)m_advertised_game_session.key.data)!=0);
 		abort_advertisement_update();
 		transport_secure_key_discard(m_session_slot);
 		m_advertising = false;
@@ -258,7 +258,7 @@ void c_session_advertiser::delete_advertisement()
 
 void c_session_advertiser::create_advertisement()
 {
-	match_assert(THIS_FILE, 286, get_connected());
+	match_assert(THIS_FILE, 284, get_connected());
 
 	if (m_last_advertisement_creation_time == 0
 		|| network_time_since(m_last_advertisement_creation_time) >= g_network_configuration.matchmaking_advertisement.advertisement_creation_retry_interval_msec)
@@ -292,7 +292,7 @@ void c_session_advertiser::update_advertisement_creation()
 {
 	if (m_advertisement_creation_task != NONE)
 	{
-		match_assert(THIS_FILE, 328, !m_advertising);
+		match_assert(THIS_FILE, 326, !m_advertising);
 
 		if (online_session_create_complete(m_advertisement_creation_task, &m_advertised_game_session))
 		{
@@ -304,7 +304,7 @@ void c_session_advertiser::update_advertisement_creation()
 
 				if (transport_secure_key_register(
 					m_session_slot,
-					_transport_platform_xbox,
+					k_transport_platform_local,
 					true,
 					false,
 					&m_advertised_game_session.id,
@@ -357,7 +357,7 @@ void c_session_advertiser::update_advertisement_update()
 {
 	if (m_advertisement_update_task != NONE)
 	{
-		match_assert(THIS_FILE, 396, m_advertising);
+		match_assert(THIS_FILE, 394, m_advertising);
 
 		bool succeeded;
 		if (online_session_update_complete(m_advertisement_update_task, &succeeded))
@@ -492,7 +492,7 @@ void c_session_advertiser::update_advertisement_deletion()
 
 void c_session_advertiser::complete_advertisement_deletion()
 {
-	match_assert(THIS_FILE, 544, m_advertisement_deletion_task==NONE);
+	match_assert(THIS_FILE, 542, m_advertisement_deletion_task==NONE);
 
 	NETWORK_EVENT(_network_event_level_message, (
 		"logic:advertiser: deleted advertised session, slot=%d, id=%s",
@@ -508,7 +508,7 @@ void c_session_advertiser::update()
 	m_connected = online_connection_established();
 	bool saved_should_be_advertising = should_be_advertising();
 
-	match_assert(THIS_FILE, 563, m_initialized);
+	match_assert(THIS_FILE, 560, m_initialized);
 
 	if (!m_advertising
 		&& m_advertisement_creation_task == NONE
@@ -524,12 +524,12 @@ void c_session_advertiser::update()
 	if (m_advertising && !saved_should_be_advertising)
 	{
 		delete_advertisement();
-		match_assert(THIS_FILE, 582, !m_advertising);
+		match_assert(THIS_FILE, 579, !m_advertising);
 	}
 
 	if (m_advertising && m_advertisement_update_task == NONE)
 	{
-		match_assert(THIS_FILE, 588, saved_should_be_advertising);
+		match_assert(THIS_FILE, 585, saved_should_be_advertising);
 		update_advertisement();
 	}
 
@@ -540,8 +540,8 @@ void c_session_advertiser::update_advertisement()
 {
 	bool should_update = false;
 
-	match_assert(THIS_FILE, 605, m_advertising);
-	match_assert(THIS_FILE, 606, m_advertisement_update_task==NONE);
+	match_assert(THIS_FILE, 602, m_advertising);
+	match_assert(THIS_FILE, 603, m_advertisement_update_task==NONE);
 	match_assert(THIS_FILE, 604, should_be_advertising());
 
 	s_advertisement_attributes attributes;
@@ -666,7 +666,7 @@ void c_matchmaking_advertiser::get_advertisement_attributes(
 	c_network_session *group_session = m_manager->get_group_session();
 	e_network_game_hopper hopper = group_session->get_hopper();
 
-	match_assert(THIS_FILE, 801, hopper!=_network_game_hopper_none);
+	match_assert(THIS_FILE, 762, hopper!=_network_game_hopper_none);
 	match_assert(THIS_FILE, 764, should_be_advertising());
 
 	s_network_matchmaking_status_data matchmaking_status;
@@ -719,10 +719,10 @@ long c_matchmaking_advertiser::get_qos_reply_block(
 		s_network_matchmaking_status_data decoded_matchmaking_status;
 		csmemset(&decoded_matchmaking_status, 0, sizeof(decoded_matchmaking_status));
 		bool decode_success = matchmaking_status_decode(&reply_bitstream, &decoded_matchmaking_status);
-		match_assert(THIS_FILE, 862, decode_success);
+		match_assert(THIS_FILE, 823, decode_success);
 		match_display_assert(
 			THIS_FILE,
-			863,
+			824,
 			csmemcmp(&matchmaking_status, &decoded_matchmaking_status, sizeof(matchmaking_status)) == 0,
 			"memcmp(&matchmaking_status, &decoded_matchmaking_status, sizeof(matchmaking_status))==0",
 			true);
@@ -789,14 +789,14 @@ void c_matchmaking_advertiser::build_matchmaking_status(
 	c_hopper_configuration const *hopper_configuration = multiplayer_game_hoppers_get_hopper_configuration(hopper);
 
 	match_assert(THIS_FILE, 858, should_be_advertising());
-	match_assert(THIS_FILE, 898, session_membership!=NULL);
-	match_assert(THIS_FILE, 901, hopper!=_network_game_hopper_none);
-	match_assert(THIS_FILE, 902, hopper_configuration!=NULL);
-	match_assert(THIS_FILE, 903, group_session->get_maximum_player_count()<=hopper_configuration->get_maximum_player_count());
+	match_assert(THIS_FILE, 859, session_membership!=NULL);
+	match_assert(THIS_FILE, 862, hopper!=_network_game_hopper_none);
+	match_assert(THIS_FILE, 863, hopper_configuration!=NULL);
+	match_assert(THIS_FILE, 864, group_session->get_maximum_player_count()<=hopper_configuration->get_maximum_player_count());
 
 	csmemset(status_data, 0, sizeof(s_network_matchmaking_status_data));
 	status_data->protocol = k_network_matchmaking_status_version;
-	status_data->platform = _transport_platform_xbox;
+	status_data->platform = k_transport_platform_local;
 
 	network_get_build_identifiers(
 		&status_data->executable_type,
@@ -804,7 +804,7 @@ void c_matchmaking_advertiser::build_matchmaking_status(
 		&status_data->compatible_version);
 	status_data->language = group_session->get_language();
 
-	match_assert(THIS_FILE, 916, host_peer_index>=0 && host_peer_index<session_membership->peer_count);
+	match_assert(THIS_FILE, 877, host_peer_index>=0 && host_peer_index<session_membership->peer_count);
 
 	group_session->get_secure_key(&status_data->session_id, &status_data->session_key, NULL, NULL);
 	status_data->host_address = session_membership->peers[host_peer_index].secure_address;
@@ -851,13 +851,13 @@ void c_matchmaking_advertiser::build_matchmaking_status(
 			status_data->clan_count = squad_composition.squad_count;
 			for (long squad_index = 0; squad_index < squad_composition.squad_count; squad_index++)
 			{
-				match_assert(THIS_FILE, 965, clan_identifier_is_valid(&squad_composition.squad_clan_identifiers[squad_index]));
+				match_assert(THIS_FILE, 926, clan_identifier_is_valid(&squad_composition.squad_clan_identifiers[squad_index]));
 				status_data->clan_identifiers[squad_index] = squad_composition.squad_clan_identifiers[squad_index];
 			}
 		}
 	}
 
-	match_assert(THIS_FILE, 972, matchmaking_status_verify(status_data));
+	match_assert(THIS_FILE, 933, matchmaking_status_verify(status_data));
 }
 
 void c_gateway_advertiser::initialize(
@@ -930,8 +930,8 @@ void c_gateway_advertiser::get_advertisement_attributes(
 	s_network_session_membership const *session_membership = squad_session->get_session_membership(NULL, NULL);
 
 	match_assert(THIS_FILE, 1019, should_be_advertising());
-	match_assert(THIS_FILE, 1061, session_membership!=NULL);
-	match_assert(THIS_FILE, 1062, session_membership->leader_peer_index>=0 && session_membership->leader_peer_index<session_membership->peer_count);
+	match_assert(THIS_FILE, 1020, session_membership!=NULL);
+	match_assert(THIS_FILE, 1021, session_membership->leader_peer_index>=0 && session_membership->leader_peer_index<session_membership->peer_count);
 
 	csmemset(attributes, 0, sizeof(s_advertisement_attributes));
 
@@ -1018,10 +1018,10 @@ long c_gateway_advertiser::get_qos_reply_block(
 				s_network_squad_status_data decoded_game_status;
 				csmemset(&decoded_game_status, 0, sizeof(decoded_game_status));
 				bool decode_success = squad_status_decode(&bitstream, &decoded_game_status);
-				match_assert(THIS_FILE, 1162, decode_success);
+				match_assert(THIS_FILE, 1121, decode_success);
 				match_display_assert(
 					THIS_FILE,
-					1163,
+					1122,
 					csmemcmp(&game_status, &decoded_game_status, sizeof(game_status)) == 0,
 					"memcmp(&game_status, &decoded_game_status, sizeof(game_status))==0",
 					true);

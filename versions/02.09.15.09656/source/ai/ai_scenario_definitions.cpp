@@ -14,19 +14,19 @@
 
 /* ---------- public code */
 
-short ai_scenario_find_cluster_index(structure_bsp *bsp, real_point3d const *position)
+short ai_scenario_find_cluster_index(structure_bsp *structure_bsp, real_point3d const *position)
 {
 	short cluster_index = NONE;
 	real_point3d adjusted_position;
 
 	point_from_line3d(position, global_up3d, 0.1f, &adjusted_position);
 	long leaf_index = bsp3d_test_point(
-		(bsp3d const *)TAG_BLOCK_GET_ELEMENT(&bsp->collision_bsp, 0, collision_bsp),
+		(bsp3d const *)TAG_BLOCK_GET_ELEMENT(&structure_bsp->collision_bsp, 0, collision_bsp),
 		0,
 		&adjusted_position);
 	if (leaf_index != NONE)
 	{
-		cluster_index = (TAG_BLOCK_GET_ELEMENT(&bsp->leaves, leaf_index, structure_leaf const))->cluster_index;
+		cluster_index = (TAG_BLOCK_GET_ELEMENT(&structure_bsp->leaves, leaf_index, structure_leaf const))->cluster_index;
 	}
 
 	return cluster_index;

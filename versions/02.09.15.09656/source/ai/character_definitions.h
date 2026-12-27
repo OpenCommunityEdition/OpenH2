@@ -138,7 +138,7 @@ struct character_general_properties
 {
 	unsigned long flags;
 	short type;
-	byte unknown6[0x2];
+	byte pad6[0x2];
 	real scariness;
 };
 
@@ -373,7 +373,7 @@ struct character_boarding_properties
 
 struct character_boss_properties
 {
-	byte unknown0[0x4];
+	byte pad0[0x4];
 	real flurry_damage_threshold;
 	real flurry_time;
 };

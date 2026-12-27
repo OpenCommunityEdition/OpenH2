@@ -70,8 +70,8 @@ long render_model_get_skinning_size_in_bytes(long skinning_matrix_count)
 
 	if (skinning_matrix_count > 0)
 	{
-		s_model_skinning model_skinning;
-		long const k_header_size = sizeof(model_skinning) - sizeof(model_skinning.matrices);
+		s_model_skinning z;
+		long const k_header_size = sizeof(z) - sizeof(z.matrices);
 
 		result = skinning_matrix_count * sizeof(s_model_skinning_matrix) + k_header_size;
 	}
@@ -101,19 +101,19 @@ long render_model_build_skinning_for_base_nodes(long render_model_index, real_ma
 		if (debug_render_model_skinning_disable)
 		{
 			real_matrix4x3 root_to_world;
-			real_matrix4x3 temp_matrix;
+			real_matrix4x3 default_matrix;
 
 			matrix4x3_translation(&root_to_world, &object_node_matrices->position);
-			matrix4x3_from_point_and_quaternion(&temp_matrix, &node->default_translation, &node->default_rotation);
-			matrix4x3_multiply(&root_to_world, &temp_matrix, &temp_matrix);
-			model_skinning_matrix_from_real_matrix4x3(base_node_matrix, &temp_matrix);
+			matrix4x3_from_point_and_quaternion(&default_matrix, &node->default_translation, &node->default_rotation);
+			matrix4x3_multiply(&root_to_world, &default_matrix, &default_matrix);
+			model_skinning_matrix_from_real_matrix4x3(base_node_matrix, &default_matrix);
 		}
 		else
 		{
-			real_matrix4x3 matrix;
+			real_matrix4x3 node_matrix;
 
-			matrix4x3_multiply(&object_node_matrices[node_index], &node->default_inverse_matrix, &matrix);
-			model_skinning_matrix_from_real_matrix4x3(base_node_matrix, &matrix);
+			matrix4x3_multiply(&object_node_matrices[node_index], &node->default_inverse_matrix, &node_matrix);
+			model_skinning_matrix_from_real_matrix4x3(base_node_matrix, &node_matrix);
 		}
 	}
 
@@ -161,9 +161,9 @@ void render_model_build_skinning(long object_index, long render_model_index, rea
 	{
 		render_model_compound_node const *compound_node = TAG_BLOCK_GET_ELEMENT(&section_group->compound_nodes, compound_node_index, render_model_compound_node);
 		real node_weight_sum = 0.0f;
-		s_model_skinning_matrix compound_matrix;
+		s_model_skinning_matrix matrix;
 
-		csmemset(&compound_matrix, 0, sizeof(compound_matrix));
+		csmemset(&matrix, 0, sizeof(matrix));
 
 		for (long node_num = 0; node_num < NUMBEROF(compound_node->node_indices); node_num++)
 		{
@@ -189,9 +189,9 @@ void render_model_build_skinning(long object_index, long render_model_index, rea
 				match_assert(THIS_FILE, 238, node_index>=0 && node_index<render_model->nodes.count);
 				match_assert(THIS_FILE, 239, node_weight>=0.0f && node_weight<=1.0f);
 
-				offset_vector4d(&compound_matrix.x, &node_matrix->x, node_weight, &compound_matrix.x);
-				offset_vector4d(&compound_matrix.y, &node_matrix->y, node_weight, &compound_matrix.y);
-				offset_vector4d(&compound_matrix.z, &node_matrix->z, node_weight, &compound_matrix.z);
+				offset_vector4d(&matrix.x, &node_matrix->x, node_weight, &matrix.x);
+				offset_vector4d(&matrix.y, &node_matrix->y, node_weight, &matrix.y);
+				offset_vector4d(&matrix.z, &node_matrix->z, node_weight, &matrix.z);
 
 				node_weight_sum += node_weight;
 			}
@@ -205,7 +205,7 @@ void render_model_build_skinning(long object_index, long render_model_index, rea
 		match_assert(THIS_FILE, 266, fabsf(node_weight_sum - 1.0f)<_real_epsilon);
 		match_assert(THIS_FILE, 267, base_node_matrix_count<NUMBEROF(skinning->matrices));
 
-		base_node_matrices[base_node_matrix_count++] = compound_matrix;
+		base_node_matrices[base_node_matrix_count++] = matrix;
 	}
 
 	if (TEST_BIT(render_model->flags, _render_model_force_node_maps_bit))

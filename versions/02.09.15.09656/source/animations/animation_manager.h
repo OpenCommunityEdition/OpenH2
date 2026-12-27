@@ -16,8 +16,8 @@
 /* c_animation_manager.m_channels */
 enum
 {
-	_animation_manager_state_channel = 0,
-	_animation_manager_blend_channel,
+	k_state_channel = 0,
+	k_blend_state_channel,
 	_animation_manager_transition_channel,
 	NUMBER_OF_ANIMATION_MANAGER_CHANNELS
 };
@@ -76,7 +76,7 @@ public:
 
 	bool valid() const
 	{
-		return valid_graph() && m_channels[_animation_manager_state_channel].valid();
+		return valid_graph() && m_animation_channel[k_state_channel].valid();
 	}
 
 	bool valid_impulse() const
@@ -108,9 +108,9 @@ public:
 	{
 		bool finished = true;
 
-		if (m_channels[_animation_manager_state_channel].valid())
+		if (m_animation_channel[k_state_channel].valid())
 		{
-			finished = m_channels[_animation_manager_state_channel].playback_complete();
+			finished = m_animation_channel[k_state_channel].playback_complete();
 		}
 
 		return finished;
@@ -122,13 +122,13 @@ public:
 
 		if (!result)
 		{
-			if (m_channels[_animation_manager_transition_channel].valid())
+			if (m_animation_channel[_animation_manager_transition_channel].valid())
 			{
-				result = m_channels[_animation_manager_transition_channel].paused();
+				result = m_animation_channel[_animation_manager_transition_channel].paused();
 			}
-			else if (m_channels[_animation_manager_state_channel].valid())
+			else if (m_animation_channel[k_state_channel].valid())
 			{
-				result = m_channels[_animation_manager_state_channel].paused();
+				result = m_animation_channel[k_state_channel].paused();
 			}
 		}
 
@@ -162,12 +162,12 @@ public:
 
 	c_animation_channel const *get_animation_channel() const
 	{
-		return &m_channels[_animation_manager_state_channel];
+		return &m_animation_channel[k_state_channel];
 	}
 
 	c_model_animation const *get_current_state_animation() const
 	{
-		return m_channels[_animation_manager_state_channel].get_animation();
+		return m_animation_channel[k_state_channel].get_animation();
 	}
 
 	c_interpolator_control *animation_interpolator()
@@ -285,7 +285,7 @@ private:
 	void setup_transition_delta();
 	void apply_transition_delta(real scale, real_orientation *out_node_orientation);
 
-	c_animation_channel m_channels[NUMBER_OF_ANIMATION_MANAGER_CHANNELS];
+	c_animation_channel m_animation_channel[NUMBER_OF_ANIMATION_MANAGER_CHANNELS];
 	c_interpolator_control m_analog_blend_interpolator;
 	c_interpolator_control m_animation_node_interpolator;
 	long m_graph_tag_index;

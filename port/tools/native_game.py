@@ -160,7 +160,7 @@ def compile_game(directory, units, files, sdl, vulkan):
     (directory / "unicode.inc").write_text(unicode_strings(), encoding="utf-8")
     common = ["-O1", "-msse2", "-DOPENH2_NATIVE", "-ftrivial-auto-var-init=zero",
               "-fno-color-diagnostics", "-I", PORT / "include"]
-    game = [*common, "-fms-extensions", "-fasm-blocks", "-fshort-wchar", "-ffunction-sections",
+    game = [*common, "-D_XBOX", "-fms-extensions", "-fasm-blocks", "-fshort-wchar", "-ffunction-sections",
             "-fdata-sections", "-Wno-microsoft-enum-forward-reference", "-I", SOURCE]
     if not WINDOWS:
         game += ["-malign-double", "-mlong-double-64", "-fno-pic", "-fno-pie"]
@@ -177,6 +177,10 @@ def compile_game(directory, units, files, sdl, vulkan):
              "c": [*compiler(), *game, "-x", "c", "-std=gnu89", "-Werror=implicit-function-declaration"],
              "native": native, "queue": [*native, "-I", directory, "-fms-extensions", "-fasm-blocks",
                                           *sep27_cpp_flags()]}
+    # Read the host declarations before libtiff's compatibility header redefines const.
+    flags["tiff"] = [*flags["c"], "-include", "stdio.h", "-include", "io.h"]
+    if not WINDOWS:
+        flags["tiff"] += ["-I", PORT / "include/linux"]
     check_abi(directory, flags)
 
     def compile_one(job):
@@ -185,6 +189,8 @@ def compile_game(directory, units, files, sdl, vulkan):
         if path in units:
             source = SOURCE / path
             kind = "c" if path.endswith(".c") else "cpp"
+            if path.startswith("libtiff/"):
+                kind = "tiff"
         else:
             source = PORT / path
             kind = {ASYNC: "queue", SHELL: "queue", INPUT: "queue", FILE_REFERENCES: "queue", FONT_FILES: "queue",

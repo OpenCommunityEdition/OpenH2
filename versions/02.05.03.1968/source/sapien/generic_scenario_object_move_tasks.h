@@ -1,0 +1,69 @@
+#ifndef __GENERIC_SCENARIO_OBJECT_MOVE_TASKS_H__
+#define __GENERIC_SCENARIO_OBJECT_MOVE_TASKS_H__
+#pragma once
+
+/* ---------- headers */
+
+#include "math/real_math.h"
+#include "sapien/create_tool_move_task.h"
+
+/* ---------- types */
+
+class scenario_object_collection;
+
+/* Moves the selected objects along one axis of the object that has the focus. */
+class generic_translate_task : public create_tool_move_task
+{
+public:
+	generic_translate_task(scenario_object_collection &collection);
+
+	virtual void initialize(create_tool_interface *tool, point2d const &point);
+	virtual void move_to(create_tool_interface *tool, point2d const &point);
+	virtual void debug_render();
+	virtual void set_axis(long axis);
+
+private:
+	long m_axis;
+	scenario_object_collection &m_collection;
+	real_point3d m_position;
+	real m_initial_distance;
+};
+
+/* Turns the selected objects in one plane of the object that has the focus. */
+class generic_rotate_task : public create_tool_move_task
+{
+public:
+	generic_rotate_task(scenario_object_collection &collection);
+
+	virtual void initialize(create_tool_interface *tool, point2d const &point);
+	virtual void move_to(create_tool_interface *tool, point2d const &point);
+	virtual void set_plane(long plane);
+
+private:
+	void calculate_planar_vector(point2d const &point, real_vector3d *vector);
+
+	long m_plane;
+	scenario_object_collection &m_collection;
+	real_plane3d m_rotation_plane;
+	real_point3d m_center;
+	real_vector3d m_planar_vector;
+};
+
+/* Moves the selected objects to the place in the level below the mouse. */
+class generic_free_move_task : public create_tool_move_task
+{
+public:
+	generic_free_move_task(scenario_object_collection &collection);
+
+	virtual void initialize(create_tool_interface *tool, point2d const &point);
+	virtual void move_to(create_tool_interface *tool, point2d const &point);
+
+private:
+	scenario_object_collection &m_collection;
+};
+
+/* ---------- prototypes */
+
+real find_closest_point_to_ray_from_ray(real_point3d const *point0, real_vector3d const *vector0, real_point3d const *point1, real_vector3d const *vector1);
+
+#endif // __GENERIC_SCENARIO_OBJECT_MOVE_TASKS_H__

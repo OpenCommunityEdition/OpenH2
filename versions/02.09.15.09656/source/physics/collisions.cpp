@@ -124,8 +124,8 @@ inline bool test_instanced_geometry(long instanced_geometry_instance_index, stru
 {
 	bool hit = true;
 
-	if (instanced_geometry_definition->collision_bsp.surfaces.count > 0 &&
-		!TEST_BIT(TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->collision_bsp.surfaces, instanced_geometry_definition->collision_bsp.surfaces.count - 1, collision_surface)->flags, _collision_surface_invalid_bit))
+	if (instanced_geometry_definition->bsp.surfaces.count > 0 &&
+		!TEST_BIT(TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->bsp.surfaces, instanced_geometry_definition->bsp.surfaces.count - 1, collision_surface)->flags, _collision_surface_invalid_bit))
 	{
 		if (TEST_BIT(flags, _collision_test_ignore_nonpathfindable_objects_bit))
 		{
@@ -266,7 +266,7 @@ inline collision_bsp const *get_bsp_from_collision_result(
 			structure_instanced_geometry_instance const *instanced_geometry_instance = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_instances, collision->instanced_geometry_instance_index, structure_instanced_geometry_instance);
 			structure_instanced_geometry_definition const *instanced_geometry_definition = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_definitions, instanced_geometry_instance->definition_block_index, structure_instanced_geometry_definition);
 
-			bsp = &instanced_geometry_definition->collision_bsp;
+			bsp = &instanced_geometry_definition->bsp;
 		}
 		break;
 	case _collision_result_object:
@@ -301,7 +301,7 @@ bool instanced_geometry_test_point(long instanced_geometry_instance_index, unsig
 		real_point3d transformed_point;
 
 		matrix4x3_inverse_transform_point(&instanced_geometry_instance->world_transform, point, &transformed_point);
-		if (bsp3d_test_point(&instanced_geometry_definition->collision_bsp.bsp3d, 0, &transformed_point) == NONE)
+		if (bsp3d_test_point(&instanced_geometry_definition->bsp.bsp3d, 0, &transformed_point) == NONE)
 		{
 			hit = true;
 		}
@@ -519,7 +519,7 @@ bool instanced_geometry_test_vector_internal(
 		matrix4x3_transform_point(&inverse_world_transform, point, &transformed_point);
 		matrix4x3_transform_vector(&inverse_world_transform, vector, &transformed_vector);
 
-		if (collision_bsp_test_vector(bsp_flags, &instanced_geometry_definition->collision_bsp, k_maximum_breakable_surfaces_per_instanced_geometry_instance, breakable_surface_flags_get(instanced_geometry_instance_index), &transformed_point, &transformed_vector, collision->t, &instance_result))
+		if (collision_bsp_test_vector(bsp_flags, &instanced_geometry_definition->bsp, k_maximum_breakable_surfaces_per_instanced_geometry_instance, breakable_surface_flags_get(instanced_geometry_instance_index), &transformed_point, &transformed_vector, collision->t, &instance_result))
 		{
 			collision->type = _collision_result_instanced_geometry;
 			collision->global_material_type = instance_result.material_index != NONE ?
@@ -1218,9 +1218,9 @@ static void instanced_geometry_get_features_in_sphere(
 		matrix4x3_transform_point(&inverse_world_transform, center, &transformed_center);
 		transformed_radius = inverse_world_transform.scale * radius;
 
-		if (collision_bsp_test_sphere(&instanced_geometry_definition->collision_bsp, k_maximum_breakable_surfaces_per_instanced_geometry_instance, breakable_surface_flags_get(instanced_geometry_instance_index), &transformed_center, transformed_radius, &result))
+		if (collision_bsp_test_sphere(&instanced_geometry_definition->bsp, k_maximum_breakable_surfaces_per_instanced_geometry_instance, breakable_surface_flags_get(instanced_geometry_instance_index), &transformed_center, transformed_radius, &result))
 		{
-			collision_bsp_get_features_in_sphere(&instanced_geometry_definition->collision_bsp, &result, &instanced_geometry_instance->world_transform, height, width, NONE, NONE, features);
+			collision_bsp_get_features_in_sphere(&instanced_geometry_definition->bsp, &result, &instanced_geometry_instance->world_transform, height, width, NONE, NONE, features);
 		}
 	}
 }
@@ -1248,13 +1248,13 @@ static void object_get_features_in_sphere(
 			{
 			case _object_type_biped:
 			{
-				real_point3d point;
-				real pill_height;
-				real pill_radius;
+				real_point3d biped_base;
+				real biped_height;
+				real biped_width;
 
-				biped_get_physics_pill(object_index, &point, &pill_height, &pill_radius);
-				point.z += pill_height;
-				collision_features_from_point(&point, height + pill_height, width + pill_radius, object_index, NONE, NONE, 0, 0xFF, NONE, features);
+				biped_get_physics_pill(object_index, &biped_base, &biped_height, &biped_width);
+				biped_base.z += biped_height;
+				collision_features_from_point(&biped_base, height + biped_height, width + biped_width, object_index, NONE, NONE, 0, 0xFF, NONE, features);
 				break;
 			}
 			case _object_type_vehicle:
@@ -1627,7 +1627,7 @@ bool collision_fix_pill(
 	real_point3d *new_position)
 {
 	collision_feature_list features;
-	collision_plane initial_collision;
+	collision_plane collision;
 	bool result = false;
 
 	collision_log_begin_user(THIS_FILE, 1811, _collision_user_bipeds);
@@ -1641,7 +1641,7 @@ bool collision_fix_pill(
 		collision_get_features_in_sphere(flags, &test_center, test_radius, height, width, first_ignore_object_index, second_ignore_object_index, &features);
 	}
 
-	if (collision_features_test_point(&features, old_position, &initial_collision) || collision_test_point(flags, old_position, first_ignore_object_index, second_ignore_object_index))
+	if (collision_features_test_point(&features, old_position, &collision) || collision_test_point(flags, old_position, first_ignore_object_index, second_ignore_object_index))
 	{
 		static real_vector3d const offsets[] =
 		{

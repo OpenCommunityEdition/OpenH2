@@ -108,7 +108,7 @@ long antenna_new(long antenna_definition_index, long object_index)
 		if (antenna_index != NONE)
 		{
 			antenna_datum *antenna = antenna_get(antenna_index);
-			real_point3d last_position;
+			real_point3d last_point;
 			short x;
 
 			antenna->initialized = false;
@@ -117,14 +117,14 @@ long antenna_new(long antenna_definition_index, long object_index)
 			antenna->object_index = object_index;
 			antenna->updates_since_last_render = 0;
 			antenna->last_attachment_location.x = antenna->last_attachment_location.y = antenna->last_attachment_location.z = 0.0f;
-			last_position = antenna->last_attachment_location;
+			last_point = antenna->last_attachment_location;
 
 			for (x = 0; x < antenna_definition->vertices.count; x++)
 			{
 				antenna_vertex_datum *vertex = &antenna->vertices[x];
 				antenna_vertex *vertex_definition = TAG_BLOCK_GET_ELEMENT(&antenna_definition->vertices, x, antenna_vertex);
 
-				vertex->p = last_position;
+				vertex->p = last_point;
 				vertex->v.i = vertex->v.j = vertex->v.k = 0.0f;
 				vertex->sprite_index = 0;
 				vertex->sprite_scale = 0.0f;
@@ -150,15 +150,15 @@ long antenna_new(long antenna_definition_index, long object_index)
 					}
 				}
 
-				last_position.x += vertex_definition->vector_to_next.i;
-				last_position.y += vertex_definition->vector_to_next.j;
-				last_position.z += vertex_definition->vector_to_next.k;
+				last_point.x += vertex_definition->vector_to_next.i;
+				last_point.y += vertex_definition->vector_to_next.j;
+				last_point.z += vertex_definition->vector_to_next.k;
 			}
 
 			{
 				antenna_vertex_datum *vertex = &antenna->vertices[x];
 
-				vertex->p = last_position;
+				vertex->p = last_point;
 				vertex->v.i = vertex->v.j = vertex->v.k = 0.0f;
 			}
 		}
@@ -239,8 +239,8 @@ void antennas_update(real dt)
 static void antenna_update(antenna_datum *antenna, antenna_definition *antenna_definition, real dt)
 {
 	real_point3d next_desired_point;
-	real_vector3d vector_to_next_point;
-	real_point3d new_position_of_previous_point;
+	real_vector3d last_vector;
+	real_point3d last_point;
 	real_vector3d attachment_vector;
 	real_point3d attachment_point;
 	location attachment_location;
@@ -263,7 +263,7 @@ static void antenna_update(antenna_datum *antenna, antenna_definition *antenna_d
 			if (x == 0)
 			{
 				new_position = attachment_point;
-				vector_to_next_point = attachment_vector;
+				last_vector = attachment_vector;
 			}
 			else
 			{
@@ -278,20 +278,20 @@ static void antenna_update(antenna_datum *antenna, antenna_definition *antenna_d
 					point_physics_update(0, point_physics_definition_get(antenna_definition->physics.index), &attachment_location, NONE, &new_position, &vertex->v, NULL, NULL, NULL, ANTENNA_VERTEX_RADIUS, dt);
 				}
 
-				to_new.i = new_position.x - new_position_of_previous_point.x;
-				to_new.j = new_position.y - new_position_of_previous_point.y;
-				to_new.k = new_position.z - new_position_of_previous_point.z;
+				to_new.i = new_position.x - last_point.x;
+				to_new.j = new_position.y - last_point.y;
+				to_new.k = new_position.z - last_point.z;
 				parent_distance = magnitude3d(&to_new);
 				scale = vertex_definition->length_to_next / parent_distance;
-				p_parent.x = scale * to_new.i + new_position_of_previous_point.x;
-				p_parent.y = scale * to_new.j + new_position_of_previous_point.y;
-				p_parent.z = scale * to_new.k + new_position_of_previous_point.z;
+				p_parent.x = scale * to_new.i + last_point.x;
+				p_parent.y = scale * to_new.j + last_point.y;
+				p_parent.z = scale * to_new.k + last_point.z;
 				new_position.x = (1.0f - spring_coefficient) * p_parent.x + spring_coefficient * next_desired_point.x;
 				new_position.y = (1.0f - spring_coefficient) * p_parent.y + spring_coefficient * next_desired_point.y;
 				new_position.z = (1.0f - spring_coefficient) * p_parent.z + spring_coefficient * next_desired_point.z;
-				vector_to_next_point.i = new_position.x - new_position_of_previous_point.x;
-				vector_to_next_point.j = new_position.y - new_position_of_previous_point.y;
-				vector_to_next_point.k = new_position.z - new_position_of_previous_point.z;
+				last_vector.i = new_position.x - last_point.x;
+				last_vector.j = new_position.y - last_point.y;
+				last_vector.k = new_position.z - last_point.z;
 			}
 
 			{
@@ -303,21 +303,21 @@ static void antenna_update(antenna_datum *antenna, antenna_definition *antenna_d
 				up.i = 0.0f;
 				up.j = 0.0f;
 				up.k = 1.0f;
-				cross_product3d(&up, &vector_to_next_point, &rotation_axis);
+				cross_product3d(&up, &last_vector, &rotation_axis);
 				if (normalize3d(&rotation_axis) == 0.0f)
 				{
 					rotation_axis = *global_left3d;
 				}
 
 				rotated_vector_to_next = vertex_definition->vector_to_next;
-				theta = angle_between_vectors3d(&up, &vector_to_next_point);
+				theta = angle_between_vectors3d(&up, &last_vector);
 				rotate_vector_about_axis(&rotated_vector_to_next, &rotation_axis, sine(theta), cosine(theta));
 				next_desired_point.x = new_position.x + rotated_vector_to_next.i;
 				next_desired_point.y = new_position.y + rotated_vector_to_next.j;
 				next_desired_point.z = new_position.z + rotated_vector_to_next.k;
 			}
 
-			new_position_of_previous_point = new_position;
+			last_point = new_position;
 			vertex->v.i = (new_position.x - vertex->p.x) * oo_dt;
 			vertex->v.j = (new_position.y - vertex->p.y) * oo_dt;
 			vertex->v.k = (new_position.z - vertex->p.z) * oo_dt;

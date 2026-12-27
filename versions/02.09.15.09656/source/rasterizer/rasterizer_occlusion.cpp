@@ -481,11 +481,11 @@ long rasterizer_occlusion_submit(
 
 				if (throttle.warnings_left>0 && throttle.last_warning_frame_index<rasterizer_globals.frame_index - k_rasterizer_occlusion_warning_frame_interval)
 				{
-					char warning[512];
+					char message[512];
 
 					throttle.warnings_left--;
 					throttle.last_warning_frame_index= rasterizer_globals.frame_index;
-					csnzprintf(warning, sizeof(warning), "### WARNING same occlusion submitted twice in one frame!\n"
+					csnzprintf(message, sizeof(message), "### WARNING same occlusion submitted twice in one frame!\n"
 						"    first person=  %s\n"
 						"    player window= %d\n"
 						"    type=          %d\n"
@@ -515,11 +515,11 @@ long rasterizer_occlusion_submit(
 
 			if (throttle.warnings_left>0 && throttle.last_warning_frame_index<rasterizer_globals.frame_index - k_rasterizer_occlusion_warning_frame_interval)
 			{
-				char warning[512];
+				char message[512];
 
 				throttle.warnings_left--;
 				throttle.last_warning_frame_index= rasterizer_globals.frame_index;
-				csnzprintf(warning, sizeof(warning), "### WARNING failed to submit occlusion - no empty slots!\n"
+				csnzprintf(message, sizeof(message), "### WARNING failed to submit occlusion - no empty slots!\n"
 					"    first person=  %s\n"
 					"    player window= %d\n"
 					"    type=          %d\n"

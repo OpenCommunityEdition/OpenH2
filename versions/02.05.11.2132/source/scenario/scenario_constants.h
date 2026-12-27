@@ -1,0 +1,14 @@
+#ifndef __SCENARIO_CONSTANTS_H__
+#define __SCENARIO_CONSTANTS_H__
+#pragma once
+
+/* ---------- constants */
+
+enum
+{
+	MAXIMUM_TRIGGER_VOLUMES_PER_SCENARIO = 256,
+	MAXIMUM_OBJECT_NAMES_PER_SCENARIO = 512,
+	MAXIMUM_SKIES_PER_SCENARIO = 8
+};
+
+#endif // __SCENARIO_CONSTANTS_H__

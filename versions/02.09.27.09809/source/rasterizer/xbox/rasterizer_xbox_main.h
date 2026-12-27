@@ -139,7 +139,11 @@ bool rasterizer_wait_complete(void);
 long rasterizer_vblank_callback(void const *data);
 void rasterizer_crash_gpu(void);
 void rasterizer_set_pixel_shader(struct pixel_shader const *pixel_shader);
+#ifdef _XBOX
 bool rasterizer_set_texture_direct_non_blocking(short stage, long bitmap_group_index, short bitmap_index);
+#else
+bool rasterizer_set_texture_direct_non_blocking(short stage, long bitmap_group_index, short bitmap_index, real lod_bias);
+#endif
 void rasterizer_clear(long clear_flags, unsigned long color_clear, real depth_clear, byte stencil_clear);
 void rasterizer_setup_viewproj_xform(bool first_person_scale, render_projection const *projection, real *result);
 void rasterizer_present(bitmap_data *screenshot_bitmap, bool depth_buffer);
@@ -192,7 +196,12 @@ bool rasterizer_set_texture_non_blocking(short stage, e_bitmap_type type, e_bitm
 
 /* ---------- globals */
 
+#ifdef _XBOX
 extern D3DDevice *global_d3d_device;
+#else
+struct IDirect3DDevice8;
+extern IDirect3DDevice8 *global_d3d_device;
+#endif
 extern long _cull_front;
 
 #endif // __RASTERIZER_XBOX_MAIN_H__

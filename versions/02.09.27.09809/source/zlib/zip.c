@@ -36,6 +36,14 @@
 #define Z_BUFSIZE (16384)
 #endif
 
+#ifndef DEF_MEM_LEVEL
+#if MAX_MEM_LEVEL >= 8
+#  define DEF_MEM_LEVEL 8
+#else
+#  define DEF_MEM_LEVEL  MAX_MEM_LEVEL
+#endif
+#endif
+
 #ifndef Z_MAXFILENAMEINZIP
 #define Z_MAXFILENAMEINZIP (256)
 #endif

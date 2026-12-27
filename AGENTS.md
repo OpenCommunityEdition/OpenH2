@@ -22,6 +22,8 @@ toolchain, file structure, supported data formats or network protocol.
 
 - Use `sep27` as the sole game source for all three platforms. Reserve the
   September 15 `symbols` and `profile` builds for code verification.
+  Keep March 2007 `tu15_debug` as a separate matching target pending the
+  [R3 retail parity audit](docs/phase-1.md#tu-15-migration).
   Keep native implementations under [`port/`](docs/phase-1.md#native-port-layout),
   outside the matching source trees.
 - The [original Xbox retail ISO](docs/phase-1.md#establish-the-reference)
@@ -51,9 +53,12 @@ files map to original objects and what the comparison covers.
 | --- | --- | --- |
 | `02.09.15.09656` | `symbols` and `profile` | `versions/02.09.15.09656/source` |
 | `02.09.27.09809` | `sep27` | `versions/02.09.27.09809/source` |
+| `02.09.27.09809_TU1.5` | `tu15_debug` | `versions/02.09.27.09809_TU1.5/source` |
 
 - Check both September 15 configurations when changing their shared
-  source. Check September 27 separately when affected. Preserve differences
+  source. Check September 27 and TU 1.5 separately when affected. Use the
+  [pinned reconstructed map](docs/setup.md#xbox-tu-15-debug) for TU 1.5.
+  Preserve differences
   between revisions. Evidence from another build can explain a discrepancy
   but does not justify importing its behaviour.
 - When a port hook is necessary, keep it out of the Xbox compilation path and
@@ -63,7 +68,7 @@ files map to original objects and what the comparison covers.
 - Require [fresh local Xbox object matching](docs/phase-1.md#matching-dependencies-and-native-builds)
   before and after changes that can affect Xbox output, including header
   and build changes. Follow the [matching guide](docs/matching.md) for each
-  affected unit and compare `ninja progress`. If the full build is blocked,
+  affected unit and compare all four rows of `ninja progress`. If the full build is blocked,
   run all supported unit checks and report the missing coverage separately.
 
 For example, after setup, these commands check the same source file

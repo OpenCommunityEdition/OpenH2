@@ -6,6 +6,9 @@ The [entry check](m2-integration.md#startup-and-shutdown) runs sep27 `main`,
 `shell_initialize` and `shell_dispose` with test callbacks for unavailable services.
 The full game link remains blocked.
 
+**[TU 1.5 migration](#tu-15-migration)** adds a fourth Xbox comparison.
+The port still builds from sep27 and uses the original retail disc.
+
 **[M2.7 reviewed in isolation](m2-integration.md#m27-combined-review)** — the original shell reaches
 [font table selection](m2-integration.md#font-startup),
 [character and pixel caches](m2-integration.md#font-cache-lifetime),
@@ -158,7 +161,7 @@ Use the same three results in every PR and milestone review.
 
 | Result | Record separately |
 | --- | --- |
-| Xbox matching | All three local reports, affected unit checks and data differences. Identify unchanged inputs when reusing objects. |
+| Xbox matching | All four local reports, affected unit checks and data differences. Identify unchanged inputs when reusing objects. |
 | Native build | Per target, revision, toolchain, compilation, link, executable format and CI result. |
 | Runtime parity | Input, reference, observed behaviour, first difference and next test. Distinguish fixtures, isolated callers, full gameplay and deployed services. |
 
@@ -170,6 +173,19 @@ Use the same three results in every PR and milestone review.
 | Behaviour and original data | The [unpatched retail ISO](m0-retail.md#disc-inventory), its Shipping `default.xbe` and its own data settle disputes throughout Phase 1. Use only this source through M6. |
 | Retail addresses | Use the [2004 Shipping map](m0-retail.md#september-build-identification) because all 33 Shipping XBE sections match the audited disc executable. Verify identity again before mapping another binary. |
 | Other builds | Earlier September builds, NearShip and the July 2005 rebuild can explain differences. A common build string cannot establish parity. |
+
+### TU 1.5 migration
+
+| Step | Scope and evidence |
+| --- | --- |
+| R0 · Preserve the baseline | [OpenH2 after PR #37](https://github.com/OpenCommunityEdition/OpenH2/commit/6d441e32f18cdd477843a3d22edb99b33b5013ff) preserves the three 2004 comparisons, native services and M2.8 profile work. [Desktop checks](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52109212529) cover the reviewed PR. |
+| R1 · Integrate upstream | Merge [upstream main](https://github.com/OpenCommunityEdition/halo2/commit/205484852cab12954805af9f66aa8576d8ad7ead) with both histories intact. Keep the [Xbox Profile manifest](m2-integration.md#reading-the-native-report) as the native source list. Verify port hooks, caller tests and both desktop inventories. |
+| R2 · Verify Xbox objects | Require the [four matching results](m0-retail.md#fresh-xbox-object-matching) and record data and standalone differences separately. Keep TU Debug isolated from the native link. |
+| R3 · Audit retail parity | Pending. Compare TU Debug with retail Shipping and sep27 before deciding whether to change the native source. Start with disc and map readers, tag layouts, save compatibility, simulation, network admission and ranking. Trace the first difference in each affected caller. Record evidence, outstanding cases and the next test in the [audit](m0-retail.md). |
+
+R0–R2 leave M0–M8 and the release gates in force. Keep the unpatched retail
+ISO as the game-data source and behavioural authority throughout the audit.
+Upstream Windows programs do not enable additional native data sources.
 
 ### 2007 Debug reference
 
@@ -192,20 +208,22 @@ matrix](#parity-review) through M8.
 
 ### Matching dependencies and native builds
 
-**Require complete local Xbox matching for all three configurations before merging
+**Require complete local Xbox matching for all four configurations before merging
 a Phase 1 PR or closing a milestone.** Run `ninja progress` and check each row
 against the [verified baseline](m0-retail.md#fresh-xbox-object-matching).
 Require 100% code, every expected function and every file complete in `symbols`,
-`profile` and `sep27`. A successful command alone does not establish coverage.
+`profile`, `sep27` and `tu15_debug`. A successful command alone does not establish coverage.
 
 1. Identify the affected units and callers before changing matching sources, headers,
-   port hooks, dependencies or build inputs. Record all three results before and after
+   port hooks, dependencies or build inputs. Record all four results before and after
    the change. Also run [the matching tool](matching.md) on each affected unit in its
    own configuration. Check shared September 15 code with `-v symbols` and `-v profile`.
-   Check September 27 with `-v sep27`. Use each original executable and linker map.
-   Never substitute Shipping, Debug or a level map for the matching inputs.
+   Check September 27 with `-v sep27` and March 2007 with `-v tu15_debug`.
+   Use each 2004 executable with its original linker map. Use the March 2007
+   executable with its [reconstructed map](setup.md#xbox-tu-15-debug).
+   Never substitute another build or a level map for the matching inputs.
 2. Recompile affected objects with the compiler cache disabled. Verify the source lists,
-   dependency records and rebuilt objects. Use a clean three-configuration build at
+   dependency records and rebuilt objects. Use a clean four-configuration build at
    milestone sign-off and whenever input coverage is uncertain. For documentation
    or native-only changes, verify that Xbox inputs are unchanged before reusing
    built objects for the complete report.

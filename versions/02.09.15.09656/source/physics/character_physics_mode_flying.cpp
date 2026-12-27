@@ -32,7 +32,7 @@ void c_character_physics_mode_flying_datum::update(s_character_physics_update_ou
 {
 	real_vector3d desired_velocity;
 	real_vector3d desired_velocity_delta;
-	real_vector3d clamped_velocity_delta;
+	real_vector3d velocity_delta;
 
 	{
 		real_vector3d up_vector;
@@ -55,15 +55,15 @@ void c_character_physics_mode_flying_datum::update(s_character_physics_update_ou
 
 		if (velocity_delta_magnitude > velocity_delta_maximum)
 		{
-			scale_vector3d(&acceleration_direction, velocity_delta_maximum, &clamped_velocity_delta);
+			scale_vector3d(&acceleration_direction, velocity_delta_maximum, &velocity_delta);
 		}
 		else
 		{
-			clamped_velocity_delta = desired_velocity_delta;
+			velocity_delta = desired_velocity_delta;
 		}
 	}
 
-	add_vectors3d(&physics_input->velocity, &clamped_velocity_delta, &physics_output->new_velocity);
+	add_vectors3d(&physics_input->velocity, &velocity_delta, &physics_output->new_velocity);
 
 	m_turning_disabled_counter = MAX(0, m_turning_disabled_counter - 1);
 }

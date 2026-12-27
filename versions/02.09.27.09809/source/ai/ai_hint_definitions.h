@@ -64,6 +64,7 @@ struct hint_climb_data
 	word point_index;
 	word normal_index;
 	short mode;
+	short unknown8;                               /* always 0 */
 };
 
 struct hint_hoist_data
@@ -189,5 +190,15 @@ bool ai_hint_find_pill_entry_point(long actor_index, string_id mode_name, string
 bool ai_hint_find_root_entry_point(long actor_index, string_id mode_name, string_id state_name, real_point3d const *anchor_point, real_vector3d const *anchor_alignment, real_point3d *point_ref, ai_point3d *ai_point_ref, real_vector3d *alignment_ref, long *sector_ref);
 void render_arrow(real_point3d *point, real_vector3d *vector, real length, real_argb_color const *color);
 void render_arrow(real_point3d *point0, real_point3d *point1, real_argb_color const *color);
+
+#ifdef TAG_BUILD
+void ai_create_user_hints(void);
+
+/* ---------- globals */
+
+extern tag_block_definition user_hint_block;
+extern tag_block_definition pathfinding_hints_block;
+extern tag_block_definition special_movement_block;
+#endif
 
 #endif // __AI_HINT_DEFINITIONS_H__

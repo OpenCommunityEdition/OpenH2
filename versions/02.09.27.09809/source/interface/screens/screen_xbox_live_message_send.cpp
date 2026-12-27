@@ -213,7 +213,7 @@ void c_xbox_live_message_send_list::send_message(s_event_record *const &event)
 	{
 		user_interface_get_target_player(&player);
 		recipient_list = user_interface_get_target_player_xuid(&player);
-		recipient_count = (recipient_list != NULL && recipient_list->userid != 0) ? 1 : 0;
+		recipient_count = (recipient_list != NULL && XUID_VALID(*recipient_list)) ? 1 : 0;
 	}
 
 	if (m_message_type == _message_type_game_invite)
@@ -298,7 +298,7 @@ void c_xbox_live_message_send_list::set_default_text()
 
 c_screen_xbox_live_message_send *c_screen_xbox_live_message_send::allocate(c_screen_widget_setup_parameters *parameters, e_online_message_type message_type, bool use_gamertag)
 {
-	c_screen_xbox_live_message_send *screen = UI_NEW(THIS_FILE, 326) c_screen_xbox_live_message_send(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
+	c_screen_xbox_live_message_send *screen = UI_NEW(THIS_FILE, 327) c_screen_xbox_live_message_send(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
 	if (screen != NULL)
 	{
 		screen->set_allocated(true);
@@ -440,14 +440,14 @@ void c_screen_xbox_live_message_send::update()
 
 	if (voice_progress_bar != NULL)
 	{
-		dword duration = g_voice_buffer_duration_milliseconds;
+		dword duration = m_list.get_voice_attachment_duration_milliseconds();
 		real progress = static_cast<real>(duration) / k_maximum_voice_message_duration_milliseconds;
 		voice_progress_bar->set_progress(progress);
 	}
 
 	if (voice_label != NULL)
 	{
-		if (g_voice_buffer_duration_milliseconds > 0)
+		if (m_list.get_voice_attachment_duration_milliseconds() > 0)
 		{
 			voice_label->set_string_from_string_id(_string_id_voice_mail_present);
 		}

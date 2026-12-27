@@ -952,11 +952,7 @@ void user_interface_controller_update_network_properties(e_controller_index cont
 		network_session_interface_get_local_user_identifier(controller_interface->user_index, &network_user_identifier);
 		player_voice_settings = voice_get_controller_settings(controller_index);
 
-		match_vassert(
-			THIS_FILE,
-			1136,
-			csmemcmp(&controller_user_identifier, &network_user_identifier, sizeof(s_player_identifier)) == 0,
-			"memcmp(&controller_user_identifier, &network_user_identifier, sizeof(s_player_identifier))==0");
+		match_assert(THIS_FILE, 1136, memcmp(&controller_user_identifier, &network_user_identifier, sizeof(s_player_identifier))==0);
 
 		network_session_interface_set_local_user_properties(controller_interface->user_index, controller_index, &player_data, player_voice_settings);
 	}

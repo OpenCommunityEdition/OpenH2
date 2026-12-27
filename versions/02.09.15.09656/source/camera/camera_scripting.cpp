@@ -280,11 +280,11 @@ void scripted_camera_predict_resources_at_point(short camera_point_index)
 	if (camera_point_index >= 0 && camera_point_index < scenario->cutscene_camera_points.count)
 	{
 		scenario_cutscene_camera_point const *camera_point = TAG_BLOCK_GET_ELEMENT(&scenario->cutscene_camera_points, camera_point_index, scenario_cutscene_camera_point const);
-		real_matrix4x3 temp_matrix;
+		real_matrix4x3 matrix;
 
-		matrix4x3_rotation_from_angles(&temp_matrix, camera_point->orientation.yaw, camera_point->orientation.pitch, camera_point->orientation.roll);
-		temp_matrix.position = camera_point->position;
-		render_visibility_predict_resources_for_view(&temp_matrix);
+		matrix4x3_rotation_from_angles(&matrix, camera_point->orientation.yaw, camera_point->orientation.pitch, camera_point->orientation.roll);
+		matrix.position = camera_point->position;
+		render_visibility_predict_resources_for_view(&matrix);
 	}
 }
 
@@ -300,9 +300,9 @@ void scripted_camera_predict_resources_at_frame(long animation_graph_index, stri
 
 		if (animation_id.valid())
 		{
-			real_matrix4x3 camera_matrix;
+			real_matrix4x3 matrix;
 
-			temp_manager.animation_get_root_matrix(animation_id, (real)frame_index / k_animation_frames_per_second, NULL, &camera_matrix);
+			temp_manager.animation_get_root_matrix(animation_id, (real)frame_index / k_animation_frames_per_second, NULL, &matrix);
 			if (unit_index != NONE)
 			{
 				unit_datum const *unit = unit_get(unit_index);
@@ -313,7 +313,7 @@ void scripted_camera_predict_resources_at_frame(long animation_graph_index, stri
 				real_matrix4x3 desired_origin_matrix;
 
 				matrix4x3_multiply(root_node_matrix, default_root_node_inverse_matrix, &desired_origin_matrix);
-				matrix4x3_multiply(&desired_origin_matrix, &camera_matrix, &camera_matrix);
+				matrix4x3_multiply(&desired_origin_matrix, &matrix, &matrix);
 			}
 			if (flag_index != NONE)
 			{
@@ -325,9 +325,9 @@ void scripted_camera_predict_resources_at_frame(long animation_graph_index, stri
 				vector3d_from_euler_angles2d(&forward, &cutscene_flag->facing);
 				generate_up_vector3d(&forward, &up);
 				matrix4x3_from_point_and_vectors(&flag_space, &cutscene_flag->position, &forward, &up);
-				matrix4x3_multiply(&flag_space, &camera_matrix, &camera_matrix);
+				matrix4x3_multiply(&flag_space, &matrix, &matrix);
 			}
-			render_visibility_predict_resources_for_view(&camera_matrix);
+			render_visibility_predict_resources_for_view(&matrix);
 		}
 	}
 }

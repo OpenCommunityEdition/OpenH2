@@ -46,7 +46,7 @@ inline long simulation_calculate_transmission_period(
 	{
 		period = min_period;
 	}
-	else if (min_relevance >= relevance)
+	else if (relevance <= min_relevance)
 	{
 		period = max_period;
 	}

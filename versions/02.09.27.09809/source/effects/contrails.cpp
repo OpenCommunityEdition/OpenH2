@@ -80,19 +80,19 @@ void contrails_dispose_from_old_map(void)
 
 void contrails_reset(void)
 {
-	c_data_iterator<contrail_datum> iterator;
+	c_data_iterator<contrail_datum> contrail_iterator;
 
-	iterator.begin(contrail_data);
+	contrail_iterator.begin(contrail_data);
 
-	while (iterator.next())
+	while (contrail_iterator.next())
 	{
-		if (iterator.get_datum()->object_index != NONE)
+		if (contrail_iterator.get_datum()->object_index != NONE)
 		{
-			contrail_delete_points(iterator.get_index());
+			contrail_delete_points(contrail_iterator.get_index());
 		}
 		else
 		{
-			contrail_delete(iterator.get_index());
+			contrail_delete(contrail_iterator.get_index());
 		}
 	}
 }
@@ -138,9 +138,9 @@ long contrail_new(long definition_index, long object_index, short attachment_ind
 
 	if (definition_index != NONE)
 	{
-		contrail_definition const *definition = contrail_definition_get(definition_index);
+		contrail_definition const *contrail_definition = contrail_definition_get(definition_index);
 
-		if (definition->bitmap.index != NONE)
+		if (contrail_definition->bitmap.index != NONE)
 		{
 			contrail_index = datum_new(contrail_data);
 
@@ -259,7 +259,7 @@ void contrails_update(real dt)
 			{
 				real frame_span = frame_period - contrail->frame_time;
 
-				if (remaining_dt >= frame_span)
+				if (frame_span <= remaining_dt)
 				{
 					contrail_next_frame(contrail);
 					remaining_dt -= frame_span;
@@ -312,22 +312,22 @@ real contrail_scale_random_value(real density, real lower_bound, real upper_boun
 
 static void contrail_next_frame(contrail_datum *contrail)
 {
-	contrail_definition const *definition = contrail_definition_get(contrail->definition_index);
+	contrail_definition const *contrail_definition = contrail_definition_get(contrail->definition_index);
 
 	contrail->frame_time = 0.0f;
 
-	if (definition->bitmap.index != NONE)
+	if (contrail_definition->bitmap.index != NONE)
 	{
-		bitmap_group const *bitmap = bitmap_group_get(definition->bitmap.index);
+		bitmap_group const *bitmap_group = bitmap_group_get(contrail_definition->bitmap.index);
 
 		contrail->frame_index++;
 
 		if (contrail->sequence_index < 0
-			|| contrail->sequence_index >= bitmap->sequences.count
+			|| contrail->sequence_index >= bitmap_group->sequences.count
 			|| contrail->frame_index < 0
-			|| contrail->frame_index >= TAG_BLOCK_GET_ELEMENT(&bitmap->sequences, contrail->sequence_index, bitmap_group_sequence)->bitmap_count)
+			|| contrail->frame_index >= TAG_BLOCK_GET_ELEMENT(&bitmap_group->sequences, contrail->sequence_index, bitmap_group_sequence)->bitmap_count)
 		{
-			contrail->sequence_index = _random_range(get_local_random_seed_address(), NULL, THIS_FILE, 381, definition->first_sequence_index, definition->first_sequence_index + definition->sequence_count);
+			contrail->sequence_index = _random_range(get_local_random_seed_address(), NULL, THIS_FILE, 381, contrail_definition->first_sequence_index, contrail_definition->first_sequence_index + contrail_definition->sequence_count);
 			contrail->frame_index = 0;
 		}
 	}
@@ -341,9 +341,9 @@ static void contrail_next_frame(contrail_datum *contrail)
 static short contrail_compute_new_point_count(long contrail_index, real dt)
 {
 	contrail_datum *contrail = contrail_get(contrail_index);
-	contrail_definition const *definition = contrail_definition_get(contrail->definition_index);
+	contrail_definition const *contrail_definition = contrail_definition_get(contrail->definition_index);
 	short new_point_count = 0;
-	real time_between_points = 1.0f / contrail_scale_value(contrail->density, definition->point_generation_rate, definition->scale_flags, _contrail_point_generation_rate_bit);
+	real time_between_points = 1.0f / contrail_scale_value(contrail->density, contrail_definition->point_generation_rate, contrail_definition->scale_flags, _contrail_point_generation_rate_bit);
 
 	while (dt != 0.0f)
 	{
@@ -388,21 +388,21 @@ static void contrail_add_points(long contrail_index, short contrail_point_count,
 			for (instance_index = 0; instance_index < marker_count; instance_index++)
 			{
 				object_marker const *marker = &markers[instance_index];
-				contrail_point_datum const *last_contrail_point;
+				contrail_point_datum const *first_contrail_point;
 				short instance_contrail_point_count;
 
 				if (contrail->first_contrail_point_indices[instance_index] != NONE)
 				{
-					last_contrail_point = contrail_point_get(contrail->first_contrail_point_indices[instance_index]);
+					first_contrail_point = contrail_point_get(contrail->first_contrail_point_indices[instance_index]);
 					instance_contrail_point_count = contrail_point_count;
 				}
 				else
 				{
-					last_contrail_point = NULL;
+					first_contrail_point = NULL;
 					instance_contrail_point_count = 1;
 				}
 
-				if (!last_contrail_point || csmemcmp(&marker->matrix.position, &last_contrail_point->position, sizeof(real_point3d)) || force)
+				if (!first_contrail_point || csmemcmp(&marker->matrix.position, &first_contrail_point->position, sizeof(real_point3d)) || force)
 				{
 					short instance_contrail_point_index;
 
@@ -438,15 +438,15 @@ static void contrail_add_points(long contrail_index, short contrail_point_count,
 									real_point3d interpolated_position;
 
 									match_assert_valid_real(THIS_FILE, 517, t);
-									point->density = t * point->density + one_minus_t * last_contrail_point->density;
-									interpolated_position.x = t * point->position.x + one_minus_t * last_contrail_point->position.x;
-									interpolated_position.y = t * point->position.y + one_minus_t * last_contrail_point->position.y;
-									interpolated_position.z = t * point->position.z + one_minus_t * last_contrail_point->position.z;
+									point->density = t * point->density + one_minus_t * first_contrail_point->density;
+									interpolated_position.x = t * point->position.x + one_minus_t * first_contrail_point->position.x;
+									interpolated_position.y = t * point->position.y + one_minus_t * first_contrail_point->position.y;
+									interpolated_position.z = t * point->position.z + one_minus_t * first_contrail_point->position.z;
 									scenario_location_from_line(&point->location, &point->location, &point->position, &interpolated_position);
 									point->position = interpolated_position;
-									point->velocity.i = t * point->velocity.i + one_minus_t * last_contrail_point->velocity.i;
-									point->velocity.j = t * point->velocity.j + one_minus_t * last_contrail_point->velocity.j;
-									point->velocity.k = t * point->velocity.k + one_minus_t * last_contrail_point->velocity.k;
+									point->velocity.i = t * point->velocity.i + one_minus_t * first_contrail_point->velocity.i;
+									point->velocity.j = t * point->velocity.j + one_minus_t * first_contrail_point->velocity.j;
+									point->velocity.k = t * point->velocity.k + one_minus_t * first_contrail_point->velocity.k;
 								}
 
 								point->next_contrail_point_index = contrail->first_contrail_point_indices[instance_index];
@@ -464,7 +464,7 @@ static void contrail_add_points(long contrail_index, short contrail_point_count,
 static void contrail_update_points(long contrail_index, real dt)
 {
 	contrail_datum *contrail = contrail_get(contrail_index);
-	contrail_definition const *definition = contrail_definition_get(contrail->definition_index);
+	contrail_definition const *contrail_definition = contrail_definition_get(contrail->definition_index);
 	short instance_index;
 
 	for (instance_index = 0; instance_index < MAXIMUM_INSTANCES_PER_CONTRAIL; instance_index++)
@@ -486,7 +486,7 @@ static void contrail_update_points(long contrail_index, real dt)
 				{
 					if (TEST_FLAG(point->flags, _contrail_point_transitioning_bit))
 					{
-						contrail_point_state const *state = TAG_BLOCK_GET_ELEMENT(&definition->states, point->state_index + 1, contrail_point_state);
+						contrail_point_state const *state = TAG_BLOCK_GET_ELEMENT(&contrail_definition->states, point->state_index + 1, contrail_point_state);
 
 						point->state_index += 1;
 						point->time = 0.0f;
@@ -499,9 +499,9 @@ static void contrail_update_points(long contrail_index, real dt)
 
 						SET_FLAG(point->flags, _contrail_point_transitioning_bit, false);
 					}
-					else if (point->state_index + 1 < definition->states.count)
+					else if (point->state_index + 1 < contrail_definition->states.count)
 					{
-						contrail_point_state const *state = TAG_BLOCK_GET_ELEMENT(&definition->states, point->state_index, contrail_point_state);
+						contrail_point_state const *state = TAG_BLOCK_GET_ELEMENT(&contrail_definition->states, point->state_index, contrail_point_state);
 
 						point->time = 0.0f;
 						point->delta = contrail_scale_random_value(point->density, state->transition_duration_lower_bound, state->transition_duration_upper_bound, state->scale_flags, _contrail_state_transition_duration_bit);
@@ -527,7 +527,7 @@ static void contrail_update_points(long contrail_index, real dt)
 			}
 			else if (!TEST_FLAG(point->flags, _contrail_point_living_dead_bit))
 			{
-				contrail_point_state const *state = TAG_BLOCK_GET_ELEMENT(&definition->states, point->state_index, contrail_point_state);
+				contrail_point_state const *state = TAG_BLOCK_GET_ELEMENT(&contrail_definition->states, point->state_index, contrail_point_state);
 
 				if (state->physics.index != NONE)
 				{

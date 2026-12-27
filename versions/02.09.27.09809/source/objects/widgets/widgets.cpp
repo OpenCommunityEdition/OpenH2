@@ -279,6 +279,7 @@ bool widgets_render_build_default(long shader_index, short collection_type, long
 	rendered_geometry->geometry_type = _rendered_geometry_type_widget;
 	rendered_geometry->secondary_sort_key = NONE;
 	rendered_geometry->primary_sort_key = NONE;
+#ifdef _XBOX
 	rendered_geometry->implementation_index = (byte)rasterizer_xbox_get_default_shader_implementation_index(shader_index, level_of_detail, pass_index, render_layer, true, false);
 
 	if (render_layer == _render_layer_lightmap_indirect)
@@ -304,6 +305,10 @@ bool widgets_render_build_default(long shader_index, short collection_type, long
 		rendered_geometry->vertex_shader_class = _vertex_shader_class_worldspace;
 		rendered_geometry->extern_info = NULL;
 	}
+#else
+	rendered_geometry->implementation_index = UNSIGNED_CHAR_MAX;
+	result = false;
+#endif
 
 	return result;
 }

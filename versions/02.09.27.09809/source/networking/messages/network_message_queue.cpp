@@ -907,7 +907,7 @@ void c_network_message_queue::generate_outgoing_message_summary()
 					m_channel_name,
 					outgoing_message_description.message_number,
 					m_message_types->get_message_type_name(outgoing_message_description.message_type),
-					(real)network_time_since(outgoing_message_description.timestamp) / 1000.0f,
+					((real)network_time_since(outgoing_message_description.timestamp)) / 1000.0f,
 					outgoing_message_description.message_raw_size_bytes,
 					outgoing_message_description.message_encoded_size_bits,
 					total_message_fragment_count,

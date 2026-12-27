@@ -172,9 +172,9 @@ void collision_features_from_line(
 			}
 
 			{
-				real_point3d swap_point = points[1];
+				real_point3d point1 = points[1];
 				points[1] = points[3];
-				points[3] = swap_point;
+				points[3] = point1;
 			}
 
 			if (features->count[_collision_feature_prism] < MAXIMUM_COLLISION_FEATURES_PER_TEST)
@@ -538,7 +538,7 @@ bool collision_features_test_point(collision_feature_list const *features, real_
 			if (((feature_type == _collision_feature_sphere && collision_sphere_test_point(&features->spheres[feature_index], point, &feature_depth, &feature_plane)) ||
 				(feature_type == _collision_feature_cylinder && collision_cylinder_test_point(&features->cylinders[feature_index], point, &feature_depth, &feature_plane)) ||
 				(feature_type == _collision_feature_prism && collision_prism_test_point(&features->prisms[feature_index], point, &feature_depth, &feature_plane))) &&
-				feature_depth > deepest_feature_depth)
+				deepest_feature_depth < feature_depth)
 			{
 				deepest_feature_type = feature_type;
 				deepest_feature_index = feature_index;
@@ -696,7 +696,7 @@ bool collision_cylinder_test_vector(collision_cylinder const *cylinder, real_poi
 				return false;
 			}
 
-			t_in = MAX(0.0f, t_in);
+			t_in = FLOOR(t_in, 0.0f);
 			t_out = MIN(t_out, 1.0f);
 			if (hv != 0.0f)
 			{
@@ -739,10 +739,10 @@ bool collision_cylinder_test_vector(collision_cylinder const *cylinder, real_poi
 			*t = t_in;
 
 			{
-				real_vector3d r;
+				real_vector3d r1;
 
-				point_from_line3d((real_point3d const *)&w, vector, *t, (real_point3d *)&r);
-				point_from_line3d((real_point3d const *)&r, &cylinder->height, -dot_product3d(&cylinder->height, &r) / hh, (real_point3d *)&plane->n);
+				point_from_line3d((real_point3d const *)&w, vector, *t, (real_point3d *)&r1);
+				point_from_line3d((real_point3d const *)&r1, &cylinder->height, -dot_product3d(&cylinder->height, &r1) / hh, (real_point3d *)&plane->n);
 			}
 		}
 	}
@@ -809,7 +809,7 @@ bool collision_prism_test_vector(collision_prism const *prism, real_point3d cons
 		real_point2d p;
 		real_vector2d v;
 
-		point_from_line3d(point, &prism->plane.n, -d, &p3d);
+		point_from_line3d(point, &prism->plane.n, (-d), &p3d);
 		point_from_line3d((real_point3d const *)vector, &prism->plane.n, -vn, (real_point3d *)&v3d);
 		project_point3d(&p3d, prism->projection_axis, prism->projection_sign, &p);
 		project_point3d((real_point3d const *)&v3d, prism->projection_axis, prism->projection_sign, (real_point2d *)&v);
@@ -888,7 +888,7 @@ bool collision_features_test_vector(collision_feature_list const *features, real
 			if (((feature_type == _collision_feature_sphere && collision_sphere_test_vector(&features->spheres[feature_index], point, vector, &current_t, &feature_plane)) ||
 				(feature_type == _collision_feature_cylinder && collision_cylinder_test_vector(&features->cylinders[feature_index], point, vector, &current_t, &feature_plane)) ||
 				(feature_type == _collision_feature_prism && collision_prism_test_vector(&features->prisms[feature_index], point, vector, &current_t, &feature_plane))) &&
-				current_t < closest_feature_t &&
+				closest_feature_t > current_t &&
 				dot_product3d(vector, &feature_plane.n) < -_real_epsilon)
 			{
 				closest_feature_t = current_t;

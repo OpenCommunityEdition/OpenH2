@@ -36,6 +36,6 @@ struct s_collision_bsp_physics_definition
 
 /* ---------- prototypes */
 
-void collision_bsp_physics_fixup(s_collision_bsp_physics_definition *definition, collision_bsp const *bsp);
+void collision_bsp_physics_fixup(s_collision_bsp_physics_definition *collision_bsp_physics_definition, collision_bsp const *bsp);
 
 #endif // __COLLISION_BSP_PHYSICS_DEFINITIONS_H__

@@ -220,8 +220,8 @@ struct s_player_training_user
 			bool initialized;
 			real initial_yaw;
 			real initial_pitch;
-			bool enough_left;
 			bool enough_right;
+			bool enough_left;
 		} look_stick;
 		struct
 		{
@@ -266,6 +266,39 @@ static bool player_training_draw_box(rectangle2d const *bounds);
 static void corners_from_rect(rectangle2d const *rect, real_point2d *corners, long first_corner);
 
 /* ---------- globals */
+
+#ifdef TAG_BUILD
+
+TAG_FLAGS(player_training_entry_data_flags, 1)
+{
+	"not in multiplayer"
+};
+
+GLOBAL_TAG_BLOCK(player_training_entry_data_block, k_player_training_count, sizeof(struct s_player_training_entry_data), NULL, player_training_entry_data_format_proc, NULL)
+{
+	{ _field_string_id, "display string#comes out of the HUD text globals" },
+	{ _field_short_integer, "max display time#how long the message can be on screen before being hidden" },
+	{ _field_short_integer, "display count#how many times a training message will get displayed (0-3 only!)" },
+	{ _field_short_integer, "dissapear delay#how long a displayed but untriggered message stays up" },
+	{ _field_short_integer, "redisplay delay#how long after display this message will stay hidden" },
+	{ _field_real, "display delay (s)#how long the event can be triggered before it's displayed" },
+	{ _field_word_flags, "flags", &player_training_entry_data_flags },
+	FIELD_PAD(2),
+	FIELD_TERMINATOR
+};
+
+GLOBAL_TAG_ENUM(player_training_vehicle_type_enum, 7)
+{
+	"none",
+	"warthog",
+	"warthog turret",
+	"ghost",
+	"banshee",
+	"tank",
+	"wraith"
+};
+
+#endif // TAG_BUILD
 
 static real const k_degrees_to_radians = _pi / 180.0f;
 
@@ -656,10 +689,10 @@ void player_training_render_screen(long user_index)
 			bool split_screen = render_globals.player_window_count > 1;
 			e_font_id font = split_screen ? _split_screen_hud_message_font : _full_screen_hud_message_font;
 			real_argb_color color;
-			rectangle2d maximum_bounds;
+			rectangle2d dumb_bounds;
 			rectangle2d text_bounds;
 			rectangle2d cursor_bounds;
-			rectangle2d box_bounds;
+			rectangle2d drawn_bounds;
 
 			if (new_hud_use_elite_hud(render.user_index))
 			{
@@ -679,8 +712,8 @@ void player_training_render_screen(long user_index)
 			shadow_color.alpha = get_global_hud_fade(render.user_index);
 			draw_string_set_draw_mode(font, _text_style_plain, _text_justification_center, 0, &color, &shadow_color);
 			draw_string_set_color(&color);
-			set_rectangle2d(&maximum_bounds, SHORT_MIN, SHORT_MIN, SHORT_MAX, SHORT_MAX);
-			draw_wchar_string_compute_bounds(&maximum_bounds, buffer, &text_bounds, &cursor_bounds, 1.0f);
+			set_rectangle2d(&dumb_bounds, SHORT_MIN, SHORT_MIN, SHORT_MAX, SHORT_MAX);
+			draw_wchar_string_compute_bounds(&dumb_bounds, buffer, &text_bounds, &cursor_bounds, 1.0f);
 
 			{
 				long x_center = (render.camera.window_bounds.x0 + render.camera.window_bounds.x1) / 2 - render.camera.viewport_bounds.x0;
@@ -688,12 +721,12 @@ void player_training_render_screen(long user_index)
 				long box_width = rectangle2d_width(&text_bounds) / 2 + 5;
 				long box_height = rectangle2d_height(&text_bounds) / 2 + 1;
 
-				set_rectangle2d(&box_bounds, x_center - box_width, y_center - box_height, x_center + box_width, y_center + box_height);
+				set_rectangle2d(&drawn_bounds, x_center - box_width, y_center - box_height, x_center + box_width, y_center + box_height);
 			}
 
-			if (player_training_draw_box(&box_bounds))
+			if (player_training_draw_box(&drawn_bounds))
 			{
-				rasterizer_draw_wchar_string_lite(&box_bounds, buffer);
+				rasterizer_draw_wchar_string_lite(&drawn_bounds, buffer);
 			}
 		}
 
@@ -1138,7 +1171,12 @@ static bool training_is_triggerable(long user_index, long training_index)
 					&& game_engine_has_teams()
 					&& game_engine_get_current_talker(user_index) != NONE
 					&& player->controller_index != k_no_controller
-					&& voice_device_is_connected(player->controller_index))
+#ifdef _XBOX
+					&& voice_device_is_connected(player->controller_index)
+#else
+					&& false
+#endif
+					)
 				{
 					triggerable = true;
 				}
@@ -1470,8 +1508,8 @@ static bool training_is_satisfied(long user_index, long training_index)
 				{
 					if (!user_data->runtime_data.look_stick.initialized)
 					{
-						user_data->runtime_data.look_stick.enough_left = false;
 						user_data->runtime_data.look_stick.enough_right = false;
+						user_data->runtime_data.look_stick.enough_left = false;
 						user_data->runtime_data.look_stick.initial_yaw = user_data->current_action.desired_facing_angles.yaw;
 						user_data->runtime_data.look_stick.initialized = true;
 					}
@@ -1491,17 +1529,17 @@ static bool training_is_satisfied(long user_index, long training_index)
 							delta_yaw += 2.0f * _pi;
 						}
 
-						if (-k_enough > delta_yaw)
-						{
-							user_data->runtime_data.look_stick.enough_left = true;
-						}
-
-						if (delta_yaw > k_enough)
+						if (delta_yaw < -k_enough)
 						{
 							user_data->runtime_data.look_stick.enough_right = true;
 						}
 
-						if (user_data->runtime_data.look_stick.enough_right && user_data->runtime_data.look_stick.enough_left)
+						if (delta_yaw > k_enough)
+						{
+							user_data->runtime_data.look_stick.enough_left = true;
+						}
+
+						if (user_data->runtime_data.look_stick.enough_left && user_data->runtime_data.look_stick.enough_right)
 						{
 							satisfied = true;
 						}
@@ -1876,6 +1914,15 @@ static bool increment_training_completion(long training_index, s_player_training
 	return completion_reached;
 }
 
+#ifdef TAG_BUILD
+char *player_training_entry_data_format_proc(long tag_index, tag_block *block, long element_index, char *string, long string_size)
+{
+	csnzprintf(string, string_size, "%s", player_training_get_debug_string(element_index));
+
+	return string;
+}
+#endif
+
 static char *player_training_get_debug_string(long training_index)
 {
 	char *event_names[k_player_training_count] =
@@ -1929,12 +1976,12 @@ static bool unit_in_driving_seat(long unit_index, long desired_vehicle_type, boo
 		&& TEST_BIT(_object_mask_vehicle, object_get_type(unit->object.parent_object_index)))
 	{
 		vehicle_datum *vehicle = vehicle_get(unit->object.parent_object_index);
-		::vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
-		unit_seat *vehicle_seat = TAG_BLOCK_GET_ELEMENT(&vehicle_definition->unit.seats, unit->unit.parent_seat_index, unit_seat);
+		::vehicle_definition *vehicle_def = vehicle_definition_get(vehicle->definition_index);
+		unit_seat *vehicle_seat = TAG_BLOCK_GET_ELEMENT(&vehicle_def->unit.seats, unit->unit.parent_seat_index, unit_seat);
 
 		if (vehicle_seat->flags.test(_unit_seat_driver_bit)
-			&& (vehicle_definition->vehicle.training_type == desired_vehicle_type
-				|| any_valid_vehicle_type && vehicle_definition->vehicle.training_type != _player_training_vehicle_type_none))
+			&& (vehicle_def->vehicle.training_type == desired_vehicle_type
+				|| any_valid_vehicle_type && vehicle_def->vehicle.training_type != _player_training_vehicle_type_none))
 		{
 			in_driving_seat = true;
 		}

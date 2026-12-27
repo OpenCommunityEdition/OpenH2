@@ -1,0 +1,83 @@
+{
+    // sapien.exe of Halo 2 02.05.03.1968 (May 3 2003): the Windows program that edits levels.
+    // It shares its source with the game (may03) and tool.exe of that day, and links the same blamlibWin32Tag_Debug as tool.
+    // Compiler: cl 13.00.9466 (Visual C++ 7.0), with its own Windows and DirectX 8 headers.
+    // Paths are relative to build/cl, where tools/cl.py runs the compiler.
+    // Its own objects use WTL 7.0 and ATL 7.0, whose headers are not part of the public compiler: see docs/setup.md.
+    "name": "sapien",
+    "title": "02.05.03.1968, May 3 2003, sapien.exe (Windows, optimized, with asserts)",
+    "compiler": "13.00.9466",
+    // Windows and DirectX headers: those that come with the compiler, instead of the Xbox SDK's.
+    "headers": "compiler",
+    "executable": "sapien",
+    "map": "sapiendebug",
+    "sha256": {
+        "exe": "096e1eca8a3eb4db1e64db00e8be59326288d93f021e7a8ab7e30d3f32866766",
+        "map": "717e8383a8484c5aa468e14b499ce08a915a8bf593f6227aac5cc00fa5f53a64"
+    },
+    // `executable` stands for the objects that are linked without a library: sapien's own.
+    "libraries": [
+        "executable",
+        "blamlibWin32Tag_Debug",
+        "libtiffWin32Tag_Debug",
+        "zlibWin32Tag_Debug"
+    ],
+    // The linker folded functions with the same code.
+    "folded": true,
+    // The objects of the folded static functions, which the map lists under that of another function, are known from the game.
+    "homes": "halo2_xbox_02.05.03.1968_May_3_2003_symbols",
+    "progress_categories": {
+        "sapien": "sapien",
+        "blamlib": "blamlib",
+        "libtiff": "libtiff",
+        "zlib": "zlib"
+    },
+    "extracted_data": {},
+    // The physics files, and only these, have functions without a frame pointer. The files of guerilla/ are also in guerilla.exe:
+    // each project had a stdafx.h of its own. shell.cpp has its initializers, too: those of math/real_math.h begin with _$E4.
+    "source_cflags": {
+        "versions/02.05.03.1968/source/guerilla/": "sapien_guerilla",
+        // Its first initializer is _$E1, a number that atlbase.h takes in the files with stdafx.h.
+        "versions/02.05.03.1968/source/guerilla/tag_information.cpp": "game_executable",
+        "versions/02.05.03.1968/source/physics/havok.cpp": "game_havok",
+        "versions/02.05.03.1968/source/physics/havok_shapes.cpp": "game_havok",
+        "versions/02.05.03.1968/source/physics/havok_utilities.cpp": "game_havok",
+        "versions/02.05.03.1968/source/physics/physics_model_definitions.cpp": "game_havok",
+        "versions/02.05.03.1968/source/shell/shell.cpp": "sapien_guerilla"
+    },
+    "cflags": {
+        "common": {
+            "flags": ["/nologo", "/O2", "/Oy-", "/DWIN32", "/DTAG_BUILD", "/DDEBUG", "/DASSERTS_ENABLED", "/I..\\..\\source"]
+        },
+        "game": {
+            "base": "common",
+            "flags": ["/GF", "/Z7", "/TP", "/GX"]
+        },
+        "game_havok": {
+            "base": "game",
+            "flags": ["/Oy"]
+        },
+        // The program's own objects have run-time type information (/GR: `??_R0?AVCOptionsView@@@8`). /D_WINDOWS and /DNDEBUG are
+        // those of guerilla. _MBCS is not defined: no object refers to a function such as _mbsrchr, but to strrchr.
+        // /DSHANDLE_PTR=long is for what we compile with: see guerilla's config.json.
+        "game_executable": {
+            "base": "game",
+            "flags": ["/DSAPIEN_BUILD", "/MT", "/GR", "/D_WINDOWS", "/DNDEBUG", "/DSHANDLE_PTR=long", "/I..\\..\\external_libraries\\atlmfc\\include", "/I..\\..\\external_libraries\\wtl\\include"]
+        },
+        // Includes sapien/stdafx.h first. It has the same include guard as guerilla/stdafx.h, which is skipped then.
+        "sapien_guerilla": {
+            "base": "game_executable",
+            "flags": ["/FIsapien\\stdafx.h"]
+        },
+        "library": {
+            "flags": ["/nologo", "/TC", "/O2", "/Oy-", "/GF", "/DWIN32"]
+        },
+        "libtiff": {
+            "base": "library",
+            "flags": ["/DMSDOS", "/Dopen=_open", "/Dclose=_close", "/Dread=_read", "/Dwrite=_write", "/Dlseek=_lseek", "/Dfstat=_fstat"]
+        },
+        "zlib": {
+            "flags": ["/nologo", "/TC", "/O2", "/Oy-", "/GF-", "/DWIN32"]
+        }
+    }
+}

@@ -216,7 +216,7 @@ bool projectile_new(long projectile_index, object_placement_data *data, bool *ou
 		}
 	}
 
-	point_from_line3d((real_point3d *)&projectile->object.translational_velocity, &projectile->object.forward, projectile->projectile.velocity_scale * projectile_definition->projectile.initial_velocity, (real_point3d *)&projectile->object.translational_velocity);
+	point_from_line3d((real_point3d *)&projectile->object.translational_velocity, &projectile->object.forward, (projectile->projectile.velocity_scale * projectile_definition->projectile.initial_velocity), (real_point3d *)&projectile->object.translational_velocity);
 	projectile->projectile.last_thrust_speed = projectile->projectile.velocity_scale * projectile_definition->projectile.initial_velocity;
 
 	projectile->projectile.flags.set(_projectile_disable_deceleration_bit, false);

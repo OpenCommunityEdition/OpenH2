@@ -106,10 +106,10 @@ void c_beam_definition::render(
 
 		if (!realcmp(pitch, 0.0f) || !realcmp(yaw, 0.0f))
 		{
-			real_matrix3x3 rotation;
+			real_matrix3x3 rotate_matrix;
 
-			matrix3x3_from_angles(&rotation, yaw, pitch, 0.0f);
-			matrix3x3_transform_vector(&rotation, &pending_beam->direction, &pending_beam->direction);
+			matrix3x3_from_angles(&rotate_matrix, yaw, pitch, 0.0f);
+			matrix3x3_transform_vector(&rotate_matrix, &pending_beam->direction, &pending_beam->direction);
 		}
 
 		if (render_debug_beams)
@@ -123,15 +123,15 @@ void c_beam_definition::render(
 
 			if (node)
 			{
-				real_vector3d vector;
+				real_vector3d forward;
 				long *beam_index = (long *)node->render_func_data;
 
 				*beam_index = g_queued_beam_count;
-				vector_from_points3d(&global_window_parameters.camera.position, &pending_beam->position, &vector);
+				vector_from_points3d(&global_window_parameters.camera.position, &pending_beam->position, &forward);
 				node->sort_layer = _transparent_sort_layer_default;
 				node->sort_order = m_shader.index;
 				node->render_func = render_transparent;
-				node->z_sort = -dot_product3d(&global_window_parameters.camera.forward, &vector);
+				node->z_sort = -dot_product3d(&global_window_parameters.camera.forward, &forward);
 				node->centroid = pending_beam->position;
 
 				if (rasterizer_debug_options.karma_events_detailed)
@@ -208,8 +208,8 @@ void c_beam_definition::render_internal(
 {
 	s_shader_pass_postprocess_implementation_new const *postprocess_implementation = shader_get_pass_implementation(m_shader.index, level_of_detail, layer_index, pass_index, 0);
 	real_argb_color color;
-	real_vector4d texcoords;
-	real_vector4d sprite_corner;
+	real_vector4d texcoord_expander;
+	real_vector4d corner_expander;
 	real_vector4d axes[3];
 	real width;
 	real height;
@@ -224,8 +224,8 @@ void c_beam_definition::render_internal(
 	color.red = PIN(color.red, 0.0f, 1.0f);
 	color.green = PIN(color.green, 0.0f, 1.0f);
 	color.blue = PIN(color.blue, 0.0f, 1.0f);
-	set_real_vector4d(&texcoords, 0.0f, 0.0f, 1.0f, 1.0f);
-	set_real_vector4d(&sprite_corner, 0.0f, -width * 0.5f, height, width);
+	set_real_vector4d(&texcoord_expander, 0.0f, 0.0f, 1.0f, 1.0f);
+	set_real_vector4d(&corner_expander, 0.0f, -width * 0.5f, height, width);
 
 	rasterizer_submit_renderstate(D3DRS_STIPPLEENABLE, FALSE);
 
@@ -251,5 +251,5 @@ void c_beam_definition::render_internal(
 	rasterizer_submit_vertex_declaration(_rasterizer_vertex_declaration_particle_drawprim);
 	rasterizer_upload_particle_system_constants();
 	rasterizer_particle_group_setup();
-	rasterizer_particle_group_add_directed(&position, &direction, 1.0f, 0.0f, real_argb_color_to_pixel32(&color), 0.0f, 0, &texcoords, &texcoords, &sprite_corner);
+	rasterizer_particle_group_add_directed(&position, &direction, 1.0f, 0.0f, real_argb_color_to_pixel32(&color), 0.0f, 0, &texcoord_expander, &texcoord_expander, &corner_expander);
 }

@@ -9,10 +9,13 @@ DAMAGED_MEDIA.CPP
 #include "cseries/cseries_errors.h"
 #include "input/input.h"
 #include "interface/marketing_and_strategic_business_development.h"
+#include "main/console.h"
 #include "main/main.h"
 #include "math/integer_math.h"
 #include "memory/data_compress.h"
+#ifdef _XBOX
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
+#endif
 
 /* ---------- constants */
 
@@ -20,6 +23,13 @@ DAMAGED_MEDIA.CPP
 
 enum
 {
+#ifdef _XBOX
+	k_damaged_media_malloc_line = 87,
+	k_damaged_media_free_line = 218,
+#else
+	k_damaged_media_malloc_line = 78,
+	k_damaged_media_free_line = 209,
+#endif
 	k_damaged_media_pixel_intensity_scale = 85
 };
 
@@ -152,7 +162,7 @@ void damaged_media_update(void)
 						damaged_media_bitmap.uncompressed_size,
 						_texture_cache_allocation_most_reliable,
 						THIS_FILE,
-						87,
+						k_damaged_media_malloc_line,
 						NULL,
 						NULL,
 						damaged_media_free_texture_memory);
@@ -191,7 +201,9 @@ void damaged_media_update(void)
 
 		if (launch_dashboard)
 		{
+#ifdef _XBOX
 			xbox_dashboard_launch(_dashboard_launch_main_menu);
+#endif
 		}
 	}
 }
@@ -200,6 +212,7 @@ void damaged_media_render(void)
 {
 	if (g_damaged_media_error_occurred)
 	{
+#ifdef _XBOX
 		s_damaged_media_bitmap damaged_media_bitmap;
 
 		if (g_damaged_media_bitmap_pixel_data &&
@@ -219,6 +232,18 @@ void damaged_media_render(void)
 
 			rasterizer_set_dirty_message(&empty_bounds, NULL, k_damaged_media_pixel_intensity_scale);
 		}
+#else
+		status_printf("1 ");
+		status_printf("2 ");
+		status_printf("3 ");
+		status_printf("4 ");
+		status_printf("5 ");
+		status_printf("6 ");
+		status_printf("7 PLACEHOLDER YOUR DISK IS DIRTY OR DAMAGED");
+		status_printf("8 PRESS A TO BOOT TO THE DASH");
+		status_printf("8 ");
+		status_printf("9 ");
+#endif
 	}
 }
 
@@ -235,7 +260,7 @@ void damaged_media_clear_error(void)
 
 static bool damaged_media_get_language_bitmap(e_language language, s_damaged_media_bitmap *out_damaged_media_bitmap)
 {
-	match_assert(THIS_FILE, 190, out_damaged_media_bitmap);
+	match_assert(THIS_FILE, 181, out_damaged_media_bitmap);
 
 	if (language != NONE && IN_RANGE(language, 0, k_language_count - 1))
 	{
@@ -251,17 +276,19 @@ static bool damaged_media_get_language_bitmap(e_language language, s_damaged_med
 
 static void damaged_media_free_texture_memory(void *ptr, void *user_data)
 {
-	match_assert(THIS_FILE, 209, ptr==g_damaged_media_bitmap_pixel_data);
+	match_assert(THIS_FILE, 200, ptr==g_damaged_media_bitmap_pixel_data);
 
 	if (ptr == g_damaged_media_bitmap_pixel_data)
 	{
+#ifdef _XBOX
 		rectangle2d empty_bounds = {};
 
 		rasterizer_set_dirty_message(&empty_bounds, NULL, k_damaged_media_pixel_intensity_scale);
+#endif
 		texture_cache_free(
 			g_damaged_media_bitmap_pixel_data,
 			THIS_FILE,
-			218);
+			k_damaged_media_free_line);
 		g_damaged_media_bitmap_pixel_data = NULL;
 		g_damaged_media_bitmap_language = _language_invalid;
 	}

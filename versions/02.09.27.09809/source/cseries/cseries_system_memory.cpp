@@ -3,13 +3,17 @@
 #include "cseries/cseries.h"
 #include "cseries/cseries_system_memory.h"
 
-#include <xtl.h>
+#include "cseries/system_headers.h"
 
 /* ---------- constants */
 
 /* Without the heap, every allocation is made of whole pages. */
+#ifdef _XBOX
 #define USE_SYSTEM_HEAP false
-#ifdef DEBUG
+#else
+#define USE_SYSTEM_HEAP true
+#endif
+#if defined(DEBUG) && defined(_XBOX)
 #define USE_GUARD_PAGES true
 #else
 #define USE_GUARD_PAGES false
@@ -18,7 +22,11 @@
 
 enum
 {
+#ifdef _XBOX
 	k_heap_alignment_bits = 4,
+#else
+	k_heap_alignment_bits = 3,
+#endif
 	k_physical_memory_page_size_bits = 12,
 
 	k_windows_guard_page_protection = PAGE_READONLY
@@ -117,7 +125,11 @@ void *system_realloc(void *pointer, unsigned int size)
 {
 	void *result = NULL;
 
+#ifdef _XBOX
 	if (size > 0 && !USE_SYSTEM_HEAP)
+#else
+	if (size > 0)
+#endif
 	{
 		void *adjusted_pointer = pointer;
 		unsigned int allocation_size = size;

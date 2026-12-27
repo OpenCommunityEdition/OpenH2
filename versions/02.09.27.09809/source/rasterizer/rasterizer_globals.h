@@ -143,7 +143,7 @@ struct s_rasterizer_debug_options
 	short stats;
 	short mode;
 	byte unknown12[0x2]; /* 0x12 */
-	bool wireframe;
+	bool wireframe_enabled;
 	real gamma_power;
 	byte unknown1C[0x2]; /* 0x1C */
 	short debug_model_lod;

@@ -13,6 +13,7 @@
 #include "cache/cache_files.h"
 #include "cache/geometry_cache.h"
 #include "cache/predicted_resources.h"
+#include "cache/texture_cache.h"
 #include "camera/observer.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"
@@ -89,6 +90,7 @@
 #include "units/bipeds.h"
 #include "units/emotion_animation.h"
 #include "units/lipsync_animation.h"
+#include "units/unit_action_system.h"
 #include "units/unit_animation.h"
 #include "units/units.h"
 
@@ -122,6 +124,11 @@ enum
 enum
 {
 	k_maximum_object_override_count = 16
+};
+
+enum
+{
+	k_maximum_fake_lightprobes_per_structure_bsp = 2048
 };
 
 enum
@@ -169,6 +176,12 @@ enum
 /* The asserts of this file use it on c_flags. */
 #undef TEST_FLAG
 #define TEST_FLAG(flags, bit) ((flags).test(bit))
+
+#ifdef _XBOX
+#define OBJECT_DUMP_DIRECTORY "d:\\"
+#else
+#define OBJECT_DUMP_DIRECTORY ""
+#endif
 
 /* ---------- types */
 
@@ -612,13 +625,13 @@ void objects_dispose_from_old_structure_bsp(void)
 
 void objects_activation(unsigned long const *old_cluster_activation, unsigned long const *new_cluster_activation, long cluster_bitvector_size)
 {
-	c_data_iterator<object_header_datum> iterator;
+	c_data_iterator<object_header_datum> object_header_iterator;
 
-	iterator.begin(object_header_data);
-	while (iterator.next())
+	object_header_iterator.begin(object_header_data);
+	while (object_header_iterator.next())
 	{
-		long object_index = iterator.get_index();
-		object_header_datum *object_header = iterator.get_datum();
+		long object_index = object_header_iterator.get_index();
+		object_header_datum *object_header = object_header_iterator.get_datum();
 
 		if (TEST_BIT(object_header->flags, _object_header_connected_to_map_bit))
 		{
@@ -1347,6 +1360,47 @@ void c_object_identifier::create_from_structure(e_object_type type, short origin
 	m_unique_id = unique_id;
 }
 
+#ifdef TAG_BUILD
+void c_object_identifier::create_legacy(e_object_type type, long unique_id)
+{
+	m_type = type;
+	m_source = _object_source_legacy;
+	m_origin_bsp_index = NONE;
+	m_unique_id = unique_id;
+}
+
+long c_object_identifier::get_unique_id() const
+{
+	return m_unique_id;
+}
+
+long c_object_identifier::get_legacy_unique_id() const
+{
+	match_assert(THIS_FILE, 1721, get_source()==_object_source_legacy);
+
+	return m_unique_id;
+}
+
+long c_object_identifier::get_structure_object_unique_id() const
+{
+	match_assert(THIS_FILE, 1728, get_source()==_object_source_structure_object);
+
+	return m_unique_id;
+}
+
+long c_object_identifier::get_editor_unique_id() const
+{
+	match_assert(THIS_FILE, 1735, get_source()==_object_source_editor);
+
+	return m_unique_id;
+}
+
+void c_object_identifier::set_origin_bsp(short origin_bsp_index)
+{
+	m_origin_bsp_index = origin_bsp_index;
+}
+#endif
+
 s_scenario_object *c_object_identifier::find_scenario_object(long *out_scenario_object_index) const
 {
 	s_scenario_object *result = NULL;
@@ -1403,10 +1457,10 @@ long object_new(object_placement_data *data)
 	long object_index = NONE;
 	bool out_of_memory = false;
 
-	match_assert_valid_real_point3d(THIS_FILE, 1833, &data->position);
-	match_assert_valid_real_vector3d_axes2(THIS_FILE, 1834, &data->forward, &data->up);
-	match_assert_valid_real_vector3d(THIS_FILE, 1835, &data->angular_velocity);
-	match_assert_valid_real_vector3d(THIS_FILE, 1836, &data->translational_velocity);
+	match_assert_valid_real_point3d(THIS_FILE, 1810, &data->position);
+	match_assert_valid_real_vector3d_axes2(THIS_FILE, 1811, &data->forward, &data->up);
+	match_assert_valid_real_vector3d(THIS_FILE, 1812, &data->angular_velocity);
+	match_assert_valid_real_vector3d(THIS_FILE, 1813, &data->translational_velocity);
 	match_assert(THIS_FILE, 1814, data->scale>0.0f);
 
 	if (!TEST_BIT(data->flags, _new_object_exact_placement_bit) && data->definition_index != NONE)
@@ -1579,9 +1633,9 @@ long object_new(object_placement_data *data)
 					{
 						animation_cache_log_event("OBJECT_NEW graph[%s]", tag_name_strip_path(tag_get_name(model_definition->animation_graph.index)));
 
-						c_animation_manager animation_manager;
+						c_animation_manager temp_manager;
 
-						if (animation_manager.reset_graph(model_definition->animation_graph.index, object_definition->object.model.index, true))
+						if (temp_manager.reset_graph(model_definition->animation_graph.index, object_definition->object.model.index, true))
 						{
 							has_animation = true;
 							can_interpolate = !TEST_BIT(_object_mask_cannot_interpolate, object_definition->object.type);
@@ -1917,14 +1971,14 @@ static void object_reconnect_to_map(long object_index, location const *location)
 	}
 
 	{
-		unsigned long all_clusters_bitvector[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
+		unsigned long cluster_bitvector[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
 		unsigned long const *override_cluster_bitvector = NULL;
 		bool cluster_overflow = false;
 
 		if (TEST_FLAG(object->object.flags, _object_cinematic_visibility_bit))
 		{
-			csmemset(all_clusters_bitvector, NONE, BIT_VECTOR_SIZE_IN_LONGS(global_structure_bsp_get()->clusters.count) * sizeof(unsigned long));
-			override_cluster_bitvector = all_clusters_bitvector;
+			csmemset(cluster_bitvector, NONE, BIT_VECTOR_SIZE_IN_LONGS(global_structure_bsp_get()->clusters.count) * sizeof(unsigned long));
+			override_cluster_bitvector = cluster_bitvector;
 		}
 
 		{
@@ -2405,7 +2459,7 @@ void object_align_marker_to_matrix(long object_index, object_marker const *child
 	match_assert(THIS_FILE, 3076, object);
 	match_assert(THIS_FILE, 3077, child_marker);
 	match_assert(THIS_FILE, 3078, destination_matrix);
-	match_assert_valid_real_matrix4x3(THIS_FILE, 3095, destination_matrix);
+	match_assert_valid_real_matrix4x3(THIS_FILE, 3080, destination_matrix);
 
 	matrix4x3_from_point_and_vectors(&final_matrix, &object->object.relative_position, &object->object.forward, &object->object.up);
 	matrix4x3_inverse(&final_matrix, &marker_transform_matrix);
@@ -2429,8 +2483,8 @@ void object_attach_to_node(long parent_object_index, long child_object_index, sh
 
 	if (child_object->object.parent_object_index != NONE || child_object->object.next_object_index != NONE)
 	{
-		match_vassert(THIS_FILE, 3135, child_object->object.parent_object_index == NONE, "cannot attach an object that is already a child");
-		match_vassert(THIS_FILE, 3136, child_object->object.next_object_index == NONE, "cannot attach an object that is already part of a sibling chain");
+		match_vassert(THIS_FILE, 3120, child_object->object.parent_object_index == NONE, "cannot attach an object that is already a child");
+		match_vassert(THIS_FILE, 3121, child_object->object.next_object_index == NONE, "cannot attach an object that is already part of a sibling chain");
 		valid_attach = false;
 	}
 
@@ -2440,7 +2494,7 @@ void object_attach_to_node(long parent_object_index, long child_object_index, sh
 
 		if (child_item->item.flags.test(_item_in_unit_inventory_bit) && child_item->item.inventory_unit_index != parent_object_index)
 		{
-			match_vassert(THIS_FILE, 3146, false, "cannot attach an item that is in some other object's inventory");
+			match_vassert(THIS_FILE, 3133, false, "cannot attach an item that is in some other object's inventory");
 			valid_attach = false;
 		}
 	}
@@ -2458,7 +2512,7 @@ void object_attach_to_node(long parent_object_index, long child_object_index, sh
 		object_index = object->object.parent_object_index;
 	}
 
-	match_vassert(THIS_FILE, 3157, valid_attach, "cannot attach an object to one of its children");
+	match_vassert(THIS_FILE, 3155, valid_attach, "cannot attach an object to one of its children");
 
 	if (valid_attach)
 	{
@@ -2777,9 +2831,9 @@ void object_set_shadowless(long object_index, bool shadowless)
 	}
 	else
 	{
-		object_definition const *definition = (object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+		object_definition const *object_definition = (struct object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 
-		object->object.flags.set(_object_shadowless_bit, definition->object.flags.test(_object_does_not_cast_shadow_bit));
+		object->object.flags.set(_object_shadowless_bit, object_definition->object.flags.test(_object_does_not_cast_shadow_bit));
 	}
 }
 
@@ -4286,10 +4340,10 @@ void object_uses_cinematic_lighting(long object_index, bool uses_cinematic_light
 
 void cinematic_lighting_set_primary_light(real pitch, real yaw, real red, real green, real blue)
 {
-	real_euler_angles2d angles;
+	real_euler_angles2d direction;
 
-	set_real_euler_angles2d(&angles, k_degrees_to_radians * pitch, k_degrees_to_radians * yaw);
-	vector3d_from_euler_angles2d(&object_globals->cinematic_lighting.distant_lights[0].direction, &angles);
+	set_real_euler_angles2d(&direction, k_degrees_to_radians * pitch, k_degrees_to_radians * yaw);
+	vector3d_from_euler_angles2d(&object_globals->cinematic_lighting.distant_lights[0].direction, &direction);
 	negate_vector3d(&object_globals->cinematic_lighting.distant_lights[0].direction, &object_globals->cinematic_lighting.distant_lights[0].direction);
 	set_real_rgb_color(&object_globals->cinematic_lighting.distant_lights[0].color, red, green, blue);
 
@@ -4301,10 +4355,10 @@ void cinematic_lighting_set_primary_light(real pitch, real yaw, real red, real g
 
 void cinematic_lighting_set_secondary_light(real pitch, real yaw, real red, real green, real blue)
 {
-	real_euler_angles2d angles;
+	real_euler_angles2d direction;
 
-	set_real_euler_angles2d(&angles, k_degrees_to_radians * pitch, k_degrees_to_radians * yaw);
-	vector3d_from_euler_angles2d(&object_globals->cinematic_lighting.distant_lights[1].direction, &angles);
+	set_real_euler_angles2d(&direction, k_degrees_to_radians * pitch, k_degrees_to_radians * yaw);
+	vector3d_from_euler_angles2d(&object_globals->cinematic_lighting.distant_lights[1].direction, &direction);
 	negate_vector3d(&object_globals->cinematic_lighting.distant_lights[1].direction, &object_globals->cinematic_lighting.distant_lights[1].direction);
 	set_real_rgb_color(&object_globals->cinematic_lighting.distant_lights[1].color, red, green, blue);
 }
@@ -4536,7 +4590,7 @@ static bool object_update(long object_index)
 		else
 		{
 			object_datum *object = object_get(object_index);
-			c_object_update_watch object_watch(object_index, object->object.object_identifier.get_type(), object->definition_index, _object_profile_section_update);
+			c_object_update_watch object_definition_update_watch_keep_unique(object_index, object->object.object_identifier.get_type(), object->definition_index, _object_profile_section_update);
 			long child_object_index;
 
 			object_debug_clear_node_orientation_records(object_index);
@@ -4571,9 +4625,9 @@ static bool object_update(long object_index)
 
 			while (child_object_index != NONE)
 			{
-				object_watch.hold();
+				object_definition_update_watch_keep_unique.hold();
 				awake |= object_update(child_object_index);
-				object_watch.resume();
+				object_definition_update_watch_keep_unique.resume();
 
 				child_object_index = object_get(child_object_index)->object.next_object_index;
 			}
@@ -4631,7 +4685,7 @@ static void object_move(long object_index)
 {
 	object_header_datum *object_header = object_header_get(object_index);
 	object_datum *object = object_header->datum;
-	c_object_update_watch object_watch(object_index, object->object.object_identifier.get_type(), object->definition_index, _object_profile_section_move);
+	c_object_update_watch object_definition_update_watch_keep_unique(object_index, object->object.object_identifier.get_type(), object->definition_index, _object_profile_section_move);
 	bool bounding_sphere_moved;
 	long child_object_index;
 
@@ -4685,11 +4739,11 @@ static void object_move(long object_index)
 
 	while (child_object_index != NONE)
 	{
-		object_watch.hold();
+		object_definition_update_watch_keep_unique.hold();
 		profile_enter(object_move_object_move);
 		object_move(child_object_index);
 		profile_exit(object_move_object_move);
-		object_watch.resume();
+		object_definition_update_watch_keep_unique.resume();
 
 		child_object_index = object_get(child_object_index)->object.next_object_index;
 	}
@@ -5026,7 +5080,7 @@ static real compute_all_quiet(void)
 		real age = game_ticks_to_seconds((real)(game_time_get() - object_globals->last_loud_noise_time));
 
 		/* an original bug: this should be age < k_delay; after the first loud noise the result never gets above 0 again */
-		if (age > result)
+		if (result < age)
 		{
 			result = 0.0f;
 		}
@@ -5224,10 +5278,10 @@ static void object_compute_node_matrices_non_recursive(long object_index)
 						}
 
 						{
-							c_stop_watch stop_watch;
+							c_stop_watch animation_timer;
 
 							internal_object_compute_animated_node_orientations(object_index, render_model, animation_manager, node_mask_to_apply, node_matrices_count, node_orientations);
-							object_debug_record_node_orientations_computed(object_index, false, node_matrices_count, node_mask_to_apply, stop_watch.total_elapsed_time_in_seconds() * 1000.0f);
+							object_debug_record_node_orientations_computed(object_index, false, node_matrices_count, node_mask_to_apply, animation_timer.total_elapsed_time_in_seconds() * 1000.0f);
 							object->object.flags.set(_object_render_only_orientations_needed_bit, node_mask_to_apply != NULL);
 						}
 
@@ -5418,7 +5472,7 @@ real_matrix4x3 const *object_compute_render_time_node_matrices(long object_index
 			match_assert(THIS_FILE, 6815, node_orientations_count <= MAXIMUM_NODES_PER_MODEL);
 			match_assert(THIS_FILE, 6817, node_orientations_count==model->runtime_nodes.count || (node_orientations_count==1 && model->runtime_nodes.count==0));
 
-			c_static_flags<MAXIMUM_NODES_PER_MODEL> molested_nodes = model->render_only_node_flags;
+			c_static_flags<MAXIMUM_NODES_PER_MODEL> adjusted_node_flags = model->render_only_node_flags;
 			real_orientation *adjusted_node_orientations = NULL;
 			real_matrix4x3 *adjusted_node_matrices = NULL;
 			real_matrix4x3 *post_process_matrices = object_node_matrices;
@@ -5449,11 +5503,11 @@ real_matrix4x3 const *object_compute_render_time_node_matrices(long object_index
 
 					if (render_time_nodes_required)
 					{
-						c_stop_watch stop_watch;
+						c_stop_watch animation_timer;
 
 						object->object.flags.set(_object_render_only_orientations_needed_bit, false);
 						internal_object_compute_animated_node_orientations(object_index, render_model, animation_manager, &model->render_only_node_flags, node_orientations_count, node_orientations);
-						object_debug_record_node_orientations_computed(object_index, true, node_orientations_count, &model->render_only_node_flags, stop_watch.total_elapsed_time_in_seconds() * 1000.0f);
+						object_debug_record_node_orientations_computed(object_index, true, node_orientations_count, &model->render_only_node_flags, animation_timer.total_elapsed_time_in_seconds() * 1000.0f);
 
 						adjusted_node_matrices = object_node_matrices;
 						post_process_matrices = object_node_matrices;
@@ -5471,8 +5525,8 @@ real_matrix4x3 const *object_compute_render_time_node_matrices(long object_index
 				csmemcpy(g_node_orientations_scratch, node_orientations, node_orientations_count * sizeof(real_orientation));
 				csmemcpy(g_render_time_node_matrices, object_node_matrices, node_orientations_count * sizeof(real_matrix4x3));
 
-				unit_animation_apply_emotional_state(object_index, animation_manager, render_model, NULL, node_orientations_count, g_node_orientations_scratch, &molested_nodes);
-				unit_animation_apply_facial_animation(object_index, animation_manager, render_model, NULL, node_orientations_count, g_node_orientations_scratch, &molested_nodes);
+				unit_animation_apply_emotional_state(object_index, animation_manager, render_model, NULL, node_orientations_count, g_node_orientations_scratch, &adjusted_node_flags);
+				unit_animation_apply_facial_animation(object_index, animation_manager, render_model, NULL, node_orientations_count, g_node_orientations_scratch, &adjusted_node_flags);
 
 				adjusted_node_matrices = g_render_time_node_matrices;
 				post_process_matrices = g_render_time_node_matrices;
@@ -5483,7 +5537,7 @@ real_matrix4x3 const *object_compute_render_time_node_matrices(long object_index
 			{
 				for (long node_index = 1; node_index < node_orientations_count; node_index++)
 				{
-					if (molested_nodes.test(node_index))
+					if (adjusted_node_flags.test(node_index))
 					{
 						render_model_node const *node = TAG_BLOCK_GET_ELEMENT(&render_model->nodes, node_index, render_model_node);
 
@@ -5501,7 +5555,11 @@ real_matrix4x3 const *object_compute_render_time_node_matrices(long object_index
 
 				if (TEST_MASK(FLAG(object_header->type), _object_mask_unit))
 				{
+#ifdef TAG_BUILD
+					c_static_flags<MAXIMUM_NODES_PER_MODEL> const *node_flags = NULL;
+#else
 					c_static_flags<MAXIMUM_NODES_PER_MODEL> const *node_flags = &model->render_only_node_flags;
+#endif
 
 					unit_animation_apply_eye_tracking(object_index, node_flags, node_orientations_count, post_process_matrices);
 				}
@@ -5552,7 +5610,7 @@ void object_apply_function_overlay_node_orientations(long function_object_index,
 
 static void internal_object_compute_animated_node_orientations(long object_index, render_model_definition const *render_model, c_animation_manager *animation_manager, c_static_flags<MAXIMUM_NODES_PER_MODEL> const *node_mask, long node_orientations_count, real_orientation *node_orientations)
 {
-	c_profile_section_scoped profile_section(&profile_section_internal_object_compute_animated_node_orientations);
+	c_profile_section_scoped profile_scope_internal_object_compute_animated_node_orientations(&profile_section_internal_object_compute_animated_node_orientations);
 
 	match_assert(THIS_FILE, 7004, object_index != NONE);
 	match_assert(THIS_FILE, 7005, render_model);
@@ -5663,7 +5721,7 @@ static void object_compute_origin_matrix(long object_index, real_point3d const *
 				tag_get_name(object_get(object_get(object_index)->object.parent_object_index)->definition_index),
 				tag_get_name(object_get(object_index)->definition_index));
 
-			match_assert_valid_real_matrix4x3_named(THIS_FILE, 7146, parent_node_matrix, parentbuf);
+			match_assert_valid_real_matrix4x3_named(THIS_FILE, 7144, parent_node_matrix, parentbuf);
 		}
 #endif
 
@@ -5682,7 +5740,7 @@ static bool object_compute_bounding_sphere(long object_index)
 	object_definition const *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 	bool attached_to_map = object->object.flags.test(_object_connected_to_map_bit);
 	bool bounding_sphere_moved = false;
-	real_point3d new_attached_bounds_center;
+	real_point3d new_attached_bounding_sphere_center;
 	real new_attached_bounds_radius;
 
 	if (object->object.havok_component_index != NONE &&
@@ -5712,17 +5770,17 @@ static bool object_compute_bounding_sphere(long object_index)
 
 	if (TEST_FLAG(object_definition->object.flags, _object_attach_to_clusters_using_dynamic_light_sphere_bit))
 	{
-		new_attached_bounds_center = object->object.dynamic_light_bounding_sphere_center;
+		new_attached_bounding_sphere_center = object->object.dynamic_light_bounding_sphere_center;
 		new_attached_bounds_radius = object->object.dynamic_light_bounding_sphere_radius;
 	}
 	else
 	{
-		new_attached_bounds_center = object->object.bounding_sphere_center;
+		new_attached_bounding_sphere_center = object->object.bounding_sphere_center;
 		new_attached_bounds_radius = object->object.bounding_sphere_radius;
 	}
 
 	if (!attached_to_map ||
-		distance_squared3d(&object->object.attached_bounds_center, &new_attached_bounds_center) > k_object_bounding_sphere_motion_distance * k_object_bounding_sphere_motion_distance ||
+		distance_squared3d(&object->object.attached_bounds_center, &new_attached_bounding_sphere_center) > k_object_bounding_sphere_motion_distance * k_object_bounding_sphere_motion_distance ||
 		object->object.attached_bounds_radius != new_attached_bounds_radius)
 	{
 		if (attached_to_map)
@@ -5730,7 +5788,7 @@ static bool object_compute_bounding_sphere(long object_index)
 			object_disconnect_from_map(object_index);
 		}
 
-		object->object.attached_bounds_center = new_attached_bounds_center;
+		object->object.attached_bounds_center = new_attached_bounding_sphere_center;
 		object->object.attached_bounds_radius = new_attached_bounds_radius;
 
 		if (attached_to_map)
@@ -6512,22 +6570,22 @@ static void object_render_debug_internal(long object_index)
 
 	if (debug_objects_profile_times)
 	{
-		real cpu_times[k_object_profile_sections_count];
+		real cpu_times_msec[k_object_profile_sections_count];
 
-		if (object_profile_query_object_instance_cpu_times(object_index, cpu_times))
+		if (object_profile_query_object_instance_cpu_times(object_index, cpu_times_msec))
 		{
-			char string[256];
+			char draw_buffer[256];
 			real_point3d draw_point;
 
 			point_from_line3d(&object->object.bounding_sphere_center, global_up3d, object->object.bounding_sphere_radius + 0.1f, &draw_point);
 
-			if (cpu_times[_object_profile_section_move] > 0.0f)
+			if (cpu_times_msec[_object_profile_section_move] > 0.0f)
 			{
-				render_debug_string_at_point(&draw_point, csnzprintf(string, sizeof(string), "%.3f/%.3fms", cpu_times[_object_profile_section_update], cpu_times[_object_profile_section_move]), global_real_argb_orange);
+				render_debug_string_at_point(&draw_point, csnzprintf(draw_buffer, sizeof(draw_buffer), "%.3f/%.3fms", cpu_times_msec[_object_profile_section_update], cpu_times_msec[_object_profile_section_move]), global_real_argb_orange);
 			}
-			else if (cpu_times[_object_profile_section_update] > 0.0f)
+			else if (cpu_times_msec[_object_profile_section_update] > 0.0f)
 			{
-				render_debug_string_at_point(&draw_point, csnzprintf(string, sizeof(string), "%.3fms", cpu_times[_object_profile_section_update]), global_real_argb_yellow);
+				render_debug_string_at_point(&draw_point, csnzprintf(draw_buffer, sizeof(draw_buffer), "%.3fms", cpu_times_msec[_object_profile_section_update]), global_real_argb_yellow);
 			}
 		}
 	}
@@ -6893,7 +6951,7 @@ static void objects_dump_open(void)
 		object_dump_globals.file_index = 0;
 	}
 
-	csnzprintf(filename, sizeof(filename), "d:\\%s_%d.dump", object_dump_globals.name, object_dump_globals.file_index);
+	csnzprintf(filename, sizeof(filename), OBJECT_DUMP_DIRECTORY "%s_%d.dump", object_dump_globals.name, object_dump_globals.file_index);
 	object_dump_globals.file = fopen(filename, "wb");
 	object_dump_globals.file_size = 0;
 
@@ -7021,13 +7079,13 @@ static void objects_dump_update(void)
 		}
 
 		{
-			s_object_dump_header dump_header;
+			s_object_dump_header header;
 
-			dump_header.time = game_time_get();
-			dump_header.changed_object_count = object_dump_globals.changed_object_count;
-			dump_header.random_seed = get_random_seed();
-			fwrite(&dump_header, sizeof(dump_header), 1, object_dump_globals.file);
-			object_dump_globals.file_size += sizeof(dump_header);
+			header.time = game_time_get();
+			header.changed_object_count = object_dump_globals.changed_object_count;
+			header.random_seed = get_random_seed();
+			fwrite(&header, sizeof(header), 1, object_dump_globals.file);
+			object_dump_globals.file_size += sizeof(header);
 
 			for (short changed_object_index = 0; changed_object_index < object_dump_globals.changed_object_count; changed_object_index++)
 			{
@@ -7284,16 +7342,16 @@ static long objects_garbage_compact(long mode, byte *working_memory, long workin
 static void objects_garbage_verify(void)
 {
 	long active_garbage_object_count = 0;
-	c_data_iterator<object_header_datum> iterator;
+	c_data_iterator<object_header_datum> object_header_iterator;
 
-	iterator.begin(object_header_data);
-	while (iterator.next())
+	object_header_iterator.begin(object_header_data);
+	while (object_header_iterator.next())
 	{
-		object_header_datum *object_header = iterator.get_datum();
+		object_header_datum *object_header = object_header_iterator.get_datum();
 
 		if (TEST_BIT(object_header->flags, _object_header_active_bit))
 		{
-			object_datum *object = object_get(iterator.get_index());
+			object_datum *object = object_get(object_header_iterator.get_index());
 
 			active_garbage_object_count += TEST_FLAG(object->object.flags, _object_garbage_bit);
 		}
@@ -7332,18 +7390,18 @@ void objects_garbage_collection(void)
 	if (mode != NONE)
 	{
 		bool should_continue = true;
-		bool is_critical = false;
+		bool garbage_collection_critical = false;
 		long total_released_count = 0;
 		bool trigger_printed = false;
 		object_memory_release_function const *release_function;
 		bool release_function_initialized;
 		byte release_proc_working_memory[10240];
-		char trigger_string[1024];
-		char print_buffer[4096];
+		char statusbuf[1024];
+		char debugbuf[4096];
 
 		if (debug_object_garbage_collection)
 		{
-			csnzprintf(print_buffer, sizeof(print_buffer), ": #%d objects (#%d active garbage) using %d bytes (%d contiguous free)",
+			csnzprintf(debugbuf, sizeof(debugbuf), ": #%d objects (#%d active garbage) using %d bytes (%d contiguous free)",
 				object_header_data->actual_count,
 				object_globals->active_garbage_object_count,
 				OBJECT_MEMORY_POOL_SIZE - memory_pool_get_free_size(object_memory_pool),
@@ -7358,7 +7416,7 @@ void objects_garbage_collection(void)
 
 		while (should_continue && release_function->function != NULL)
 		{
-			should_continue = objects_garbage_should_collect(mode, &is_critical, trigger_string, sizeof(trigger_string));
+			should_continue = objects_garbage_should_collect(mode, &garbage_collection_critical, statusbuf, sizeof(statusbuf));
 
 			if (should_continue)
 			{
@@ -7366,7 +7424,7 @@ void objects_garbage_collection(void)
 
 				if (debug_object_garbage_collection && !trigger_printed)
 				{
-					csnzappendf(print_buffer, sizeof(print_buffer), "(mode-%d trigger %s) ", mode, trigger_string);
+					csnzappendf(debugbuf, sizeof(debugbuf), "(mode-%d trigger %s) ", mode, statusbuf);
 					trigger_printed = true;
 				}
 
@@ -7374,13 +7432,13 @@ void objects_garbage_collection(void)
 				{
 					next_function = true;
 				}
-				else if (release_function->critical_only && !is_critical)
+				else if (release_function->critical_only && !garbage_collection_critical)
 				{
 					next_function = true;
 				}
 				else
 				{
-					char release_description[512];
+					char descriptionbuf[512];
 					bool more_to_release;
 					long released_count;
 
@@ -7395,12 +7453,12 @@ void objects_garbage_collection(void)
 					}
 
 					more_to_release = false;
-					released_count = release_function->function(mode, release_proc_working_memory, sizeof(release_proc_working_memory), &more_to_release, release_description, sizeof(release_description));
+					released_count = release_function->function(mode, release_proc_working_memory, sizeof(release_proc_working_memory), &more_to_release, descriptionbuf, sizeof(descriptionbuf));
 					total_released_count += released_count;
 
 					if (debug_object_garbage_collection && released_count > 0)
 					{
-						csnzappendf(print_buffer, sizeof(print_buffer), "%s(%d) ", release_description, released_count);
+						csnzappendf(debugbuf, sizeof(debugbuf), "%s(%d) ", descriptionbuf, released_count);
 					}
 
 					next_function = !more_to_release;
@@ -7416,7 +7474,7 @@ void objects_garbage_collection(void)
 
 		if (debug_object_garbage_collection && total_released_count > 0)
 		{
-			csnzappendf(print_buffer, sizeof(print_buffer), "(final %s) ", trigger_string);
+			csnzappendf(debugbuf, sizeof(debugbuf), "(final %s) ", statusbuf);
 		}
 
 		{
@@ -7426,7 +7484,7 @@ void objects_garbage_collection(void)
 			{
 				print_enable = true;
 			}
-			else if (is_critical)
+			else if (garbage_collection_critical)
 			{
 				print_enable = game_time_get() >= object_globals->last_garbage_warn_time + game_seconds_integer_to_ticks(GARBAGE_WARNING_SECONDS);
 			}
@@ -7434,8 +7492,8 @@ void objects_garbage_collection(void)
 			if (print_enable)
 			{
 				error(_error_category_objects, _error_silent, "GARBAGE %s: %s",
-					is_critical ? "CRITICAL" : (should_continue ? "WARNING" : "COLLECTED"),
-					debug_object_garbage_collection ? print_buffer : trigger_string);
+					garbage_collection_critical ? "CRITICAL" : (should_continue ? "WARNING" : "COLLECTED"),
+					debug_object_garbage_collection ? debugbuf : statusbuf);
 
 				object_globals->last_garbage_warn_time = game_time_get();
 			}
@@ -7507,13 +7565,13 @@ static bool object_find_initial_location(long object_index, location *location)
 
 	if (location->cluster_index == NONE)
 	{
-		collision_bsp_test_sphere_result result;
+		collision_bsp_test_sphere_result collision;
 
-		collision_bsp_test_sphere(global_collision_bsp_get(), 0, NULL, &object->object.attached_bounds_center, object->object.attached_bounds_radius, &result);
+		collision_bsp_test_sphere(global_collision_bsp_get(), 0, NULL, &object->object.attached_bounds_center, object->object.attached_bounds_radius, &collision);
 
-		if (result.leaf_count != 0)
+		if (collision.leaf_count != 0)
 		{
-			scenario_location_from_leaf(location, result.leaf_indices[0]);
+			scenario_location_from_leaf(location, collision.leaf_indices[0]);
 		}
 		else
 		{
@@ -7552,12 +7610,12 @@ long find_objects_from_point_vector(real_point3d const *position, real_vector3d 
 				{
 					if (BIT_VECTOR_TEST_FLAG(visible_cluster_flags, visible_cluster_index))
 					{
-						long reference;
+						long state;
 						long object_index;
 
-						for (object_index = cluster_get_first_collideable_object(&reference, visible_cluster_index);
+						for (object_index = cluster_get_first_collideable_object(&state, visible_cluster_index);
 							object_index != NONE;
-							object_index = cluster_get_next_collideable_object(&reference))
+							object_index = cluster_get_next_collideable_object(&state))
 						{
 							if (object_mark(object_index))
 							{
@@ -7581,26 +7639,25 @@ static long recursive_object_adder(long object_index, bool (*add_object_function
 
 	if (object_count >= maximum_count)
 	{
-		/* no room for more */
+		goto exit;
 	}
-	else
+
+	if (!add_object_function || add_object_function(object_index, custom_data))
 	{
-		if (!add_object_function || add_object_function(object_index, custom_data))
-		{
-			object_indices[object_count++] = object_index;
-		}
-
-		if (object->object.first_child_object_index != NONE)
-		{
-			object_count = recursive_object_adder(object->object.first_child_object_index, add_object_function, custom_data, object_count, maximum_count, object_indices);
-		}
-
-		if (object->object.next_object_index != NONE)
-		{
-			object_count = recursive_object_adder(object->object.next_object_index, add_object_function, custom_data, object_count, maximum_count, object_indices);
-		}
+		object_indices[object_count++] = object_index;
 	}
 
+	if (object->object.first_child_object_index != NONE)
+	{
+		object_count = recursive_object_adder(object->object.first_child_object_index, add_object_function, custom_data, object_count, maximum_count, object_indices);
+	}
+
+	if (object->object.next_object_index != NONE)
+	{
+		object_count = recursive_object_adder(object->object.next_object_index, add_object_function, custom_data, object_count, maximum_count, object_indices);
+	}
+
+exit:
 	return object_count;
 }
 
@@ -7675,7 +7732,7 @@ void objects_dump_memory(void)
 		char filename[256];
 		FILE *stream;
 
-		csnzprintf(filename, sizeof(filename), "d:\\%s_object_memory%d.txt", tag_name_strip_path(tag_get_name(global_scenario_index)), x_object_dump_count++);
+		csnzprintf(filename, sizeof(filename), OBJECT_DUMP_DIRECTORY "%s_object_memory%d.txt", tag_name_strip_path(tag_get_name(global_scenario_index)), x_object_dump_count++);
 		stream = fopen(filename, "a+b");
 
 		if (stream != NULL)
@@ -7810,10 +7867,10 @@ char const *object_get_description(long object_index, char *buffer, long buffer_
 {
 	object_datum *object = object_get(object_index);
 	e_object_type object_type = object->object.object_identifier.get_type();
-	char actor_buffer[256];
+	char ai_buffer[256];
 	char name_buffer[256];
 
-	csstrnzcpy(actor_buffer, "", sizeof(actor_buffer));
+	csstrnzcpy(ai_buffer, "", sizeof(ai_buffer));
 	csstrnzcpy(name_buffer, "", sizeof(name_buffer));
 
 	if (TEST_BIT(_object_mask_unit, object_type))
@@ -7823,8 +7880,8 @@ char const *object_get_description(long object_index, char *buffer, long buffer_
 
 		if (actor_index != NONE)
 		{
-			ai_describe_actor(actor_index, object_index, true, actor_buffer, sizeof(actor_buffer));
-			csstrnzcat(actor_buffer, " ", sizeof(actor_buffer));
+			ai_describe_actor(actor_index, object_index, true, ai_buffer, sizeof(ai_buffer));
+			csstrnzcat(ai_buffer, " ", sizeof(ai_buffer));
 		}
 	}
 
@@ -7838,7 +7895,7 @@ char const *object_get_description(long object_index, char *buffer, long buffer_
 
 	csnzprintf(buffer, buffer_size, "%s %s%s%s",
 		object_type_get_name(object_type),
-		actor_buffer,
+		ai_buffer,
 		name_buffer,
 		tag_name_strip_path(tag_get_name(object->definition_index)));
 
@@ -7912,8 +7969,320 @@ void object_animation_callback(long user_param, real frame, s_animation_key_even
 	}
 }
 
+#ifdef TAG_BUILD
+/* After the tags of an object changed: false if the blocks in its header no longer have the right sizes. */
+static bool object_update_for_new_tags(long object_index)
+{
+	bool success = true;
+	object_datum *object = object_get(object_index);
+	object_definition const *object_definition = (::object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	s_model_definition const *model_definition = NULL;
+	long animation_graph_index = NONE;
+	long original_node_orientation_count;
+	long node_orientation_count;
+	long node_matrix_count;
+	long node_count;
+
+	if (object_definition->object.model.index != NONE)
+	{
+		model_definition = (s_model_definition const *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+		animation_graph_index = model_get_animation_graph_index(object_definition->object.model.index);
+	}
+
+	node_count = 0;
+	OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &object->object.original_node_orientations, sizeof(real_orientation), &original_node_orientation_count);
+	OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &object->object.node_orientations, sizeof(real_orientation), &node_orientation_count);
+	OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &object->object.node_matrices, sizeof(real_matrix4x3), &node_matrix_count);
+
+	match_assert(THIS_FILE, 10035, original_node_orientation_count==0 || original_node_orientation_count==node_matrix_count);
+	match_assert(THIS_FILE, 10036, node_orientation_count==0 || node_orientation_count==node_matrix_count);
+
+	if (model_definition != NULL)
+	{
+		node_count = model_definition->runtime_nodes.count;
+	}
+
+	if (node_matrix_count != node_count)
+	{
+		success = false;
+	}
+
+	if (success)
+	{
+		long region_count = 1;
+		long object_region_count;
+
+		object_get_region_information(object_index, &object_region_count, NULL, NULL, NULL);
+
+		if (model_definition != NULL)
+		{
+			region_count = model_definition->runtime_regions.count;
+		}
+
+		if (object_region_count != region_count)
+		{
+			success = false;
+		}
+	}
+
+	if (success)
+	{
+		long attachment_count;
+
+		OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &object->object.attachments, sizeof(s_object_attachment), &attachment_count);
+
+		if (attachment_count != object_definition->object.attachments.count)
+		{
+			success = false;
+		}
+	}
+
+	if (success)
+	{
+		long damage_section_count = 0;
+		long object_damage_section_count;
+
+		OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &object->object.damage_sections, sizeof(object_damage_section), &object_damage_section_count);
+
+		if (model_definition != NULL && model_definition->damage_info.count > 0)
+		{
+			damage_section_count = TAG_BLOCK_GET_ELEMENT(&model_definition->damage_info, 0, s_model_damage_info)->damage_sections.count;
+		}
+
+		if (object_damage_section_count != damage_section_count)
+		{
+			success = false;
+		}
+	}
+
+	if (success)
+	{
+		long change_color_count;
+
+		OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &object->object.change_colors, sizeof(real_rgb_color), &change_color_count);
+
+		if (change_color_count != 2 * object_definition->object.change_colors.count)
+		{
+			success = false;
+		}
+	}
+
+	if (success)
+	{
+		if (animation_graph_index != NONE)
+		{
+			if (object_has_animation_manager(object_index))
+			{
+				c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &object->object.animation_manager);
+
+				if (!animation_manager->reset_graph(animation_graph_index, object_definition->object.model.index, true))
+				{
+					success = false;
+				}
+			}
+			else
+			{
+				success = false;
+			}
+		}
+		else if (object_has_animation_manager(object_index))
+		{
+			success = false;
+		}
+	}
+
+	if (success)
+	{
+		widgets_delete(object_index);
+		attachments_delete(object_index);
+		object_create_attachments(object_index);
+		object_compute_bounding_sphere(object_index);
+		object_update_collision_culling(object_index);
+	}
+
+	return success;
+}
+
+/* Deletes the object and makes it again, with the player and the weapons it had. */
+static void object_recreate(long object_index)
+{
+	scenario *scenario = global_scenario_get();
+	object_datum *object = object_get(object_index);
+	long scenario_datum_index = NONE;
+	s_scenario_object *scenario_object = object->object.object_identifier.find_scenario_object(&scenario_datum_index);
+	long player_index = NONE;
+
+	if (object_is_or_contains_player(object_index))
+	{
+		if (TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()))
+		{
+			player_index = player_index_from_unit_index(object_index);
+
+			if (player_index == NONE)
+			{
+				unit_passenger_iterator iterator;
+
+				unit_passenger_iterator_new(object_index, &iterator);
+				while (unit_passenger_iterator_next(&iterator) != NULL)
+				{
+					unit_action_submit(iterator.passenger_unit_index, _unit_action_vehicle_exit_immediate);
+				}
+			}
+		}
+		else
+		{
+			long child_object_index = object->object.first_child_object_index;
+
+			while (child_object_index != NONE)
+			{
+				object_datum *child_object = object_get(child_object_index);
+				long next_object_index = child_object->object.next_object_index;
+
+				object_detach(child_object_index);
+				child_object_index = next_object_index;
+			}
+		}
+	}
+
+	if (scenario_object != NULL && player_index == NONE)
+	{
+		e_object_type object_type = object->object.object_identifier.get_type();
+		tag_block *scenario_palette = scenario_get_object_type_scenario_palette(scenario, object_type);
+
+		object_delete_immediately(object_index);
+		object_new_from_scenario_internal(object_type, scenario_datum_index, scenario_object, scenario_palette, true, false);
+	}
+	else
+	{
+		long definition_index = object->definition_index;
+		long original_unit_weapon_definition_indices[k_unit_weapon_set_count];
+		real_point3d previous_position;
+		real_vector3d previous_forward;
+		real_vector3d previous_up;
+		object_placement_data placement_data;
+		long new_object_index;
+		long weapon_index;
+
+		csmemset(original_unit_weapon_definition_indices, NONE, sizeof(original_unit_weapon_definition_indices));
+
+		if (player_index != NONE)
+		{
+			for (weapon_index = 0; weapon_index < k_unit_weapon_set_count; weapon_index++)
+			{
+				long weapon_object_index = unit_inventory_get_weapon(object_index, unit_get(object_index)->unit.current_weapon_set.weapon_indices[weapon_index]);
+
+				if (weapon_object_index != NONE)
+				{
+					original_unit_weapon_definition_indices[weapon_index] = object_get(weapon_object_index)->definition_index;
+				}
+			}
+		}
+
+		object_get_origin(object_index, &previous_position);
+		object_get_orientation(object_index, &previous_forward, &previous_up);
+		object_delete_immediately(object_index);
+
+		object_placement_data_new(&placement_data, definition_index, NONE, NULL);
+		placement_data.position = previous_position;
+		placement_data.forward = previous_forward;
+		placement_data.up = previous_up;
+		new_object_index = object_new(&placement_data);
+
+		if (player_index != NONE && new_object_index != NONE)
+		{
+			player_set_unit_index(player_index, new_object_index);
+			unit_delete_all_weapons(new_object_index);
+
+			for (weapon_index = 0; weapon_index < k_unit_weapon_set_count; weapon_index++)
+			{
+				if (original_unit_weapon_definition_indices[weapon_index] != NONE)
+				{
+					long weapon_object_index;
+
+					object_placement_data_new(&placement_data, original_unit_weapon_definition_indices[weapon_index], new_object_index, NULL);
+					weapon_object_index = object_new(&placement_data);
+
+					if (weapon_object_index != NONE)
+					{
+						unit_add_weapon_to_inventory(new_object_index, weapon_object_index,
+							weapon_index == 0 ? _unit_add_weapon_as_primary_weapon : _unit_add_weapon_as_secondary_weapon);
+					}
+				}
+			}
+		}
+	}
+}
+#endif
+
 void objects_handle_tag_changes(void)
 {
+#ifdef TAG_BUILD
+	c_static_array<long, k_maximum_objects_per_map> object_indices;
+	long changed_object_count = 0;
+	long recreated_object_count = 0;
+	long updated_object_count = 0;
+	c_object_iterator<object_datum> iterator;
+	long index;
+
+	iterator.begin(NONE, 0);
+	while (iterator.next())
+	{
+		object_datum *object = iterator.get_datum();
+		object_definition const *object_definition = (::object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+
+		if (tag_is_orphan(object->definition_index) || tag_is_orphan(object_definition->object.model.index))
+		{
+			object_indices[changed_object_count++] = iterator.get_index();
+		}
+		else
+		{
+			long object_index = iterator.get_index();
+
+			if (object_has_animation_manager(object_index))
+			{
+				c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &object->object.animation_manager);
+
+				if (animation_manager->graph_is_orphan())
+				{
+					if (!animation_manager->update_animation_channels_on_graph_change())
+					{
+						object_indices[changed_object_count++] = object_index;
+					}
+					else
+					{
+						updated_object_count++;
+
+						if (TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()))
+						{
+							unit_animation_handle_graph_change(object_index);
+						}
+					}
+				}
+			}
+		}
+	}
+
+	for (index = 0; index < changed_object_count; index++)
+	{
+		long object_index = object_indices[index];
+
+		if (object_try_and_get(object_index) != NULL && !object_update_for_new_tags(object_index))
+		{
+			object_recreate(object_index);
+			recreated_object_count++;
+		}
+	}
+
+	if (updated_object_count > 0)
+	{
+		console_printf("%d objects updated to handle new animations", updated_object_count);
+	}
+
+	if (recreated_object_count > 0)
+	{
+		console_printf("%d objects were recreated", recreated_object_count);
+	}
+#endif
 }
 
 long c_object_identifier::find_object_index() const
@@ -8048,10 +8417,7 @@ static long object_override_find(long object_index)
 	object_datum *object = object_get(object_index);
 	long override_index = NONE;
 
-#ifndef DEBUG
-	/* Debug versions always search, to check the flag below. */
 	if (object->object.flags.test(_object_has_override_bit))
-#endif
 	{
 		for (long test_override_index = 0; test_override_index < k_maximum_object_override_count; test_override_index++)
 		{
@@ -8432,6 +8798,51 @@ void game_state_after_load_objects_setup_structure_bsp_fake_lightprobes(long fla
 static void objects_setup_structure_bsp_fake_lightprobes(void)
 {
 	c_object_iterator<object_datum> iterator;
+#ifdef TAG_BUILD
+	long total_fake_lightprobe_count = 0;
+	long fake_lightprobe_index;
+	structure_bsp *bsp;
+
+	iterator.begin(_object_mask_all, 0);
+	while (iterator.next())
+	{
+		object_datum *object = object_get(iterator.get_index());
+		object_definition const *object_definition = (::object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+
+		if (object_definition->object.flags.test(_object_use_fake_lightprobe_bit))
+		{
+			total_fake_lightprobe_count++;
+		}
+	}
+
+	bsp = global_structure_bsp_get();
+	match_assert(THIS_FILE, 10899, total_fake_lightprobe_count<k_maximum_fake_lightprobes_per_structure_bsp);
+	tag_block_resize(&bsp->object_fake_lightprobes, total_fake_lightprobe_count);
+
+	fake_lightprobe_index = 0;
+	iterator.begin(_object_mask_all, 0);
+	geometry_cache_block_for_one_frame(_geometry_block_type_all);
+	texture_cache_block_for_one_frame(_texture_cache_block_type_all);
+	while (iterator.next())
+	{
+		long object_index = iterator.get_index();
+		object_datum *object = object_get(object_index);
+		object_definition const *object_definition = (::object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+
+		if (object_definition->object.flags.test(_object_use_fake_lightprobe_bit) && game_mode_get() != _game_mode_tool)
+		{
+			s_object_fake_lightprobe *fake_lightprobe = TAG_BLOCK_GET_ELEMENT(&bsp->object_fake_lightprobes, fake_lightprobe_index, s_object_fake_lightprobe);
+
+			object->object.structure_bsp_fake_lightprobe_block_index = (short)fake_lightprobe_index++;
+			fake_lightprobe->object_identifier = object->object.object_identifier;
+			object_lights_setup_fake_lightprobe(object_index, fake_lightprobe);
+		}
+		else
+		{
+			object->object.structure_bsp_fake_lightprobe_block_index = NONE;
+		}
+	}
+#endif
 
 	iterator.begin(_object_mask_all, 0);
 
@@ -8446,15 +8857,15 @@ static void objects_setup_structure_bsp_fake_lightprobes(void)
 static void object_find_structure_bsp_fake_lightprobe_index(long object_index)
 {
 	bool found = false;
-	structure_bsp *structure_bsp = global_structure_bsp_get();
+	structure_bsp *bsp = global_structure_bsp_get();
 	object_datum *object = object_get(object_index);
 	object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 
 	if (object_definition->object.flags.test(_object_use_fake_lightprobe_bit))
 	{
-		for (long fake_lightprobe_index = 0; fake_lightprobe_index < structure_bsp->object_fake_lightprobes.count; fake_lightprobe_index++)
+		for (long fake_lightprobe_index = 0; fake_lightprobe_index < bsp->object_fake_lightprobes.count; fake_lightprobe_index++)
 		{
-			s_object_fake_lightprobe *fake_lightprobe = TAG_BLOCK_GET_ELEMENT(&structure_bsp->object_fake_lightprobes, fake_lightprobe_index, s_object_fake_lightprobe);
+			s_object_fake_lightprobe *fake_lightprobe = TAG_BLOCK_GET_ELEMENT(&bsp->object_fake_lightprobes, fake_lightprobe_index, s_object_fake_lightprobe);
 
 			if (fake_lightprobe->object_identifier.is_equal(&object->object.object_identifier))
 			{

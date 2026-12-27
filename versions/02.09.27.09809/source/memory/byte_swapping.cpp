@@ -119,12 +119,12 @@ void byte_swap_memory(void *memory, long count, byte_swap_code code)
 		break;
 	case _8byte:
 		{
-			unsigned __int64 *data = (unsigned __int64 *)memory;
+			void *data = memory;
 
 			while (count-- > 0)
 			{
-				*data = SWAP8(*data);
-				data++;
+				*(unsigned __int64 *)data = SWAP8(*(unsigned __int64 *)data);
+				data = offset_pointer(data, sizeof(unsigned __int64));
 			}
 		}
 		break;

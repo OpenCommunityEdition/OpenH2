@@ -578,21 +578,21 @@ static void biped_initialize_character_physics_update_input(long biped_index, s_
 
 			if (ultimate_parent->object.havok_component_index != NONE)
 			{
-				real_point3d closest_point_a;
-				real_point3d closest_point_b;
+				real_point3d point_a;
+				real_point3d point_b;
 
 				object_get_origin(biped->biped.melee_target_unit_index, &target_position);
 				object_get_velocities(ultimate_parent_index, &target_velocity, NULL);
 
-				if (calculate_closest_points_between_havok_components(biped->object.havok_component_index, ultimate_parent->object.havok_component_index, &closest_point_a, &closest_point_b, &target_distance))
+				if (calculate_closest_points_between_havok_components(biped->object.havok_component_index, ultimate_parent->object.havok_component_index, &point_a, &point_b, &target_distance))
 				{
 					s_biped_melee_target_parameters parameters;
 
 					biped_calculate_melee_target_parameters(biped_index, biped->biped.melee_target_unit_index, biped->biped.physics.get_mode_melee()->get_initial_aiming_vector(), &parameters);
 
-					real horizontal_distance = distance2d((real_point2d *)&closest_point_a, (real_point2d *)&closest_point_b);
+					real horizontal_distance = distance2d((real_point2d *)&point_a, (real_point2d *)&point_b);
 					/* always 0, the original subtracts the point from itself */
-					real vertical_offset = ABS(closest_point_b.z - closest_point_b.z);
+					real vertical_offset = ABS(point_b.z - point_b.z);
 
 					target_distance = MAX(horizontal_distance, vertical_offset);
 					has_target = true;
@@ -605,14 +605,14 @@ static void biped_initialize_character_physics_update_input(long biped_index, s_
 					if (target_biped->biped.physics.get_mode() == c_character_physics_component::_mode_flying)
 					{
 						real_point3d sight_position;
-						real_point3d target_pill_base;
-						real height;
-						real target_pill_radius;
+						real_point3d target_base;
+						real target_height;
+						real target_width;
 
 						biped_get_sight_position(biped_index, _unit_estimate_none, NULL, NULL, NULL, &sight_position);
-						biped_get_physics_pill_from_definition(biped->biped.melee_target_unit_index, &target_pill_base, &height, &target_pill_radius);
+						biped_get_physics_pill_from_definition(biped->biped.melee_target_unit_index, &target_base, &target_height, &target_width);
 
-						real target_pill_center = target_pill_base.z + MAX(2.0f * target_pill_radius, height) * 0.5f;
+						real target_pill_center = target_base.z + MAX(2.0f * target_width, target_height) * 0.5f;
 						real eye_height = sight_position.z - physics_input->position.z;
 						real desired_z = target_pill_center - eye_height;
 
@@ -720,11 +720,11 @@ void biped_move(long biped_index)
 
 			if (biped_calculate_crouch_velocity_delta(biped_index, &crouch_velocity_delta))
 			{
-				real_vector3d velocity;
+				real_vector3d translational_velocity;
 
-				object_get_velocities(biped_index, &velocity, NULL);
-				velocity.k -= crouch_velocity_delta;
-				object_set_velocities(biped_index, &velocity, NULL);
+				object_get_velocities(biped_index, &translational_velocity, NULL);
+				translational_velocity.k -= crouch_velocity_delta;
+				object_set_velocities(biped_index, &translational_velocity, NULL);
 			}
 		}
 
@@ -2241,11 +2241,11 @@ void biped_exit_seat_end(long biped_index, long old_vehicle_index)
 		fixed = biped_fix_position(biped_index, line_of_site_object_index, NULL, NULL, 0.0f, 2.0f, true, true);
 		if (!fixed)
 		{
-			real_point3d center;
+			real_point3d new_position_please_dear_god_work;
 			real radius;
 
-			object_get_bounding_sphere(old_vehicle_index, &center, &radius);
-			fixed = biped_fix_position(biped_index, line_of_site_object_index, &center, NULL, 0.0f, radius, true, false);
+			object_get_bounding_sphere(old_vehicle_index, &new_position_please_dear_god_work, &radius);
+			fixed = biped_fix_position(biped_index, line_of_site_object_index, &new_position_please_dear_god_work, NULL, 0.0f, radius, true, false);
 			if (!fixed)
 			{
 				error(_error_silent, "couldn't teleport the biped out far enough from the vehicle...");
@@ -2495,24 +2495,24 @@ static bool biped_update_turning(long biped_index, unit_animation_control_data *
 	{
 		real_vector3d const *initial_vector = biped->biped.physics.get_mode_melee()->get_initial_aiming_vector();
 		real maximum_turn = game_tick_length() * (3.0f * _pi);
-		s_biped_melee_target_parameters parameters;
+		s_biped_melee_target_parameters fixed_parameters;
 		real_vector3d up;
 
-		biped_calculate_melee_target_parameters(biped_index, biped->biped.melee_target_unit_index, initial_vector, &parameters);
-		if (biped_melee_target_parameters_in_range(&parameters, weapon_is_melee_only(unit_get_current_primary_weapon(biped_index))))
+		biped_calculate_melee_target_parameters(biped_index, biped->biped.melee_target_unit_index, initial_vector, &fixed_parameters);
+		if (biped_melee_target_parameters_in_range(&fixed_parameters, weapon_is_melee_only(unit_get_current_primary_weapon(biped_index))))
 		{
-			s_biped_melee_target_parameters current_parameters;
+			s_biped_melee_target_parameters parameters;
 
-			biped_calculate_melee_target_parameters(biped_index, biped->biped.melee_target_unit_index, &biped->unit.aiming_vector, &current_parameters);
-			if (biped_melee_target_parameters_in_range(&current_parameters, weapon_is_melee_only(unit_get_current_primary_weapon(biped_index))))
+			biped_calculate_melee_target_parameters(biped_index, biped->biped.melee_target_unit_index, &biped->unit.aiming_vector, &parameters);
+			if (biped_melee_target_parameters_in_range(&parameters, weapon_is_melee_only(unit_get_current_primary_weapon(biped_index))))
 			{
-				real yaw = PIN(current_parameters.delta_angles.yaw, -maximum_turn, maximum_turn);
+				real yaw = PIN(parameters.delta_angles.yaw, -maximum_turn, maximum_turn);
 
 				generate_up_vector3d(&biped->unit.aiming_vector, &up);
 				yaw_vectors(&biped->unit.aiming_vector, &up, sine(yaw), cosine(yaw));
 				if (biped->biped.physics.get_mode_melee()->is_uber_dash())
 				{
-					real pitch = PIN(current_parameters.delta_angles.pitch, -maximum_turn, maximum_turn);
+					real pitch = PIN(parameters.delta_angles.pitch, -maximum_turn, maximum_turn);
 
 					pitch_vectors(&biped->unit.aiming_vector, &up, sine(pitch), cosine(pitch));
 				}
@@ -2676,10 +2676,10 @@ static bool biped_update_relaxation(long biped_index)
 												biped_axis_length = normalize3d(&biped_axis);
 												if (biped_axis_length > _valid_real_epsilon)
 												{
-													real_vector3d acceleration_along_axis;
+													real_vector3d accleration_off_axis;
 
-													scale_vector3d(&biped_axis, dot_product3d(&biped_axis, &death_acceleration), &acceleration_along_axis);
-													subtract_vectors3d(&death_acceleration, &acceleration_along_axis, &death_acceleration);
+													scale_vector3d(&biped_axis, dot_product3d(&biped_axis, &death_acceleration), &accleration_off_axis);
+													subtract_vectors3d(&death_acceleration, &accleration_off_axis, &death_acceleration);
 													if (normalize3d(&death_acceleration) != 0.0f)
 													{
 														real maximum_distance;
@@ -2690,26 +2690,26 @@ static bool biped_update_relaxation(long biped_index)
 														for (long rigid_body_index = 0; rigid_body_index < havok_component->get_rigid_body_count(); rigid_body_index++)
 														{
 															real_point3d rigid_body_center_of_mass;
-															real_vector3d center_to_rigid_body;
+															real_vector3d rigid_body_center_of_mass_to_center_of_mass;
 															real distance;
 
 															havok_component->get_rigid_body_center_of_mass(rigid_body_index, &rigid_body_center_of_mass);
-															vector_from_points3d(&world_mass_center, &rigid_body_center_of_mass, &center_to_rigid_body);
-															distance = dot_product3d(&biped_axis, &center_to_rigid_body);
+															vector_from_points3d(&world_mass_center, &rigid_body_center_of_mass, &rigid_body_center_of_mass_to_center_of_mass);
+															distance = dot_product3d(&biped_axis, &rigid_body_center_of_mass_to_center_of_mass);
 															maximum_distance = MAX(maximum_distance, distance);
 														}
 
 														for (long rigid_body_index = 0; rigid_body_index < havok_component->get_rigid_body_count(); rigid_body_index++)
 														{
 															real_point3d rigid_body_center_of_mass;
-															real_vector3d center_to_rigid_body;
+															real_vector3d rigid_body_center_of_mass_to_center_of_mass;
 															real distance;
 															real scale;
 															real_vector3d acceleration;
 
 															havok_component->get_rigid_body_center_of_mass(rigid_body_index, &rigid_body_center_of_mass);
-															vector_from_points3d(&world_mass_center, &rigid_body_center_of_mass, &center_to_rigid_body);
-															distance = dot_product3d(&biped_axis, &center_to_rigid_body);
+															vector_from_points3d(&world_mass_center, &rigid_body_center_of_mass, &rigid_body_center_of_mass_to_center_of_mass);
+															distance = dot_product3d(&biped_axis, &rigid_body_center_of_mass_to_center_of_mass);
 															scale = (distance < 0.0f ? k_opposite_side_scale : 1.0f) * distance / maximum_distance;
 															if (rigid_body_index == best_parent_rigid_body_index)
 															{
@@ -2961,11 +2961,11 @@ static bool biped_bring_ragdoll_inside_world(long biped_index, real_point3d cons
 	biped_datum *biped = biped_get(biped_index);
 	c_havok_component *havok_component = havok_component_get(biped->object.havok_component_index);
 	long const k_maximum_ragdoll_rigid_bodies = LONG_BITS;
-	unsigned long havok_componet_rigid_bodies_fixed_bit_vector[BIT_VECTOR_SIZE_IN_LONGS(k_maximum_ragdoll_rigid_bodies)];
+	unsigned long havok_component_rigid_bodies_fixed_bit_vector[BIT_VECTOR_SIZE_IN_LONGS(k_maximum_ragdoll_rigid_bodies)];
 	long rigid_body_count = havok_component->get_rigid_body_count();
 	bool success = false;
 
-	csmemset(havok_componet_rigid_bodies_fixed_bit_vector, 0, sizeof(havok_componet_rigid_bodies_fixed_bit_vector));
+	csmemset(havok_component_rigid_bodies_fixed_bit_vector, 0, sizeof(havok_component_rigid_bodies_fixed_bit_vector));
 
 	if (IN_RANGE(rigid_body_count, 1, k_maximum_ragdoll_rigid_bodies) && mapping.get_node_count() > 0)
 	{
@@ -2975,9 +2975,9 @@ static bool biped_bring_ragdoll_inside_world(long biped_index, real_point3d cons
 		{
 			bool fixed_up = biped_bring_rigid_body_to_safe_position(biped_index, safe_position, safe_radius, root_rigid_body_index, NONE, NONE, false);
 
-			BIT_VECTOR_SET_FLAG(havok_componet_rigid_bodies_fixed_bit_vector, root_rigid_body_index, true);
+			BIT_VECTOR_SET_FLAG(havok_component_rigid_bodies_fixed_bit_vector, root_rigid_body_index, true);
 
-			success = biped_bring_ragdoll_inside_world_recursive(biped_index, safe_position, safe_radius, &mapping, havok_componet_rigid_bodies_fixed_bit_vector, root_rigid_body_index, fixed_up);
+			success = biped_bring_ragdoll_inside_world_recursive(biped_index, safe_position, safe_radius, &mapping, havok_component_rigid_bodies_fixed_bit_vector, root_rigid_body_index, fixed_up);
 		}
 	}
 
@@ -3234,17 +3234,17 @@ static bool biped_update_moving(long biped_index, unit_animation_control_data *a
 		{
 			if (biped_definition->biped.physics.flags.test(s_character_physics_definition::_use_player_physics_bit))
 			{
-				real_matrix4x3 object_matrix;
-				real_vector3d world_velocity = physics_output.new_velocity;
-				real_vector3d local_velocity;
+				real_matrix4x3 root_matrix;
+				real_vector3d translational_velocity = physics_output.new_velocity;
+				real_vector3d object_space_velocity;
 
 				if (biped->biped.physics.get_mode() == c_character_physics_component::_mode_ground)
 				{
-					subtract_vectors3d(&world_velocity, &physics_output.ground.surface_velocity, &world_velocity);
+					subtract_vectors3d(&translational_velocity, &physics_output.ground.surface_velocity, &translational_velocity);
 				}
-				matrix4x3_rotation_from_vectors(&object_matrix, &biped->object.forward, &biped->object.up);
-				matrix4x3_inverse_transform_vector(&object_matrix, &world_velocity, &local_velocity);
-				animation_manager->update_analog_movement_from_desired_velocity(biped_index, &local_velocity);
+				matrix4x3_rotation_from_vectors(&root_matrix, &biped->object.forward, &biped->object.up);
+				matrix4x3_inverse_transform_vector(&root_matrix, &translational_velocity, &object_space_velocity);
+				animation_manager->update_analog_movement_from_desired_velocity(biped_index, &object_space_velocity);
 			}
 			else
 			{
@@ -3343,10 +3343,10 @@ static bool biped_update_moving(long biped_index, unit_animation_control_data *a
 		}
 		else
 		{
-			real_point3d new_biped_position;
+			real_point3d new_position;
 
-			point_from_line3d(&biped->object.relative_position, &physics_output.new_velocity, (game_tick_length()), &new_biped_position);
-			object_move_position(biped_index, &new_biped_position, NULL, NULL, NULL);
+			point_from_line3d(&biped->object.relative_position, &physics_output.new_velocity, (game_tick_length()), &new_position);
+			object_move_position(biped_index, &new_position, NULL, NULL, NULL);
 			object_set_desired_velocities(biped_index, global_zero_vector3d, NULL, false);
 		}
 
@@ -3822,10 +3822,10 @@ static void biped_falling_damage(long biped_index)
 
 				if (vehicle_definition->vehicle.flags.test(_vehicle_kills_riders_at_terminal_velocity_bit))
 				{
-					real_vector3d vehicle_velocity;
+					real_vector3d parent_translational_velocity;
 
-					object_get_velocities(biped_index, &vehicle_velocity, NULL);
-					biped_object_translational_velocity_k = vehicle_velocity.k;
+					object_get_velocities(biped_index, &parent_translational_velocity, NULL);
+					biped_object_translational_velocity_k = parent_translational_velocity.k;
 				}
 				else
 				{
@@ -4371,7 +4371,7 @@ bool biped_jump(long biped_index)
 
 void biped_died(long biped_index, long death_acceleration_node_index, real_vector3d const *death_acceleration, bool created_dead)
 {
-	c_profile_section_scoped profile_scope(&profile_section_biped_died);
+	c_profile_section_scoped profile_scope_biped_died(&profile_section_biped_died);
 	biped_datum *biped = biped_get(biped_index);
 
 	match_assert(THIS_FILE, 5401, game_is_predicted()||TEST_FLAG(biped->object.damage_flags, _object_dead_bit));
@@ -4528,12 +4528,12 @@ static void biped_make_footstep(long biped_index, e_effect_type effect_type, e_c
 		if (biped->object.physics_flags.test(_object_connected_to_physics_bit))
 		{
 			c_global_material_type ground_material_type = biped->biped.physics.get_mode_ground()->get_ground_material_type();
-			real_point3d origin;
+			real_point3d water_sample_point;
 			c_global_material_type underwater_material_type;
 
-			object_get_origin(biped_index, &origin);
-			origin.z += get_havok_constants()->havok_collision_tolerance;
-			if (scenario_location_underwater(&biped->object.location, &origin, &underwater_material_type))
+			object_get_origin(biped_index, &water_sample_point);
+			water_sample_point.z += get_havok_constants()->havok_collision_tolerance;
+			if (scenario_location_underwater(&biped->object.location, &water_sample_point, &underwater_material_type))
 			{
 				ground_material_type = underwater_material_type;
 			}
@@ -5002,10 +5002,10 @@ long biped_calculate_better_melee_target(long biped_index, long target_unit_inde
 
 	if (target_unit_index_b == NONE)
 	{
-		s_biped_melee_target_parameters parameters;
+		s_biped_melee_target_parameters parameters_a;
 
-		biped_calculate_melee_target_parameters(biped_index, target_unit_index_a, &biped->unit.aiming_vector, &parameters);
-		if (biped_melee_target_parameters_in_range(&parameters, is_energy_blade))
+		biped_calculate_melee_target_parameters(biped_index, target_unit_index_a, &biped->unit.aiming_vector, &parameters_a);
+		if (biped_melee_target_parameters_in_range(&parameters_a, is_energy_blade))
 		{
 			better_melee_target_index = target_unit_index_a;
 		}
@@ -5071,15 +5071,15 @@ static void biped_calculate_melee_target_parameters(long biped_index, long biped
 	{
 		biped_datum *biped = biped_get(biped_index);
 		object_datum *target_object = object_get(biped_melee_target_index);
-		real_point3d closest_biped_point;
-		real_point3d closest_object_point;
-		real closest_point_distance;
+		real_point3d point_a;
+		real_point3d point_b;
+		real target_distance;
 
 		match_assert(THIS_FILE, 6180, TEST_BIT(_object_mask_physically_simulated, object_get_type(biped_melee_target_index)));
 
-		if (calculate_closest_points_between_havok_components(biped->object.havok_component_index, target_object->object.havok_component_index, &closest_biped_point, &closest_object_point, &closest_point_distance))
+		if (calculate_closest_points_between_havok_components(biped->object.havok_component_index, target_object->object.havok_component_index, &point_a, &point_b, &target_distance))
 		{
-			target_base = closest_object_point;
+			target_base = point_b;
 		}
 		else
 		{

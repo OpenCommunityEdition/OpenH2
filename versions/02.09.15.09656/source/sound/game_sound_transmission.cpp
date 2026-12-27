@@ -50,7 +50,7 @@ void game_sound_calculate_obstruction(long listener_index, s_game_sound_obstruct
 
 	match_assert(THIS_FILE, 580, obstruction_parameters);
 
-	c_profile_section_scoped profile(&profile_section_sound_transmission_bulk);
+	c_profile_section_scoped profile_scope_sound_transmission_bulk(&profile_section_sound_transmission_bulk);
 
 	collision_log_begin_user(THIS_FILE, 582, _collision_user_sounds);
 
@@ -59,38 +59,38 @@ void game_sound_calculate_obstruction(long listener_index, s_game_sound_obstruct
 	if (listener != NULL && listener->cluster_index != NONE)
 	{
 		structure_bsp *structure = global_structure_bsp_get();
-		s_global_sound_transmission global_transmission;
+		s_global_sound_transmission global_sound_transmission;
 
-		global_transmission.cluster_occlusions.set_all(0.0f);
+		global_sound_transmission.cluster_occlusions.set_all(0.0f);
 
 		if (structure->audibility.count > 0)
 		{
 			s_structure_audibility *audibility = TAG_BLOCK_GET_ELEMENT(&structure->audibility, 0, s_structure_audibility);
-			c_static_flags<k_maximum_door_occluders_per_structure_bsp> cluster_door_flags;
+			c_static_flags<k_maximum_door_occluders_per_structure_bsp> potential_door_portal_flags;
 
-			cluster_door_flags.clear();
-			structure_get_cluster_potential_door_set(structure, listener->cluster_index, &cluster_door_flags);
+			potential_door_portal_flags.clear();
+			structure_get_cluster_potential_door_set(structure, listener->cluster_index, &potential_door_portal_flags);
 
 			for (long door_index = 0; door_index < audibility->door_occluder_count; door_index++)
 			{
-				if (cluster_door_flags.test(door_index))
+				if (potential_door_portal_flags.test(door_index))
 				{
 					long machine_door_index = structure_get_machine_door_index(structure, door_index);
 
 					if (machine_door_index != NONE)
 					{
 						real door_occlusion = game_sound_get_door_occlusion(machine_door_index);
-						c_static_flags<MAXIMUM_CLUSTERS_PER_STRUCTURE> door_portal_pas[2];
+						c_static_flags<MAXIMUM_CLUSTERS_PER_STRUCTURE> door_cluster_pas[2];
 
-						structure_get_door_portal_pas(structure, door_index, &door_portal_pas[0], &door_portal_pas[1]);
+						structure_get_door_portal_pas(structure, door_index, &door_cluster_pas[0], &door_cluster_pas[1]);
 
 						long pas_index = NONE;
 
-						if (door_portal_pas[0].test(listener->cluster_index))
+						if (door_cluster_pas[0].test(listener->cluster_index))
 						{
 							pas_index = 1;
 						}
-						else if (door_portal_pas[1].test(listener->cluster_index))
+						else if (door_cluster_pas[1].test(listener->cluster_index))
 						{
 							pas_index = 0;
 						}
@@ -99,11 +99,11 @@ void game_sound_calculate_obstruction(long listener_index, s_game_sound_obstruct
 						{
 							for (long cluster_index = 0; cluster_index < structure->clusters.count; cluster_index++)
 							{
-								if (cluster_index != listener->cluster_index && door_portal_pas[pas_index].test(cluster_index))
+								if (cluster_index != listener->cluster_index && door_cluster_pas[pas_index].test(cluster_index))
 								{
-									real cluster_occlusion = global_transmission.cluster_occlusions[cluster_index];
+									real cluster_occlusion = global_sound_transmission.cluster_occlusions[cluster_index];
 
-									global_transmission.cluster_occlusions[cluster_index] = MAX(cluster_occlusion, door_occlusion);
+									global_sound_transmission.cluster_occlusions[cluster_index] = MAX(cluster_occlusion, door_occlusion);
 								}
 							}
 						}
@@ -114,7 +114,7 @@ void game_sound_calculate_obstruction(long listener_index, s_game_sound_obstruct
 
 		{
 			static profile_section profile_section_sound_transmission_bsp = { "sound_transmission_bsp", NONE, true };
-			c_profile_section_scoped profile(&profile_section_sound_transmission_bsp);
+			c_profile_section_scoped profile_scope_sound_transmission_bsp(&profile_section_sound_transmission_bsp);
 
 			for (long source_index = 0, source_count = obstruction_parameters->sources.count(); source_index < source_count; source_index++)
 			{
@@ -122,7 +122,7 @@ void game_sound_calculate_obstruction(long listener_index, s_game_sound_obstruct
 
 				if (transmission_source->listener_index == listener_index)
 				{
-					compute_structure_obstruction(&global_transmission, listener, transmission_source);
+					compute_structure_obstruction(&global_sound_transmission, listener, transmission_source);
 				}
 			}
 		}
@@ -169,7 +169,7 @@ bool sound_occluded_simply(long user_index, s_sound_source const *source, real o
 static void compute_structure_obstruction(s_global_sound_transmission const *global_transmission, s_sound_listener const *listener, s_game_sound_transmission_source *transmission_source)
 {
 	static profile_section profile_section_sound_calc_bsp_obs = { "sound_calc_bsp_obs", NONE, true };
-	c_profile_section_scoped profile(&profile_section_sound_calc_bsp_obs);
+	c_profile_section_scoped profile_scope_sound_calc_bsp_obs(&profile_section_sound_calc_bsp_obs);
 
 	if (listener->leaf_index != transmission_source->leaf_index)
 	{

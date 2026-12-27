@@ -119,7 +119,7 @@ public:
 	static __int64 cycles_per_second();
 };
 
-/* Counts only the time the current thread spends in the kernel. */
+/* Counts only the time of the current thread: in the kernel on the Xbox, outside of it on Windows. */
 class c_thread_stop_watch_traits
 {
 public:

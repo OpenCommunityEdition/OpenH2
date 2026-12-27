@@ -296,7 +296,11 @@ private:
 
 inline ENUM_POSTFIX_INCREMENT(e_profile_mode)
 
+#ifdef _XBOX
 inline __int64 RDTSC(void)
+#else
+inline __declspec(noinline) __int64 RDTSC(void)
+#endif
 {
 	__asm rdtsc
 }

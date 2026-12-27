@@ -4,6 +4,7 @@
 #include "cache/physical_memory_map.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"
+#include "cseries/debug_memory.h"
 #include "game/game_lsp_statistics.h"
 #include "game/game_options.h"
 #include "memory/data_compress.h"
@@ -58,7 +59,9 @@ static void upload_success(void);
 static void upload_failed(void);
 static long get_current_server_count(void);
 static bool upload_step_is_taking_too_long(void);
+#ifdef _XBOX
 static bool start_lsp_upload(void);
+#endif
 static bool start_raw_upload(void);
 
 /* ---------- globals */
@@ -92,7 +95,8 @@ void network_webstats_memory_initialize(
 
 	if (buffer_size > 0)
 	{
-		match_assert(THIS_FILE, 107, g_webstats_globals.upload_buffer==NULL);
+		match_assert(THIS_FILE, 106, g_webstats_globals.upload_buffer==NULL);
+#ifdef _XBOX
 		g_webstats_globals.upload_buffer = (byte *)_physical_memory_malloc(
 			_memory_stage_map_configuration,
 			"webstats",
@@ -100,6 +104,16 @@ void network_webstats_memory_initialize(
 			0,
 			THIS_FILE,
 			107);
+#else
+		g_webstats_globals.upload_buffer = (byte *)debug_malloc(
+			buffer_size,
+			12,
+			THIS_FILE,
+			107,
+			"physical memory",
+			"_memory_stage_map_configuration",
+			"webstats");
+#endif
 		g_webstats_globals.upload_buffer_size = buffer_size;
 	}
 }
@@ -110,7 +124,11 @@ void network_webstats_memory_dispose(
 	if (g_webstats_globals.upload_buffer != NULL)
 	{
 		g_webstats_globals.upload_client.stop();
+#ifdef _XBOX
 		physical_memory_free(g_webstats_globals.upload_buffer);
+#else
+		debug_free(g_webstats_globals.upload_buffer, THIS_FILE, 121);
+#endif
 		g_webstats_globals.upload_buffer = NULL;
 		g_webstats_globals.upload_buffer_size = 0;
 		g_webstats_globals.upload_buffer_count = 0;
@@ -121,6 +139,7 @@ void network_webstats_memory_dispose(
 void network_webstats_update(
 	void)
 {
+#ifdef _XBOX
 	bool lsp_available = online_lsp_service_available();
 
 	if (g_webstats_globals.lsp_service_available != lsp_available)
@@ -163,6 +182,12 @@ void network_webstats_update(
 			do_uploading_work();
 		}
 	}
+#else
+	if (g_webstats_globals.upload_ready)
+	{
+		do_uploading_work();
+	}
+#endif
 }
 
 bool network_webstats_submit_game_results(
@@ -170,7 +195,7 @@ bool network_webstats_submit_game_results(
 {
 	s_lsp_game_results lsp_game_results;
 
-	match_assert(THIS_FILE, 211, game_results);
+	match_assert(THIS_FILE, 210, game_results);
 
 	load_game_results_into_webstats_structures(game_results, &lsp_game_results);
 
@@ -182,7 +207,7 @@ bool network_webstats_submit_campaign_level_complete_results(
 {
 	s_lsp_campaign_level_complete_results lsp_results;
 
-	match_assert(THIS_FILE, 222, options);
+	match_assert(THIS_FILE, 221, options);
 
 	load_campaign_level_complete_results_into_webstats_structures(options, &lsp_results);
 
@@ -196,8 +221,8 @@ bool network_webstats_submit(
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 238, buffer);
-	match_assert(THIS_FILE, 239, content_type);
+	match_assert(THIS_FILE, 237, buffer);
+	match_assert(THIS_FILE, 238, content_type);
 
 	if (g_webstats_globals.upload_buffer != NULL)
 	{
@@ -261,9 +286,12 @@ static void do_uploading_work(
 	if (!g_webstats_globals.upload_client.is_started())
 	{
 		bool started = false;
+
 		if (online_lsp_is_active())
 		{
+#ifdef _XBOX
 			started = start_lsp_upload();
+#endif
 		}
 		else
 		{
@@ -294,7 +322,9 @@ static void upload_success(
 	void)
 {
 	g_webstats_globals.upload_ready = false;
+#ifdef _XBOX
 	online_lsp_deactivate();
+#endif
 
 	NETWORK_EVENT(_network_event_level_message, ("webstats: upload successful."));
 }
@@ -307,11 +337,13 @@ static void upload_failed(
 	if (g_webstats_globals.upload_fail_count >= k_upload_retry_count * get_current_server_count())
 	{
 		unsigned long ip_address = 0;
+#ifdef _XBOX
 		if (online_lsp_is_active())
 		{
 			ip_address = online_lsp_get_activated_ip_address();
 		}
 		online_lsp_deactivate();
+#endif
 
 		if (ip_address == 0)
 		{
@@ -338,6 +370,7 @@ static void upload_failed(
 static long get_current_server_count(
 	void)
 {
+#ifdef _XBOX
 	long server_count = 0;
 
 	if (online_lsp_is_active())
@@ -350,6 +383,9 @@ static long get_current_server_count(
 	}
 
 	return server_count;
+#else
+	return NUMBEROF(k_raw_upload_servers);
+#endif
 }
 
 static bool upload_step_is_taking_too_long(
@@ -358,6 +394,7 @@ static bool upload_step_is_taking_too_long(
 	return system_milliseconds() >= g_webstats_globals.timeout_time;
 }
 
+#ifdef _XBOX
 static bool start_lsp_upload(
 	void)
 {
@@ -379,6 +416,7 @@ static bool start_lsp_upload(
 
 	return success;
 }
+#endif
 
 static bool start_raw_upload(
 	void)

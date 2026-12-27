@@ -480,7 +480,7 @@ static long scenery_get_lightmap_object_index(c_object_identifier *object_identi
 
 		for (long object_info_index = 0; object_info_index < group->scenery_object_infos.count; object_info_index++)
 		{
-			structure_lightmap_scenery_object_info const *object_info = TAG_BLOCK_GET_ELEMENT(&group->scenery_object_infos, object_info_index, structure_lightmap_scenery_object_info);
+			lightmap_scenery_object_info const *object_info = TAG_BLOCK_GET_ELEMENT(&group->scenery_object_infos, object_info_index, lightmap_scenery_object_info);
 
 			if (object_info->object_identifier.is_equal(object_identifier) && object_info->render_model_checksum == model_checksum)
 			{

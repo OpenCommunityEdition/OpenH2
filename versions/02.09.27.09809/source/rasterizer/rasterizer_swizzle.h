@@ -16,6 +16,7 @@ struct bitmap_data;
 short rasterizer_xbox_bitmap_get_low_detail_max_mipmap_count(bitmap_data const *bitmap);
 short rasterizer_xbox_bitmap_size_get_max_mipmap_count(short width, short height, short depth, short bitmap_format, bool linear, short mipmap_count);
 long rasterizer_xbox_bitmap_get_pixel_data_size(bitmap_data const *bitmap);
+bool rasterizer_xbox_bitmap_valid(bitmap_data const *bitmap);
 bool rasterizer_xbox_bitmap_rebuild_hardware_format(bitmap_data *hardware_bitmap, e_texture_size texture_size, bool *swizzled);
 void bitmap_swizzle_vector2d(short dim_x, short dim_y, short x, short y, long *const result);
 short rasterizer_xbox_bitmap_get_max_mipmap_count(bitmap_data const *bitmap);

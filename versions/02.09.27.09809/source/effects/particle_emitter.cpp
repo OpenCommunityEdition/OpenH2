@@ -165,22 +165,22 @@ void c_particle_emitter::update(c_particle_system *parent_system, c_particle_loc
 
 					if (render_debug_particles)
 					{
-						real_point3d world_position = particle->m_position;
-						real_vector3d world_velocity = particle->m_velocity;
+						real_point3d pos = particle->m_position;
+						real_vector3d velocity = particle->m_velocity;
 
 						if (system_def->get_coordinate_system() != c_particle_system_definition::_coordinate_system_world)
 						{
-							matrix3x3_transform_vector(&m_orientation, (real_vector3d const *)&world_position, (real_vector3d *)&world_position);
-							world_position.x += m_position.x;
-							world_position.y += m_position.y;
-							world_position.z += m_position.z;
-							matrix3x3_transform_vector(&m_orientation, &world_velocity, &world_velocity);
+							matrix3x3_transform_vector(&m_orientation, (real_vector3d const *)&pos, (real_vector3d *)&pos);
+							pos.x += m_position.x;
+							pos.y += m_position.y;
+							pos.z += m_position.z;
+							matrix3x3_transform_vector(&m_orientation, &velocity, &velocity);
 						}
-						if (realcmp(magnitude3d(&world_velocity), 0.0f))
+						if (realcmp(magnitude3d(&velocity), 0.0f))
 						{
-							world_velocity.i = 0.01f;
+							velocity.i = 0.01f;
 						}
-						render_debug_vector(true, &world_position, &world_velocity, MAX(dt * 2.0f, 0.01f), global_real_argb_red);
+						render_debug_vector(true, &pos, &velocity, MAX(dt * 2.0f, 0.01f), global_real_argb_red);
 					}
 				}
 				else
@@ -581,13 +581,13 @@ void c_particle_emitter::get_render_orientation(real_matrix3x3 const **orientati
 {
 	if (first_person)
 	{
-		real_matrix3x3 camera_matrix;
+		real_matrix3x3 camera;
 
 		*orientation_buffer = m_orientation;
 		*position_buffer = m_position;
-		matrix3x3_from_forward_and_up(&camera_matrix, &global_window_parameters.camera.forward, &global_window_parameters.camera.up);
-		matrix3x3_multiply(&camera_matrix, orientation_buffer, orientation_buffer);
-		matrix3x3_transform_vector(&camera_matrix, (real_vector3d const *)position_buffer, (real_vector3d *)position_buffer);
+		matrix3x3_from_forward_and_up(&camera, &global_window_parameters.camera.forward, &global_window_parameters.camera.up);
+		matrix3x3_multiply(&camera, orientation_buffer, orientation_buffer);
+		matrix3x3_transform_vector(&camera, (real_vector3d const *)position_buffer, (real_vector3d *)position_buffer);
 		position_buffer->x += global_window_parameters.camera.position.x;
 		position_buffer->y += global_window_parameters.camera.position.y;
 		position_buffer->z += global_window_parameters.camera.position.z;

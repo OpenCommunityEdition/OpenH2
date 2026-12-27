@@ -15,7 +15,7 @@ static real const k_cell_bounding_sphere_scale = 1.7320508f;
 
 /* ---------- globals */
 
-s_visible_cell c_decorator_placement_definition::m_visible_cells[k_maximum_visible_cells];
+s_visible_cell c_decorator_placement_definition::m_visible_cells[k_max_number_of_visible_cells];
 long c_decorator_placement_definition::m_number_of_visible_cells;
 
 /* ---------- public code */
@@ -24,17 +24,17 @@ void c_decorator_placement_definition::process_visibility(render_camera const *c
 {
 	c_visibility_collection *camera_collection = visibility_collection_get_global_camera_collection();
 	s_visibility_region const *region = camera_collection->get_region();
-	real_rectangle3d frustum_bounds = region->projections[0].volume.world_bounds;
-	real_rectangle3d bounds;
+	real_rectangle3d extents = region->projections[0].volume.world_bounds;
+	real_rectangle3d clipped_aabb;
 
-	clip_aabb_to_cell(&bounds, &frustum_bounds, &camera->position, k_decorator_block_fade_distance);
+	clip_aabb_to_cell(&clipped_aabb, &extents, &camera->position, k_decorator_block_fade_distance);
 
 	real_plane3d const *planes = region->projections[0].volume.world_planes;
 
 	m_number_of_visible_cells = 0;
 	if (m_cells.count > 0)
 	{
-		process_visibility_helper(0, planes, &bounds, &m_grid_origin, (m_cell_count_per_dimension * k_decorator_block_size) / 2.0f);
+		process_visibility_helper(0, planes, &clipped_aabb, &m_grid_origin, (m_cell_count_per_dimension * k_decorator_block_size) / 2.0f);
 	}
 }
 
@@ -74,7 +74,7 @@ void c_decorator_placement_definition::process_visibility_helper(
 		return;
 	}
 
-	c_decorator_cell_collection const &collection = get_decorator_collection(cell_index);
+	c_decorator_cell_collection const &cell = get_decorator_collection(cell_index);
 
 	if (center->x + size < bounds->x0 || center->x - size > bounds->x1
 		|| center->y + size < bounds->y0 || center->y - size > bounds->y1
@@ -88,7 +88,7 @@ void c_decorator_placement_definition::process_visibility_helper(
 		{
 			bool culled = frustum_cull_cell(center, size, planes);
 
-			if (!culled && m_number_of_visible_cells < k_maximum_visible_cells)
+			if (!culled && m_number_of_visible_cells < k_max_number_of_visible_cells)
 			{
 				m_visible_cells[m_number_of_visible_cells].cell_index = cell_index;
 				m_visible_cells[m_number_of_visible_cells].center = *center;
@@ -104,42 +104,42 @@ void c_decorator_placement_definition::process_visibility_helper(
 		child_center.x = center->x - half_size;
 		child_center.y = center->y - half_size;
 		child_center.z = center->z - half_size;
-		process_visibility_helper(collection.m_child_indices[0], planes, bounds, &child_center, half_size);
+		process_visibility_helper(cell.m_child_indices[0], planes, bounds, &child_center, half_size);
 
 		child_center.x = center->x - half_size;
 		child_center.y = center->y - half_size;
 		child_center.z = center->z + half_size;
-		process_visibility_helper(collection.m_child_indices[1], planes, bounds, &child_center, half_size);
+		process_visibility_helper(cell.m_child_indices[1], planes, bounds, &child_center, half_size);
 
 		child_center.x = center->x - half_size;
 		child_center.y = center->y + half_size;
 		child_center.z = center->z - half_size;
-		process_visibility_helper(collection.m_child_indices[2], planes, bounds, &child_center, half_size);
+		process_visibility_helper(cell.m_child_indices[2], planes, bounds, &child_center, half_size);
 
 		child_center.x = center->x - half_size;
 		child_center.y = center->y + half_size;
 		child_center.z = center->z + half_size;
-		process_visibility_helper(collection.m_child_indices[3], planes, bounds, &child_center, half_size);
+		process_visibility_helper(cell.m_child_indices[3], planes, bounds, &child_center, half_size);
 
 		child_center.x = center->x + half_size;
 		child_center.y = center->y - half_size;
 		child_center.z = center->z - half_size;
-		process_visibility_helper(collection.m_child_indices[4], planes, bounds, &child_center, half_size);
+		process_visibility_helper(cell.m_child_indices[4], planes, bounds, &child_center, half_size);
 
 		child_center.x = center->x + half_size;
 		child_center.y = center->y - half_size;
 		child_center.z = center->z + half_size;
-		process_visibility_helper(collection.m_child_indices[5], planes, bounds, &child_center, half_size);
+		process_visibility_helper(cell.m_child_indices[5], planes, bounds, &child_center, half_size);
 
 		child_center.x = center->x + half_size;
 		child_center.y = center->y + half_size;
 		child_center.z = center->z - half_size;
-		process_visibility_helper(collection.m_child_indices[6], planes, bounds, &child_center, half_size);
+		process_visibility_helper(cell.m_child_indices[6], planes, bounds, &child_center, half_size);
 
 		child_center.x = center->x + half_size;
 		child_center.y = center->y + half_size;
 		child_center.z = center->z + half_size;
-		process_visibility_helper(collection.m_child_indices[7], planes, bounds, &child_center, half_size);
+		process_visibility_helper(cell.m_child_indices[7], planes, bounds, &child_center, half_size);
 	}
 }
 
@@ -173,16 +173,16 @@ void c_decorator_placement_definition::debug_draw_octree_helper(short cell_index
 		return;
 	}
 
-	c_decorator_cell_collection const &cell_collection = get_decorator_collection(cell_index);
+	c_decorator_cell_collection const &cell = get_decorator_collection(cell_index);
 
-	if (cell_collection.m_child_indices[0] == NONE
-		|| cell_collection.m_child_indices[1] == NONE
-		|| cell_collection.m_child_indices[2] == NONE
-		|| cell_collection.m_child_indices[3] == NONE
-		|| cell_collection.m_child_indices[4] == NONE
-		|| cell_collection.m_child_indices[5] == NONE
-		|| cell_collection.m_child_indices[6] == NONE
-		|| cell_collection.m_child_indices[7] == NONE)
+	if (cell.m_child_indices[0] == NONE
+		|| cell.m_child_indices[1] == NONE
+		|| cell.m_child_indices[2] == NONE
+		|| cell.m_child_indices[3] == NONE
+		|| cell.m_child_indices[4] == NONE
+		|| cell.m_child_indices[5] == NONE
+		|| cell.m_child_indices[6] == NONE
+		|| cell.m_child_indices[7] == NONE)
 	{
 		real_rectangle3d bounds;
 		real_argb_color color;
@@ -206,42 +206,42 @@ void c_decorator_placement_definition::debug_draw_octree_helper(short cell_index
 	child_center.x = center->x - half_size;
 	child_center.y = center->y - half_size;
 	child_center.z = center->z - half_size;
-	debug_draw_octree_helper(cell_collection.m_child_indices[0], &child_center, half_size);
+	debug_draw_octree_helper(cell.m_child_indices[0], &child_center, half_size);
 
 	child_center.x = center->x - half_size;
 	child_center.y = center->y - half_size;
 	child_center.z = center->z + half_size;
-	debug_draw_octree_helper(cell_collection.m_child_indices[1], &child_center, half_size);
+	debug_draw_octree_helper(cell.m_child_indices[1], &child_center, half_size);
 
 	child_center.x = center->x - half_size;
 	child_center.y = center->y + half_size;
 	child_center.z = center->z - half_size;
-	debug_draw_octree_helper(cell_collection.m_child_indices[2], &child_center, half_size);
+	debug_draw_octree_helper(cell.m_child_indices[2], &child_center, half_size);
 
 	child_center.x = center->x - half_size;
 	child_center.y = center->y + half_size;
 	child_center.z = center->z + half_size;
-	debug_draw_octree_helper(cell_collection.m_child_indices[3], &child_center, half_size);
+	debug_draw_octree_helper(cell.m_child_indices[3], &child_center, half_size);
 
 	child_center.x = center->x + half_size;
 	child_center.y = center->y - half_size;
 	child_center.z = center->z - half_size;
-	debug_draw_octree_helper(cell_collection.m_child_indices[4], &child_center, half_size);
+	debug_draw_octree_helper(cell.m_child_indices[4], &child_center, half_size);
 
 	child_center.x = center->x + half_size;
 	child_center.y = center->y - half_size;
 	child_center.z = center->z + half_size;
-	debug_draw_octree_helper(cell_collection.m_child_indices[5], &child_center, half_size);
+	debug_draw_octree_helper(cell.m_child_indices[5], &child_center, half_size);
 
 	child_center.x = center->x + half_size;
 	child_center.y = center->y + half_size;
 	child_center.z = center->z - half_size;
-	debug_draw_octree_helper(cell_collection.m_child_indices[6], &child_center, half_size);
+	debug_draw_octree_helper(cell.m_child_indices[6], &child_center, half_size);
 
 	child_center.x = center->x + half_size;
 	child_center.y = center->y + half_size;
 	child_center.z = center->z + half_size;
-	debug_draw_octree_helper(cell_collection.m_child_indices[7], &child_center, half_size);
+	debug_draw_octree_helper(cell.m_child_indices[7], &child_center, half_size);
 }
 
 void c_decorator_placement_definition::debug_draw_visible_cells() const
@@ -267,11 +267,11 @@ void c_decorator_placement_definition::debug_draw_visible_cells() const
 
 void c_decorator_placement_definition::debug_draw_visible_placements() const
 {
-	c_decorator_placement_definition const &definition = get();
+	c_decorator_placement_definition const &placement_definition = get();
 
 	for (long i = 0; i < m_number_of_visible_cells; i++)
 	{
-		c_decorator_cell_collection const &collection = definition.get_decorator_collection(m_visible_cells[i].cell_index);
+		c_decorator_cell_collection const &collection = placement_definition.get_decorator_collection(m_visible_cells[i].cell_index);
 		real_point3d cell_origin;
 
 		cell_origin.x = m_visible_cells[i].center.x - k_decorator_block_size * 0.5f;
@@ -280,28 +280,28 @@ void c_decorator_placement_definition::debug_draw_visible_placements() const
 
 		for (long group_index = 0; group_index < collection.m_group_count; group_index++)
 		{
-			s_decorator_group const &group = definition.get_decorator_group(group_index + collection.m_first_group_index);
+			s_decorator_group const &decorator_group = placement_definition.get_decorator_group(group_index + collection.m_first_group_index);
 
-			if (group.decorator_set_index != NONE)
+			if (decorator_group.decorator_set_index != NONE)
 			{
-				c_decorator_cache_block const &cache_block = definition.get_decorator_cache_block(group.cache_block_index);
+				c_decorator_cache_block const &cache_block = placement_definition.get_decorator_cache_block(decorator_group.m_decorator_cache_block_index);
 
 				if (cache_block.loaded_in_cache())
 				{
-					for (long j = 0; j < group.placement_count; j++)
+					for (long j = 0; j < decorator_group.placement_count; j++)
 					{
-						long placement_index = group.first_placement_index + j;
+						long placement_index = decorator_group.first_placement_index + j;
 
 						if (placement_index >= 0 && placement_index < cache_block.get_placement_count())
 						{
-							s_decorator_placement const &placement = cache_block.get_placement(group.first_placement_index + j);
+							s_decorator_placement const &placement = cache_block.get_placement(decorator_group.first_placement_index + j);
 							real_point3d position = decompress_position(placement.x, placement.y, placement.z);
-							real_vector3d up_vector = decompress_up_vector(placement.compressed_up);
+							real_vector3d normal = decompress_up_vector(placement.compressed_up);
 
 							position.x += cell_origin.x;
 							position.y += cell_origin.y;
 							position.z += cell_origin.z;
-							render_debug_vector(false, &position, &up_vector, 0.25f, global_real_argb_yellow);
+							render_debug_vector(false, &position, &normal, 0.25f, global_real_argb_yellow);
 						}
 					}
 				}

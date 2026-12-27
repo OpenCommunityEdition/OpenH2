@@ -1,0 +1,32 @@
+#ifndef __ERROR_DIALOG_H__
+#define __ERROR_DIALOG_H__
+#pragma once
+
+/* ---------- headers */
+
+#include "guerilla/EasySize.h"
+
+/* ---------- types */
+
+/* shows a long text in a dialog that can be resized */
+class error_dialog : public CDialog
+{
+public:
+	error_dialog(int id, CWnd* parent = NULL);
+
+	char const* message;
+
+protected:
+	virtual void DoDataExchange(CDataExchange* data_exchange);
+	virtual BOOL OnInitDialog();
+
+	afx_msg void OnSize(UINT type, int width, int height);
+	afx_msg void OnSizing(UINT side, RECT* rectangle);
+
+	DECLARE_MESSAGE_MAP()
+
+private:
+	DECLARE_EASYSIZE
+};
+
+#endif // __ERROR_DIALOG_H__

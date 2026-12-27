@@ -26,7 +26,7 @@
 #include "saved_games/saved_game_files.h"
 #include "tag_files/tag_groups.h"
 
-#include <xtl.h>
+#include "cseries/system_headers.h"
 
 /* ---------- constants */
 
@@ -37,7 +37,9 @@ unsigned __int64 const k_maximum_game_invite_age = 9000000000ui64;
 
 /* ---------- prototypes */
 
+#ifdef _XBOX
 static bool accept_game_invite_callback(e_controller_index controller_index);
+#endif
 static bool signin_controller_from_start_screen(e_controller_index controller_index);
 
 /* ---------- public code */
@@ -152,6 +154,7 @@ void c_screen_press_start_introduction::update()
 
 void c_screen_press_start_introduction::start_button_pressed(s_event_record *const &event, short const &button_index)
 {
+#ifdef _XBOX
 	bool handled_invite = false;
 	_XONLINE_ACCEPTED_GAMEINVITE invite;
 
@@ -183,6 +186,9 @@ void c_screen_press_start_introduction::start_button_pressed(s_event_record *con
 			handled_invite = true;
 		}
 	}
+#else
+	bool handled_invite = false;
+#endif
 
 	if (!handled_invite &&
 		!user_interface_controller_is_player_profile_valid(_controller0) &&
@@ -212,7 +218,7 @@ void c_screen_press_start_introduction::start_button_pressed(s_event_record *con
 bool c_screen_press_start_introduction::handle_event(s_event_record *event)
 {
 	bool handled = false;
-	match_assert(THIS_FILE, 314, event!=NULL);
+	match_assert(THIS_FILE, 298, event!=NULL);
 
 	if (event->type == _event_type_automation)
 	{
@@ -230,8 +236,8 @@ bool c_screen_press_start_introduction::handle_event(s_event_record *event)
 bool c_screen_press_start_introduction::handle_automation_event(s_event_record *event)
 {
 	bool handled = false;
-	match_assert(THIS_FILE, 337, event!=NULL);
-	match_assert(THIS_FILE, 339, event->type==_event_type_automation);
+	match_assert(THIS_FILE, 321, event!=NULL);
+	match_assert(THIS_FILE, 323, event->type==_event_type_automation);
 
 	if (event->event_value == _automation_mode_matchmaking)
 	{
@@ -270,9 +276,11 @@ bool c_screen_press_start_introduction::handle_automation_event(s_event_record *
 						{
 							bool guest = true;
 							char const *gamertag = "";
+#ifdef _XBOX
 							_XONLINE_USER user;
 							user_interface_controller_get_xbox_live_account(controller, &user);
 							gamertag = user.szGamertag;
+#endif
 							user_interface_set_automation_desired_controller_player_profile(available_controller, "player", gamertag, guest);
 							handled = true;
 						}
@@ -283,8 +291,10 @@ bool c_screen_press_start_introduction::handle_automation_event(s_event_record *
 				{
 					bool guest = false;
 					char const *gamertag = "fakeplayer";
+#ifdef _XBOX
 					long master_count = user_interface_controller_get_signed_in_master_live_account_count();
 					gamertag = accounts[master_count].szGamertag;
+#endif
 					user_interface_set_automation_desired_controller_player_profile(available_controller, "player", gamertag, guest);
 				}
 			}
@@ -307,6 +317,7 @@ bool c_screen_press_start_introduction::handle_automation_event(s_event_record *
 
 /* ---------- private code */
 
+#ifdef _XBOX
 static bool accept_game_invite_callback(e_controller_index controller_index)
 {
 	c_screen_widget_setup_parameters parameters;
@@ -318,6 +329,7 @@ static bool accept_game_invite_callback(e_controller_index controller_index)
 	parameters.load();
 	return true;
 }
+#endif
 
 static bool signin_controller_from_start_screen(e_controller_index controller_index)
 {

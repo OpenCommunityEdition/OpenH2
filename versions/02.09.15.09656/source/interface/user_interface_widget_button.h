@@ -34,7 +34,7 @@ struct s_button_widget_reference
 	unsigned long flags;
 	short animation_index;
 	short intro_animation_delay_milliseconds;
-	short unknown8;
+	short pad8;
 	short font;
 	real_argb_color text_color;
 	rectangle2d bounds;
@@ -42,7 +42,7 @@ struct s_button_widget_reference
 	point2d bitmap_offset;
 	string_id text;
 	short render_depth_bias;
-	short unknown36;
+	short pad36;
 	unsigned long button_flags;
 };
 

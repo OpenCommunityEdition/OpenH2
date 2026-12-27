@@ -80,9 +80,9 @@ public:
 
 	static c_screen_widget *load(c_screen_widget_setup_parameters *parameters)
 	{
-		c_screen_multiplayer_pause_game *screen = UI_NEW("..\\..\\source\\interface\\screens\\screen_multiplayer_start_menu.h", 68)
+		c_screen_multiplayer_pause_game *screen = UI_NEW("..\\..\\source\\interface\\screens\\screen_multiplayer_start_menu.h", 74)
 			c_screen_multiplayer_pause_game(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("..\\..\\source\\interface\\screens\\screen_multiplayer_start_menu.h", 69, screen != NULL);
+		match_assert("..\\..\\source\\interface\\screens\\screen_multiplayer_start_menu.h", 75, screen != NULL);
 		screen->set_allocated(true);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;

@@ -1,5 +1,6 @@
 /* ---------- headers */
 
+#define LIMITS_ARE_ENUMERATORS
 #include "cseries/cseries.h"
 #include "ai/actors.h"
 #include "ai/ai_orders.h"
@@ -11,12 +12,36 @@
 #include "scenario/scenario.h"
 #include "tag_files/tag_groups.h"
 
+/* ---------- constants */
+
+enum
+{
+	_style_new_behaviors_default_on_bit = 0,
+	k_style_control_flags_count
+};
+
+enum
+{
+	MAXIMUM_STYLES_PER_PALETTE = 50
+};
+
 /* ---------- types */
 
 struct style_palette_entry
 {
 	tag_reference reference;
 };
+
+struct style_behavior_name
+{
+	char name[32];
+};
+
+/* ---------- prototypes */
+
+#ifdef TAG_BUILD
+static bool style_postprocess(long tag_index, bool for_editing);
+#endif
 
 /* ---------- globals */
 
@@ -41,6 +66,105 @@ char const *global_subattitude_names[k_style_subattitude_count] =
 	"Timid",
 	"Aggressive"
 };
+
+/* ---------- tag definitions */
+
+#ifdef TAG_BUILD
+
+extern tag_block_definition special_movement_block;
+
+TAG_BLOCK(behavior_names_block, LONG_BITS*5, sizeof(struct style_behavior_name), NULL, NULL, NULL)
+{
+	{ _field_string, "behavior name*^" },
+	FIELD_TERMINATOR
+};
+
+static flags_definition style_behaviors1_flags = { LONG_BITS, behavior_names };
+static flags_definition style_behaviors2_flags = { LONG_BITS, &behavior_names[1 * LONG_BITS] };
+static flags_definition style_behaviors3_flags = { LONG_BITS, &behavior_names[2 * LONG_BITS] };
+static flags_definition style_behaviors4_flags = { LONG_BITS, &behavior_names[3 * LONG_BITS] };
+static flags_definition style_behaviors5_flags = { LONG_BITS, &behavior_names[4 * LONG_BITS] };
+
+TAG_FLAGS(style_unused_behaviors_flags, LONG_BITS)
+{
+	"", "", "", "", "", "", "", "",
+	"", "", "", "", "", "", "", "",
+	"", "", "", "", "", "", "", "",
+	"", "", "", "", "", "", "", ""
+};
+
+TAG_FLAGS(style_control_flags, k_style_control_flags_count)
+{
+	"New behaviors default to ON"
+};
+
+TAG_ENUM(style_status_decay_option_enum, k_style_combat_status_count)
+{
+	"Latch at Idle",
+	"Latch at Alert",
+	"Latch at Combat"
+};
+
+GLOBAL_TAG_ENUM(style_attitude_enum, k_style_attitude_count)
+{
+	"Normal",
+	"Timid",
+	"Aggressive"
+};
+
+TAG_ENUM(style_subattitude_enum, k_style_subattitude_count)
+{
+	"Default",
+	"Normal",
+	"Timid",
+	"Aggressive"
+};
+
+TAG_GROUP(style, STYLE_DEFINITION_TAG, 1, sizeof(struct style_definition), FLAG(_tag_group_is_game_critical_bit) | FLAG(_tag_group_can_be_reloaded_bit), NONE, style_postprocess)
+{
+	{ _field_string, "name^" },
+	FIELD_EXPLANATION("Combat status decay options", "Controls how combat status is allowed to be automatically reduced in the absence of combat stimuli. 'Latch at X' means that once the level of x is attained (and/or surpassed) the combat status never falls below it"),
+	{ _field_enum, "Combat status decay options", &style_status_decay_option_enum },
+	FIELD_PAD(2),
+	FIELD_EXPLANATION("Atittude", "Indicates general stance for style. This matches the property blocks in the character definition (e.g. defense properties)"),
+	{ _field_enum, "Attitude", &style_attitude_enum },
+	FIELD_PAD(2),
+	{ _field_char_enum, "engage attitude", &style_subattitude_enum },
+	{ _field_char_enum, "evasion attitude", &style_subattitude_enum },
+	{ _field_char_enum, "cover attitude", &style_subattitude_enum },
+	{ _field_char_enum, "search attitude", &style_subattitude_enum },
+	{ _field_char_enum, "presearch attitude", &style_subattitude_enum },
+	{ _field_char_enum, "retreat attitude", &style_subattitude_enum },
+	{ _field_char_enum, "charge attitude", &style_subattitude_enum },
+	{ _field_char_enum, "ready attitude", &style_subattitude_enum },
+	{ _field_char_enum, "idle attitude", &style_subattitude_enum },
+	{ _field_char_enum, "weapon attitude", &style_subattitude_enum },
+	{ _field_char_enum, "swarm attitude", &style_subattitude_enum },
+	FIELD_PAD(1),
+	FIELD_USELESS_PAD(24),
+	FIELD_EXPLANATION("Style Behavior Control", "Check the appropriate box to turn on/off the given behavior"),
+	{ _field_long_flags, "Style control", &style_control_flags },
+	{ _field_long_flags, "Behaviors1", &style_behaviors1_flags },
+	{ _field_long_flags, "Behaviors2", &style_behaviors2_flags },
+	{ _field_long_flags, "Behaviors3", &style_behaviors3_flags },
+	{ _field_long_flags, "Behaviors4", &style_behaviors4_flags },
+	{ _field_long_flags, "Behaviors5", &style_behaviors5_flags },
+	FIELD_USELESS_PAD(12),
+	{ _field_block, "Special movement", &special_movement_block },
+	FIELD_USELESS_PAD(60),
+	{ _field_block, "Behavior list", &behavior_names_block },
+	FIELD_TERMINATOR
+};
+
+static TAG_REFERENCE_DEFINITION(style_palette_reference, STYLE_DEFINITION_TAG);
+
+GLOBAL_TAG_BLOCK(style_palette_block, 50, sizeof(struct style_palette_entry), NULL, NULL, NULL)
+{
+	{ _field_tag_reference, "reference^", &style_palette_reference },
+	FIELD_TERMINATOR
+};
+
+#endif
 
 /* ---------- public code */
 
@@ -226,3 +350,82 @@ short style_get_weapon_attitude(
 	}
 	return style->weapon_attitude - 1;
 }
+
+/* ---------- private code */
+
+#ifdef TAG_BUILD
+
+/* Matches the flags to the present list of behaviors by name. */
+static bool style_postprocess(
+	long tag_index,
+	bool for_editing)
+{
+	style_definition *style = (style_definition *)tag_get(STYLE_DEFINITION_TAG, tag_index);
+	c_static_flags<k_behavior_names_count> known_behaviors;
+
+	known_behaviors.clear();
+
+	if (style->behavior_names.count > 0)
+	{
+		c_static_flags<k_behavior_names_count> behavior_flags;
+
+		behavior_flags.clear();
+
+		for (short list_index = 0; list_index < style->behavior_names.count; list_index++)
+		{
+			style_behavior_name *behavior_name = TAG_BLOCK_GET_ELEMENT(&style->behavior_names, list_index, style_behavior_name);
+
+			for (short name_index = 0; name_index < NUMBER_OF_BEHAVIORS; name_index++)
+			{
+				if (csstricmp(behavior_name->name, behavior_names[name_index]) == 0)
+				{
+					if (style->behavior_flags.test(list_index))
+					{
+						behavior_flags.set(name_index, true);
+					}
+
+					known_behaviors.set(name_index, true);
+					break;
+				}
+			}
+		}
+
+		if (TEST_FLAG(style->control_flags, _style_new_behaviors_default_on_bit))
+		{
+			for (short behavior_index = 0; behavior_index < NUMBER_OF_BEHAVIORS; behavior_index++)
+			{
+				if (!known_behaviors.test(behavior_index))
+				{
+					behavior_flags.set(behavior_index, true);
+				}
+			}
+		}
+
+		style->behavior_flags = behavior_flags;
+	}
+	else
+	{
+		known_behaviors.set_all();
+	}
+
+	tag_block_resize(&style->behavior_names, NUMBER_OF_BEHAVIORS);
+
+	for (short behavior_index = 0; behavior_index < NUMBER_OF_BEHAVIORS; behavior_index++)
+	{
+		style_behavior_name *behavior_name = TAG_BLOCK_GET_ELEMENT(&style->behavior_names, behavior_index, style_behavior_name);
+
+		csstrnzcpy(behavior_name->name, behavior_names[behavior_index], sizeof(behavior_name->name));
+	}
+
+	style->behavior_flags.set(_cure_isolation_behavior, true);
+	style->behavior_flags.set(_null_behavior, true);
+	style->behavior_flags.set(_null_discrete_behavior, true);
+	style->behavior_flags.set(_vehicle_exit_impulse, true);
+	style->behavior_flags.set(_pickup_player_behavior, true);
+	style->behavior_flags.set(_wander_behavior, true);
+	style->behavior_flags.set(_berserk_wander_impulse, true);
+
+	return true;
+}
+
+#endif

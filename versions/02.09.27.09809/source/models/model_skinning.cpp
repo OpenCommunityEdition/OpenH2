@@ -8,11 +8,25 @@
 #include "objects/objects.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
+#ifdef _XBOX
 #include <xmmintrin.h>
+#endif
 
 /* ---------- constants */
 
 #define THIS_FILE "\\halo2\\source\\models\\model_skinning.cpp"
+
+/* ---------- macros */
+
+/* Only the Xbox has something to prefetch with, see sse_prefetch_L1 of collision_bsp.cpp. That the function is one for prefetching is inferred from the
+	Vista build of August 2007, which calls an empty function with these addresses; its name is a guess. */
+#ifdef _XBOX
+#define sse_prefetch(address) _mm_prefetch((char const *)(address), _MM_HINT_T0)
+#else
+inline void sse_prefetch(void const *address)
+{
+}
+#endif
 
 /* ---------- prototypes */
 
@@ -70,8 +84,8 @@ long render_model_get_skinning_size_in_bytes(long skinning_matrix_count)
 
 	if (skinning_matrix_count > 0)
 	{
-		s_model_skinning model_skinning;
-		long const k_header_size = sizeof(model_skinning) - sizeof(model_skinning.matrices);
+		s_model_skinning z;
+		long const k_header_size = sizeof(z) - sizeof(z.matrices);
 
 		result = skinning_matrix_count * sizeof(s_model_skinning_matrix) + k_header_size;
 	}
@@ -88,32 +102,32 @@ long render_model_build_skinning_for_base_nodes(long render_model_index, real_ma
 
 	for (long node_index = 0; node_index < render_model->nodes.count; node_index++)
 	{
-		_mm_prefetch((char const *)(&object_node_matrices[node_index] + 1), _MM_HINT_T0);
-		_mm_prefetch((char const *)(&object_node_matrices[node_index] + 1) + 32, _MM_HINT_T0);
+		sse_prefetch((char const *)(&object_node_matrices[node_index] + 1));
+		sse_prefetch((char const *)(&object_node_matrices[node_index] + 1) + 32);
 
 		render_model_node const *node = TAG_BLOCK_GET_ELEMENT(&render_model->nodes, node_index, render_model_node);
 
-		_mm_prefetch((char const *)&(node + 1)->default_inverse_matrix, _MM_HINT_T0);
-		_mm_prefetch((char const *)&(node + 1)->default_inverse_matrix + 32, _MM_HINT_T0);
+		sse_prefetch((char const *)&(node + 1)->default_inverse_matrix);
+		sse_prefetch((char const *)&(node + 1)->default_inverse_matrix + 32);
 
 		s_model_skinning_matrix *base_node_matrix = &base_node_matrices[node_index];
 
 		if (debug_render_model_skinning_disable)
 		{
 			real_matrix4x3 root_to_world;
-			real_matrix4x3 temp_matrix;
+			real_matrix4x3 default_matrix;
 
 			matrix4x3_translation(&root_to_world, &object_node_matrices->position);
-			matrix4x3_from_point_and_quaternion(&temp_matrix, &node->default_translation, &node->default_rotation);
-			matrix4x3_multiply(&root_to_world, &temp_matrix, &temp_matrix);
-			model_skinning_matrix_from_real_matrix4x3(base_node_matrix, &temp_matrix);
+			matrix4x3_from_point_and_quaternion(&default_matrix, &node->default_translation, &node->default_rotation);
+			matrix4x3_multiply(&root_to_world, &default_matrix, &default_matrix);
+			model_skinning_matrix_from_real_matrix4x3(base_node_matrix, &default_matrix);
 		}
 		else
 		{
-			real_matrix4x3 matrix;
+			real_matrix4x3 node_matrix;
 
-			matrix4x3_multiply(&object_node_matrices[node_index], &node->default_inverse_matrix, &matrix);
-			model_skinning_matrix_from_real_matrix4x3(base_node_matrix, &matrix);
+			matrix4x3_multiply(&object_node_matrices[node_index], &node->default_inverse_matrix, &node_matrix);
+			model_skinning_matrix_from_real_matrix4x3(base_node_matrix, &node_matrix);
 		}
 	}
 
@@ -122,7 +136,11 @@ long render_model_build_skinning_for_base_nodes(long render_model_index, real_ma
 
 void render_model_build_skinning(long object_index, long render_model_index, real_matrix4x3 const *input_object_node_matrices, byte const *region_section_indices, long level_of_detail, bool first_person, long expected_total_matrix_count, s_model_skinning *skinning)
 {
+#ifdef _XBOX
 	__declspec(align(16)) s_model_skinning_matrix base_node_matrix_storage[MAXIMUM_NODES_PER_MODEL];
+#else
+	s_model_skinning_matrix base_node_matrix_storage[MAXIMUM_NODES_PER_MODEL];
+#endif
 	s_model_skinning_matrix *base_node_matrices = base_node_matrix_storage;
 	render_model_definition const *render_model = render_model_definition_get(render_model_index);
 	long section_group_index = render_model->section_group_indices[level_of_detail];
@@ -161,19 +179,29 @@ void render_model_build_skinning(long object_index, long render_model_index, rea
 	{
 		render_model_compound_node const *compound_node = TAG_BLOCK_GET_ELEMENT(&section_group->compound_nodes, compound_node_index, render_model_compound_node);
 		real node_weight_sum = 0.0f;
+#ifdef TAG_BUILD
+		real_orientation temp_orientation;
+
+		csmemset(&temp_orientation, 0, sizeof(temp_orientation));
+#else
 		s_model_skinning_matrix compound_matrix;
 
 		csmemset(&compound_matrix, 0, sizeof(compound_matrix));
+#endif
 
 		for (long node_num = 0; node_num < NUMBEROF(compound_node->node_indices); node_num++)
 		{
 			long node_index = compound_node->node_indices[node_num];
 
-			match_assert(THIS_FILE, 222, node_index==255 || (node_index>=0 && node_index<render_model->nodes.count));
+			match_assert(THIS_FILE, 282, node_index==255 || (node_index>=0 && node_index<render_model->nodes.count));
 
 			if (node_index != 255)
 			{
+#ifdef TAG_BUILD
+				real_matrix4x3 const *node_matrix = &rendering_node_matrices[node_index];
+#else
 				s_model_skinning_matrix const *node_matrix = &base_node_matrices[node_index];
+#endif
 				real node_weight;
 
 				/* The last weight is what is missing to one. */
@@ -186,26 +214,45 @@ void render_model_build_skinning(long object_index, long render_model_index, rea
 					node_weight = 1.0f - node_weight_sum;
 				}
 
-				match_assert(THIS_FILE, 238, node_index>=0 && node_index<render_model->nodes.count);
-				match_assert(THIS_FILE, 239, node_weight>=0.0f && node_weight<=1.0f);
+				match_assert(THIS_FILE, 299, node_index>=0 && node_index<render_model->nodes.count);
+				match_assert(THIS_FILE, 300, node_weight>=0.0f && node_weight<=1.0f);
 
+#ifdef TAG_BUILD
+				real_orientation orientation;
+
+				matrix4x3_to_orientation(node_matrix, &orientation);
+				quaternions_interpolate_and_normalize(&temp_orientation.rotation, &orientation.rotation, node_weight_sum / node_weight, &temp_orientation.rotation);
+				temp_orientation.translation.x += orientation.translation.x * node_weight;
+				temp_orientation.translation.y += orientation.translation.y * node_weight;
+				temp_orientation.translation.z += orientation.translation.z * node_weight;
+				temp_orientation.scale += orientation.scale * node_weight;
+#else
 				offset_vector4d(&compound_matrix.x, &node_matrix->x, node_weight, &compound_matrix.x);
 				offset_vector4d(&compound_matrix.y, &node_matrix->y, node_weight, &compound_matrix.y);
 				offset_vector4d(&compound_matrix.z, &node_matrix->z, node_weight, &compound_matrix.z);
+#endif
 
 				node_weight_sum += node_weight;
 			}
 			else
 			{
-				match_assert(THIS_FILE, 261, node_num>=2);
+				match_assert(THIS_FILE, 317, node_num>=2);
 				break;
 			}
 		}
 
-		match_assert(THIS_FILE, 266, fabsf(node_weight_sum - 1.0f)<_real_epsilon);
-		match_assert(THIS_FILE, 267, base_node_matrix_count<NUMBEROF(skinning->matrices));
+		match_assert(THIS_FILE, 322, fabsf(node_weight_sum - 1.0f)<_real_epsilon);
+		match_assert(THIS_FILE, 323, base_node_matrix_count<NUMBEROF(skinning->matrices));
 
+#ifdef TAG_BUILD
+		real_matrix4x3 matrix;
+
+		quaternion_normalize(&temp_orientation.rotation);
+		matrix4x3_from_orientation(&matrix, &temp_orientation);
+		model_skinning_matrix_from_real_matrix4x3(&base_node_matrices[base_node_matrix_count++], &matrix);
+#else
 		base_node_matrices[base_node_matrix_count++] = compound_matrix;
+#endif
 	}
 
 	if (TEST_BIT(render_model->flags, _render_model_force_node_maps_bit))

@@ -196,10 +196,12 @@ void c_gameshell_background_channel::load_appropriate_screen()
 			_console_window,
 			NULL);
 
+#ifdef _XBOX
 		if (user_interface_get_loaded_scenario_type() == _scenario_type_main_menu)
 		{
 			parameters.m_load_function = c_screen_background_pane::load;
 		}
+#endif
 
 		if (parameters.m_load_function != NULL)
 		{

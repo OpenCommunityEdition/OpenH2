@@ -437,14 +437,14 @@ static long light_new_from_scenario(long definition_index, long scenario_light_i
 
 static long light_place(long scenario_light_index, bool create_lightmap_lights)
 {
-	scenario *scenario = global_scenario_get();
-	s_scenario_light const *scenario_light_object = TAG_BLOCK_GET_ELEMENT(&scenario->lights, scenario_light_index, s_scenario_light const);
+	scenario *current_scenario = global_scenario_get();
+	s_scenario_light const *scenario_light_object = TAG_BLOCK_GET_ELEMENT(&current_scenario->lights, scenario_light_index, s_scenario_light const);
 	long light_index = NONE;
 	long palette_entry_index = scenario_light_object->header.palette_entry_index;
 
-	if (palette_entry_index != NONE && palette_entry_index >= 0 && palette_entry_index < scenario->lights_palette.count)
+	if (palette_entry_index != NONE && palette_entry_index >= 0 && palette_entry_index < current_scenario->lights_palette.count)
 	{
-		scenario_object_palette_entry const *palette_entry = TAG_BLOCK_GET_ELEMENT(&scenario->lights_palette, palette_entry_index, scenario_object_palette_entry const);
+		scenario_object_palette_entry const *palette_entry = TAG_BLOCK_GET_ELEMENT(&current_scenario->lights_palette, palette_entry_index, scenario_object_palette_entry const);
 
 		if (palette_entry->reference.index != NONE)
 		{
@@ -636,7 +636,7 @@ static void light_update_state(long light_index)
 
 	if (light->object_attachment_index != NONE)
 	{
-		real_rgb_color change_color = *global_real_rgb_white;
+		real_rgb_color light_change_color = *global_real_rgb_white;
 		real_argb_color argb_diffuse_lower_bound;
 		real_argb_color argb_diffuse_upper_bound;
 		real_argb_color argb_specular_lower_bound;
@@ -650,9 +650,9 @@ static void light_update_state(long light_index)
 		argb_specular_lower_bound.alpha = argb_specular_upper_bound.alpha = 1.0f;
 
 		object_get_function_value(object_index, light->object_function_reference, &light->state.current_scale);
-		object_get_change_color(object_index, light->object_change_color_reference, &change_color);
-		rgb_colors_interpolate_and_scale(&light->state.diffuse_color, light_definition->color.interpolation_flags, &argb_diffuse_lower_bound, &argb_diffuse_upper_bound, &change_color, light->state.current_scale);
-		rgb_colors_interpolate_and_scale(&light->state.specular_color, light_definition->color.interpolation_flags, &argb_specular_lower_bound, &argb_specular_upper_bound, &change_color, light->state.current_scale);
+		object_get_change_color(object_index, light->object_change_color_reference, &light_change_color);
+		rgb_colors_interpolate_and_scale(&light->state.diffuse_color, light_definition->color.interpolation_flags, &argb_diffuse_lower_bound, &argb_diffuse_upper_bound, &light_change_color, light->state.current_scale);
+		rgb_colors_interpolate_and_scale(&light->state.specular_color, light_definition->color.interpolation_flags, &argb_specular_lower_bound, &argb_specular_upper_bound, &light_change_color, light->state.current_scale);
 		scalars_interpolate(light_definition->color.brightness_lower_bound, light_definition->color.brightness_upper_bound, light->state.current_scale, &light->state.brightness);
 	}
 	else if (TEST_BIT(light->flags, _light_has_duration_bit))
@@ -1638,7 +1638,7 @@ void light_reconnect_to_map(long light_index)
 			TEST_BIT(light_definition->flags, _light_force_inside_world_bit) &&
 			light->bounding_radius > 0.0f)
 		{
-			real unobstructed_radius;
+			real obstructed_radius;
 			unsigned long collision_test_flags =
 				FLAG(_collision_test_structure_bit) |
 				FLAG(_collision_test_front_facing_surfaces_bit) |
@@ -1646,7 +1646,7 @@ void light_reconnect_to_map(long light_index)
 				FLAG(_collision_test_ignore_invisible_surfaces_bit) |
 				FLAG(_collision_test_ignore_breakable_surfaces_bit);
 
-			collision_get_unobstructed_point(collision_test_flags, &light->bounding_center, light->bounding_radius, light_index, NONE, &light->bounding_center, &unobstructed_radius);
+			collision_get_unobstructed_point(collision_test_flags, &light->bounding_center, light->bounding_radius, light_index, NONE, &light->bounding_center, &obstructed_radius);
 			light->origin = light->bounding_center;
 		}
 
@@ -1979,7 +1979,7 @@ static bool light_get_frustum_points(long light_index, real_point3d *out_points,
 	light_datum const *light = light_get(light_index);
 	struct light_state const *light_state = &light->state;
 	light_geometry geometry;
-	bool success = false;
+	bool geometry_initialized = false;
 
 	if (light_build_render_geometry(light_index, &geometry, true))
 	{
@@ -2015,10 +2015,10 @@ static bool light_get_frustum_points(long light_index, real_point3d *out_points,
 
 		csmemcpy(out_points, near_v, sizeof(near_v));
 		csmemcpy(&out_points[k_vertices_per_quadrilateral_count], cutoff_v, sizeof(cutoff_v));
-		success = true;
+		geometry_initialized = true;
 	}
 
-	return success;
+	return geometry_initialized;
 }
 
 void render_debug_light(long debug_light_type, long light_index, light_state const *state, light_definition const *definition, light_geometry const *geometry)
@@ -2123,14 +2123,14 @@ void render_debug_light(long debug_light_type, long light_index, light_state con
 		if (!inactive)
 		{
 			char buffer[512] = "";
-			real_point3d point;
+			real_point3d p;
 
-			point_from_line3d(&render.camera.position, &render.camera.forward, 1.0f, &point);
-			point.x += (state->position.x - render.camera.position.x) * rasterizer_debug_options.f0;
-			point.y += (state->position.y - render.camera.position.y) * rasterizer_debug_options.f0;
-			point.z += (state->position.z - render.camera.position.z) * rasterizer_debug_options.f0;
+			point_from_line3d(&render.camera.position, &render.camera.forward, 1.0f, &p);
+			p.x += (state->position.x - render.camera.position.x) * rasterizer_debug_options.f0;
+			p.y += (state->position.y - render.camera.position.y) * rasterizer_debug_options.f0;
+			p.z += (state->position.z - render.camera.position.z) * rasterizer_debug_options.f0;
 			rasterizer_debug_string_get(buffer, sizeof(buffer));
-			render_debug_string_at_point(&point, buffer, primary_color);
+			render_debug_string_at_point(&p, buffer, primary_color);
 		}
 		else
 		{
@@ -2177,7 +2177,7 @@ long light_index_from_name_index(short name_index)
 
 	if (name_index >= 0 && name_index < MAXIMUM_OBJECT_NAMES_PER_SCENARIO)
 	{
-		scenario const *scenario = global_scenario_get();
+		scenario const *current_scenario = global_scenario_get();
 		c_data_iterator<light_datum> light_iterator;
 
 		light_iterator.begin(light_data);
@@ -2187,7 +2187,7 @@ long light_index_from_name_index(short name_index)
 
 			if (light->scenario_light_index != NONE)
 			{
-				s_scenario_light const *scenario_light_object = TAG_BLOCK_GET_ELEMENT(&scenario->lights, light->scenario_light_index, s_scenario_light const);
+				s_scenario_light const *scenario_light_object = TAG_BLOCK_GET_ELEMENT(&current_scenario->lights, light->scenario_light_index, s_scenario_light const);
 
 				if (scenario_light_object->header.name_index == name_index)
 				{
@@ -2209,12 +2209,12 @@ long lights_get_first_person_light_indices_for_window(long window_index, long *f
 
 	if (window_index != NONE)
 	{
-		c_data_iterator<light_datum> iterator;
+		c_data_iterator<light_datum> light_iterator;
 
-		iterator.begin(light_data);
-		while (iterator.next())
+		light_iterator.begin(light_data);
+		while (light_iterator.next())
 		{
-			long light_index = iterator.get_index();
+			long light_index = light_iterator.get_index();
 			light_datum const *light = light_get(light_index);
 
 			if (light->definition_index != NONE)

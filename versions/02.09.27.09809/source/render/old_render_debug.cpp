@@ -44,6 +44,9 @@
 #include "scenario/scenario.h"
 #include "simulation/simulation.h"
 #include "sound/sound_manager.h"
+#ifndef _XBOX
+#include "structures/leaf_map.h"
+#endif
 #include "structures/structure_bsp_definitions.h"
 #include "structures/structure_detail_objects.h"
 #include "structures/structures.h"
@@ -277,7 +280,11 @@ static void render_debug_structure(void)
 					{
 						for (vertex_index = 0; vertex_index < 3; vertex_index++)
 						{
+#ifdef TAG_BUILD
+							triangle[vertex_index] = TAG_BLOCK_GET_ELEMENT(&cluster_data->section.raw_vertices, indices[vertex_index], geometry_vertex)->point.position;
+#else
 							triangle[vertex_index] = TAG_BLOCK_GET_ELEMENT(&cluster_data->section.raw_vertices, indices[vertex_index], geometry_raw_vertex)->position;
+#endif
 						}
 
 						triangle_valid = true;
@@ -294,9 +301,9 @@ static void render_debug_structure(void)
 
 					if (triangle_valid)
 					{
-						real_argb_color color;
+						real_argb_color color_storage;
 
-						render_debug_triangle(true, &triangle[0], &triangle[1], &triangle[2], render_debug_unique_color(leaf_index, &color));
+						render_debug_triangle(true, &triangle[0], &triangle[1], &triangle[2], render_debug_unique_color(leaf_index, &color_storage));
 					}
 				}
 			}
@@ -356,11 +363,11 @@ static void render_debug_structure(void)
 
 			if (debug_instanced_geometry_collision_geometry)
 			{
-				for (long edge_index = 0; edge_index < instanced_geometry_definition->collision_bsp.edges.count; edge_index++)
+				for (long edge_index = 0; edge_index < instanced_geometry_definition->bsp.edges.count; edge_index++)
 				{
-					collision_edge const *edge = TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->collision_bsp.edges, edge_index, collision_edge);
-					collision_vertex const *v0 = TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->collision_bsp.vertices, edge->vertex_indices[0], collision_vertex);
-					collision_vertex const *v1 = TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->collision_bsp.vertices, edge->vertex_indices[1], collision_vertex);
+					collision_edge const *edge = TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->bsp.edges, edge_index, collision_edge);
+					collision_vertex const *v0 = TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->bsp.vertices, edge->vertex_indices[0], collision_vertex);
+					collision_vertex const *v1 = TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->bsp.vertices, edge->vertex_indices[1], collision_vertex);
 					real_point3d p0;
 					real_point3d p1;
 
@@ -371,6 +378,46 @@ static void render_debug_structure(void)
 			}
 		}
 	}
+
+#ifndef _XBOX
+	{
+		structure_bsp const *structure = global_structure_bsp_get();
+
+		if (debug_leaf0_index >= 0 && debug_leaf0_index < structure->leaf_map.leaves.count &&
+			debug_leaf1_index >= 0 && debug_leaf1_index < structure->leaf_map.leaves.count)
+		{
+			render_debug_leaf_path(&structure->leaf_map, debug_leaf0_index, debug_leaf1_index);
+		}
+		else if (debug_leaf0_index >= 0 && debug_leaf0_index < structure->leaf_map.leaves.count)
+		{
+			render_debug_leaf(&structure->leaf_map, debug_leaf0_index, false, false, true, true);
+		}
+		else if (debug_leaf1_index >= 0 && debug_leaf1_index < structure->leaf_map.leaves.count)
+		{
+			render_debug_leaf(&structure->leaf_map, debug_leaf1_index, true, true, false, false);
+		}
+
+		if (debug_leaf_connection_index >= 0 && debug_leaf_connection_index < structure->leaf_map.connections.count)
+		{
+			render_debug_leaf_connection(&structure->leaf_map, debug_leaf_connection_index, true, true);
+		}
+
+		if (debug_cluster_index >= 0 && debug_cluster_index < structure->clusters.count)
+		{
+			long leaf_index;
+
+			for (leaf_index = 0; leaf_index < structure->leaf_map.leaves.count; leaf_index++)
+			{
+				structure_leaf const *leaf = TAG_BLOCK_GET_ELEMENT(&structure->leaves, leaf_index, structure_leaf);
+
+				if (leaf->cluster_index == debug_cluster_index)
+				{
+					render_debug_leaf(&structure->leaf_map, leaf_index, true, false, true, true);
+				}
+			}
+		}
+	}
+#endif
 }
 
 static void render_debug_bsp(void)
@@ -393,7 +440,7 @@ static void render_debug_bsp(void)
 				real_plane3d const *plane = TAG_BLOCK_GET_ELEMENT(&bsp->planes, node->plane_index, real_plane3d);
 				bool above = plane3d_distance_to_point(plane, &render.camera.position) >= 0.0f;
 
-				match_assert(THIS_FILE, 507, plane_count<MAXIMUM_BSP3D_DEPTH);
+				match_assert(THIS_FILE, 482, plane_count<MAXIMUM_BSP3D_DEPTH);
 				plane_indices[plane_count++] = node->plane_index;
 				csnzappendf(textstring, sizeof(textstring), "%5d %5d %c|n", child_index & k_bsp3d_child_index_mask, node->plane_index, above ? '+' : '-');
 				child_index = node->get_child_index(above);
@@ -414,7 +461,11 @@ static void render_debug_bsp(void)
 
 		if (input_key_frames_down(_key_b) > 0)
 		{
+#ifdef _XBOX
 			FILE *file = fopen("d:\\debug_bsp.txt", "w");
+#else
+			FILE *file = fopen("debug_bsp.txt", "w");
+#endif
 
 			if (file)
 			{
@@ -435,12 +486,12 @@ static void render_debug_input(void)
 {
 	if (debug_input)
 	{
-		char input_string[512];
+		char temp[512];
 		short tab_stops[] = { 200, 400, 550 };
 
 		draw_string_set_tab_stops(tab_stops, NUMBEROF(tab_stops));
-		input_get_raw_data_string(input_string, sizeof(input_string) - 1);
-		render_debug_string(input_string);
+		input_get_raw_data_string(temp, sizeof(temp) - 1);
+		render_debug_string(temp);
 	}
 }
 
@@ -493,7 +544,7 @@ static void render_debug_vector_palette(void)
 {
 	if (debug_vector_palette)
 	{
-		real_point3d origin = *global_origin3d;
+		real_point3d palette_center = *global_origin3d;
 
 		if (render.user_index != NONE)
 		{
@@ -502,31 +553,31 @@ static void render_debug_vector_palette(void)
 			if (unit_index != NONE)
 			{
 				unit_datum const *unit = unit_get(unit_index);
-				real_point3d unit_origin;
+				real_point3d player_position;
 
-				object_get_origin(unit_index, &unit_origin);
-				point_from_line3d(&unit_origin, &unit->object.forward, 1.0f, &origin);
+				object_get_origin(unit_index, &player_position);
+				point_from_line3d(&player_position, &unit->object.forward, 1.0f, &palette_center);
 			}
 		}
 
-		for (long index = 0; index < NUMBER_OF_ENTRIES_IN_PALETTE; index++)
+		for (long index = 0; index < k_entries_in_palette_count; index++)
 		{
-			real_vector3d vector;
-			real_point3d position;
+			real_vector3d normal;
+			real_point3d endpoint;
 			real_argb_color color;
 
-			vector.i = 2.0f * (PIXEL32_RED(global_vector_palette[index]) / 255.0f) - 1.0f;
-			vector.j = 2.0f * (PIXEL32_GREEN(global_vector_palette[index]) / 255.0f) - 1.0f;
-			vector.k = 2.0f * (PIXEL32_BLUE(global_vector_palette[index]) / 255.0f) - 1.0f;
-			normalize3d(&vector);
+			normal.i = 2.0f * (PIXEL32_RED(global_vector_palette[index]) / 255.0f) - 1.0f;
+			normal.j = 2.0f * (PIXEL32_GREEN(global_vector_palette[index]) / 255.0f) - 1.0f;
+			normal.k = 2.0f * (PIXEL32_BLUE(global_vector_palette[index]) / 255.0f) - 1.0f;
+			normalize3d(&normal);
 
 			color.alpha = 1.0f;
 			color.red = PIXEL32_RED(global_vector_palette[index]) / 255.0f;
 			color.green = PIXEL32_GREEN(global_vector_palette[index]) / 255.0f;
 			color.blue = PIXEL32_BLUE(global_vector_palette[index]) / 255.0f;
 
-			point_from_line3d(&origin, &vector, 1.0f, &position);
-			render_debug_point(true, &position, DEBUG_VECTOR_PALETTE_POINT_RADIUS, &color);
+			point_from_line3d(&palette_center, &normal, 1.0f, &endpoint);
+			render_debug_point(true, &endpoint, DEBUG_VECTOR_PALETTE_POINT_RADIUS, &color);
 		}
 	}
 }

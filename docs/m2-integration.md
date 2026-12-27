@@ -25,6 +25,19 @@ Its probes omit the host, native definitions and runtime libraries.
 
 ### Reading the native report
 
+The [R1 merge](phase-1.md#tu-15-migration) brings Windows editing tools
+into the same source directory. Both desktop builds select the Xbox
+Profile manifest and define `_XBOX` for the original game code.
+`OPENH2_NATIVE` selects the host services. For example, the map test
+uses the Xbox `cache_file_read_ex` and excludes the tag tool's reader.
+The March 2007 tree supplies no desktop objects.
+
+The [layout checks](../port/tests/game_layout.cpp) cover both 31-bit BSP
+child masks and the 32-byte vertex buffer. The last 12 bytes hold guest
+data. Native builds use the existing three-word representation. The
+quaternion path keeps the SSE sign bit in an unsigned constant. Only
+libtiff preloads the descriptor headers before its compatibility macros.
+
 1. Check `revision`, tool versions and `flags`. Use `units` for all 788
    [Profile paths](../config/halo2_xbox_02.09.27.09809_Sep_27_2004_profile/objects.json).
    Each contributes a complete object, an explicit replacement or its first

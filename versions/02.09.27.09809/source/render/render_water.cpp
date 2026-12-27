@@ -30,7 +30,13 @@
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
 
-#include <xtl.h>
+#include "cseries/system_headers.h"
+
+#ifdef TAG_BUILD
+#include "geometry/geometry_block.h"
+
+#include <math.h>
+#endif
 
 /* ---------- constants */
 
@@ -46,6 +52,17 @@ enum
 	k_water_minimum_visible_pixel_count = 10
 };
 
+#ifdef TAG_BUILD
+/* The water is a grid that is fine near the horizon of the camera. */
+enum
+{
+	k_water_vertices_per_row = 29,
+	k_water_quads_per_row = k_water_vertices_per_row - 1,
+	k_water_maximum_vertex_count = 5000,
+	k_max_index_buffer_size = 10000
+};
+#endif
+
 /* Registers of the water's vertex shader. */
 enum
 {
@@ -56,15 +73,71 @@ enum
 	_water_vertex_constant_sun_spot_color
 };
 
+/* ---------- types */
+
+#ifdef TAG_BUILD
+
+struct water_geometry_data
+{
+	geometry_section section;
+};
+
+#endif // TAG_BUILD
+
 /* ---------- prototypes */
 
+#ifdef _XBOX
 inline void matrix4x3_rotation_from_vectors_up_forward(real_matrix4x3 *matrix, real_vector3d const *forward, real_vector3d const *up);
 inline void real_matrix4x3_to_s_model_skinning_matrix_scale_xy(s_model_skinning_matrix *skinning_matrix, real_matrix4x3 const *matrix, real scale_x, real scale_y);
-static unsigned long FtoDW(real f);
+static unsigned long FtoDW(real value);
+#endif
 
 /* ---------- globals */
 
+#ifdef TAG_BUILD
+
+extern tag_reference_definition global_shader_reference;
+extern tag_struct_definition global_geometry_block_info_struct;
+extern tag_struct_definition global_geometry_section_struct;
+
+TAG_BLOCK(water_geometry_section_block, 1, sizeof(struct water_geometry_data), NULL, NULL, NULL)
+{
+	{ _field_struct, "section*", &global_geometry_section_struct },
+	FIELD_TERMINATOR
+};
+
+GLOBAL_TAG_BLOCK(global_water_definitions_block, 1, sizeof(struct s_water_definition), water_definition_postprocess, NULL, water_definition_delete)
+{
+	{ _field_tag_reference, "shader", &global_shader_reference },
+	{ _field_block, "section", &water_geometry_section_block },
+	{ _field_struct, "geometry block info*", &global_geometry_block_info_struct },
+	{ _field_real_rgb_color, "sun spot color" },
+	{ _field_real_rgb_color, "reflection tint" },
+	{ _field_real_rgb_color, "refraction tint" },
+	{ _field_real_rgb_color, "horizon color" },
+	{ _field_real, "sun specular power" },
+	{ _field_real, "reflection bump scale" },
+	{ _field_real, "refraction bump scale" },
+	{ _field_real, "fresnel scale" },
+	{ _field_real, "sun dir heading" },
+	{ _field_real, "sun dir pitch" },
+	{ _field_real, "fov" },
+	{ _field_real, "aspect" },
+	{ _field_real, "height" },
+	{ _field_real, "farz" },
+	{ _field_real, "rotate_offset" },
+	{ _field_real_vector2d, "center" },
+	{ _field_real_vector2d, "extents" },
+	{ _field_real, "fog near" },
+	{ _field_real, "fog far" },
+	{ _field_real, "dynamic_height_bias" },
+	FIELD_TERMINATOR
+};
+
+#endif // TAG_BUILD
+
 bool c_water_renderer::m_render_water_enable = true;
+#ifdef _XBOX
 unsigned long c_visiblity_test::id_count = 250;
 
 shader_extern_info c_water_renderer::m_shader_extern_info;
@@ -76,7 +149,9 @@ bool c_water_renderer::m_refraction_rendered;
 c_visiblity_test c_water_renderer::m_visibility_tests_OLD[k_water_maximum_visibility_tests];
 
 /* ---------- public code */
+#endif
 
+#ifdef _XBOX
 c_visiblity_test::c_visiblity_test()
 {
 	m_id = id_count;
@@ -105,9 +180,11 @@ unsigned long c_visiblity_test::get_test_result() const
 
 	return m_result;
 }
+#endif
 
 bool c_water_renderer::render_reflection(real height, unsigned long clear_color)
 {
+#ifdef _XBOX
 	long save_target = global_rasterizer_state.rasterizer_target;
 
 	rasterizer_shader_submit_initialize();
@@ -139,12 +216,14 @@ bool c_water_renderer::render_reflection(real height, unsigned long clear_color)
 	global_window_parameters.camera = save_camera;
 	global_window_parameters.projection = save_projection;
 	rasterizer_setup_windows_vertex_shader_constants(false, save_camera, save_projection, save_target);
+#endif
 
 	return true;
 }
 
 bool c_water_renderer::render_refraction()
 {
+#ifdef _XBOX
 	if (!m_refraction_rendered)
 	{
 		rasterizer_profile_begin(_rasterizer_profile_water_refraction);
@@ -165,20 +244,24 @@ bool c_water_renderer::render_refraction()
 		rasterizer_profile_insert_section_end();
 		rasterizer_profile_end(_rasterizer_profile_water_refraction);
 	}
+#endif
 
 	return true;
 }
 
 bool c_water_renderer::set_water_shader_constants(s_water_definition const *water_definition)
 {
+#ifdef _XBOX
 	match_assert(THIS_FILE, 443, water_definition);
 
 	update_bump_matrices(water_definition);
 	set_water_constants(water_definition);
+#endif
 
 	return true;
 }
 
+#ifdef _XBOX
 bool c_water_renderer::render_visibility_OLD(s_water_definition const *water)
 {
 	D3DPIXELSHADERDEF visibility_pixel_shader;
@@ -383,9 +466,11 @@ bool c_water_renderer::render_visibility_NEW(s_water_definition const *water)
 
 	return is_visible;
 }
+#endif
 
 bool c_water_renderer::render_water(bool enable, bool clear_alpha)
 {
+#ifdef _XBOX
 	if (!m_render_water_enable)
 	{
 		return true;
@@ -409,10 +494,10 @@ bool c_water_renderer::render_water(bool enable, bool clear_alpha)
 			if (visible && geometry_cache_block_load(&water->block_info) && water->shader.index != NONE)
 			{
 				long shader_index = water->shader.index;
-				s_shader_pass_postprocess_implementation_new const *implementation = shader_get_pass_implementation(shader_index, 0, _render_layer_lightmap_indirect, 0, 0);
-				long vertex_shader_index = implementation->vertex_shader_index;
-				bool has_refraction = TEST_BIT(implementation->flags, _shader_pass_implementation_refraction_bit);
-				bool has_reflection = TEST_BIT(implementation->flags, _shader_pass_implementation_reflection_bit);
+				s_shader_pass_postprocess_implementation_new const *postprocess_implementation = shader_get_pass_implementation(shader_index, 0, _render_layer_lightmap_indirect, 0, 0);
+				long vertex_shader_index = postprocess_implementation->vertex_shader_index;
+				bool has_refraction = TEST_BIT(postprocess_implementation->required_texture_externs, _shader_pass_implementation_refraction_bit);
+				bool has_reflection = TEST_BIT(postprocess_implementation->required_texture_externs, _shader_pass_implementation_reflection_bit);
 
 				if (has_refraction)
 				{
@@ -483,8 +568,12 @@ bool c_water_renderer::render_water(bool enable, bool clear_alpha)
 	rasterizer_profile_end(_rasterizer_profile_water);
 
 	return result;
+#else
+	return true;
+#endif
 }
 
+#ifdef _XBOX
 void c_water_renderer::update_bump_matrices(s_water_definition const *water)
 {
 	match_assert(THIS_FILE, 898, water);
@@ -713,11 +802,140 @@ void c_water_renderer::set_water_constants(s_water_definition const *water)
 	constant_data.l = 1.0f;
 	D3DDevice::SetVertexShaderConstant(_water_vertex_constant_sun_spot_color, &constant_data, 1);
 }
+#endif
+
+#ifdef TAG_BUILD
+void water_definition_delete(tag_block *block, long element_index)
+{
+	if (block->count > 0)
+	{
+		s_water_definition *water_definition = TAG_BLOCK_GET_ELEMENT(block, element_index, s_water_definition);
+
+		geometry_cache_block_delete(&water_definition->block_info);
+
+		if (water_definition->section.count > 0)
+		{
+			geometry_section *section = TAG_BLOCK_GET_ELEMENT(&water_definition->section, 0, geometry_section);
+
+			if (section && section->vertex_buffers.count > 0)
+			{
+				rasterizer_vertex_buffer *vertex_buffer = TAG_BLOCK_GET_ELEMENT(&section->vertex_buffers, 0, rasterizer_vertex_buffer);
+
+				geometry_vertex_buffer_interface_get()->vertex_buffer_delete(vertex_buffer);
+			}
+		}
+	}
+}
+
+bool water_definition_postprocess(long tag_index, s_water_definition *water_definition, bool for_editing)
+{
+	if (!for_editing && water_definition->field_of_view != 0.0f && !water_definition->block_info.flags.test(_geometry_block_cached_bit))
+	{
+		tag_block_resize(&water_definition->section, 1);
+		geometry_section *section = TAG_BLOCK_GET_ELEMENT(&water_definition->section, 0, geometry_section);
+
+		geometry_block_info_initialize(&water_definition->block_info);
+		tag_block_resize(&section->vertex_buffers, 1);
+
+		rasterizer_vertex_buffer *vertex_buffer = TAG_BLOCK_GET_ELEMENT(&section->vertex_buffers, 0, rasterizer_vertex_buffer);
+		rasterizer_vertex_declaration const *declaration = rasterizer_vertex_get_declaration(_rasterizer_vertex_declaration_rigid);
+		word row_count = 0;
+		long vertices_per_row = k_water_vertices_per_row;
+		geometry_vertex_buffer_interface const *vertex_buffer_interface = geometry_vertex_buffer_interface_get();
+
+		if (vertex_buffer_interface->geometry_is_prebuilt && vertex_buffer_interface->geometry_is_prebuilt())
+		{
+			geometry_section_verify_block_info(tag_index, &water_definition->section, &water_definition->block_info);
+		}
+		else if (vertex_buffer_interface->vertex_buffer_new(vertex_buffer, declaration, k_water_maximum_vertex_count, 0, 0, true, NULL, 0, tag_index))
+		{
+			real field_of_view = water_definition->field_of_view == 0.0f ? 1.0f : water_definition->field_of_view;
+			real aspect = water_definition->aspect == 0.0f ? 4.0f / 3.0f : water_definition->aspect;
+			real far_z = water_definition->far_z == 0.0f ? 256.0f : water_definition->far_z;
+			real angle_step = field_of_view * 0.04f;
+			real half_width = aspect * tangent(field_of_view * 0.5f);
+			real half_width_squared = half_width * half_width;
+			real side_length = square_root(half_width_squared + 1.0f);
+			real_point3d *vertices;
+			long expected_buffer_size;
+
+			if (vertex_buffer_interface->vertex_buffer_lock(vertex_buffer, 0, k_water_maximum_vertex_count, (void **)&vertices, &expected_buffer_size))
+			{
+				real x = 0.0f;
+				real angle = -(angle_step * 12.0f);
+				real maximum_angle = 1.5707964f - angle_step * (1.0f / 3.0f);
+				long bytes_written = 0;
+
+				for (; angle < maximum_angle; angle += angle_step)
+				{
+					x = tangent(angle);
+					real y = square_root((x * x + 1.0f) * (half_width_squared / (side_length * side_length - half_width_squared)));
+
+					row_count++;
+					for (word column = 0; column < vertices_per_row; column++)
+					{
+						vertices->x = x;
+						vertices->y = -((real)column * (2.0f / k_water_quads_per_row * y) - y);
+						vertices->z = 0.0f;
+						vertices++;
+						bytes_written += sizeof(real_point3d);
+					}
+				}
+
+				/* the last row lies at the far plane */
+				if (x < far_z)
+				{
+					real y = square_root((far_z * far_z + 1.0f) * (half_width_squared / (side_length * side_length - half_width_squared)));
+
+					row_count++;
+					for (word column = 0; column < vertices_per_row; column++)
+					{
+						vertices->x = far_z;
+						vertices->y = -((real)column * (2.0f / k_water_quads_per_row * y) - y);
+						vertices->z = 0.0f;
+						vertices++;
+						bytes_written += sizeof(real_point3d);
+					}
+				}
+
+				vertex_buffer_interface->vertex_buffer_unlock(vertex_buffer);
+				match_assert(THIS_FILE, 213, bytes_written<= expected_buffer_size);
+			}
+
+			long num_indices = (row_count - 1) * k_water_quads_per_row * 4;
+			match_assert(THIS_FILE, 219, num_indices < k_max_index_buffer_size);
+
+			tag_block_resize(&section->indices, num_indices);
+			word *indices = (word *)section->indices.address;
+
+			for (word row = 0; row < row_count - 1; row++)
+			{
+				word row_start = row * k_water_vertices_per_row;
+				word next_row_start = (row + 1) * k_water_vertices_per_row;
+
+				for (word column = 0; column < k_water_quads_per_row; column++)
+				{
+					*indices++ = row_start + column;
+					*indices++ = next_row_start + column;
+					*indices++ = next_row_start + column + 1;
+					*indices++ = row_start + column + 1;
+				}
+			}
+
+			geometry_section_build_block_info(tag_index, &water_definition->section, &water_definition->block_info);
+		}
+	}
+
+	return true;
+}
+#endif
 
 /* ---------- private code */
 
+#ifdef _XBOX
 /* The render states take the bits of a real. */
 static unsigned long FtoDW(real value)
 {
 	return *(unsigned long *)&value;
 }
+#endif

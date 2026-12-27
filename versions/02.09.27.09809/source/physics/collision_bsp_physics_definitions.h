@@ -11,6 +11,15 @@
 
 #include <hkcollide2/shape/convexwelder/hkConvexWelderShape.h>
 
+/* ---------- constants */
+
+#ifdef TAG_BUILD
+enum
+{
+	k_maximum_collision_bsp_physics_count = 1024
+};
+#endif
+
 /* ---------- forward declarations */
 
 struct collision_bsp;
@@ -34,8 +43,17 @@ struct s_collision_bsp_physics_definition
 	tag_data mopp_code_data;
 };
 
+/* ---------- globals */
+
+#ifdef TAG_BUILD
+extern tag_block_definition collision_bsp_physics_block;
+#endif
+
 /* ---------- prototypes */
 
-void collision_bsp_physics_fixup(s_collision_bsp_physics_definition *definition, collision_bsp const *bsp);
+#ifdef TAG_BUILD
+void collision_bsp_physics_build(s_collision_bsp_physics_definition *definition, collision_bsp const *bsp, long model_definition_index);
+#endif
+void collision_bsp_physics_fixup(s_collision_bsp_physics_definition *collision_bsp_physics_definition, collision_bsp const *bsp);
 
 #endif // __COLLISION_BSP_PHYSICS_DEFINITIONS_H__

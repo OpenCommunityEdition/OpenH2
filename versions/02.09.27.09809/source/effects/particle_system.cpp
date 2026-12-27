@@ -170,8 +170,8 @@ void c_particle_system::initialize_for_new_structure_bsp()
 long c_particle_system::create(c_particle_system_definition const *definition, long effect_index, long tag_definition_index, unsigned long definition_index, long event_index)
 {
 	static profile_section profile_section_create = { "c_particle_system_create", NONE, true };
-	c_profile_attribute_scoped attribute(_profile_system_render, _profile_render_subsystem_particles);
-	c_profile_section_scoped timer(&profile_section_create);
+	c_profile_attribute_scoped profile_render_particles_scope(_profile_system_render, _profile_render_subsystem_particles);
+	c_profile_section_scoped profile_scope_c_particle_system_create(&profile_section_create);
 	long system_index = NONE;
 
 #ifdef DEBUG
@@ -215,7 +215,7 @@ long c_particle_system::create(c_particle_system_definition const *definition, l
 			system->m_event_index = event_index;
 			system->m_first_attached_system_index = NONE;
 			system->m_last_attached_system_index = NONE;
-			system->m_parent_system = NULL;
+			system->m_parent_particle_system = NULL;
 			system->m_parent_particle_index = NONE;
 			system->m_tint_color = 0xFF808080;
 		}
@@ -242,8 +242,8 @@ long c_particle_system::create(c_particle_system_definition const *definition, l
 void c_particle_system::destroy(long particle_system_index)
 {
 	static profile_section profile_section_destroy = { "c_particle_system_destroy", NONE, true };
-	c_profile_attribute_scoped attribute(_profile_system_render, _profile_render_subsystem_particles);
-	c_profile_section_scoped timer(&profile_section_destroy);
+	c_profile_attribute_scoped profile_render_particles_scope(_profile_system_render, _profile_render_subsystem_particles);
+	c_profile_section_scoped profile_scope_c_particle_system_destroy(&profile_section_destroy);
 	c_particle_system *system = get(particle_system_index);
 
 	match_vassert(THIS_FILE, 324, system->m_next_sibling_index == NONE && system->m_previous_sibling_index == NONE,
@@ -279,12 +279,12 @@ void c_particle_system::submit_systems(bool first_person)
 			system_index = data_next_index(g_particle_system_data_array, system_index))
 		{
 			c_particle_system *system = get(system_index);
-			c_particle_system_definition const *system_def = system->get_particle_system_definition();
+			c_particle_system_definition const *system_def0 = system->get_particle_system_definition();
 
 			match_assert(THIS_FILE, 366, system->m_effect_index==NONE || ::effect_get_valid(system->m_effect_index));
 
 			if (system->m_location.cluster_index != NONE
-				&& (system_def->get_perform_expensive_visibility()
+				&& (system_def0->get_perform_expensive_visibility()
 					|| collection->get_cluster_visible(system->m_location.cluster_index)
 					|| render_sky_cluster_is_visible_sky_cluster(system->m_location.cluster_index))
 				&& system->m_parent_particle_index == NONE
@@ -605,8 +605,8 @@ bool c_particle_system::update(real delta_time)
 
 	match_assert(THIS_FILE, 717, m_effect_index==NONE || ::effect_get_valid(m_effect_index));
 
-	c_profile_attribute_scoped attribute(_profile_system_render, _profile_render_subsystem_particles);
-	c_profile_section_scoped timer(&profile_section_update);
+	c_profile_attribute_scoped profile_render_particles_scope(_profile_system_render, _profile_render_subsystem_particles);
+	c_profile_section_scoped profile_scope_c_particle_system_update(&profile_section_update);
 
 	SET_FLAG(m_flags, _system_was_pulsed_bit, TEST_FLAG(m_flags, _system_pulsed_bit));
 	SET_FLAG(m_flags, _system_pulsed_bit, false);
@@ -628,7 +628,7 @@ bool c_particle_system::update(real delta_time)
 	{
 		c_particle_definition_interface const *definition = system_def->get_particle_definition_interface();
 		effect_location_definition const *effect_locations = definition->get_effect_locations();
-		real_matrix4x3 matrix;
+		real_matrix4x3 particle_orientation;
 
 		for (long attached_index = m_first_attached_system_index, next_sibling_index; attached_index != NONE; )
 		{
@@ -643,38 +643,38 @@ bool c_particle_system::update(real delta_time)
 					switch (effect_locations[attached_system->m_location_index].marker_name)
 					{
 					case _string_id_up:
-						matrix.forward = *global_up3d;
-						matrix.up = *global_forward3d;
-						matrix.left = *global_left3d;
+						particle_orientation.forward = *global_up3d;
+						particle_orientation.up = *global_forward3d;
+						particle_orientation.left = *global_left3d;
 						break;
 					case _string_id_gravity:
-						matrix.forward = *global_down3d;
-						matrix.up = *global_backward3d;
-						matrix.left = *global_left3d;
+						particle_orientation.forward = *global_down3d;
+						particle_orientation.up = *global_backward3d;
+						particle_orientation.left = *global_left3d;
 						break;
 					default:
-						scale_vector3d(&particle->m_velocity, -1.0f, &matrix.forward);
-						normalize3d(&matrix.forward);
-						perpendicular3d(&matrix.forward, &matrix.up);
-						cross_product3d(&matrix.forward, &matrix.up, &matrix.left);
+						scale_vector3d(&particle->m_velocity, -1.0f, &particle_orientation.forward);
+						normalize3d(&particle_orientation.forward);
+						perpendicular3d(&particle_orientation.forward, &particle_orientation.up);
+						cross_product3d(&particle_orientation.forward, &particle_orientation.up, &particle_orientation.left);
 						break;
 					}
 				}
 				else
 				{
-					scale_vector3d(&particle->m_velocity, -1.0f, &matrix.forward);
-					normalize3d(&matrix.forward);
-					perpendicular3d(&matrix.forward, &matrix.up);
-					cross_product3d(&matrix.forward, &matrix.up, &matrix.left);
+					scale_vector3d(&particle->m_velocity, -1.0f, &particle_orientation.forward);
+					normalize3d(&particle_orientation.forward);
+					perpendicular3d(&particle_orientation.forward, &particle_orientation.up);
+					cross_product3d(&particle_orientation.forward, &particle_orientation.up, &particle_orientation.left);
 				}
-				matrix.position = particle->m_position;
-				matrix.scale = 1.0f;
+				particle_orientation.position = particle->m_position;
+				particle_orientation.scale = 1.0f;
 
-				s_particle_system_pulse pulse;
+				s_particle_system_pulse pulse_event;
 
-				attached_system->pulse_start(particle->m_age / particle->m_inverse_lifespan - delta_time, delta_time, m_tint_color, 0xFFFFFFFF, &pulse);
-				attached_system->pulse(&pulse, &matrix, false);
-				attached_system->pulse_stop(&pulse);
+				attached_system->pulse_start(particle->m_age / particle->m_inverse_lifespan - delta_time, delta_time, m_tint_color, 0xFFFFFFFF, &pulse_event);
+				attached_system->pulse(&pulse_event, &particle_orientation, false);
+				attached_system->pulse_stop(&pulse_event);
 			}
 
 			bool still_active = attached_system->update(delta_time);
@@ -696,21 +696,25 @@ bool c_particle_system::update(real delta_time)
 void c_particle_system::render(c_particle_location const *location, long layer_index, long pass_index) const
 {
 	static profile_section profile_section_render = { "c_particle_system_render", NONE, true };
-	c_profile_attribute_scoped attribute(_profile_system_render, _profile_render_subsystem_particles);
-	c_profile_section_scoped timer(&profile_section_render);
+	c_profile_attribute_scoped profile_render_particles_scope(_profile_system_render, _profile_render_subsystem_particles);
+	c_profile_section_scoped profile_scope_c_particle_system_render(&profile_section_render);
 	long particle_definition_index = get_particle_definition_index();
-	c_particle_definition_interface const *definition = c_particle_definition_interface::get(particle_definition_index);
+	c_particle_definition_interface const *particle_definition = c_particle_definition_interface::get(particle_definition_index);
 	bool planar_fog = structure_bsp_cluster_has_planar_fog(m_location.cluster_index, ::render.fog.planar_fog_definition_index);
 
+#ifdef _XBOX
 	if (!planar_fog)
 	{
 		rasterizer_planar_fog_setup(planar_fog);
 	}
-	definition->render(this, location, layer_index, pass_index);
+#endif
+	particle_definition->render(this, location, layer_index, pass_index);
+#ifdef _XBOX
 	if (!planar_fog)
 	{
 		rasterizer_planar_fog_setup(true);
 	}
+#endif
 }
 
 void c_particle_system::add_to_list(long *head, long *tail)
@@ -797,7 +801,7 @@ void c_particle_system::add_attached_system(long particle_system_index)
 
 void c_particle_system::attach_to_particle(c_particle_system const *parent_system, long parent_particle_index)
 {
-	m_parent_system = parent_system;
+	m_parent_particle_system = parent_system;
 	m_parent_particle_index = parent_particle_index;
 }
 
@@ -814,7 +818,7 @@ c_particle_system_definition const *c_particle_system::get_particle_system_defin
 		}
 	case PARTICLE_DEFINITION_TAG:
 	case PARTICLE_MODEL_DEFINITION_TAG:
-		return m_parent_system->get_particle_definition_interface()->get_attached_system_definition(m_definition_index);
+		return m_parent_particle_system->get_particle_definition_interface()->get_attached_system_definition(m_definition_index);
 	case BREAKABLE_SURFACE_DEFINITION_TAG:
 		{
 			s_breakable_surface_definition const *breakable_surface = (s_breakable_surface_definition const *)tag_get(BREAKABLE_SURFACE_DEFINITION_TAG, m_tag_definition_index);
@@ -868,8 +872,8 @@ bool c_particle_system::validate()
 void c_particle_system::restart(real duration)
 {
 	static profile_section profile_section_restart = { "c_particle_system_restart", NONE, true };
-	c_profile_attribute_scoped attribute(_profile_system_render, _profile_render_subsystem_particles);
-	c_profile_section_scoped timer(&profile_section_restart);
+	c_profile_attribute_scoped profile_render_particles_scope(_profile_system_render, _profile_render_subsystem_particles);
+	c_profile_section_scoped profile_scope_c_particle_system_restart(&profile_section_restart);
 
 	m_age = 0.0f;
 	enable();
@@ -1062,13 +1066,13 @@ void render_particles(c_particle_system const *system, c_particle_location const
 			unsigned long used_states = emitter_def->get_used_particle_states();
 			real_matrix3x3 const *emitter_orientation;
 			real_point3d const *emitter_position;
-			real_matrix3x3 buffer_orientation;
-			real_point3d buffer_position;
+			real_matrix3x3 emitter_orientation_buffer;
+			real_point3d emitter_position_buffer;
 			real_argb_color current_color;
 
 			if (system_def->get_coordinate_system() != c_particle_system_definition::_coordinate_system_world)
 			{
-				emitter->get_render_orientation(&emitter_orientation, &emitter_position, location->get_first_person(), &buffer_orientation, &buffer_position);
+				emitter->get_render_orientation(&emitter_orientation, &emitter_position, location->get_first_person(), &emitter_orientation_buffer, &emitter_position_buffer);
 			}
 
 			particle_states->update_states(used_states & (c_particle_state::k_all_states & ~c_particle_state::k_particle_states));
@@ -1081,7 +1085,7 @@ void render_particles(c_particle_system const *system, c_particle_location const
 			while (particle_index != NONE)
 			{
 				c_particle const *particle = c_particle::get(particle_index);
-				real_point3d render_position = particle->m_position;
+				real_point3d pos = particle->m_position;
 				real_vector3d velocity = particle->m_velocity;
 
 				particle_states->set_particle(particle);
@@ -1095,14 +1099,14 @@ void render_particles(c_particle_system const *system, c_particle_location const
 
 				if (system_def->get_coordinate_system() != c_particle_system_definition::_coordinate_system_world)
 				{
-					matrix3x3_transform_vector(emitter_orientation, (real_vector3d const *)&render_position, (real_vector3d *)&render_position);
-					render_position.x += emitter_position->x;
-					render_position.y += emitter_position->y;
-					render_position.z += emitter_position->z;
+					matrix3x3_transform_vector(emitter_orientation, (real_vector3d const *)&pos, (real_vector3d *)&pos);
+					pos.x += emitter_position->x;
+					pos.y += emitter_position->y;
+					pos.z += emitter_position->z;
 					matrix3x3_transform_vector(emitter_orientation, &velocity, &velocity);
 				}
 
-				callback(particle, particle_states, render_position, velocity, average_radius, current_color, user_data);
+				callback(particle, particle_states, pos, velocity, average_radius, current_color, user_data);
 			}
 		}
 		emitter_index = emitter->get_next_emitter();

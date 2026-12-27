@@ -2,6 +2,9 @@
 
 #include "cseries/cseries.h"
 #include "cseries/profile.h"
+#ifdef TAG_BUILD
+#include "editor/function_editor_definitions.h"
+#endif
 #include "math/function_definitions.h"
 #include "math/periodic_functions.h"
 
@@ -14,11 +17,44 @@
 enum
 {
 	_function_flag_range_bit = 0,
+
+	/* the flags of a tag have the type of the colors in the upper half */
+	NUMBER_OF_MAPPING_FUNCTION_FLAGS = 8,
+
+	k_kilo = 1024
 };
 
 /* ---------- types */
 
 struct s_function_definition_internal
+{
+	unsigned char m_function_type;
+	unsigned char m_flags : 4;
+	unsigned char m_color_graph_type : 4;
+	union
+	{
+		unsigned char m_function_index[c_function_definition::k_maximum_graph_count];
+		unsigned char m_control_point_count[c_function_definition::k_maximum_graph_count];
+	};
+	union
+	{
+		unsigned long m_colors[c_function_definition::k_maximum_colors_per_function_field];
+		real m_constants[c_function_definition::k_maximum_graph_count];
+		struct
+		{
+			real m_clamp_range_min;
+			real m_clamp_range_max;
+		};
+	};
+
+	real const *get_data(void) const;
+	real *get_data(void);
+};
+
+#ifdef TAG_BUILD
+
+/* a function as it was before its values moved into the block of bytes */
+struct s_function_definition_v1
 {
 	unsigned char m_function_type;
 	unsigned char m_flags : 4;
@@ -37,9 +73,17 @@ struct s_function_definition_internal
 			real m_clamp_range_max;
 		};
 	};
-
-	real const *get_data(void) const;
+	tag_block m_values;
 };
+
+struct s_single_scalar_function_definition
+{
+	real input;
+	c_function_definition scalar;
+	byte unused[16];
+};
+
+#endif
 
 /* ---------- prototypes */
 
@@ -47,6 +91,138 @@ inline s_function_definition_internal *get_internal(void *data);
 __forceinline unsigned long blend_pixel32s(real blend_amount, unsigned long color0, unsigned long color1);
 
 /* ---------- globals */
+
+#ifdef TAG_BUILD
+
+static c_function_default_scalar_editor scalar_function_editor(scalar_function_struct.struct_block_definition);
+static c_function_default_color_editor color_function_editor(color_function_struct.struct_block_definition);
+static c_function_default_scalar_editor single_scalar_function_editor(g_single_scalar_function_evaluation_struct.struct_block_definition);
+
+static char const *function_type_names[c_function_definition::k_function_type_count] =
+{
+	"identity",
+	"constant",
+	"transition",
+	"periodic",
+	"linear",
+	"linear key",
+	"multi linear key",
+	"spline",
+	"multi spline",
+	"exponent",
+	"spline2"
+};
+
+enum_definition function_type_enum_definition = { c_function_definition::k_function_type_count, function_type_names };
+
+static char const *color_graph_type_names[c_function_definition::k_function_color_graph_type_count] =
+{
+	"scalar (intensity)",
+	"constant",
+	"2-color",
+	"3-color",
+	"4-color"
+};
+
+enum_definition color_graph_type_enum_definition = { c_function_definition::k_function_color_graph_type_count, color_graph_type_names };
+
+TAG_FLAGS(mapping_function_flags, NUMBER_OF_MAPPING_FUNCTION_FLAGS)
+{
+	"Range",
+	"Unused 0",
+	"Unused 1",
+	"Unused 2",
+	"Color Bit 0",
+	"Color Bit 1",
+	"Color Bit 2",
+	"Color Bit 3"
+};
+
+TAG_BLOCK(real_block, 64, sizeof(real), NULL, NULL, NULL)
+{
+	{ _field_real, "Value" },
+	FIELD_TERMINATOR
+};
+
+GLOBAL_TAG_BLOCK(byte_block, k_kilo, sizeof(byte), NULL, NULL, NULL)
+{
+	{ _field_char_integer, "Value" },
+	FIELD_TERMINATOR
+};
+
+static tag_field function_definition_fields_v1[] =
+{
+	FIELD_CUSTOM('hide'),
+	{ _field_char_integer, "Function Type" },
+	{ _field_byte_flags, "Flags", &mapping_function_flags },
+	{ _field_char_integer, "Function 1" },
+	{ _field_char_integer, "Function 2" },
+	{ _field_rgb_color, "Color 0" },
+	{ _field_rgb_color, "Color 1" },
+	{ _field_rgb_color, "Color 2" },
+	{ _field_rgb_color, "Color 3" },
+	{ _field_block, "Values", &real_block },
+	FIELD_CUSTOM('edih'),
+	FIELD_TERMINATOR
+};
+
+static tag_field function_definition_fields_v2[] =
+{
+	FIELD_CUSTOM('hide'),
+	{ _field_block, "data", &byte_block },
+	FIELD_CUSTOM('edih'),
+	FIELD_TERMINATOR
+};
+
+static tag_field_set mapping_function_field_sets[] =
+{
+	TAG_FIELD_SET(function_definition_fields_v1, 0, c_function_definition::convert_v1, sizeof(s_function_definition_v1)),
+	TAG_FIELD_SET(function_definition_fields_v2, 0, NULL, sizeof(c_function_definition))
+};
+
+TAG_BLOCK_DEFINITION(mapping_function_block, "mapping_function", 1, mapping_function_field_sets, c_function_definition::postprocess, NULL, c_function_definition::initialize_element, NULL, NULL);
+
+tag_struct_definition mapping_function = { "mapping_function", 'MAPP', "Mapping", &mapping_function_block };
+
+GLOBAL_TAG_STRUCT(scalar_function_struct, 'SCFN', "", sizeof(c_function_definition))
+{
+	{ _field_custom, "function", &scalar_function_editor, 'fned' },
+	{ _field_struct, "function", &mapping_function },
+	FIELD_TERMINATOR
+};
+
+GLOBAL_TAG_STRUCT(color_function_struct, 'CLFN', "", sizeof(c_function_definition))
+{
+	{ _field_custom, "function", &color_function_editor, 'fned' },
+	{ _field_struct, "function", &mapping_function },
+	FIELD_TERMINATOR
+};
+
+GLOBAL_TAG_STRUCT(g_single_scalar_function_evaluation_struct, 'SSFE', "", sizeof(s_single_scalar_function_definition))
+{
+	{ _field_real, "input" },
+	{ _field_custom, "scalar", &single_scalar_function_editor, 'fned' },
+	{ _field_struct, "scalar", &mapping_function },
+	FIELD_PAD(16),
+	FIELD_TERMINATOR
+};
+
+static unsigned char const g_control_point_count_by_function_type[c_function_definition::k_function_type_count] =
+{
+	0, // _function_type_identity
+	0, // _function_type_constant
+	0, // _function_type_transition
+	0, // _function_type_periodic
+	2, // _function_type_linear
+	4, // _function_type_linear_key
+	16, // _function_type_multi_linear_key
+	4, // _function_type_spline
+	16, // _function_type_multi_spline
+	0, // _function_type_exponent
+	4, // _function_type_spline2
+};
+
+#endif
 
 static unsigned char const g_constant_count_by_function_type[c_function_definition::k_function_type_count] =
 {
@@ -63,6 +239,20 @@ static unsigned char const g_constant_count_by_function_type[c_function_definiti
 	12, // _function_type_spline2
 };
 
+#ifdef TAG_BUILD
+
+/* which of m_colors the colors of a graph are: the first and the last color are always at the ends */
+static unsigned char const g_true_color_indices[c_function_definition::k_function_color_graph_type_count][c_function_definition::k_maximum_colors_per_function_field] =
+{
+	{ 0, 0, 0, 0 }, // _function_color_graph_type_scalar
+	{ 0, 0, 0, 0 }, // _function_color_graph_type_one_color
+	{ 0, 3, 0, 0 }, // _function_color_graph_type_two_color
+	{ 0, 1, 3, 0 }, // _function_color_graph_type_three_color
+	{ 0, 1, 2, 3 }, // _function_color_graph_type_four_color
+};
+
+#endif
+
 static profile_section function_evaluate_section = { "function_evaluate", NONE, true };
 static profile_section function_evaluate_color_section = { "function_evaluate_color", NONE, true };
 
@@ -71,6 +261,11 @@ static profile_section function_evaluate_color_section = { "function_evaluate_co
 inline real const *s_function_definition_internal::get_data(void) const
 {
 	return (real const *)(this + 1);
+}
+
+inline real *s_function_definition_internal::get_data(void)
+{
+	return (real *)(this + 1);
 }
 
 inline s_function_definition_internal *get_internal(void *data)
@@ -84,7 +279,7 @@ real c_function_definition::evaluate(real input, real range) const
 
 	profile_enter(function_evaluate_section);
 
-	if (m_data.address && m_data.size > 0)
+	if (m_data.address && m_data.count > 0)
 	{
 		s_function_definition_internal const *internal = get_internal(m_data.address);
 		real const *values = internal->get_data();
@@ -306,7 +501,7 @@ real c_function_definition::map_to_output_range(real normalized_output) const
 
 real c_function_definition::evaluate_and_map_to_output_range(real input, real range) const
 {
-	if (m_data.address && m_data.size > 0)
+	if (m_data.address && m_data.count > 0)
 	{
 		return map_to_output_range(evaluate(input, range));
 	}
@@ -318,7 +513,7 @@ real c_function_definition::evaluate_and_map_to_output_range(real input, real ra
 
 __forceinline unsigned long blend_pixel32s(real blend_amount, unsigned long color0, unsigned long color1)
 {
-	static real Float_64_Times_256 = 64.0f * 256.0f;
+	static __declspec(align(16)) real Float_64_Times_256 = 64.0f * 256.0f;
 	__int64 zero = 0;
 	__int64 one = 0x0001000100010001;
 
@@ -345,18 +540,17 @@ __forceinline unsigned long blend_pixel32s(real blend_amount, unsigned long colo
 	}
 }
 
-#pragma optimize("y", off)
 unsigned long c_function_definition::evaluate_color(real input) const
 {
 	unsigned long result = 0xFFFFFFFF;
 
 	profile_enter(function_evaluate_color_section);
 
-	if (m_data.address && m_data.size > 0)
+	if (m_data.address && m_data.count > 0)
 	{
 		s_function_definition_internal const *internal = get_internal(m_data.address);
 
-		match_vassert(THIS_FILE, 530, internal->m_color_graph_type < k_function_color_graph_type_count,
+		match_vassert(THIS_FILE, 532, internal->m_color_graph_type < k_function_color_graph_type_count,
 			"c_function_definition::evaluate_color - invalid field type");
 
 		if (internal->m_function_type != _function_type_constant ||
@@ -445,13 +639,12 @@ unsigned long c_function_definition::evaluate_color(real input) const
 
 	return result;
 }
-#pragma optimize("", on)
 
 void c_function_definition::evaluate_color(real input, real_rgb_color *out_color) const
 {
 	match_assert(THIS_FILE, 652, out_color);
 
-	if (m_data.address && m_data.size > 0)
+	if (m_data.address && m_data.count > 0)
 	{
 		unsigned long color = evaluate_color(input);
 		pixel32_to_real_rgb_color(color, out_color);
@@ -560,3 +753,999 @@ real_point2d const *c_function_definition::get_control_point(unsigned char graph
 		return NULL;
 	}
 }
+
+#ifdef TAG_BUILD
+
+static long get_true_color_index(long color_index, long color_graph_type)
+{
+	match_assert(THIS_FILE, 789, IN_RANGE(color_graph_type, 0, c_function_definition::k_function_color_graph_type_count-1));
+	match_assert(THIS_FILE, 790, IN_RANGE(color_index, 0, c_function_definition::k_maximum_colors_per_function_field-1));
+
+	return g_true_color_indices[color_graph_type][color_index];
+}
+
+/* true if neither the input nor the range changes what the function gives */
+bool c_function_definition::is_constant(void) const
+{
+	s_function_definition_internal const *internal = get_internal(m_data.address);
+	real const *values = internal->get_data();
+	bool result = false;
+
+	switch (internal->m_function_type)
+	{
+	case _function_type_constant:
+	{
+		result = !TEST_FLAG(internal->m_flags, _function_flag_range_bit);
+	}
+	break;
+	case _function_type_transition:
+	{
+		bool constant = realcmp(values[1], values[0]);
+		if (TEST_FLAG(internal->m_flags, _function_flag_range_bit) && constant)
+		{
+			real value = values[1];
+
+			values += 2;
+			constant = realcmp(values[1], values[0]) && realcmp(values[1], value);
+		}
+		result = result || constant;
+	}
+	break;
+	case _function_type_exponent:
+	{
+		bool constant = realcmp(values[1], values[0]);
+		if (TEST_FLAG(internal->m_flags, _function_flag_range_bit) && constant)
+		{
+			real value = values[1];
+
+			values += 3;
+			constant = realcmp(values[1], values[0]) && realcmp(values[1], value);
+		}
+		result = result || constant;
+	}
+	break;
+	case _function_type_periodic:
+	{
+		bool constant_range = realcmp(values[3], values[2]);
+		bool constant_function = internal->m_function_index[0] == _periodic_function_one || internal->m_function_index[0] == _periodic_function_zero;
+
+		if (TEST_FLAG(internal->m_flags, _function_flag_range_bit))
+		{
+			real value = values[3];
+
+			values += 4;
+			constant_range = constant_range && realcmp(values[3], values[2]);
+			constant_function = constant_function && (internal->m_function_index[1] == _periodic_function_one || internal->m_function_index[1] == _periodic_function_zero);
+			constant_range = constant_range && realcmp(values[3], value);
+		}
+		result = result || constant_range || constant_function;
+	}
+	break;
+	case _function_type_linear:
+	{
+		bool constant = realcmp(values[4], 0.0f);
+		if (TEST_FLAG(internal->m_flags, _function_flag_range_bit) && constant)
+		{
+			real value = values[5];
+
+			values += 6;
+			constant = realcmp(values[4], 0.0f) && realcmp(value, values[5]);
+		}
+		result = result || constant;
+	}
+	break;
+	case _function_type_linear_key:
+	{
+		bool constant = realcmp(values[17], 0.0f) && realcmp(values[18], 0.0f) && realcmp(values[19], 0.0f);
+		if (TEST_FLAG(internal->m_flags, _function_flag_range_bit) && constant)
+		{
+			real value = values[16];
+
+			values += 20;
+			constant = realcmp(values[17], 0.0f) && realcmp(values[18], 0.0f) && realcmp(values[19], 0.0f) && realcmp(value, values[16]);
+		}
+		result = result || constant;
+	}
+	break;
+	}
+
+	switch (internal->m_color_graph_type)
+	{
+	case _function_color_graph_type_scalar:
+	{
+		result = result || realcmp(internal->m_clamp_range_min, internal->m_clamp_range_max);
+	}
+	break;
+	case _function_color_graph_type_one_color:
+	{
+		result = true;
+	}
+	break;
+	case _function_color_graph_type_two_color:
+	{
+		result = result || internal->m_colors[0] == internal->m_colors[3];
+	}
+	break;
+	case _function_color_graph_type_three_color:
+	{
+		result = result || (internal->m_colors[0] == internal->m_colors[3] && internal->m_colors[0] == internal->m_colors[1]);
+	}
+	break;
+	case _function_color_graph_type_four_color:
+	{
+		result = result || (internal->m_colors[0] == internal->m_colors[3] && internal->m_colors[0] == internal->m_colors[1]
+			&& internal->m_colors[0] == internal->m_colors[2]);
+	}
+	break;
+	}
+
+	return result;
+}
+
+void c_function_definition::dispose(void)
+{
+	tag_block_resize(&m_data, 0);
+}
+
+unsigned char c_function_definition::get_graph_count(void) const
+{
+	return get_ranged() ? 2 : 1;
+}
+
+unsigned char c_function_definition::get_color_count(void) const
+{
+	s_function_definition_internal const *internal = get_internal(m_data.address);
+	unsigned char result = 0;
+
+	if (get_color_graph_type() > _function_color_graph_type_scalar)
+	{
+		result = (internal->m_function_type != _function_type_constant || TEST_FLAG(internal->m_flags, _function_flag_range_bit)) ? get_color_graph_type() : 1;
+	}
+
+	return result;
+}
+
+unsigned long c_function_definition::get_color(unsigned char color_index) const
+{
+	s_function_definition_internal const *internal = get_internal(m_data.address);
+	long true_color_index = get_true_color_index(color_index, internal->m_color_graph_type);
+
+	match_vassert(THIS_FILE, 972, true_color_index < k_maximum_colors_per_function_field,
+		"c_function_definition::get_color - invalid color index");
+
+	return internal->m_colors[true_color_index];
+}
+
+real c_function_definition::get_constant(unsigned char graph_index) const
+{
+	s_function_definition_internal const *internal = get_internal(m_data.address);
+	real result;
+
+	match_vassert(THIS_FILE, 983, graph_index < k_maximum_graph_count,
+		"c_function_definition::get_constant - passed out of range graph_index");
+
+	switch (internal->m_function_type)
+	{
+	case _function_type_constant:
+	{
+		result = internal->m_constants[graph_index];
+	}
+	break;
+	default:
+	{
+		match_vassert(THIS_FILE, 993, false,
+			"c_function_definition::get_constant() - can only be used with constant functions");
+		result = 0.0f;
+	}
+	break;
+	}
+
+	return result;
+}
+
+unsigned char c_function_definition::get_function_index(unsigned char graph_index) const
+{
+	s_function_definition_internal const *internal = get_internal(m_data.address);
+
+	match_vassert(THIS_FILE, 1002, graph_index < k_maximum_graph_count,
+		"c_function_definition::get_function_index - passed out of range graph_index");
+
+	switch (internal->m_function_type)
+	{
+	case _function_type_transition:
+	{
+		return internal->m_function_index[graph_index];
+	}
+	case _function_type_periodic:
+	{
+		return internal->m_function_index[graph_index];
+	}
+	default:
+	{
+		match_vassert(THIS_FILE, 1016, false,
+			"c_function_definition::get_function_index() - can only be used with transition or periodic functions");
+	}
+	break;
+	}
+
+	return 0;
+}
+
+unsigned char c_function_definition::get_function_index_max(void) const
+{
+	s_function_definition_internal const *internal = get_internal(m_data.address);
+	unsigned char result;
+
+	switch (internal->m_function_type)
+	{
+	case _function_type_transition:
+	{
+		result = k_transition_functions_count - 1;
+	}
+	break;
+	case _function_type_periodic:
+	{
+		result = k_periodic_functions_count - 1;
+	}
+	break;
+	default:
+	{
+		match_vassert(THIS_FILE, 1034, false,
+			"c_function_definition::get_function_index() - can only be used with transition or periodic functions");
+		result = 0;
+	}
+	break;
+	}
+
+	return result;
+}
+
+real c_function_definition::get_frequency(unsigned char graph_index) const
+{
+	s_function_definition_internal const *internal = get_internal(m_data.address);
+	real result;
+
+	match_vassert(THIS_FILE, 1043, graph_index < k_maximum_graph_count,
+		"c_function_definition::get_frequency - passed out of range graph_index");
+
+	switch (internal->m_function_type)
+	{
+	case _function_type_periodic:
+	{
+		result = internal->get_data()[graph_index * 4];
+	}
+	break;
+	default:
+	{
+		match_vassert(THIS_FILE, 1052, false,
+			"c_function_definition::get_frequency() - can only be used with periodic functions");
+		result = 0.0f;
+	}
+	break;
+	}
+
+	return result;
+}
+
+real c_function_definition::get_phase(unsigned char graph_index) const
+{
+	s_function_definition_internal const *internal = get_internal(m_data.address);
+	real result;
+
+	match_vassert(THIS_FILE, 1061, graph_index < k_maximum_graph_count,
+		"c_function_definition::get_phase - passed out of range graph_index");
+
+	switch (internal->m_function_type)
+	{
+	case _function_type_periodic:
+	{
+		result = internal->get_data()[graph_index * 4 + 1];
+	}
+	break;
+	default:
+	{
+		match_vassert(THIS_FILE, 1070, false,
+			"c_function_definition::get_phase() - can only be used with periodic functions");
+		result = 0.0f;
+	}
+	break;
+	}
+
+	return result;
+}
+
+real c_function_definition::get_amplitude_range_min(unsigned char graph_index) const
+{
+	s_function_definition_internal const *internal = get_internal(m_data.address);
+	real result;
+
+	match_vassert(THIS_FILE, 1079, graph_index < k_maximum_graph_count,
+		"c_function_definition::get_amplitude_range_min - passed out of range graph_index");
+
+	switch (internal->m_function_type)
+	{
+	case _function_type_transition:
+	{
+		result = internal->get_data()[graph_index * 2];
+	}
+	break;
+	case _function_type_periodic:
+	{
+		result = internal->get_data()[graph_index * 4 + 2];
+	}
+	break;
+	case _function_type_exponent:
+	{
+		result = internal->get_data()[graph_index * 3];
+	}
+	break;
+	default:
+	{
+		match_vassert(THIS_FILE, 1093, false,
+			"c_function_definition::get_amplitude_range_min() - can only be used with transition and periodic functions");
+		result = 0.0f;
+	}
+	break;
+	}
+
+	return result;
+}
+
+real c_function_definition::get_amplitude_range_max(unsigned char graph_index) const
+{
+	s_function_definition_internal const *internal = get_internal(m_data.address);
+	real result;
+
+	match_vassert(THIS_FILE, 1101, graph_index < k_maximum_graph_count,
+		"c_function_definition::get_amplitude_range_max - passed out of range graph_index");
+
+	switch (internal->m_function_type)
+	{
+	case _function_type_transition:
+	{
+		result = internal->get_data()[graph_index * 2 + 1];
+	}
+	break;
+	case _function_type_periodic:
+	{
+		result = internal->get_data()[graph_index * 4 + 3];
+	}
+	break;
+	case _function_type_exponent:
+	{
+		result = internal->get_data()[graph_index * 3 + 1];
+	}
+	break;
+	default:
+	{
+		match_vassert(THIS_FILE, 1115, false,
+			"c_function_definition::get_amplitude_range_max() - can only be used with transition and periodic functions");
+		result = 0.0f;
+	}
+	break;
+	}
+
+	return result;
+}
+
+real c_function_definition::get_exponent(unsigned char graph_index) const
+{
+	s_function_definition_internal const *internal = get_internal(m_data.address);
+	real result;
+
+	match_vassert(THIS_FILE, 1124, graph_index < k_maximum_graph_count,
+		"c_function_definition::get_exponent - passed out of range graph_index");
+
+	switch (internal->m_function_type)
+	{
+	case _function_type_exponent:
+	{
+		result = internal->get_data()[graph_index * 3 + 2];
+	}
+	break;
+	default:
+	{
+		match_vassert(THIS_FILE, 1132, false,
+			"c_function_definition::get_exponent() - can only be used with exponent functions");
+		result = 0.0f;
+	}
+	break;
+	}
+
+	return result;
+}
+
+void c_function_definition::verify_data(void)
+{
+	if (m_data.count < sizeof(s_function_definition_internal))
+	{
+		tag_block_resize(&m_data, sizeof(s_function_definition_internal));
+	}
+}
+
+void c_function_definition::set_function_type(unsigned char function_type)
+{
+	verify_data();
+
+	s_function_definition_internal *internal = get_internal(m_data.address);
+
+	match_vassert(THIS_FILE, 1152, function_type < k_function_type_count,
+		"c_function_definition::set_function_type - invalid function type");
+
+	if (internal->m_function_type != function_type || m_data.count != sizeof(s_function_definition_internal) + k_maximum_graph_count * g_constant_count_by_function_type[function_type] * sizeof(real))
+	{
+		internal->m_function_type = function_type;
+		tag_block_resize(&m_data, sizeof(s_function_definition_internal) + k_maximum_graph_count * g_constant_count_by_function_type[function_type] * sizeof(real));
+		calc_default_values();
+	}
+}
+
+void c_function_definition::set_ranged(bool ranged)
+{
+	verify_data();
+
+	s_function_definition_internal *internal = get_internal(m_data.address);
+
+	SET_FLAG(internal->m_flags, _function_flag_range_bit, ranged);
+}
+
+void c_function_definition::set_color_graph_type(unsigned char color_graph_type)
+{
+	verify_data();
+
+	s_function_definition_internal *internal = get_internal(m_data.address);
+
+	match_vassert(THIS_FILE, 1176, color_graph_type < k_function_color_graph_type_count,
+		"c_function_definition::set_color_graph_type - invalid type passed in");
+
+	internal->m_color_graph_type = color_graph_type;
+}
+
+void c_function_definition::set_color(unsigned char color_index, unsigned long color)
+{
+	verify_data();
+
+	s_function_definition_internal *internal = get_internal(m_data.address);
+	long true_color_index = get_true_color_index(color_index, internal->m_color_graph_type);
+
+	match_vassert(THIS_FILE, 1185, true_color_index < k_maximum_colors_per_function_field,
+		"c_function_definition::set_color - invalid color index");
+
+	internal->m_colors[true_color_index] = color;
+}
+
+void c_function_definition::set_clamp_range_min(real clamp_range_min)
+{
+	verify_data();
+
+	s_function_definition_internal *internal = get_internal(m_data.address);
+
+	if (get_color_graph_type() == _function_color_graph_type_scalar)
+	{
+		internal->m_clamp_range_min = clamp_range_min;
+	}
+}
+
+void c_function_definition::set_clamp_range_max(real clamp_range_max)
+{
+	verify_data();
+
+	s_function_definition_internal *internal = get_internal(m_data.address);
+
+	if (get_color_graph_type() == _function_color_graph_type_scalar)
+	{
+		internal->m_clamp_range_max = clamp_range_max;
+	}
+}
+
+void c_function_definition::set_constant(unsigned char graph_index, real constant)
+{
+	verify_data();
+
+	s_function_definition_internal *internal = get_internal(m_data.address);
+
+	match_vassert(THIS_FILE, 1220, graph_index < k_maximum_graph_count,
+		"c_function_definition::set_constant - passed out of range graph_index");
+
+	switch (internal->m_function_type)
+	{
+	case _function_type_constant:
+	{
+		internal->m_constants[graph_index] = constant;
+	}
+	break;
+	default:
+	{
+		match_vassert(THIS_FILE, 1230, false,
+			"c_function_definition::set_constant() - can only be used with constant functions");
+	}
+	break;
+	}
+}
+
+void c_function_definition::set_function_index(unsigned char graph_index, unsigned char function_index)
+{
+	verify_data();
+
+	s_function_definition_internal *internal = get_internal(m_data.address);
+
+	match_vassert(THIS_FILE, 1242, graph_index < k_maximum_graph_count,
+		"c_function_definition::set_function_index - passed out of range graph_index");
+
+	switch (internal->m_function_type)
+	{
+	case _function_type_transition:
+	{
+		match_vassert(THIS_FILE, 1247, function_index < k_transition_functions_count,
+			"c_function_definition::set_function_index - passed invalid function index");
+		internal->m_function_index[graph_index] = CEILING(function_index, k_transition_functions_count - 1);
+	}
+	break;
+	case _function_type_periodic:
+	{
+		match_vassert(THIS_FILE, 1251, function_index < k_periodic_functions_count,
+			"c_function_definition::set_function_index - passed invalid function index");
+		internal->m_function_index[graph_index] = CEILING(function_index, k_periodic_functions_count - 1);
+	}
+	break;
+	default:
+	{
+		match_vassert(THIS_FILE, 1255, false,
+			"c_function_definition::set_function_index() - can only be used with transition or periodic functions");
+	}
+	break;
+	}
+}
+
+void c_function_definition::set_frequency(unsigned char graph_index, real frequency)
+{
+	verify_data();
+
+	s_function_definition_internal *internal = get_internal(m_data.address);
+
+	match_vassert(THIS_FILE, 1267, graph_index < k_maximum_graph_count,
+		"c_function_definition::set_frequency - passed out of range graph_index");
+
+	switch (internal->m_function_type)
+	{
+	case _function_type_periodic:
+	{
+		internal->get_data()[graph_index * 4] = frequency;
+	}
+	break;
+	default:
+	{
+		match_vassert(THIS_FILE, 1276, false,
+			"c_function_definition::set_frequency() - can only be used with periodic functions");
+	}
+	break;
+	}
+}
+
+void c_function_definition::set_phase(unsigned char graph_index, real phase)
+{
+	verify_data();
+
+	s_function_definition_internal *internal = get_internal(m_data.address);
+
+	match_vassert(THIS_FILE, 1288, graph_index < k_maximum_graph_count,
+		"c_function_definition::set_phase - passed out of range graph_index");
+
+	switch (internal->m_function_type)
+	{
+	case _function_type_periodic:
+	{
+		internal->get_data()[graph_index * 4 + 1] = phase;
+	}
+	break;
+	default:
+	{
+		match_vassert(THIS_FILE, 1297, false,
+			"c_function_definition::set_phase() - can only be used with periodic functions");
+	}
+	break;
+	}
+}
+
+void c_function_definition::set_amplitude_range_min(unsigned char graph_index, real amplitude_range_min)
+{
+	verify_data();
+
+	s_function_definition_internal *internal = get_internal(m_data.address);
+
+	match_vassert(THIS_FILE, 1309, graph_index < k_maximum_graph_count,
+		"c_function_definition::set_amplitude_range_min - passed out of range graph_index");
+
+	switch (internal->m_function_type)
+	{
+	case _function_type_transition:
+	{
+		internal->get_data()[graph_index * 2] = amplitude_range_min;
+	}
+	break;
+	case _function_type_periodic:
+	{
+		internal->get_data()[graph_index * 4 + 2] = amplitude_range_min;
+	}
+	break;
+	case _function_type_exponent:
+	{
+		internal->get_data()[graph_index * 3] = amplitude_range_min;
+	}
+	break;
+	default:
+	{
+		match_vassert(THIS_FILE, 1323, false,
+			"c_function_definition::set_amplitude_range_min() - can only be used with transition and periodic functions");
+	}
+	break;
+	}
+}
+
+void c_function_definition::set_amplitude_range_max(unsigned char graph_index, real amplitude_range_max)
+{
+	verify_data();
+
+	s_function_definition_internal *internal = get_internal(m_data.address);
+
+	match_vassert(THIS_FILE, 1334, graph_index < k_maximum_graph_count,
+		"c_function_definition::set_amplitude_range_max - passed out of range graph_index");
+
+	switch (internal->m_function_type)
+	{
+	case _function_type_transition:
+	{
+		internal->get_data()[graph_index * 2 + 1] = amplitude_range_max;
+	}
+	break;
+	case _function_type_periodic:
+	{
+		internal->get_data()[graph_index * 4 + 3] = amplitude_range_max;
+	}
+	break;
+	case _function_type_exponent:
+	{
+		internal->get_data()[graph_index * 3 + 1] = amplitude_range_max;
+	}
+	break;
+	default:
+	{
+		match_vassert(THIS_FILE, 1348, false,
+			"c_function_definition::set_amplitude_range_max() - can only be used with transition and periodic functions");
+	}
+	break;
+	}
+}
+
+void c_function_definition::set_exponent(unsigned char graph_index, real exponent)
+{
+	verify_data();
+
+	s_function_definition_internal *internal = get_internal(m_data.address);
+
+	match_vassert(THIS_FILE, 1360, graph_index < k_maximum_graph_count,
+		"c_function_definition::set_amplitude_range_max - passed out of range graph_index");
+
+	switch (internal->m_function_type)
+	{
+	case _function_type_exponent:
+	{
+		internal->get_data()[graph_index * 3 + 2] = exponent;
+	}
+	break;
+	default:
+	{
+		match_vassert(THIS_FILE, 1368, false,
+			"c_function_definition::set_exponent() - can only be used with exponent functions");
+	}
+	break;
+	}
+}
+
+void c_function_definition::set_control_point_x(unsigned char graph_index, unsigned char point_index, real x)
+{
+	verify_data();
+
+	s_function_definition_internal *internal = get_internal(m_data.address);
+
+	match_vassert(THIS_FILE, 1381, graph_index < k_maximum_graph_count,
+		"c_function_definition::set_control_point_x - passed out of range graph_index");
+	match_vassert(THIS_FILE, 1382, point_index < get_control_point_count(graph_index),
+		"c_function_definition::set_control_point_x - passed invalid point_index");
+
+	switch (internal->m_function_type)
+	{
+	case _function_type_linear_key:
+	{
+		if (point_index > 0 && point_index < 3)
+		{
+			long value_index = graph_index * 20 + point_index * 2;
+
+			internal->get_data()[value_index] = PIN(x, internal->get_data()[value_index - 2], internal->get_data()[value_index + 2]);
+		}
+	}
+	break;
+	case _function_type_spline:
+	case _function_type_spline2:
+	{
+		if (point_index > 0 && point_index < 3)
+		{
+			long value_index = graph_index * 12 + point_index * 2;
+			long previous_index = graph_index * 12;
+			long next_index = previous_index + 6;
+
+			internal->get_data()[value_index] = PIN(x, internal->get_data()[previous_index], internal->get_data()[next_index]);
+		}
+	}
+	break;
+	case _function_type_multi_linear_key:
+	{
+		if (point_index > 0 && point_index < internal->m_control_point_count[graph_index] - 1)
+		{
+			long value_index = graph_index * 32 + point_index * 2;
+
+			internal->get_data()[value_index] = PIN(x, internal->get_data()[value_index - 2], internal->get_data()[value_index + 2]);
+		}
+	}
+	break;
+	case _function_type_multi_spline:
+	{
+		if (point_index > 0 && point_index < internal->m_control_point_count[graph_index] - 1)
+		{
+			long value_index = graph_index * 4 + point_index * 2;
+			long previous_index = graph_index * 12 + point_index / 3 * 6;
+			long next_index = previous_index + 6;
+
+			internal->get_data()[value_index] = PIN(x, internal->get_data()[previous_index], internal->get_data()[next_index]);
+		}
+	}
+	break;
+	}
+}
+
+void c_function_definition::set_control_point_y(unsigned char graph_index, unsigned char point_index, real y)
+{
+	verify_data();
+
+	s_function_definition_internal *internal = get_internal(m_data.address);
+
+	match_vassert(THIS_FILE, 1436, graph_index < k_maximum_graph_count,
+		"c_function_definition::set_control_point_y - passed out of range graph_index");
+	match_vassert(THIS_FILE, 1437, point_index < get_control_point_count(graph_index),
+		"c_function_definition::set_control_point_y - passed invalid point_index");
+
+	switch (internal->m_function_type)
+	{
+	case _function_type_linear:
+	case _function_type_linear_key:
+	case _function_type_multi_linear_key:
+	case _function_type_spline:
+	case _function_type_multi_spline:
+	case _function_type_spline2:
+	{
+		long value_index = graph_index * g_constant_count_by_function_type[internal->m_function_type] + point_index * 2 + 1;
+
+		internal->get_data()[value_index] = y;
+	}
+	break;
+	}
+}
+
+int c_function_definition::insert_control_point(unsigned char graph_index, real x)
+{
+	verify_data();
+
+	match_vassert(THIS_FILE, 1462, graph_index < k_maximum_graph_count,
+		"c_function_definition::set_control_point_y - passed out of range graph_index");
+
+	return NONE;
+}
+
+void c_function_definition::delete_control_point(unsigned char graph_index, unsigned char point_index)
+{
+}
+
+void c_function_definition::initialize_element(c_function_definition *function)
+{
+	function->verify_data();
+}
+
+/* works out the constants that evaluate() needs from the control points */
+void c_function_definition::postprocess(void)
+{
+	s_function_definition_internal *internal = get_internal(m_data.address);
+
+	for (long graph_index = 0; graph_index < k_maximum_graph_count; graph_index++)
+	{
+		real *values = internal->get_data() + graph_index * g_constant_count_by_function_type[internal->m_function_type];
+
+		switch (internal->m_function_type)
+		{
+		case _function_type_linear:
+		{
+			values[4] = values[3] - values[1];
+			values[5] = values[1];
+		}
+		break;
+		case _function_type_linear_key:
+		{
+			real *input_bias = &values[8];
+			real *input_scale = &values[12];
+			real *output_weights = &values[16];
+
+			input_bias[0] = -1.0f;
+			input_bias[1] = 0.0f;
+			input_bias[2] = values[2];
+			input_bias[3] = values[4];
+			input_scale[0] = 1.0f;
+			input_scale[1] = values[2] > 0.0f ? 1.0f / values[2] : 0.0f;
+			input_scale[2] = values[4] > values[2] ? 1.0f / (values[4] - values[2]) : 0.0f;
+			input_scale[3] = values[4] < 1.0f ? 1.0f / (1.0f - values[4]) : 0.0f;
+			output_weights[0] = values[1];
+			output_weights[1] = values[3] - values[1];
+			output_weights[2] = values[5] - values[3];
+			output_weights[3] = values[7] - values[5];
+		}
+		break;
+		case _function_type_spline:
+		case _function_type_spline2:
+		{
+			real y0 = values[1];
+			real y1 = values[7];
+			real dx0 = values[2];
+			real slope0 = dx0 > k_real_epsilon ? (values[3] - y0) / dx0 : 0.0f;
+			real dx1 = 1.0f - values[4];
+			real slope1 = dx1 > k_real_epsilon ? (y1 - (values[5])) / dx1 : 0.0f;
+
+			values[8] = 2.0f * y0 - 2.0f * y1 + slope0 + slope1;
+			values[9] = 3.0f * y1 - 3.0f * y0 - 2.0f * slope0 - slope1;
+			values[10] = slope0;
+			values[11] = y0;
+		}
+		break;
+		}
+	}
+}
+
+void c_function_definition::calc_default_values(void)
+{
+	s_function_definition_internal *internal = get_internal(m_data.address);
+
+	for (long graph_index = 0; graph_index < k_maximum_graph_count; graph_index++)
+	{
+		real *values = internal->get_data() + graph_index * g_constant_count_by_function_type[internal->m_function_type];
+
+		switch (internal->m_function_type)
+		{
+		case _function_type_transition:
+		{
+			values[0] = 0.0f;
+			values[1] = 1.0f;
+			internal->m_function_index[graph_index] = 0;
+		}
+		break;
+		case _function_type_exponent:
+		{
+			values[0] = 0.0f;
+			values[1] = 1.0f;
+			values[2] = 5.0f;
+			internal->m_function_index[graph_index] = 0;
+		}
+		break;
+		case _function_type_multi_linear_key:
+		case _function_type_multi_spline:
+		{
+			internal->m_control_point_count[graph_index] = 0;
+		}
+		break;
+		case _function_type_periodic:
+		{
+			values[0] = 1.0f;
+			values[1] = 0.0f;
+			values[2] = 0.0f;
+			values[3] = 1.0f;
+			internal->m_function_index[graph_index] = 0;
+		}
+		break;
+		case _function_type_linear:
+		case _function_type_linear_key:
+		{
+			real point_spacing = 1.0f / (g_control_point_count_by_function_type[internal->m_function_type] - 1);
+
+			for (long point_index = 0; point_index < g_control_point_count_by_function_type[internal->m_function_type]; point_index++)
+			{
+				values[0] = point_index * point_spacing;
+				values[1] = 1.0f;
+				values += 2;
+			}
+		}
+		break;
+		case _function_type_spline:
+		case _function_type_spline2:
+		{
+			internal->m_control_point_count[graph_index] = 4;
+
+			values[0] = 0.0f;
+			values[1] = 1.0f;
+			values += 2;
+			values[0] = 1.0f / 3.0f;
+			values[1] = 0.0f;
+			values += 2;
+			values[0] = 2.0f / 3.0f;
+			values[1] = 0.0f;
+			values += 2;
+			values[0] = 1.0f;
+			values[1] = 1.0f;
+		}
+		break;
+		case _function_type_constant:
+		{
+			values[0] = 1.0f;
+		}
+		break;
+		}
+	}
+
+	postprocess();
+}
+
+void c_function_definition::initialize(void)
+{
+	tag_block_initialize(&m_data, &byte_block);
+	postprocess();
+}
+
+void c_function_definition::move(c_function_definition *source)
+{
+	tag_block_move(&m_data, &source->m_data);
+	m_data.definition = source->m_data.definition;
+}
+
+void c_function_definition::duplicate(c_function_definition const *source)
+{
+	tag_block_resize(&m_data, 0);
+	duplicate_recursive_tag_block_elements(&source->m_data, &m_data);
+	verify_data();
+}
+
+bool c_function_definition::postprocess(long tag_index, void *element, bool for_editing)
+{
+	c_function_definition *function = (c_function_definition *)element;
+
+	function->set_function_type(function->get_function_type());
+	function->postprocess();
+
+	return true;
+}
+
+/* the values were floats in a block of their own */
+bool c_function_definition::convert_v1(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements,
+	tag_field const *new_fields, long new_count, long new_element_size, void *new_elements)
+{
+	s_function_definition_v1 *old_function = (s_function_definition_v1 *)old_elements;
+	c_function_definition *function = (c_function_definition *)new_elements;
+	s_function_definition_internal *internal;
+
+	match_assert(THIS_FILE, 1999, old_fields==function_definition_fields_v1);
+	match_assert(THIS_FILE, 2000, new_fields==function_definition_fields_v2);
+	match_assert(THIS_FILE, 2001, old_element_size==sizeof(s_function_definition_v1));
+	match_assert(THIS_FILE, 2002, new_element_size==sizeof(c_function_definition));
+
+	function->set_function_type(old_function->m_function_type);
+	match_assert(THIS_FILE, 2007, (dword)function->m_data.count <= sizeof(s_function_definition_internal) + old_function->m_values.count*sizeof(real));
+
+	internal = get_internal(function->m_data.address);
+	internal->m_flags = old_function->m_flags;
+	internal->m_color_graph_type = old_function->m_color_graph_type;
+	csmemcpy(internal->m_colors, old_function->m_colors, sizeof(internal->m_colors));
+	internal->m_clamp_range_min = old_function->m_clamp_range_min;
+	internal->m_clamp_range_max = old_function->m_clamp_range_max;
+	internal->m_function_index[0] = old_function->m_function_index[0];
+	internal->m_function_index[1] = old_function->m_function_index[1];
+	csmemcpy(internal->get_data(), old_function->m_values.address, function->m_data.count - sizeof(s_function_definition_internal));
+	tag_block_resize(&old_function->m_values, 0);
+
+	return true;
+}
+
+#endif // TAG_BUILD

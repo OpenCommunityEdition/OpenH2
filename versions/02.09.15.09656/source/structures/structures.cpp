@@ -239,17 +239,17 @@ short structure_clusters_in_cone(short position_cluster_index, real_point3d cons
 
 	{
 		structure_bsp *structure = global_structure_bsp_get();
-		short stack[MAXIMUM_CLUSTERS_PER_STRUCTURE];
+		short cluster_stack[MAXIMUM_CLUSTERS_PER_STRUCTURE];
 		short stack_depth = 0;
 
 		structure_cluster_mark(position_cluster_index);
 		match_assert(THIS_FILE, 282, stack_depth<MAXIMUM_CLUSTERS_PER_STRUCTURE);
-		stack[stack_depth++] = position_cluster_index;
+		cluster_stack[stack_depth++] = position_cluster_index;
 
 		while (stack_depth > 0)
 		{
 			short portal_index_index;
-			short cluster_index = stack[--stack_depth];
+			short cluster_index = cluster_stack[--stack_depth];
 			structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, cluster_index, structure_cluster);
 
 			if (cluster_count < maximum_cluster_count)
@@ -270,7 +270,7 @@ short structure_clusters_in_cone(short position_cluster_index, real_point3d cons
 				{
 					structure_cluster_mark(next_cluster_index);
 					match_assert(THIS_FILE, 305, stack_depth<MAXIMUM_CLUSTERS_PER_STRUCTURE);
-					stack[stack_depth++] = next_cluster_index;
+					cluster_stack[stack_depth++] = next_cluster_index;
 				}
 			}
 		}
@@ -388,7 +388,7 @@ bool structure_render_surface_from_point_and_leaf(collision_result const *collis
 	structure_bsp *structure = global_structure_bsp_get();
 	structure_instanced_geometry_definition *definition = NULL;
 	structure_instanced_geometry_instance *instance = NULL;
-	real_point3d sampling_point = collision->point;
+	real_point3d modified_point = collision->point;
 	structure_cluster_data *cluster_data = NULL;
 	long leaf_index = collision->leaf_index;
 	long plane_index = collision->plane_designator & k_bsp3d_plane_designator_index_mask;
@@ -417,7 +417,7 @@ bool structure_render_surface_from_point_and_leaf(collision_result const *collis
 		}
 
 		leaf = TAG_BLOCK_GET_ELEMENT(&definition->render_leaves, leaf_index, structure_leaf);
-		matrix4x3_inverse_transform_point(&instance->world_transform, &sampling_point, &sampling_point);
+		matrix4x3_inverse_transform_point(&instance->world_transform, &modified_point, &modified_point);
 
 		if (geometry_cache_block_load(&definition->block_info))
 		{
@@ -463,20 +463,20 @@ bool structure_render_surface_from_point_and_leaf(collision_result const *collis
 				}
 				else
 				{
-					node = TAG_BLOCK_GET_ELEMENT(&definition->collision_bsp.bsp3d.nodes, surface_reference->bsp3d_node_index, bsp3d_node);
+					node = TAG_BLOCK_GET_ELEMENT(&definition->bsp.bsp3d.nodes, surface_reference->bsp3d_node_index, bsp3d_node);
 				}
 
 				if (node->plane_index == plane_index || debug_structure_sampling)
 				{
 					long lightmap_index;
-					long part_index;
+					long local_part_index;
 					long vertex_index;
 					real_point3d points[NUMBER_OF_VERTICES_PER_TRIANGLE];
 					long strip_triangle_index;
 					word *triangle_strip_indices = TAG_BLOCK_GET_ELEMENT(&cluster_data->section.indices, surface_reference->strip_index, word);
 					bool triangle_is_valid = false;
 
-					structure_bsp_find_material_for_strip_index(cluster_data, surface_reference->strip_index, &lightmap_index, &part_index, &strip_triangle_index);
+					structure_bsp_find_material_for_strip_index(cluster_data, surface_reference->strip_index, &lightmap_index, &local_part_index, &strip_triangle_index);
 					triangle_is_valid = true;
 
 					for (vertex_index = 0; vertex_index < NUMBER_OF_VERTICES_PER_TRIANGLE; vertex_index++)
@@ -486,12 +486,12 @@ bool structure_render_surface_from_point_and_leaf(collision_result const *collis
 
 					if (triangle_is_valid)
 					{
-						if (!success && point_in_triangle3d(&sampling_point, &points[0], &points[1], &points[2], &geometry->s, &geometry->t))
+						if (!success && point_in_triangle3d(&modified_point, &points[0], &points[1], &points[2], &geometry->s, &geometry->t))
 						{
 							geometry->strip_index = strip_triangle_index;
 							geometry->triangle_index = surface_reference->lightmap_triangle_index;
 							geometry->lightmap_group_index = lightmap_index;
-							geometry->part_index = part_index;
+							geometry->part_index = local_part_index;
 							geometry->cluster_index = leaf->cluster_index;
 							geometry->instance_index = collision->instanced_geometry_instance_index;
 							success = true;
@@ -612,8 +612,8 @@ static bool structure_render_surface_from_object_collision(collision_result cons
 	render_model_definition *render_model;
 	char desired_detail_level;
 	long region_count;
-	char *permutation_indices;
-	char *region_render_permutation_indices;
+	char *desired_permutation_indices;
+	char *last_rendered_permutation_indices;
 	render_model_region *region;
 
 	match_assert(THIS_FILE, 443, collision && geometry);
@@ -631,12 +631,12 @@ static bool structure_render_surface_from_object_collision(collision_result cons
 
 	render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, render_model_index);
 	desired_detail_level = _geometry_detail_super_high;
-	object_get_region_information(collision->object_index, &region_count, &permutation_indices, &region_render_permutation_indices, NULL);
+	object_get_region_information(collision->object_index, &region_count, &desired_permutation_indices, &last_rendered_permutation_indices, NULL);
 	region = TAG_BLOCK_GET_ELEMENT(&render_model->regions, collision->region_index, render_model_region);
 
-	if (permutation_indices[collision->region_index] != NONE && desired_detail_level != NONE)
+	if (desired_permutation_indices[collision->region_index] != NONE && desired_detail_level != NONE)
 	{
-		render_model_permutation *permutation = TAG_BLOCK_GET_ELEMENT(&region->permutations, permutation_indices[collision->region_index], render_model_permutation);
+		render_model_permutation *permutation = TAG_BLOCK_GET_ELEMENT(&region->permutations, desired_permutation_indices[collision->region_index], render_model_permutation);
 
 		geometry->section_index = permutation->section_indices[desired_detail_level];
 	}
@@ -652,17 +652,17 @@ static bool structure_render_surface_from_object_collision(collision_result cons
 
 		if (geometry_cache_block_load(&render_section->block_info))
 		{
-			long node_matrices_count = 0;
-			real_matrix4x3 *node_matrices = object_get_node_matrices(collision->object_index, &node_matrices_count);
-			real_point3d transformed_point = collision->point;
+			long node_count = 0;
+			real_matrix4x3 *node_matrices = object_get_node_matrices(collision->object_index, &node_count);
+			real_point3d local_point = collision->point;
 
-			if (node_matrices_count > 0)
+			if (node_count > 0)
 			{
 				render_model_node *node;
 
-				matrix4x3_inverse_transform_point(&node_matrices[collision->node_index], &collision->point, &transformed_point);
+				matrix4x3_inverse_transform_point(&node_matrices[collision->node_index], &collision->point, &local_point);
 				node = TAG_BLOCK_GET_ELEMENT(&render_model->nodes, collision->node_index, render_model_node);
-				matrix4x3_inverse_transform_point(&node->default_inverse_matrix, &transformed_point, &transformed_point);
+				matrix4x3_inverse_transform_point(&node->default_inverse_matrix, &local_point, &local_point);
 			}
 
 			if (collision_model_instance_new(&instance, collision->object_index))
@@ -717,15 +717,15 @@ static bool structure_render_surface_from_object_collision(collision_result cons
 										render_model_section_data *render_section_data = TAG_BLOCK_GET_ELEMENT(&render_section->section_data, 0, render_model_section_data);
 										geometry_section *section = &render_section_data->section;
 										word *strip_indices = TAG_BLOCK_GET_ELEMENT(&section->indices, surface_reference->strip_index, word);
-										real_point3d points[NUMBER_OF_VERTICES_PER_TRIANGLE];
+										real_point3d local_triangle_points[NUMBER_OF_VERTICES_PER_TRIANGLE];
 										long vertex_node_index;
 
 										for (long vertex_index = 0; vertex_index < NUMBER_OF_VERTICES_PER_TRIANGLE; vertex_index++)
 										{
-											rasterizer_get_geometry_section_vertex(section, section_compression_info, strip_indices[vertex_index], &points[vertex_index], &vertex_node_index);
+											rasterizer_get_geometry_section_vertex(section, section_compression_info, strip_indices[vertex_index], &local_triangle_points[vertex_index], &vertex_node_index);
 										}
 
-										if (point_in_triangle3d(&transformed_point, &points[0], &points[1], &points[2], &geometry->s, &geometry->t))
+										if (point_in_triangle3d(&local_point, &local_triangle_points[0], &local_triangle_points[1], &local_triangle_points[2], &geometry->s, &geometry->t))
 										{
 											success = true;
 											geometry->lightmap_group_index = NONE;
@@ -737,7 +737,7 @@ static bool structure_render_surface_from_object_collision(collision_result cons
 											{
 												geometry_part *part = TAG_BLOCK_GET_ELEMENT(&section->parts, part_index, geometry_part);
 
-												if (geometry->strip_index >= part->strip_start_index && geometry->strip_index < part->strip_start_index + part->strip_length)
+												if (geometry->strip_index >= part->indices_start_index && geometry->strip_index < part->indices_start_index + part->indices_length)
 												{
 													geometry->part_index = part_index;
 													break;
@@ -752,32 +752,32 @@ static bool structure_render_surface_from_object_collision(collision_result cons
 
 											if (debug_structure_sampling)
 											{
-												real_point3d world_triangle_points[NUMBER_OF_VERTICES_PER_TRIANGLE];
+												real_point3d temp[NUMBER_OF_VERTICES_PER_TRIANGLE];
 												render_model_node *model_node = TAG_BLOCK_GET_ELEMENT(&render_model->nodes, collision->node_index, render_model_node);
 
-												matrix4x3_transform_point(&model_node->default_inverse_matrix, &points[0], &points[0]);
-												matrix4x3_transform_point(&model_node->default_inverse_matrix, &points[1], &points[1]);
-												matrix4x3_transform_point(&model_node->default_inverse_matrix, &points[2], &points[2]);
-												matrix4x3_transform_point(&node_matrices[collision->node_index], &points[0], &world_triangle_points[0]);
-												matrix4x3_transform_point(&node_matrices[collision->node_index], &points[1], &world_triangle_points[1]);
-												matrix4x3_transform_point(&node_matrices[collision->node_index], &points[2], &world_triangle_points[2]);
-												render_debug_triangle(true, &world_triangle_points[0], &world_triangle_points[1], &world_triangle_points[2], global_real_argb_blue);
+												matrix4x3_transform_point(&model_node->default_inverse_matrix, &local_triangle_points[0], &local_triangle_points[0]);
+												matrix4x3_transform_point(&model_node->default_inverse_matrix, &local_triangle_points[1], &local_triangle_points[1]);
+												matrix4x3_transform_point(&model_node->default_inverse_matrix, &local_triangle_points[2], &local_triangle_points[2]);
+												matrix4x3_transform_point(&node_matrices[collision->node_index], &local_triangle_points[0], &temp[0]);
+												matrix4x3_transform_point(&node_matrices[collision->node_index], &local_triangle_points[1], &temp[1]);
+												matrix4x3_transform_point(&node_matrices[collision->node_index], &local_triangle_points[2], &temp[2]);
+												render_debug_triangle(true, &temp[0], &temp[1], &temp[2], global_real_argb_blue);
 											}
 
 											break;
 										}
 										else if (debug_structure_sampling)
 										{
-											real_point3d world_triangle_points[NUMBER_OF_VERTICES_PER_TRIANGLE];
+											real_point3d temp[NUMBER_OF_VERTICES_PER_TRIANGLE];
 											render_model_node *model_node = TAG_BLOCK_GET_ELEMENT(&render_model->nodes, collision->node_index, render_model_node);
 
-											matrix4x3_transform_point(&model_node->default_inverse_matrix, &points[0], &points[0]);
-											matrix4x3_transform_point(&model_node->default_inverse_matrix, &points[1], &points[1]);
-											matrix4x3_transform_point(&model_node->default_inverse_matrix, &points[2], &points[2]);
-											matrix4x3_transform_point(&node_matrices[collision->node_index], &points[0], &world_triangle_points[0]);
-											matrix4x3_transform_point(&node_matrices[collision->node_index], &points[1], &world_triangle_points[1]);
-											matrix4x3_transform_point(&node_matrices[collision->node_index], &points[2], &world_triangle_points[2]);
-											render_debug_triangle(true, &world_triangle_points[0], &world_triangle_points[1], &world_triangle_points[2], global_real_argb_yellow);
+											matrix4x3_transform_point(&model_node->default_inverse_matrix, &local_triangle_points[0], &local_triangle_points[0]);
+											matrix4x3_transform_point(&model_node->default_inverse_matrix, &local_triangle_points[1], &local_triangle_points[1]);
+											matrix4x3_transform_point(&model_node->default_inverse_matrix, &local_triangle_points[2], &local_triangle_points[2]);
+											matrix4x3_transform_point(&node_matrices[collision->node_index], &local_triangle_points[0], &temp[0]);
+											matrix4x3_transform_point(&node_matrices[collision->node_index], &local_triangle_points[1], &temp[1]);
+											matrix4x3_transform_point(&node_matrices[collision->node_index], &local_triangle_points[2], &temp[2]);
+											render_debug_triangle(true, &temp[0], &temp[1], &temp[2], global_real_argb_yellow);
 										}
 									}
 								}
@@ -827,7 +827,7 @@ static bool structure_render_surface_from_object_collision(collision_result cons
 bool structure_get_geometry(collision_result const *collision, geometry_lightmap_lookup *geometry)
 {
 	bool success = false;
-	collision_result new_collision;
+	collision_result temp_collision;
 	bool use_prt;
 	bool use_structure;
 
@@ -859,8 +859,8 @@ bool structure_get_geometry(collision_result const *collision, geometry_lightmap
 		{
 			unsigned long flags = _collision_test_structure_geometry_flags | FLAG(_collision_test_ignore_invisible_surfaces_bit);
 
-			use_structure = collision_test_vector(flags, &collision->point, global_down3d, NONE, NONE, &new_collision);
-			collision = &new_collision;
+			use_structure = collision_test_vector(flags, &collision->point, global_down3d, NONE, NONE, &temp_collision);
+			collision = &temp_collision;
 		}
 	}
 
@@ -948,15 +948,15 @@ bool structure_get_sky(long cluster_index, long *visible_sky_index, real_rgb_col
 void structure_cluster_get_bounding_sphere(long cluster_index, real_point3d *center, real *radius)
 {
 	structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->clusters, cluster_index, structure_cluster);
-	real_point3d corner;
+	real_point3d box_max;
 
 	center->x = (cluster->bounds.x1 + cluster->bounds.x0) / 2.0f;
 	center->y = (cluster->bounds.y1 + cluster->bounds.y0) / 2.0f;
 	center->z = (cluster->bounds.z1 + cluster->bounds.z0) / 2.0f;
-	corner.x = cluster->bounds.x1;
-	corner.y = cluster->bounds.y1;
-	corner.z = cluster->bounds.z1;
-	*radius = distance3d(center, &corner);
+	box_max.x = cluster->bounds.x1;
+	box_max.y = cluster->bounds.y1;
+	box_max.z = cluster->bounds.z1;
+	*radius = distance3d(center, &box_max);
 }
 
 void render_debug_fog_planes(void)

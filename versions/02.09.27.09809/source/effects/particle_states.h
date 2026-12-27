@@ -53,6 +53,13 @@ public:
 			| FLAG(_particle_rotation_dot_eye_forward) | FLAG(_particle_rotation_dot_eye_left)
 	};
 
+#ifdef TAG_BUILD
+	static bool same_for_all_particles(long state_index)
+	{
+		return !TEST_MASK(FLAG(state_index), k_particle_states);
+	}
+#endif
+
 	static void update_state_list(unsigned long states, c_particle_system const *system, c_particle_location const *location, c_particle const *particle, real *state_values)
 	{
 		long state_index = 0;

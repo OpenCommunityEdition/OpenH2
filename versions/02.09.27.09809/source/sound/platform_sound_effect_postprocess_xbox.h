@@ -38,4 +38,11 @@ void platform_sound_build_playback_submit_parameters(long definition_index, long
 void platform_sound_build_global_playback_submit_parameters(long playback_designator, s_platform_sound_effect_input_parameters const *input_parameters, s_platform_sound_global_effect_submit_parameters *submit_parameters);
 void platform_sound_build_low_frequency_output(long definition_index, long playback_designator, s_platform_sound_low_frequency_output_definition *low_frequency_output);
 
+#ifdef TAG_BUILD
+bool sound_effect_template_postprocess(long tag_index, bool for_editing);
+
+/* builds from the template of a sound effect what the DSP gets */
+void platform_sound_effect_postprocess(s_platform_sound_effect_playback *sound_effect);
+#endif
+
 #endif // __PLATFORM_SOUND_EFFECT_POSTPROCESS_XBOX_H__

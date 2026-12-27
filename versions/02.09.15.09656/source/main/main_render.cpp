@@ -157,25 +157,25 @@ static void main_render_window_update(
 	if (window_type == _render_window_type_player)
 	{
 		s_observer_result const *camera_observer = observer_result;
-		s_observer_result ui_shell_result;
-		point2d window_arrangement;
-		point2d position;
-		point2d size;
+		s_observer_result fake_observer;
+		point2d view_array_size;
+		point2d player_view_location;
+		point2d player_view_size;
 
 		if (game_in_progress() && game_is_ui_shell() && user_interface_should_render_at_origin())
 		{
-			ui_shell_result = *observer_result;
-			ui_shell_result.position = *global_origin3d;
-			ui_shell_result.forward = *global_down3d;
-			ui_shell_result.up = *global_forward3d;
-			camera_observer = &ui_shell_result;
+			fake_observer = *observer_result;
+			fake_observer.position = *global_origin3d;
+			fake_observer.forward = *global_down3d;
+			fake_observer.up = *global_forward3d;
+			camera_observer = &fake_observer;
 		}
 
-		render_view_compute_arrangement(player_window_count, player_window_arrangement, &window_arrangement);
-		render_view_compute_placement(player_window_index, player_window_count, player_window_arrangement, &window_arrangement, &position, &size);
-		render_view_compute_bounds(&window_arrangement, &position, &size, &window->rasterizer_camera.viewport_bounds, &window->rasterizer_camera.window_bounds);
-		render_camera_build(&window->rasterizer_camera, camera_observer, &size, &window_arrangement);
-		render_compute_split_screen_lod_parameters(player_window_count, &size);
+		render_view_compute_arrangement(player_window_count, player_window_arrangement, &view_array_size);
+		render_view_compute_placement(player_window_index, player_window_count, player_window_arrangement, &view_array_size, &player_view_location, &player_view_size);
+		render_view_compute_bounds(&view_array_size, &player_view_location, &player_view_size, &window->rasterizer_camera.viewport_bounds, &window->rasterizer_camera.window_bounds);
+		render_camera_build(&window->rasterizer_camera, camera_observer, &player_view_size, &view_array_size);
+		render_compute_split_screen_lod_parameters(player_window_count, &player_view_size);
 	}
 	else
 	{

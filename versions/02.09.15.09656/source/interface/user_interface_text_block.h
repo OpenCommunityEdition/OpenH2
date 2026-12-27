@@ -33,7 +33,7 @@ struct s_text_block_reference
 	long flags;
 	short animation_index;
 	short intro_animation_delay_milliseconds;
-	short unknown8;
+	short pad8;
 	short font;
 	real_argb_color text_color;
 	rectangle2d bounds;

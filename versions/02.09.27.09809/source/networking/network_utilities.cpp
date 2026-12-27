@@ -36,7 +36,9 @@ NETWORK_UTILITIES.CPP
 enum
 {
 	k_bandwidth_profiler_period_msec = 2000,
-#ifdef DEBUG
+#if defined(TAG_BUILD)
+	k_network_local_executable_type = _network_executable_type_tags,
+#elif defined(DEBUG)
 	k_network_local_executable_type = _network_executable_type_symbols,
 #else
 	k_network_local_executable_type = _network_executable_type_profile,
@@ -65,7 +67,9 @@ struct s_bandwidth_profiler_element
 
 /* ---------- prototypes */
 
+#ifdef _XBOX
 extern "C" int __stdcall XSetNicknameW(wchar_t const *lpwszNickname, int bPreserveCase);
+#endif
 
 static int __cdecl bandwidth_qsort_compare(void const *p1, void const *p2);
 
@@ -304,10 +308,14 @@ void network_set_machine_name_ascii(
 void network_set_machine_name(
 	wchar_t const *name)
 {
+#ifdef _XBOX
 	if (!XSetNicknameW(name, 1))
 	{
 		NETWORK_EVENT(_network_event_level_error, ("utility: XSetNickname() failed inside network_set_machine_name"));
 	}
+#else
+	NETWORK_EVENT(_network_event_level_error, ("utility: network_set_machine_name not supported on pc"));
+#endif
 }
 
 bool network_get_machine_name(

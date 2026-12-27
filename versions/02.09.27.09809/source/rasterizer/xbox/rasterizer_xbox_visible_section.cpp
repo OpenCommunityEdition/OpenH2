@@ -64,7 +64,7 @@ enum
 
 /* ---------- structures */
 
-struct structure_lightmap_geometry_bucket_data
+struct lightmap_vertex_buffer_bucket_cache_data
 {
 	tag_block vertex_buffers; /* rasterizer_vertex_buffer */
 };
@@ -223,7 +223,7 @@ bool rasterizer_visible_section_part_build(
 
 		switch (visible_section->geometry_classification)
 		{
-		case _geometry_classification_worldspace:
+		case _geometry_classification_world:
 			geometry->geometry_type = _rendered_geometry_type_rigid;
 			break;
 		case _geometry_classification_rigid_boned:
@@ -247,7 +247,7 @@ bool rasterizer_visible_section_part_build(
 		match_assert(THIS_FILE, 266, geometry->implementation_index!=(byte)NONE);
 
 		geometry->pass_implementation = shader_get_pass_implementation(shader_index, level_of_detail, layer_index, pass_index, geometry->implementation_index);
-		geometry->vertex_shader_class = rasterizer_get_vertex_shader_class(geometry->pass_implementation->vertex_shader_index, section_info->geometry_classification,
+		geometry->vertex_shader_class = rasterizer_get_vertex_shader_class(geometry->pass_implementation->vertex_shader_index, section_info->geometry_classification_OLD,
 			geometry_part_type_is_opaque(part->type) ? section_info->opaque_maximum_nodes_per_vertex : section_info->transparent_maximum_nodes_per_vertex);
 		geometry->extern_info = visible_section->extern_info;
 		success = success && rasterizer_vertex_shader_classification_exists(geometry->pass_implementation->vertex_shader_index, geometry->vertex_shader_class);
@@ -348,7 +348,7 @@ void rasterizer_visible_section_part_render(
 					bucket_incident_vb = structure_lightmap_group_get_bucket_incident_vb(group, visible_section->lightmap_instance_index, true, NONE);
 					bucket_color_vb = structure_lightmap_group_get_bucket_color_vb(group, visible_section->lightmap_instance_index, true, NONE);
 
-					structure_lightmap_render_info const *render_info = TAG_BLOCK_GET_ELEMENT(&group->instance_render_infos, visible_section->lightmap_instance_index, structure_lightmap_render_info);
+					lightmap_geometry_render_info const *render_info = TAG_BLOCK_GET_ELEMENT(&group->instance_render_infos, visible_section->lightmap_instance_index, lightmap_geometry_render_info);
 					palette_index = render_info->palette_index;
 					bitmap_index = render_info->bitmap_index;
 				}
@@ -362,7 +362,7 @@ void rasterizer_visible_section_part_render(
 				{
 					structure_lightmap *lightmap = global_structure_lightmap_get();
 					structure_lightmap_group const *group = TAG_BLOCK_GET_ELEMENT(&lightmap->groups, 0, structure_lightmap_group);
-					structure_lightmap_render_info const *render_info = TAG_BLOCK_GET_ELEMENT(&group->cluster_render_infos, visible_section->section_index, structure_lightmap_render_info);
+					lightmap_geometry_render_info const *render_info = TAG_BLOCK_GET_ELEMENT(&group->cluster_render_infos, visible_section->section_index, lightmap_geometry_render_info);
 
 					palette_index = render_info->palette_index;
 					bitmap_index = render_info->bitmap_index;
@@ -409,7 +409,7 @@ void rasterizer_visible_section_part_render(
 				}
 			}
 
-			bool refraction = TEST_BIT(geometry->pass_implementation->flags, _shader_pass_implementation_refraction_bit);
+			bool refraction = TEST_BIT(geometry->pass_implementation->required_texture_externs, _shader_pass_implementation_refraction_bit);
 			if (refraction)
 			{
 				c_water_renderer::render_refraction();
@@ -423,7 +423,7 @@ void rasterizer_visible_section_part_render(
 			rasterizer_visible_section_submit_shader(visible_index, part, shader_index, level_of_detail, layer_index, pass_index, geometry->implementation_index, screen_pixels);
 			rasterizer_visible_section_extra_state_begin(visible_index, layer_index, is_water, hack_palette);
 
-			bool strip = TEST_BIT(visible_section->flags, _render_visible_section_object_bit);
+			bool strip = TEST_BIT(visible_section->flags, _render_visible_section_is_strip_bit);
 			strip = strip && !TEST_BIT(part->flags, _geometry_part_no_strips_bit);
 			bool subparts = TEST_BIT(visible_section->flags, _render_visible_section_has_subpart_visibilty_bit) && visible_section->subpart_visible_bitvector && geometry_section->subparts.count;
 			long index_count = rasterizer_visible_section_submit_indices(geometry_section, part, shader_index, strip, subparts, visible_section->subpart_visible_bitvector);
@@ -685,9 +685,9 @@ static long rasterizer_visible_section_submit_indices(
 
 	if (!subparts)
 	{
-		index_count = part->strip_length;
+		index_count = part->indices_length;
 		rasterizer_submit_indices(strips ? D3DPT_TRIANGLESTRIP : D3DPT_TRIANGLELIST,
-			TAG_BLOCK_GET_ELEMENT(&section->indices, part->strip_start_index, word), part->strip_length, shader_index);
+			TAG_BLOCK_GET_ELEMENT(&section->indices, part->indices_start_index, word), part->indices_length, shader_index);
 	}
 	else if (strips)
 	{
@@ -697,8 +697,8 @@ static long rasterizer_visible_section_submit_indices(
 			{
 				geometry_subpart const *subpart = TAG_BLOCK_GET_ELEMENT(&section->subparts, subpart_index, geometry_subpart);
 
-				index_count += subpart->strip_length;
-				rasterizer_submit_indices(D3DPT_TRIANGLESTRIP, TAG_BLOCK_GET_ELEMENT(&section->indices, subpart->strip_start_index, word), subpart->strip_length, shader_index);
+				index_count += subpart->indices_length;
+				rasterizer_submit_indices(D3DPT_TRIANGLESTRIP, TAG_BLOCK_GET_ELEMENT(&section->indices, subpart->indices_start_index, word), subpart->indices_length, shader_index);
 			}
 		}
 	}
@@ -715,19 +715,19 @@ static long rasterizer_visible_section_submit_indices(
 
 				if (range_start == NONE)
 				{
-					range_start = subpart->strip_start_index;
-					range_end = subpart->strip_start_index + subpart->strip_length - 1;
+					range_start = subpart->indices_start_index;
+					range_end = subpart->indices_start_index + subpart->indices_length - 1;
 				}
-				else if (subpart->strip_start_index != range_end + 1)
+				else if (subpart->indices_start_index != range_end + 1)
 				{
 					rasterizer_submit_indices(D3DPT_TRIANGLELIST, TAG_BLOCK_GET_ELEMENT(&section->indices, range_start, word), range_end - range_start + 1, shader_index);
 					index_count += range_end - range_start + 1;
-					range_start = subpart->strip_start_index;
-					range_end = subpart->strip_start_index + subpart->strip_length - 1;
+					range_start = subpart->indices_start_index;
+					range_end = subpart->indices_start_index + subpart->indices_length - 1;
 				}
 				else
 				{
-					range_end = subpart->strip_start_index + subpart->strip_length - 1;
+					range_end = subpart->indices_start_index + subpart->indices_length - 1;
 				}
 			}
 		}
@@ -749,13 +749,13 @@ static rasterizer_vertex_buffer *structure_lightmap_group_get_bucket_incident_vb
 	long section_index)
 {
 	rasterizer_vertex_buffer *vertex_buffer = NULL;
-	structure_lightmap_bucket_reference const *bucket_reference = NULL;
+	lightmap_bucket_reference const *bucket_reference = NULL;
 	long byte_offset = 0;
 
 	if (instance)
 	{
 		match_assert(THIS_FILE, 950, index >=0 && index < group->instance_bucket_references.count);
-		bucket_reference = TAG_BLOCK_GET_ELEMENT(&group->instance_bucket_references, index, structure_lightmap_bucket_reference);
+		bucket_reference = TAG_BLOCK_GET_ELEMENT(&group->instance_bucket_references, index, lightmap_bucket_reference);
 
 		word const *section_vertex_offset = TAG_BLOCK_GET_ELEMENT(&bucket_reference->section_offsets, 0, word);
 		byte_offset = *section_vertex_offset * 4;
@@ -763,7 +763,7 @@ static rasterizer_vertex_buffer *structure_lightmap_group_get_bucket_incident_vb
 	else
 	{
 		match_assert(THIS_FILE, 957, index >=0 && index < group->scenery_object_bucket_references.count);
-		bucket_reference = TAG_BLOCK_GET_ELEMENT(&group->scenery_object_bucket_references, index, structure_lightmap_bucket_reference);
+		bucket_reference = TAG_BLOCK_GET_ELEMENT(&group->scenery_object_bucket_references, index, lightmap_bucket_reference);
 
 		word const *section_vertex_offset = TAG_BLOCK_GET_ELEMENT(&bucket_reference->section_offsets, section_index, word);
 		byte_offset = *section_vertex_offset * 4;
@@ -771,10 +771,10 @@ static rasterizer_vertex_buffer *structure_lightmap_group_get_bucket_incident_vb
 
 	if (bucket_reference)
 	{
-		structure_lightmap_geometry_bucket const *bucket = TAG_BLOCK_GET_ELEMENT(&group->geometry_buckets, bucket_reference->bucket_index, structure_lightmap_geometry_bucket);
+		lightmap_vertex_buffer_bucket const *bucket = TAG_BLOCK_GET_ELEMENT(&group->geometry_buckets, bucket_reference->bucket_index, lightmap_vertex_buffer_bucket);
 		if (TEST_BIT(bucket->flags, _structure_lightmap_geometry_bucket_incident_direction_bit))
 		{
-			structure_lightmap_geometry_bucket_data const *bucket_data = TAG_BLOCK_GET_ELEMENT(&bucket->bucket_data, 0, structure_lightmap_geometry_bucket_data);
+			lightmap_vertex_buffer_bucket_cache_data const *bucket_data = TAG_BLOCK_GET_ELEMENT(&bucket->bucket_data, 0, lightmap_vertex_buffer_bucket_cache_data);
 
 			vertex_buffer = TAG_BLOCK_GET_ELEMENT(&bucket_data->vertex_buffers, _lightmap_vertex_buffer_incident_radiosity, rasterizer_vertex_buffer);
 			vertex_buffer->actual_vertex_offset_bytes = byte_offset;
@@ -792,29 +792,29 @@ static rasterizer_vertex_buffer *structure_lightmap_group_get_bucket_color_vb(
 	long section_index)
 {
 	rasterizer_vertex_buffer *vertex_buffer = NULL;
-	structure_lightmap_bucket_reference const *bucket_reference = NULL;
+	lightmap_bucket_reference const *bucket_reference = NULL;
 	long byte_offset = 0;
 	word const *section_vertex_offset;
 
 	if (instance)
 	{
 		match_assert(THIS_FILE, 995, index >=0 && index < group->instance_bucket_references.count);
-		bucket_reference = TAG_BLOCK_GET_ELEMENT(&group->instance_bucket_references, index, structure_lightmap_bucket_reference);
+		bucket_reference = TAG_BLOCK_GET_ELEMENT(&group->instance_bucket_references, index, lightmap_bucket_reference);
 		section_vertex_offset = TAG_BLOCK_GET_ELEMENT(&bucket_reference->section_offsets, 0, word);
 	}
 	else
 	{
 		match_assert(THIS_FILE, 1001, index >=0 && index < group->scenery_object_bucket_references.count);
-		bucket_reference = TAG_BLOCK_GET_ELEMENT(&group->scenery_object_bucket_references, index, structure_lightmap_bucket_reference);
+		bucket_reference = TAG_BLOCK_GET_ELEMENT(&group->scenery_object_bucket_references, index, lightmap_bucket_reference);
 		section_vertex_offset = TAG_BLOCK_GET_ELEMENT(&bucket_reference->section_offsets, section_index, word);
 	}
 
 	if (bucket_reference)
 	{
-		structure_lightmap_geometry_bucket const *bucket = TAG_BLOCK_GET_ELEMENT(&group->geometry_buckets, bucket_reference->bucket_index, structure_lightmap_geometry_bucket);
+		lightmap_vertex_buffer_bucket const *bucket = TAG_BLOCK_GET_ELEMENT(&group->geometry_buckets, bucket_reference->bucket_index, lightmap_vertex_buffer_bucket);
 		if (TEST_BIT(bucket->flags, _structure_lightmap_geometry_bucket_color_bit))
 		{
-			structure_lightmap_geometry_bucket_data const *bucket_data = TAG_BLOCK_GET_ELEMENT(&bucket->bucket_data, 0, structure_lightmap_geometry_bucket_data);
+			lightmap_vertex_buffer_bucket_cache_data const *bucket_data = TAG_BLOCK_GET_ELEMENT(&bucket->bucket_data, 0, lightmap_vertex_buffer_bucket_cache_data);
 
 			vertex_buffer = TAG_BLOCK_GET_ELEMENT(&bucket_data->vertex_buffers, _lightmap_vertex_buffer_color, rasterizer_vertex_buffer);
 			if (vertex_buffer->type == _rasterizer_vertex_declaration_color)

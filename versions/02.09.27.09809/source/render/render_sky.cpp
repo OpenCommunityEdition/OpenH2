@@ -132,14 +132,14 @@ bool render_sky_modify_node_matrices(real_vector3d const *offset, real_matrix4x3
 
 		s_sky_definition *sky = scenario_get_sky_definition((short)render.visible_sky_index, NULL);
 		real_matrix4x3 sky_scale_matrix;
-		real_euler_angles2d sky_euler_angles;
+		real_euler_angles2d forward_angles;
 		long node_index;
 		real_matrix3x3 rotation;
 		real_vector3d forward;
 
-		sky_euler_angles.pitch = 0.0f;
-		sky_euler_angles.yaw = sky->global_sky_rotation;
-		vector3d_from_euler_angles2d(&forward, &sky_euler_angles);
+		forward_angles.pitch = 0.0f;
+		forward_angles.yaw = sky->global_sky_rotation;
+		vector3d_from_euler_angles2d(&forward, &forward_angles);
 		matrix3x3_from_forward_and_up(&rotation, &forward, global_up3d);
 
 		sky_scale_matrix = *global_identity4x3;
@@ -177,14 +177,14 @@ void render_sky(void)
 
 	if (render_sky_visible())
 	{
-		s_sky_definition *sky_definition = scenario_get_sky_definition((short)render.visible_sky_index, NULL);
-		render_model_definition const *sky_model = (render_model_definition const *)tag_get(RENDER_MODEL_DEFINITION_TAG, sky_definition->render_model.index);
+		s_sky_definition *sky = scenario_get_sky_definition((short)render.visible_sky_index, NULL);
+		render_model_definition const *sky_model = (render_model_definition const *)tag_get(RENDER_MODEL_DEFINITION_TAG, sky->render_model.index);
 		real shader_values[MAXIMUM_SHADER_FUNCTIONS_PER_SKY];
-		real_matrix4x3 node_matrices[MAXIMUM_NODES_PER_MODEL];
+		real_matrix4x3 scaled_node_matrices[MAXIMUM_NODES_PER_MODEL];
 
-		for (long shader_function_index = 0; shader_function_index < sky_definition->shader_functions.count; shader_function_index++)
+		for (long shader_function_index = 0; shader_function_index < sky->shader_functions.count; shader_function_index++)
 		{
-			s_sky_shader_function *shader_function = TAG_BLOCK_GET_ELEMENT(&sky_definition->shader_functions, shader_function_index, s_sky_shader_function);
+			s_sky_shader_function *shader_function = TAG_BLOCK_GET_ELEMENT(&sky->shader_functions, shader_function_index, s_sky_shader_function);
 
 			shader_function = shader_function;
 			shader_values[shader_function_index] = 1.0f;
@@ -199,9 +199,11 @@ void render_sky(void)
 
 		if (render_sky_globals.node_matrices_valid)
 		{
-			render_sky_modify_node_matrices(global_zero_vector3d, render_sky_globals.node_matrices, node_matrices, sky_model->nodes.count);
+			render_sky_modify_node_matrices(global_zero_vector3d, render_sky_globals.node_matrices, scaled_node_matrices, sky_model->nodes.count);
+#ifdef _XBOX
 			rasterizer_set_target((short)global_rasterizer_state.rasterizer_target, 0, true);
-			rasterizer_sky_draw(sky_definition->render_model.index, node_matrices);
+#endif
+			rasterizer_sky_draw(sky->render_model.index, scaled_node_matrices);
 		}
 	}
 
@@ -240,20 +242,22 @@ void render_sky_submit_lens_flares(void)
 				vector3d_from_euler_angles2d(&offset_vector, &light->direction);
 
 				{
-					real_euler_angles2d sky_euler_angles;
+					real_euler_angles2d forward_angles;
 					real_matrix3x3 rotation;
 					real_vector3d forward;
 
-					sky_euler_angles.pitch = 0.0f;
-					sky_euler_angles.yaw = sky->global_sky_rotation;
-					vector3d_from_euler_angles2d(&forward, &sky_euler_angles);
+					forward_angles.pitch = 0.0f;
+					forward_angles.yaw = sky->global_sky_rotation;
+					vector3d_from_euler_angles2d(&forward, &forward_angles);
 					matrix3x3_from_forward_and_up(&rotation, &forward, global_up3d);
 					matrix3x3_transform_vector(&rotation, &offset_vector, &offset_vector);
 				}
 
 				if (valid && render.fog.sky_fog_alpha < 1.0f)
 				{
+#ifdef _XBOX
 					rasterizer_shader_submit_initialize();
+#endif
 
 					point_from_line3d(&render.camera.position, &offset_vector, 1023.875f, &marker.matrix.origin);
 					negate_vector3d(&offset_vector, &marker.matrix.forward);

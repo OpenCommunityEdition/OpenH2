@@ -1,0 +1,8 @@
+{
+    "blamlib/ai/behavior": {
+        "?profile_section_ai_action_selection_get_desire@?BL@??test_child_entry@@YAXJPAUchild_entry@@PAF1PAUbehavior_state@@2@Z@4Uprofile_section@@A": "?profile_section_ai_action_selection_get_desire@?CB@??test_child_entry@@YAXJPAUchild_entry@@PAF1PAUbehavior_state@@2@Z@4Uprofile_section@@A"
+    },
+    "graphicslib/render/render_visibility_collection": {
+        "?render_visibility_get_projection_depth_regions@@YA_NPAMPBUrender_projection@@@Z": "?render_visibility_get_projection_depth_regions@@YA_NPAMPBUvisibility_projection@@@Z"
+    }
+}

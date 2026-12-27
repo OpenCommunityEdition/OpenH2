@@ -35,7 +35,7 @@ enum e_rasterizer_target_type
 struct s_rasterizer_target
 {
 	long type;
-	D3DTexture d3d_texture;
+	D3DTexture d3d_texture_storage;
 	D3DSurface d3d_surface_storage[k_rasterizer_target_max_mipmaps];
 	long mipmap_count;
 	long allocated_pixel_data_size_in_bytes;
@@ -179,7 +179,7 @@ static void rasterizer_target_terminate(void *data, void *user_data)
 
 		do
 		{
-			busy= target->d3d_texture.IsBusy();
+			busy= target->d3d_texture_storage.IsBusy();
 			if (!busy)
 			{
 				for (long mipmap_index= 0; mipmap_index<target->mipmap_count; mipmap_index++)
@@ -226,7 +226,7 @@ D3DTexture const *rasterizer_target_get_d3d_texture(long rasterizer_target)
 
 	if (target->data && !target->pending_deallocation)
 	{
-		result= &target->d3d_texture;
+		result= &target->d3d_texture_storage;
 	}
 
 	return result;
@@ -313,8 +313,8 @@ void rasterizer_target_set_resolution(long rasterizer_target, long width, long h
 	match_assert(THIS_FILE, 608, target->allocated_pixel_data_size_in_bytes>=new_pixel_data_size_in_bytes);
 	match_assert(THIS_FILE, 609, target->mipmap_count==1);
 
-	target->d3d_texture.Size= rasterizer_target_calculate_d3d_surface_size(width, height, target->linear);
-	target->d3d_surface_storage[0].Size= target->d3d_texture.Size;
+	target->d3d_texture_storage.Size= rasterizer_target_calculate_d3d_surface_size(width, height, target->linear);
+	target->d3d_surface_storage[0].Size= target->d3d_texture_storage.Size;
 	target->width= width;
 	target->height= height;
 }
@@ -361,7 +361,7 @@ void rasterizer_targets_idle(void)
 
 		if (target->pending_deallocation)
 		{
-			if (target->data && !target->d3d_texture.IsBusy())
+			if (target->data && !target->d3d_texture_storage.IsBusy())
 			{
 				bool busy= false;
 
@@ -446,12 +446,12 @@ static bool rasterizer_target_allocate_internal(long rasterizer_target, long typ
 			match_assert(THIS_FILE, 775, linear || ((width&(width - 1))==0 && (height&(height - 1))==0));
 			match_assert(THIS_FILE, 776, !linear || mipmap_count==1);
 
-			target->d3d_texture.Common= D3DCOMMON_TYPE_TEXTURE | 1;
-			target->d3d_texture.Data= 0;
-			target->d3d_texture.Lock= 0;
-			target->d3d_texture.Size= rasterizer_target_calculate_d3d_surface_size(width, height, linear);
-			target->d3d_texture.Format= rasterizer_target_calculate_d3d_surface_format(width, height, linear, z_surface, mipmap_count);
-			target->d3d_texture.Register(data);
+			target->d3d_texture_storage.Common= D3DCOMMON_TYPE_TEXTURE | 1;
+			target->d3d_texture_storage.Data= 0;
+			target->d3d_texture_storage.Lock= 0;
+			target->d3d_texture_storage.Size= rasterizer_target_calculate_d3d_surface_size(width, height, linear);
+			target->d3d_texture_storage.Format= rasterizer_target_calculate_d3d_surface_format(width, height, linear, z_surface, mipmap_count);
+			target->d3d_texture_storage.Register(data);
 
 			for (mipmap_index= 0; mipmap_index<target->mipmap_count; mipmap_index++)
 			{
@@ -462,12 +462,12 @@ static bool rasterizer_target_allocate_internal(long rasterizer_target, long typ
 				match_assert(THIS_FILE, 795, mipmap_index<k_rasterizer_target_max_mipmaps);
 
 				target->d3d_surface_storage[mipmap_index].Common= D3DCOMMON_TYPE_SURFACE | 1;
-				target->d3d_surface_storage[mipmap_index].Data= target->d3d_texture.Data + surface_data_offset_in_bytes;
-				target->d3d_surface_storage[mipmap_index].Lock= target->d3d_texture.Lock;
-				target->d3d_surface_storage[mipmap_index].Size= target->d3d_texture.Size;
+				target->d3d_surface_storage[mipmap_index].Data= target->d3d_texture_storage.Data + surface_data_offset_in_bytes;
+				target->d3d_surface_storage[mipmap_index].Lock= target->d3d_texture_storage.Lock;
+				target->d3d_surface_storage[mipmap_index].Size= target->d3d_texture_storage.Size;
 				target->d3d_surface_storage[mipmap_index].Format= rasterizer_target_calculate_d3d_surface_format(width >> mipmap_index, height >> mipmap_index, linear, z_surface, 1);
-				target->d3d_surface_storage[mipmap_index].Parent= &target->d3d_texture;
-				target->d3d_texture.Common++;
+				target->d3d_surface_storage[mipmap_index].Parent= &target->d3d_texture_storage;
+				target->d3d_texture_storage.Common++;
 				surface_data_offset_in_bytes+= pixel_data_size_in_bytes;
 				target->allocated_pixel_data_size_in_bytes+= pixel_data_size_in_bytes;
 			}

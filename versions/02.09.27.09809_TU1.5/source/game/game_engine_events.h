@@ -1,0 +1,203 @@
+#ifndef __GAME_ENGINE_EVENTS_H__
+#define __GAME_ENGINE_EVENTS_H__
+#pragma once
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+
+/* ---------- constants */
+
+enum e_game_engine_event_type
+{
+	_game_engine_event_type_general = 0,
+	_game_engine_event_type_flavor,
+	_game_engine_event_type_slayer,
+	_game_engine_event_type_ctf,
+	_game_engine_event_type_oddball,
+	_game_engine_event_type_race,
+	_game_engine_event_type_king,
+	_game_engine_event_type_headhunter,
+	_game_engine_event_type_juggernaut,
+	_game_engine_event_type_territories,
+	_game_engine_event_type_assault,
+	k_number_of_game_engine_event_types
+};
+
+enum e_game_engine_general_event
+{
+	_game_engine_general_event_kill = 0,
+	_game_engine_general_event_suicide,
+	_game_engine_general_event_kill_teammate,
+	_game_engine_general_event_victory,
+	_game_engine_general_event_team_victory,
+	_game_engine_general_event_unused1,
+	_game_engine_general_event_unused2,
+	_game_engine_general_event_one_minute_to_win,
+	_game_engine_general_event_team_one_minute_to_win,
+	_game_engine_general_event_half_minute_to_win,
+	_game_engine_general_event_team_half_minute_to_win,
+	_game_engine_general_event_player_quit,
+	_game_engine_general_event_player_joined,
+	_game_engine_general_event_killed_by_unknown,
+	_game_engine_general_event_30_minutes_left,
+	_game_engine_general_event_15_minutes_left,
+	_game_engine_general_event_5_minutes_left,
+	_game_engine_general_event_1_minute_left,
+	_game_engine_general_event_time_expired,
+	_game_engine_general_event_game_over,
+	_game_engine_general_event_respawn_tick,
+	_game_engine_general_event_respawn_final_tick,
+	_game_engine_general_event_teleporter_used,
+	_game_engine_general_event_player_switched_team,
+	_game_engine_general_event_player_rejoined,
+	_game_engine_general_event_gained_lead,
+	_game_engine_general_event_gained_team_lead,
+	_game_engine_general_event_lost_lead,
+	_game_engine_general_event_lost_team_lead,
+	_game_engine_general_event_tied_leader,
+	_game_engine_general_event_tied_team_leader,
+	_game_engine_general_event_round_over,
+	_game_engine_general_event_30_seconds_left,
+	_game_engine_general_event_10_seconds_left,
+	_game_engine_general_event_killed_by_falling,
+	_game_engine_general_event_kill_collision,
+	_game_engine_general_event_kill_melee,
+	_game_engine_general_event_sudden_death,
+	_game_engine_general_event_player_booted_player,
+	_game_engine_general_event_kill_flag_carrier,
+	_game_engine_general_event_kill_bomb_carrier,
+	_game_engine_general_event_kill_sticky_grenade,
+	_game_engine_general_event_kill_sniper,
+	_game_engine_general_event_kill_stealth_melee,
+	_game_engine_general_event_boarded_vehicle,
+	_game_engine_general_event_game_start_team_notification,
+	_game_engine_general_event_teleporter_telefrag,
+	_game_engine_general_event_ten_seconds_to_win,
+	_game_engine_general_event_team_ten_seconds_to_win,
+	k_number_of_game_engine_general_events
+};
+
+enum e_game_engine_flavor_event
+{
+	_game_engine_flavor_event_multikill_2 = 0,
+	_game_engine_flavor_event_multikill_3,
+	_game_engine_flavor_event_multikill_4,
+	_game_engine_flavor_event_5_kills_in_a_row,
+	_game_engine_flavor_event_10_kills_in_a_row,
+	_game_engine_flavor_event_unused5,
+	_game_engine_flavor_event_killjoy,
+	_game_engine_flavor_event_multikill_5,
+	_game_engine_flavor_event_multikill_6,
+	_game_engine_flavor_event_multikill_7,
+	_game_engine_flavor_event_15_kills_in_a_row,
+	_game_engine_flavor_event_20_kills_in_a_row,
+	_game_engine_flavor_event_25_kills_in_a_row,
+	k_number_of_game_engine_flavor_events
+};
+
+enum e_game_engine_slayer_event
+{
+	_game_engine_slayer_event_game_start = 0,
+	k_number_of_game_engine_slayer_events
+};
+
+enum e_game_engine_ctf_event
+{
+	_game_engine_ctf_event_game_start = 0,
+	_game_engine_ctf_event_flag_taken,
+	_game_engine_ctf_event_flag_dropped,
+	_game_engine_ctf_event_flag_returned_by_player,
+	_game_engine_ctf_event_flag_returned_by_timeout,
+	_game_engine_ctf_event_flag_captured,
+	_game_engine_ctf_event_flag_new_defensive_team,
+	_game_engine_ctf_event_flag_cannot_be_returned,
+	_game_engine_ctf_event_side_switch_tick,
+	_game_engine_ctf_event_side_switch_final_tick,
+	_game_engine_ctf_event_side_switch_30_seconds,
+	_game_engine_ctf_event_side_switch_10_seconds,
+	_game_engine_ctf_event_flag_contested,
+	_game_engine_ctf_event_flag_capture_faliure,
+	k_number_of_game_engine_ctf_events
+};
+
+enum e_game_engine_oddball_event
+{
+	_game_engine_oddball_event_game_start = 0,
+	_game_engine_oddball_event_ball_spawned,
+	_game_engine_oddball_event_ball_picked_up,
+	_game_engine_oddball_event_ball_dropped,
+	_game_engine_oddball_event_ball_reset,
+	_game_engine_oddball_event_ball_tick,
+	k_number_of_game_engine_oddball_events
+};
+
+enum e_game_engine_king_event
+{
+	_game_engine_king_event_game_start = 0,
+	_game_engine_king_event_hill_controlled,
+	_game_engine_king_event_hill_contested,
+	_game_engine_king_event_hill_tick,
+	_game_engine_king_event_hill_move,
+	_game_engine_king_event_hill_controlled_team,
+	_game_engine_king_event_hill_contested_team,
+	k_number_of_game_engine_king_events
+};
+
+enum e_game_engine_juggernaut_event
+{
+	_game_engine_juggernaut_event_game_start = 0,
+	_game_engine_juggernaut_event_new_juggernaut,
+	_game_engine_juggernaut_event_player_kill_juggernaut,
+	k_number_of_game_engine_juggernaut_events
+};
+
+enum e_game_engine_territories_event
+{
+	_game_engine_territories_event_game_start = 0,
+	_game_engine_territories_event_territory_captured,
+	_game_engine_territories_event_territory_lost,
+	_game_engine_territories_event_unused3,
+	_game_engine_territories_event_territory_captured_team,
+	_game_engine_territories_event_territory_lost_team,
+	k_number_of_game_engine_territories_events
+};
+
+enum e_game_engine_assault_event
+{
+	_game_engine_assault_event_game_start = 0,
+	_game_engine_assault_event_bomb_taken,
+	_game_engine_assault_event_bomb_dropped,
+	_game_engine_assault_event_bomb_returned_by_player,
+	_game_engine_assault_event_bomb_returned_by_timeout,
+	_game_engine_assault_event_bomb_captured,
+	_game_engine_assault_event_bomb_new_defensive_team,
+	_game_engine_assault_event_bomb_cannot_be_returned,
+	_game_engine_assault_event_side_switch_tick,
+	_game_engine_assault_event_side_switch_final_tick,
+	_game_engine_assault_event_side_switch_30_seconds,
+	_game_engine_assault_event_side_switch_10_seconds,
+	_game_engine_assault_event_bomb_disarmed,
+	_game_engine_assault_event_bomb_placed_on_enemy_post,
+	_game_engine_assault_event_bomb_arming_started,
+	_game_engine_assault_event_bomb_arming_completed,
+	_game_engine_assault_event_bomb_contested,
+	k_number_of_game_engine_assault_events
+};
+
+/* ---------- types */
+
+struct s_game_engine_event_data
+{
+	long event_type;
+	long event;
+	long audience_player_index;
+	long cause_player_index;
+	long cause_team_index;
+	long effect_player_index;
+	long effect_team_index;
+	long event_quantity;
+	short territory_index;
+};
+
+#endif // __GAME_ENGINE_EVENTS_H__

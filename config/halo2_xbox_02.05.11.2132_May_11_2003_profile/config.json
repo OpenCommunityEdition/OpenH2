@@ -1,0 +1,78 @@
+{
+    "name": "may11",
+    "title": "02.05.11.2132, May 11 2003, \"profile\" configuration (optimized)",
+    "compiler": "13.00.9466",
+    "executable": "halo2profile",
+    "folded": true,
+    "sha256": {
+        "xbe": "05ee4e79c7394f821bc7b451a6dbddd68c3737dd0e452adc199b5f38c1f3f251"
+    },
+    "libraries": [
+        "executable",
+        "blamlibXboxCache_Profile",
+        "libtiffXboxCache_Profile"
+    ],
+    "progress_categories": {
+        "blamlib": "blamlib",
+        "executable": "executable",
+        "libtiff": "libtiff"
+    },
+    "extracted_data": {},
+    "source_cflags": {},
+    "cflags": {
+        "common": {
+            "flags": [
+                "/nologo",
+                "/Gr",
+                "/Gy",
+                "/GF",
+                "/D_XBOX",
+                "/DPROFILE",
+                "/I..\\..\\source",
+                "/I..\\..\\external_libraries\\havok2\\sdk\\include"
+            ]
+        },
+        "game": {
+            "base": "common",
+            "flags": [
+                "/O2",
+                "/Z7",
+                "/TP",
+                "/GX"
+            ]
+        },
+        "game_executable": {
+            "base": "common",
+            "flags": [
+                "/O2",
+                "/Z7",
+                "/TP",
+                "/GX"
+            ]
+        },
+        "library": {
+            "flags": [
+                "/nologo",
+                "/TC",
+                "/O2",
+                "/Gr",
+                "/Gy",
+                "/GF",
+                "/D_XBOX"
+            ]
+        },
+        "libtiff": {
+            "base": "library",
+            "flags": [
+                "/DNDEBUG",
+                "/DMSDOS",
+                "/Dopen=_open",
+                "/Dclose=_close",
+                "/Dread=_read",
+                "/Dwrite=_write",
+                "/Dlseek=_lseek",
+                "/Dfstat=_fstat"
+            ]
+        }
+    }
+}

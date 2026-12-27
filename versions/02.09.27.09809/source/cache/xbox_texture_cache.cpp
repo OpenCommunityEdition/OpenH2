@@ -224,7 +224,7 @@ static void texture_cache_verify_stolen_blocks(void);
 #else
 #define texture_cache_verify_stolen_blocks() ((void)0)
 #endif
-static void *texture_cache_malloc_internal(long size, long minimum_age, char const *file, long line, void *user_data, void (*idle_proc)(void *, void *), void (*termination_proc)(void *, void *));
+static void *texture_cache_malloc_internal(long size, long min_age, char const *file, long line, void *user_data, void (*idle_proc)(void *, void *), void (*termination_proc)(void *, void *));
 static bool stolen_block_header_in_list(s_stolen_block_info const *header);
 static bool texture_cache_start_loading_bitmap(bitmap_data *bitmap, e_texture_size texture_size, bool block, bool request_only, e_async_priority priority);
 static void texture_cache_initialize_hardware_format(bitmap_data *bitmap, e_texture_size texture_size, D3DBaseTexture *texture);
@@ -814,7 +814,7 @@ inline bool bitmap_has_texture_size(bitmap_data *bitmap, e_texture_size texture_
 {
 	bool result = true;
 
-	if (bitmap->pixels_offset[texture_size] == NONE || bitmap->pixels_size[texture_size] == 0)
+	if (bitmap->cache_pixels_offset[texture_size] == NONE || bitmap->pixels_size[texture_size] == 0)
 	{
 		match_assert(THIS_FILE, 1053, texture_size!=_texture_size_standard);
 		result = false;
@@ -1737,7 +1737,7 @@ static bool texture_cache_start_loading_bitmap(bitmap_data *bitmap, e_texture_si
 		texture_cache_initialize_hardware_format(bitmap, texture_size, &texture->hardware_format);
 		texture->request_index = cache_file_read(
 			bitmap->tag_index,
-			bitmap->pixels_offset[texture_size],
+			bitmap->cache_pixels_offset[texture_size],
 			cache_file_round_up_read_size(bitmap->pixels_size[texture_size]),
 			base_address,
 			&texture->available,

@@ -287,6 +287,114 @@ bool actor_move_freeze(long actor_index, short ticks)
 	return true;
 }
 
+static bool actor_persistent_override_get_movement(long actor_index, real_vector3d *override_direction)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool result = false;
+
+	if (actor->control.persistent_movement_override_valid)
+	{
+		result = true;
+		if (plane3d_distance_to_point(&actor->control.persistent_movement_plane, &actor->input.position.body_position) > actor->control.persistent_movement_distance)
+		{
+			result = false;
+		}
+		else if (actor->control.persistent_movement_ticks == 0)
+		{
+			result = false;
+		}
+		else if (actor->control.stuck)
+		{
+			result = false;
+		}
+		else
+		{
+			*override_direction = actor->control.persistent_movement_plane.n;
+			if (actor->control.persistent_movement_ticks > 0)
+			{
+				actor->control.persistent_movement_ticks--;
+			}
+		}
+
+		if (!result)
+		{
+			actor->control.persistent_movement_override_valid = false;
+			actor->control.persistent_movement_ticks = 0;
+		}
+	}
+
+	return result;
+}
+
+static void actor_movement_update_posing(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool allow_posing = false;
+	bool is_posing = false;
+	character_idle_properties *idle_properties = character_definition_idle_multi_properties_get(actor_index);
+
+	if (!actor->meta.swarm && idle_properties != NULL)
+	{
+		if (actor->control.posing)
+		{
+			string_id mode;
+			string_id state;
+			if (unit_animation_get_seat_and_state(actor->meta.unit_index, &mode, &state))
+			{
+				is_posing = (state == _string_id_posing);
+			}
+		}
+
+		if (actor->commands.first_command_script_index != NONE)
+		{
+			allow_posing = false;
+		}
+		else if ((actor->output.movement_type == _string_id_combat && unit_animation_weapon_raised(actor->meta.unit_index)) || actor->state.combat_status >= _actor_combat_status_certain)
+		{
+			allow_posing = false;
+		}
+		else if (!is_posing && unit_is_busy(actor->meta.unit_index))
+		{
+			allow_posing = false;
+		}
+		else if (actor->control.pending_impulse != 0)
+		{
+			allow_posing = false;
+		}
+		else if (!is_posing && actor->control.glance_timer > 0)
+		{
+			allow_posing = false;
+		}
+		else
+		{
+			allow_posing = (actor->control.moving && actor->orders.move.allow_moving_poses) || ((!actor->control.moving || is_posing) && actor->orders.move.allow_poses);
+		}
+
+		if (is_posing && !allow_posing)
+		{
+			unit_animation_set_seat_and_state(actor->meta.unit_index, _string_id_current, _string_id_idle, k_pose_blend_time, 0);
+		}
+		else if (!actor->control.posing && allow_posing)
+		{
+			real pose_time = _real_random_range(get_random_seed_address(), "ai-pose-timer", THIS_FILE, 430, idle_properties->min_pose_delay_time, idle_properties->max_pose_delay_time);
+			actor->control.pose_timer = game_seconds_to_ticks_round(pose_time);
+		}
+
+		if (allow_posing && !is_posing)
+		{
+			actor->control.pose_timer--;
+			if (actor->control.pose_timer <= 0)
+			{
+				real pose_time = _real_random_range(get_random_seed_address(), "ai-pose-timer", THIS_FILE, 444, idle_properties->min_pose_delay_time, idle_properties->max_pose_delay_time);
+				actor_impulse_submit(actor_index, _string_id_posing, NULL);
+				actor->control.pose_timer = game_seconds_to_ticks_round(pose_time);
+			}
+		}
+	}
+
+	actor->control.posing = allow_posing;
+}
+
 void actor_move_update(long actor_index)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -527,114 +635,6 @@ void actor_move_update(long actor_index)
 	profile_exit(ai_moving_section);
 }
 
-static bool actor_persistent_override_get_movement(long actor_index, real_vector3d *override_direction)
-{
-	actor_datum *actor = actor_get(actor_index);
-	bool result = false;
-
-	if (actor->control.persistent_movement_override_valid)
-	{
-		result = true;
-		if (plane3d_distance_to_point(&actor->control.persistent_movement_plane, &actor->input.position.body_position) > actor->control.persistent_movement_distance)
-		{
-			result = false;
-		}
-		else if (actor->control.persistent_movement_ticks == 0)
-		{
-			result = false;
-		}
-		else if (actor->control.stuck)
-		{
-			result = false;
-		}
-		else
-		{
-			*override_direction = actor->control.persistent_movement_plane.n;
-			if (actor->control.persistent_movement_ticks > 0)
-			{
-				actor->control.persistent_movement_ticks--;
-			}
-		}
-
-		if (!result)
-		{
-			actor->control.persistent_movement_override_valid = false;
-			actor->control.persistent_movement_ticks = 0;
-		}
-	}
-
-	return result;
-}
-
-static void actor_movement_update_posing(long actor_index)
-{
-	actor_datum *actor = actor_get(actor_index);
-	bool allow_posing = false;
-	bool is_posing = false;
-	character_idle_properties *idle_properties = character_definition_idle_multi_properties_get(actor_index);
-
-	if (!actor->meta.swarm && idle_properties != NULL)
-	{
-		if (actor->control.posing)
-		{
-			string_id mode;
-			string_id state;
-			if (unit_animation_get_seat_and_state(actor->meta.unit_index, &mode, &state))
-			{
-				is_posing = (state == _string_id_posing);
-			}
-		}
-
-		if (actor->commands.first_command_script_index != NONE)
-		{
-			allow_posing = false;
-		}
-		else if ((actor->output.movement_type == _string_id_combat && unit_animation_weapon_raised(actor->meta.unit_index)) || actor->state.combat_status >= _actor_combat_status_certain)
-		{
-			allow_posing = false;
-		}
-		else if (!is_posing && unit_is_busy(actor->meta.unit_index))
-		{
-			allow_posing = false;
-		}
-		else if (actor->control.pending_impulse != 0)
-		{
-			allow_posing = false;
-		}
-		else if (!is_posing && actor->control.glance_timer > 0)
-		{
-			allow_posing = false;
-		}
-		else
-		{
-			allow_posing = (actor->control.moving && actor->orders.move.allow_moving_poses) || ((!actor->control.moving || is_posing) && actor->orders.move.allow_poses);
-		}
-
-		if (is_posing && !allow_posing)
-		{
-			unit_animation_set_seat_and_state(actor->meta.unit_index, _string_id_current, _string_id_idle, k_pose_blend_time, 0);
-		}
-		else if (!actor->control.posing && allow_posing)
-		{
-			real pose_time = _real_random_range(get_random_seed_address(), "ai-pose-timer", THIS_FILE, 430, idle_properties->min_pose_delay_time, idle_properties->max_pose_delay_time);
-			actor->control.pose_timer = game_seconds_to_ticks_round(pose_time);
-		}
-
-		if (allow_posing && !is_posing)
-		{
-			actor->control.pose_timer--;
-			if (actor->control.pose_timer <= 0)
-			{
-				real pose_time = _real_random_range(get_random_seed_address(), "ai-pose-timer", THIS_FILE, 444, idle_properties->min_pose_delay_time, idle_properties->max_pose_delay_time);
-				actor_impulse_submit(actor_index, _string_id_posing, NULL);
-				actor->control.pose_timer = game_seconds_to_ticks_round(pose_time);
-			}
-		}
-	}
-
-	actor->control.posing = allow_posing;
-}
-
 void actor_moving_fix_throttle(long object_index, real_vector3d *desired_facing_vector, real_vector3d *throttle)
 {
 	real_vector3d left_vector;
@@ -858,14 +858,6 @@ bool actor_fly_to_point(
 	return result;
 }
 
-bool actor_move_to_perch(
-	long actor_index,
-	firing_position_ref fp_ref,
-	path_state *cached_path_state)
-{
-	return actor_move_to_firing_position_internal(actor_index, _destination_perch, fp_ref, cached_path_state, false);
-}
-
 static bool actor_move_to_firing_position_internal(
 	long actor_index,
 	short type,
@@ -902,6 +894,14 @@ static bool actor_move_to_firing_position_internal(
 	}
 
 	return result;
+}
+
+bool actor_move_to_perch(
+	long actor_index,
+	firing_position_ref fp_ref,
+	path_state *cached_path_state)
+{
+	return actor_move_to_firing_position_internal(actor_index, _destination_perch, fp_ref, cached_path_state, false);
 }
 
 bool actor_move_to_air_position(
@@ -1624,6 +1624,47 @@ void actor_move_calculate_climbing_movement(
 	}
 }
 
+static bool handle_jump_perch_attach(long actor_index, real_vector3d *desired_facing_vector, short *desired_facing_direction)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool result = false;
+
+	if (!unit_is_busy(actor->meta.unit_index) && game_time_get() < actor->control.perch_attach_time)
+	{
+		real_point3d position;
+		real_vector3d direction;
+
+		result = true;
+		ai_point_get_position(&actor->control.perch_attach_point, &position);
+		vector_from_points3d(&actor->input.position.body_position, &position, &direction);
+		if (normalize3d(&direction) > 0.0f)
+		{
+			*desired_facing_vector = direction;
+			*desired_facing_direction = _actor_facing_forward;
+			actor->control.free_facing_vector = false;
+		}
+
+		if (distance3d(&actor->input.position.body_position, &position) < 0.5f)
+		{
+			unit_action_request request;
+
+			request.type = _unit_action_perch;
+			request.perch.perch_type = _perch_action_perch_center;
+			request.perch.point = position;
+			if (!ai_reference_frame_transform_vector(actor->control.perch_attach_point.reference_frame, &actor->control.perch_attach_normal, &request.perch.alignment))
+			{
+				request.perch.alignment = actor->control.perch_attach_normal;
+			}
+			if (unit_action_submit(actor->meta.unit_index, &request))
+			{
+				actor->control.perch_attach_time = NONE;
+			}
+		}
+	}
+
+	return result;
+}
+
 static real climbing_finish_distance(long unit_index)
 {
 	real result = 0.92f;
@@ -2184,9 +2225,9 @@ void actor_move_calculate_ground_movement(
 				real current_stopping;
 				real maximum_stopping;
 				actor_get_stopping_distances(actor_index, &current_stopping, &maximum_stopping);
-				if (!actor->control.path.destination_orders.keep_moving && current_stopping > distance)
+				if (!actor->control.path.destination_orders.keep_moving && distance < current_stopping)
 				{
-					if (distance > maximum_stopping + 0.05f && current_stopping > maximum_stopping)
+					if (maximum_stopping + 0.05f < distance && current_stopping > maximum_stopping)
 					{
 						real stopping_throttle = (distance - maximum_stopping) / (current_stopping - maximum_stopping);
 						maximum_throttle = MIN(maximum_throttle, stopping_throttle);
@@ -2572,47 +2613,6 @@ void actor_move_calculate_ground_movement(
 	profile_exit(ai_moving_ground_section);
 }
 
-static bool handle_jump_perch_attach(long actor_index, real_vector3d *desired_facing_vector, short *desired_facing_direction)
-{
-	actor_datum *actor = actor_get(actor_index);
-	bool result = false;
-
-	if (!unit_is_busy(actor->meta.unit_index) && game_time_get() < actor->control.perch_attach_time)
-	{
-		real_point3d position;
-		real_vector3d direction;
-
-		result = true;
-		ai_point_get_position(&actor->control.perch_attach_point, &position);
-		vector_from_points3d(&actor->input.position.body_position, &position, &direction);
-		if (normalize3d(&direction) > 0.0f)
-		{
-			*desired_facing_vector = direction;
-			*desired_facing_direction = _actor_facing_forward;
-			actor->control.free_facing_vector = false;
-		}
-
-		if (distance3d(&actor->input.position.body_position, &position) < 0.5f)
-		{
-			unit_action_request request;
-
-			request.type = _unit_action_perch;
-			request.perch.perch_type = _perch_action_perch_center;
-			request.perch.point = position;
-			if (!ai_reference_frame_transform_vector(actor->control.perch_attach_point.reference_frame, &actor->control.perch_attach_normal, &request.perch.alignment))
-			{
-				request.perch.alignment = actor->control.perch_attach_normal;
-			}
-			if (unit_action_submit(actor->meta.unit_index, &request))
-			{
-				actor->control.perch_attach_time = NONE;
-			}
-		}
-	}
-
-	return result;
-}
-
 static bool actor_moving_handle_object_hint(
 	long actor_index,
 	short hint_type,
@@ -2760,25 +2760,6 @@ static bool actor_moving_handle_object_hint(
 	return handled;
 }
 
-bool actor_test_jump(long actor_index, real_point3d *departure_point, real_point3d *target_point)
-{
-	bool infinite_jump;
-	real max_jump_velocity = actor_get_max_jump_speed(actor_index, &infinite_jump);
-	bool result = false;
-
-	if (infinite_jump)
-	{
-		result = true;
-	}
-	else
-	{
-		real_vector3d aim_vector;
-		result = projectile_aim_ballistic(max_jump_velocity, 1.0f, departure_point, target_point, NULL, NULL, NULL, false, &aim_vector, NULL, NULL, NULL, NULL, NULL);
-	}
-
-	return result;
-}
-
 static real actor_get_max_jump_speed(long actor_index, bool *infinite_jump)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -2806,6 +2787,25 @@ static real actor_get_max_jump_speed(long actor_index, bool *infinite_jump)
 	}
 
 	return max_jump_velocity;
+}
+
+bool actor_test_jump(long actor_index, real_point3d *departure_point, real_point3d *target_point)
+{
+	bool infinite_jump;
+	real max_jump_velocity = actor_get_max_jump_speed(actor_index, &infinite_jump);
+	bool result = false;
+
+	if (infinite_jump)
+	{
+		result = true;
+	}
+	else
+	{
+		real_vector3d aim_vector;
+		result = projectile_aim_ballistic(max_jump_velocity, 1.0f, departure_point, target_point, NULL, NULL, NULL, false, &aim_vector, NULL, NULL, NULL, NULL, NULL);
+	}
+
+	return result;
 }
 
 bool actor_test_jump(long actor_index, real_point3d *target_point)
@@ -2994,15 +2994,6 @@ bool actor_path_executing(long actor_index)
 	return result;
 }
 
-void actor_path_clear(long actor_index)
-{
-	actor_datum *actor = actor_get(actor_index);
-
-	path_result_reset(actor_index, true);
-	actor->control.path.destination_orders.destination_type = _destination_none;
-	actor->control.path.status = _path_status_undefined;
-}
-
 static void path_result_reset(long actor_index, bool reset_error_stage)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -3017,6 +3008,15 @@ static void path_result_reset(long actor_index, bool reset_error_stage)
 	}
 }
 
+void actor_path_clear(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+
+	path_result_reset(actor_index, true);
+	actor->control.path.destination_orders.destination_type = _destination_none;
+	actor->control.path.status = _path_status_undefined;
+}
+
 bool actor_path_finished(long actor_index)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -3027,6 +3027,15 @@ bool actor_path_failed(long actor_index)
 {
 	actor_datum *actor = actor_get(actor_index);
 	return actor->control.path.status == _path_status_failed;
+}
+
+static void path_fail(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+
+	actor->control.path.path.valid = false;
+	actor->control.path.status = _path_status_failed;
+	actor->control.path.failure_count += 1;
 }
 
 static void path_finish(long actor_index, bool allow_attach)
@@ -3451,15 +3460,6 @@ bool actor_path_refresh(long actor_index, bool new_destination, path_state *cach
 	}
 
 	return reached_destination_exactly;
-}
-
-static void path_fail(long actor_index)
-{
-	actor_datum *actor = actor_get(actor_index);
-
-	actor->control.path.path.valid = false;
-	actor->control.path.status = _path_status_failed;
-	actor->control.path.failure_count += 1;
 }
 
 void actor_path_input_new(long actor_index, path_input *input)

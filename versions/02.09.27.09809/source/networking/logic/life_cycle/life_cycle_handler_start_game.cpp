@@ -225,7 +225,7 @@ bool c_life_cycle_state_handler_start_game::setup_initial_participants(
 				}
 			}
 			bool success = session->host_parameters_set_initial_participants(&machine_options, player_options);
-			match_assert(THIS_FILE, 274, success);
+			match_assert(THIS_FILE, 261, success);
 			if (session->get_campaign_difficulty() != NONE)
 			{
 				session->host_parameters_set_maximum_player_count(2);
@@ -248,17 +248,17 @@ void c_life_cycle_state_handler_start_game::build_player_options(
 	long player_index,
 	game_player_options *player_options)
 {
-	match_assert(THIS_FILE, 301, player);
-	match_assert(THIS_FILE, 302, player_options);
-	match_assert(THIS_FILE, 303, player_index>=0 && player_index<k_maximum_players);
-	match_assert(THIS_FILE, 305, player->peer_index>=0 && player->peer_index<k_network_maximum_machines_per_session);
-	match_assert(THIS_FILE, 306, player->peer_user_index>=0 && player->peer_user_index<k_number_of_users);
-	match_assert(THIS_FILE, 307, player->controller_index>=0 && player->controller_index<k_number_of_controllers);
+	match_assert(THIS_FILE, 288, player);
+	match_assert(THIS_FILE, 289, player_options);
+	match_assert(THIS_FILE, 290, player_index>=0 && player_index<k_maximum_players);
+	match_assert(THIS_FILE, 292, player->peer_index>=0 && player->peer_index<k_network_maximum_machines_per_session);
+	match_assert(THIS_FILE, 293, player->peer_user_index>=0 && player->peer_user_index<k_number_of_users);
+	match_assert(THIS_FILE, 294, player->controller_index>=0 && player->controller_index<k_number_of_controllers);
 
 	player_options->valid = true;
 	player_options->player_left_game = false;
 
-	match_assert(THIS_FILE, 313, TEST_BIT(machine_valid_mask, player->peer_index));
+	match_assert(THIS_FILE, 300, TEST_BIT(machine_valid_mask, player->peer_index));
 	player_options->machine_identifier = machine_identifiers[player->peer_index];
 	player_options->user_index = (short)player->peer_user_index;
 	player_options->controller_index = player->controller_index;
@@ -267,7 +267,7 @@ void c_life_cycle_state_handler_start_game::build_player_options(
 
 	if (hopper != _network_game_hopper_none)
 	{
-		match_assert(THIS_FILE, 327, matchmaking_composition!=NULL);
+		match_assert(THIS_FILE, 314, matchmaking_composition!=NULL);
 		long composition_player_index = matchmaking_composition->find_player(&player->player_identifier);
 		if (composition_player_index != NONE)
 		{

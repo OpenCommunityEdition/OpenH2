@@ -16,7 +16,11 @@
 
 typedef float hkReal;
 
+#if HK_CONFIG_SIMD == HK_CONFIG_SIMD_ENABLED
 #include <hkmath2/impl/hkSseMathTypes.inl>
+#else
+#include <hkmath2/impl/hkFpuMathTypes.inl>
+#endif
 
 /* ---------- constants */
 
@@ -66,6 +70,8 @@ class hkTransform;
 
 /* ---------- inline code */
 
+#if HK_CONFIG_SIMD == HK_CONFIG_SIMD_ENABLED
+
 #define lengthInverse3 sdk_lengthInverse3
 #define lengthInverse4 sdk_lengthInverse4
 #define normalize3 sdk_normalize3
@@ -113,6 +119,10 @@ inline void hkVector4::normalize4()
 
 	m_quad = _mm_mul_ps(length_inverse, m_quad);
 }
+
+#else
+#include <hkmath2/linear/impl/hkFpuVector4.inl>
+#endif
 
 #include <hkmath2/linear/impl/hkFpuMatrix3.inl>
 #include <hkmath2/linear/impl/hkFpuRotation.inl>

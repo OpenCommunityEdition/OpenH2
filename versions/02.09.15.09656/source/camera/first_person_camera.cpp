@@ -53,8 +53,8 @@ void first_person_camera_deterministic(long unit_index, real_point3d *position, 
 
 		if (vehicle)
 		{
-			vehicle_definition const *definition = vehicle_definition_get(vehicle->definition_index);
-			unit_seat const *seat = TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, unit->unit.parent_seat_index, unit_seat);
+			vehicle_definition const *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+			unit_seat const *seat = TAG_BLOCK_GET_ELEMENT(&vehicle_definition->unit.seats, unit->unit.parent_seat_index, unit_seat);
 
 			if (seat->flags.test(_unit_seat_slave_first_person_camera_bit))
 			{
@@ -101,8 +101,8 @@ static void first_person_camera_for_unit_and_vector(long unit_index, real_vector
 
 			if (vehicle)
 			{
-				vehicle_definition const *definition = vehicle_definition_get(vehicle->definition_index);
-				unit_seat const *seat = TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, unit->unit.parent_seat_index, unit_seat);
+				vehicle_definition const *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+				unit_seat const *seat = TAG_BLOCK_GET_ELEMENT(&vehicle_definition->unit.seats, unit->unit.parent_seat_index, unit_seat);
 
 				if (seat->flags.test(_unit_seat_slave_first_person_camera_bit))
 				{
@@ -117,11 +117,11 @@ static void first_person_camera_for_unit_and_vector(long unit_index, real_vector
 				}
 				else
 				{
-					real_point3d parent_origin;
+					real_point3d vehicle_origin;
 					real_matrix4x3 matrix;
 
-					object_get_origin(unit->object.parent_object_index, &parent_origin);
-					matrix4x3_from_point_and_vectors(&matrix, &parent_origin, &vehicle->object.forward, &vehicle->object.up);
+					object_get_origin(unit->object.parent_object_index, &vehicle_origin);
+					matrix4x3_from_point_and_vectors(&matrix, &vehicle_origin, &vehicle->object.forward, &vehicle->object.up);
 					matrix4x3_inverse_transform_normal(&matrix, &result->forward, &result->forward);
 					generate_up_vector3d(&result->forward, &result->up);
 					matrix4x3_transform_normal(&matrix, &result->forward, &result->forward);
@@ -152,9 +152,9 @@ void first_person_camera_update(void *camera_data, s_camera_control const *contr
 	}
 
 	{
-		real_point2d screen_offset = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_control, 0, s_game_globals_player_control)->crosshair_location;
+		real_point2d offsets = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_control, 0, s_game_globals_player_control)->crosshair_location;
 
-		set_real_point2d(&result->view_offset, screen_offset.x, screen_offset.y);
+		set_real_point2d(&result->view_offset, offsets.x, offsets.y);
 	}
 
 	result->horizontal_field_of_view = player_control_get_field_of_view(controls->user_index) * g_camera_field_of_view_scale;

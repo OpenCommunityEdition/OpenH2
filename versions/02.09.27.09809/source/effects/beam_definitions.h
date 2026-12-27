@@ -22,10 +22,26 @@ public:
 	static void begin_window(void);
 	void render(real age, real_matrix4x3 const *matrix) const;
 
+#ifdef TAG_BUILD
+	static void construct(c_beam_definition *beam);
+#endif
+
 	short get_location_index(void) const
 	{
 		return m_location_index;
 	}
+
+#ifdef TAG_BUILD
+	void set_location_index(short location_index)
+	{
+		m_location_index = location_index;
+	}
+
+	bool is_valid(void) const
+	{
+		return m_location_index != NONE && m_shader.index != NONE;
+	}
+#endif
 
 private:
 	static void render_transparent(unsigned char *user_data);
@@ -47,5 +63,9 @@ private:
 /* ---------- globals */
 
 extern bool render_debug_beams;
+
+#ifdef TAG_BUILD
+extern tag_block_definition beam_block;
+#endif
 
 #endif // __BEAM_DEFINITIONS_H__

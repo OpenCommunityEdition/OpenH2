@@ -81,7 +81,11 @@ enum e_user_interface_controller_flags
 
 /* ---------- macros */
 
+#ifdef _XBOX
 #define ONLINE_USER_VALID(user) ((user).xuid.userid != 0 && (user).szGamertag[0] != '\0')
+#else
+#define ONLINE_USER_VALID(user) false
+#endif
 
 /* ---------- types */
 
@@ -180,7 +184,7 @@ void user_interface_controller_initialize(void)
 
 inline s_user_interface_controller *user_interface_controller_get(e_controller_index controller_index)
 {
-	match_vassert(THIS_FILE, 205, controller_index >= 0 && controller_index < k_number_of_controllers, "invalid controller index!");
+	match_vassert(THIS_FILE, 195, controller_index >= 0 && controller_index < k_number_of_controllers, "invalid controller index!");
 
 	return &g_user_interface_controller_globals.controllers[controller_index];
 }
@@ -215,8 +219,8 @@ void user_interface_queue_event(s_event_record *event)
 {
 	unsigned long index;
 
-	match_assert(THIS_FILE, 286, event!=NULL);
-	match_vassert(THIS_FILE, 287, event->type == _event_type_automation, "only automation events can be queued");
+	match_assert(THIS_FILE, 276, event!=NULL);
+	match_vassert(THIS_FILE, 277, event->type == _event_type_automation, "only automation events can be queued");
 
 	for (index = 0; index < k_maximum_queued_events; index++)
 	{
@@ -328,7 +332,7 @@ void user_interface_controller_update(void)
 					long clan_count = k_maximum_clans_per_user;
 					s_xuid clan_identifiers[k_maximum_clans_per_user];
 
-					match_assert(THIS_FILE, 417, task_type==_online_task_clans_enumerate);
+					match_assert(THIS_FILE, 407, task_type==_online_task_clans_enumerate);
 					online_clan_enumerate_for_user(controller->clan_enumeration_task_index, &clan_count, clan_identifiers);
 
 					if (clan_count > 0)
@@ -336,7 +340,7 @@ void user_interface_controller_update(void)
 						online_clan_get_details(controller->clan_enumeration_task_index, clan_identifiers, &controller->clan);
 						update_network_properties = true;
 						console_printf("controller #%d has a clan", controller_index);
-						match_assert(THIS_FILE, 427, controller->clan_member_enumeration_task_index==NONE);
+						match_assert(THIS_FILE, 417, controller->clan_member_enumeration_task_index==NONE);
 						controller->clan_member_enumeration_task_index = online_clan_members_get(controller_index, clan_identifiers);
 					}
 					else
@@ -368,7 +372,7 @@ void user_interface_controller_update(void)
 					s_xuid const *online_user_xuid = online_user_get_xuid(&controller->online_user);
 					s_xuid member_identifiers[k_maximum_clan_members];
 
-					match_assert(THIS_FILE, 464, task_type==_online_task_clan_members_enumerate);
+					match_assert(THIS_FILE, 454, task_type==_online_task_clan_members_enumerate);
 					online_clan_members_enumerate(controller->clan_member_enumeration_task_index, &member_count, member_identifiers);
 
 					for (long member_index = 0; member_index < member_count; member_index++)
@@ -406,7 +410,7 @@ void user_interface_controller_event_manager_suppress(bool suppress)
 
 bool user_interface_controller_connected(e_controller_index controller_index)
 {
-	match_assert(THIS_FILE, 515, controller_index>=0 && controller_index<k_number_of_controllers);
+	match_assert(THIS_FILE, 502, controller_index>=0 && controller_index<k_number_of_controllers);
 
 	return input_has_gamepad(controller_index);
 }
@@ -526,7 +530,7 @@ void user_interface_controller_disconnected_update(void)
 					error = _ui_error_controller4_removed;
 					break;
 				default:
-					match_unreachable(THIS_FILE, 643);
+					match_unreachable(THIS_FILE, 630);
 					break;
 				}
 
@@ -580,10 +584,11 @@ e_controller_index user_interface_controller_get_first_signed_in_controller(e_si
 
 e_controller_index user_interface_controller_get_primary_xbox_live_controller_signed_in(_XONLINE_USER *logged_on_users)
 {
-	match_assert(THIS_FILE, 705, logged_on_users);
+	match_assert(THIS_FILE, 692, logged_on_users);
 
 	e_controller_index result = k_no_controller;
 
+#ifdef _XBOX
 	for (e_controller_index controller_index = user_interface_controller_get_next_controller(k_no_controller);
 		controller_index != k_no_controller;
 		controller_index = user_interface_controller_get_next_controller(controller_index))
@@ -599,6 +604,7 @@ e_controller_index user_interface_controller_get_primary_xbox_live_controller_si
 			}
 		}
 	}
+#endif
 
 	return result;
 }
@@ -647,14 +653,14 @@ void user_interface_controller_set_player_profile(e_controller_index controller_
 	s_user_interface_controller *controller = user_interface_controller_get(controller_index);
 	bool profile_changed = !(TEST_BIT(controller->flags, _user_interface_controller_profile_valid_bit) && controller->profile_index == profile_index);
 
-	match_assert(THIS_FILE, 783, profile!=NULL);
+	match_assert(THIS_FILE, 770, profile!=NULL);
 
 	if (!TEST_BIT(controller->flags, _user_interface_controller_profile_valid_bit))
 	{
 		NETWORK_EVENT(_network_event_level_message, ("lifecycle: UI-CONTROLLER-SIGNIN %d %ls", controller_index, profile->name));
 
 		player_identifier_build_fake(&controller->user_identifier, controller_index);
-		match_assert(THIS_FILE, 793, controller->user_index==NONE);
+		match_assert(THIS_FILE, 780, controller->user_index==NONE);
 		controller->user_index = network_session_interface_add_local_user(&controller->user_identifier);
 		controller->profile_index = NONE;
 	}
@@ -713,8 +719,8 @@ void user_interface_controller_get_player_profile(e_controller_index controller_
 {
 	s_user_interface_controller *controller = user_interface_controller_try_and_get(controller_index);
 
-	match_assert(THIS_FILE, 866, profile!=NULL);
-	match_assert(THIS_FILE, 867, profile_index!=NULL);
+	match_assert(THIS_FILE, 853, profile!=NULL);
+	match_assert(THIS_FILE, 854, profile_index!=NULL);
 
 	if (controller && TEST_BIT(controller->flags, _user_interface_controller_profile_valid_bit))
 	{
@@ -762,7 +768,7 @@ bool user_interface_controller_player_profile_in_use(long profile_index)
 
 void user_interface_controller_update_player_profile(e_controller_index controller_index, s_player_profile *profile, long profile_index)
 {
-	match_assert(THIS_FILE, 907, profile);
+	match_assert(THIS_FILE, 894, profile);
 
 	if (!game_in_progress() || game_is_ui_shell())
 	{
@@ -783,13 +789,13 @@ void user_interface_controller_update_player_profile(e_controller_index controll
 
 void user_interface_controller_update_and_save_player_profile(e_controller_index controller_index, s_player_profile *profile, long profile_index)
 {
-	match_assert(THIS_FILE, 935, profile);
+	match_assert(THIS_FILE, 922, profile);
 
 	s_user_interface_controller *controller = user_interface_controller_get(controller_index);
 
 	if (TEST_BIT(controller->flags, _user_interface_controller_profile_valid_bit))
 	{
-		match_assert(THIS_FILE, 941, profile!=&controller->player_profile);
+		match_assert(THIS_FILE, 928, profile!=&controller->player_profile);
 
 		if (TEST_BIT(controller->flags, _user_interface_controller_profile_dirty_bit) ||
 			csmemcmp(&controller->player_profile, profile, sizeof(s_player_profile)) != 0)
@@ -810,7 +816,7 @@ void user_interface_controller_set_desired_team_index(e_controller_index control
 {
 	s_user_interface_controller *controller_interface = user_interface_controller_get(controller_index);
 
-	match_assert(THIS_FILE, 971, desired_team_index==NONE || (desired_team_index>=0 && desired_team_index<k_maximum_teams));
+	match_assert(THIS_FILE, 958, desired_team_index==NONE || (desired_team_index>=0 && desired_team_index<k_maximum_teams));
 
 	controller_interface->desired_team_index = desired_team_index;
 }
@@ -832,7 +838,7 @@ void user_interface_controller_set_handicap(e_controller_index controller_index,
 {
 	s_user_interface_controller *controller = user_interface_controller_get(controller_index);
 
-	match_assert(THIS_FILE, 998, IN_RANGE(handicap, _user_interface_controller_handicap_none, _user_interface_controller_handicap_severe));
+	match_assert(THIS_FILE, 985, IN_RANGE(handicap, _user_interface_controller_handicap_none, _user_interface_controller_handicap_severe));
 
 	controller->handicap = handicap;
 }
@@ -863,7 +869,7 @@ void user_interface_controller_set_bungienet_user(e_controller_index controller_
 	bool update_required = false;
 	s_user_interface_controller *controller = user_interface_controller_get(controller_index);
 
-	match_assert(THIS_FILE, 1050, IN_RANGE(bungienet_user, _bungienet_user_unknown, _bungienet_user_super_user));
+	match_assert(THIS_FILE, 1022, IN_RANGE(bungienet_user, _bungienet_user_unknown, _bungienet_user_super_user));
 
 	if (bungienet_user != controller->bungienet_user)
 	{
@@ -925,6 +931,7 @@ void user_interface_controller_get_player_configuration(e_controller_index contr
 		ustrnzcpy(player_data->name, controller->display_name, k_maximum_player_profile_name_length);
 		player_data->appearance = controller->player_profile.appearance;
 
+#ifdef _XBOX
 		if (controller->clan.xuid.userid != 0)
 		{
 			csmemcpy(&player_data->clan, &controller->clan.xuid, sizeof(s_clan_identifier));
@@ -932,6 +939,7 @@ void user_interface_controller_get_player_configuration(e_controller_index contr
 			match_assert(THIS_FILE, 1144, clan_identifier_is_valid(&player_data->clan));
 		}
 		else
+#endif
 		{
 			clan_identifier_invalidate(&player_data->clan);
 			csmemset(player_data->clan_name, 0, sizeof(player_data->clan_name));
@@ -967,11 +975,7 @@ void user_interface_controller_update_network_properties(e_controller_index cont
 		network_session_interface_get_local_user_identifier(controller_interface->user_index, &network_user_identifier);
 		player_voice_settings = voice_get_controller_settings(controller_index);
 
-		match_vassert(
-			THIS_FILE,
-			1193,
-			csmemcmp(&controller_user_identifier, &network_user_identifier, sizeof(s_player_identifier)) == 0,
-			"memcmp(&controller_user_identifier, &network_user_identifier, sizeof(s_player_identifier))==0");
+		match_assert(THIS_FILE, 1156, memcmp(&controller_user_identifier, &network_user_identifier, sizeof(s_player_identifier))==0);
 
 		network_session_interface_set_local_user_properties(controller_interface->user_index, controller_index, &player_data, player_voice_settings);
 	}
@@ -981,9 +985,9 @@ void user_interface_controller_set_xbox_live_account(e_controller_index controll
 {
 	s_user_interface_controller *controller = user_interface_controller_get(controller_index);
 
-	match_assert(THIS_FILE, 1208, account!=NULL);
-	match_assert(THIS_FILE, 1209, ONLINE_USER_VALID(*account));
-	match_vassert(THIS_FILE, 1211, TEST_BIT(controller->flags, _user_interface_controller_profile_valid_bit), "player profile must be chosen prior to selecting gamertag");
+	match_assert(THIS_FILE, 1171, account!=NULL);
+	match_assert(THIS_FILE, 1172, ONLINE_USER_VALID(*account));
+	match_vassert(THIS_FILE, 1174, TEST_BIT(controller->flags, _user_interface_controller_profile_valid_bit), "player profile must be chosen prior to selecting gamertag");
 
 	bool is_guest = online_xuid_is_guest_account(online_user_get_xuid(account));
 
@@ -1014,7 +1018,7 @@ void user_interface_controller_get_xbox_live_account(e_controller_index controll
 {
 	s_user_interface_controller *controller = user_interface_controller_get(controller_index);
 
-	match_assert(THIS_FILE, 1249, account!=NULL);
+	match_assert(THIS_FILE, 1212, account!=NULL);
 	csmemcpy(account, &controller->online_user, sizeof(_XONLINE_USER));
 }
 
@@ -1028,9 +1032,13 @@ bool user_interface_controller_clan_search_in_progress(e_controller_index contro
 bool user_interface_controller_get_xbox_live_clan(e_controller_index controller_index, s_online_clan *clan)
 {
 	s_user_interface_controller *controller = user_interface_controller_get(controller_index);
+#ifdef _XBOX
 	bool has_clan = controller->clan.xuid.userid != 0;
+#else
+	bool has_clan = false;
+#endif
 
-	match_assert(THIS_FILE, 1273, clan!=NULL);
+	match_assert(THIS_FILE, 1236, clan!=NULL);
 
 	if (has_clan)
 	{
@@ -1047,9 +1055,13 @@ bool user_interface_controller_get_xbox_live_clan(e_controller_index controller_
 bool user_interface_controller_get_xbox_live_clan_member_data(e_controller_index controller_index, s_clan_member *member_data)
 {
 	s_user_interface_controller *controller = user_interface_controller_get(controller_index);
+#ifdef _XBOX
 	bool has_clan = controller->clan.xuid.userid != 0;
+#else
+	bool has_clan = false;
+#endif
 
-	match_assert(THIS_FILE, 1294, member_data!=NULL);
+	match_assert(THIS_FILE, 1257, member_data!=NULL);
 
 	if (has_clan)
 	{
@@ -1070,7 +1082,7 @@ void user_interface_controller_force_update_clan_data(e_controller_index control
 
 void user_interface_controller_set_last_used_gamertag(e_controller_index controller_index, char const gamertag[XONLINE_GAMERTAG_SIZE])
 {
-	match_assert(THIS_FILE, 1320, gamertag!=NULL);
+	match_assert(THIS_FILE, 1283, gamertag!=NULL);
 
 	if (user_interface_controller_is_player_profile_valid(controller_index))
 	{
@@ -1102,7 +1114,7 @@ void user_interface_controller_set_last_used_gamertag(e_controller_index control
 
 void user_interface_controller_get_last_used_gamertag(e_controller_index controller_index, char gamertag[XONLINE_GAMERTAG_SIZE])
 {
-	match_assert(THIS_FILE, 1355, gamertag!=NULL);
+	match_assert(THIS_FILE, 1318, gamertag!=NULL);
 
 	gamertag[0] = '\0';
 
@@ -1450,7 +1462,7 @@ void user_interface_controller_set_level_completed(e_controller_index controller
 {
 	if (map_id != _map_id_none)
 	{
-		match_assert(THIS_FILE, 1813, IN_RANGE(difficulty, 0, k_campaign_difficulty_levels_count-1));
+		match_assert(THIS_FILE, 1776, IN_RANGE(difficulty, 0, k_campaign_difficulty_levels_count-1));
 
 		s_player_profile profile;
 		long profile_index;
@@ -1513,8 +1525,8 @@ e_map_id user_interface_controller_get_last_campaign_level(e_controller_index co
 
 void user_interface_controller_get_highest_completed_solo_level(e_controller_index controller_index, e_map_id *out_map_id, e_campaign_difficulty_level *out_difficulty)
 {
-	match_assert(THIS_FILE, 1886, out_map_id);
-	match_assert(THIS_FILE, 1887, out_difficulty);
+	match_assert(THIS_FILE, 1849, out_map_id);
+	match_assert(THIS_FILE, 1850, out_difficulty);
 
 	s_player_profile profile;
 	long profile_index;
@@ -1637,7 +1649,7 @@ void user_interface_controller_sign_in(e_controller_index controller_index, bool
 	}
 	else
 	{
-		match_assert(THIS_FILE, 2023, !user_interface_controller_is_player_profile_valid(controller_index));
+		match_assert(THIS_FILE, 1986, !user_interface_controller_is_player_profile_valid(controller_index));
 
 		c_screen_widget *(*load_function)(c_screen_widget_setup_parameters *) =
 			offer_gamertag_signin ?
@@ -1645,7 +1657,7 @@ void user_interface_controller_sign_in(e_controller_index controller_index, bool
 				&c_screen_single_player_profile_select::load_without_gamertag_offer;
 		c_screen_widget *screen = load_console_dialog((short)FLAG(controller_index), load_function);
 
-		match_assert(THIS_FILE, 2031, screen!=NULL);
+		match_assert(THIS_FILE, 1994, screen!=NULL);
 	}
 }
 
@@ -1718,8 +1730,9 @@ bool user_interface_controller_voice_allowed(e_controller_index controller_index
 {
 	bool allowed = false;
 
-	match_assert(THIS_FILE, 2126, IN_RANGE(controller_index, 0, k_number_of_controllers-1));
+	match_assert(THIS_FILE, 2089, IN_RANGE(controller_index, 0, k_number_of_controllers-1));
 
+#ifdef _XBOX
 	_XONLINE_USER *user = NULL;
 
 	if (user_interface_is_active_mode_system_link())
@@ -1736,6 +1749,7 @@ bool user_interface_controller_voice_allowed(e_controller_index controller_index
 			!online_xuid_is_guest(online_user_get_xuid(user)) &&
 			!((bool)TEST_MASK(user->xuid.user_flags, XONLINE_USER_VOICE_NOT_ALLOWED));
 	}
+#endif
 
 	return allowed;
 }
@@ -1768,6 +1782,7 @@ void user_interface_controller_initiate_search_for_clan(e_controller_index contr
 
 static void event_manager_update(unsigned long now)
 {
+#ifdef _XBOX
 	for (e_controller_index controller_index = first_controller();
 		controller_index != k_no_controller;
 		controller_index = next_controller(controller_index))
@@ -1898,6 +1913,54 @@ static void event_manager_update(unsigned long now)
 			break;
 		}
 	}
+#else
+	/* the keyboard stands in for a gamepad */
+	if (g_simulated_controller_index >= 0 && g_simulated_controller_index < k_number_of_controllers)
+	{
+		e_controller_index controller_index = (e_controller_index)g_simulated_controller_index;
+		point2d vector;
+
+		vector.x = (input_key_frames_down(_key_right_arrow) > 0) - (input_key_frames_down(_key_left_arrow) > 0);
+		vector.y = -(input_key_frames_down(_key_down_arrow) > 0) + (input_key_frames_down(_key_up_arrow) > 0);
+
+		if (vector.x != 0 || vector.y != 0)
+		{
+			vector.x *= SHORT_MAX;
+			vector.y *= SHORT_MAX;
+			event_manager_tab(controller_index, &vector, now, _controller_component_stick_left_thumb);
+		}
+
+		if (input_key_frames_down(_key_a) == 1)
+		{
+			event_manager_button_pressed(controller_index, _controller_component_button_a);
+		}
+
+		if (input_key_frames_down(_key_b) == 1)
+		{
+			event_manager_button_pressed(controller_index, _controller_component_button_b);
+		}
+
+		if (input_key_frames_down(_key_x) == 1)
+		{
+			event_manager_button_pressed(controller_index, _controller_component_button_x);
+		}
+
+		if (input_key_frames_down(_key_y) == 1)
+		{
+			event_manager_button_pressed(controller_index, _controller_component_button_y);
+		}
+
+		if (input_key_frames_down(_key_return) == 1)
+		{
+			event_manager_button_pressed(controller_index, _controller_component_button_start);
+		}
+
+		if (input_key_frames_down(_key_f6) == 1)
+		{
+			event_manager_button_pressed(controller_index, _controller_component_button_back);
+		}
+	}
+#endif
 }
 
 inline bool dpad_button_tabbed(byte button_frames, unsigned short button_msec)
@@ -1918,7 +1981,7 @@ inline bool dpad_button_tabbed(byte button_frames, unsigned short button_msec)
 
 static void event_manager_tab(e_controller_index controller_index, point2d const *vector, unsigned long now, e_controller_component component)
 {
-	match_assert(THIS_FILE, 2372, controller_index<k_number_of_controllers);
+	match_assert(THIS_FILE, 2335, controller_index<k_number_of_controllers);
 
 	if (vector->x == 0 && vector->y == 0)
 	{
@@ -2012,7 +2075,7 @@ static void event_manager_button_pressed(e_controller_index controller_index, by
 		event.component = _controller_component_button_right_thumb;
 		break;
 	default:
-		match_unreachable(THIS_FILE, 2383);
+		match_unreachable(THIS_FILE, 2403);
 		break;
 	}
 
@@ -2141,7 +2204,7 @@ void user_interface_controller_save_pending_player_profile_changes_blocking(void
 
 void user_interface_controller_save_pending_player_profile_changes_nonblocking(c_user_interface_storage_work_pool *work_pool)
 {
-	match_assert(THIS_FILE, 2602, work_pool);
+	match_assert(THIS_FILE, 2565, work_pool);
 
 	for (e_controller_index controller_index = user_interface_controller_get_next_controller(k_no_controller);
 		controller_index != k_no_controller;
@@ -2208,6 +2271,7 @@ static void user_interface_controller_update_online_status(e_controller_index co
 	if (!is_guest && online_connection_established())
 	{
 		s_user_interface_controller *controller = user_interface_controller_get(controller_index);
+#ifdef _XBOX
 		s_transport_secure_identifier const *current_gateway = user_interface_game_settings_get_session_gateway();
 		unsigned long status_flags = controller->player_profile.appear_offline ? 0 : XONLINE_FRIENDSTATE_FLAG_ONLINE;
 
@@ -2251,6 +2315,7 @@ static void user_interface_controller_update_online_status(e_controller_index co
 			controller->online_presence_flags = status_flags;
 			controller->online_status_dirty = true;
 		}
+#endif
 
 		if (controller->online_status_dirty)
 		{
@@ -2390,7 +2455,7 @@ static bool controller_removed_update_callback(c_screen_error_dialog *dialog, e_
 				controller_error = _ui_error_controller4_removed;
 				break;
 			default:
-				match_unreachable(THIS_FILE, 2875);
+				match_unreachable(THIS_FILE, 2838);
 				break;
 			}
 

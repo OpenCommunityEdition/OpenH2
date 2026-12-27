@@ -106,8 +106,8 @@ struct sound_channel_datum
 	long transition_start_tick;
 	short playing_chunk_index;
 	short queued_chunk_index;
-	s_cache_file_sound_permutation *playing_permutation;
-	s_cache_file_sound_permutation *queued_permutation;
+	s_sound_permutation *playing_permutation;
+	s_sound_permutation *queued_permutation;
 };
 
 struct sound_channel_summary
@@ -170,16 +170,16 @@ inline real sound_source_get_inner_cone_angle(s_sound_source const *source, long
 inline real sound_source_get_outer_cone_angle(s_sound_source const *source, long sound_definition_index);
 inline real_decibel sound_source_get_outer_cone_gain_db(s_sound_source const *source, long sound_definition_index);
 inline bool sound_source_has_directional_attenuation(s_sound_source const *source, long sound_definition_index);
-inline real_decibel sound_pitch_range_map_gain_db(s_cache_file_sound_definition const *sound, s_cache_file_sound_pitch_range const *range, real pitch);
+inline real_decibel sound_pitch_range_map_gain_db(sound_definition const *sound, s_sound_pitch_range const *range, real pitch);
 inline real sound_scale_value(real base, real scale, s_sound_parameter_range_shorts const *range);
 inline real sound_scale_value(real base, real scale, s_sound_parameter_range const *range);
 inline real sound_source_get_effect_scale(s_sound_source const *source, real rolloff_factor);
-inline real sound_definition_map_pitch(s_cache_file_sound_definition const *sound, real pitch, real scale);
-inline real_decibel sound_definition_map_gain_db(s_cache_file_sound_definition const *sound, real_decibel gain_db, real scale);
-inline real sound_definition_skip_fraction(s_cache_file_sound_definition const *sound, real scale);
-inline real_decibel sound_definition_random_gain_db(s_cache_file_sound_definition const *sound);
-inline real sound_definition_random_pitch_deterministic(s_cache_file_sound_definition const *sound, unsigned long *random_seed);
-inline real sound_definition_random_pitch(s_cache_file_sound_definition const *sound);
+inline real sound_definition_map_pitch(sound_definition const *sound, real pitch, real scale);
+inline real_decibel sound_definition_map_gain_db(sound_definition const *sound, real_decibel gain_db, real scale);
+inline real sound_definition_skip_fraction(sound_definition const *sound, real scale);
+inline real_decibel sound_definition_random_gain_db(sound_definition const *sound);
+inline real sound_definition_random_pitch_deterministic(sound_definition const *sound, unsigned long *random_seed);
+inline real sound_definition_random_pitch(sound_definition const *sound);
 
 /* ---------- globals */
 
@@ -230,7 +230,7 @@ inline bool sound_source_has_directional_attenuation(s_sound_source const *sourc
 {
 	return source->flags.test(_sound_source_overrides_inner_cone_angle_bit)
 		|| source->flags.test(_sound_source_overrides_outer_cone_angle_bit)
-		|| !TEST_BIT(((s_cache_file_sound_definition const *)tag_get(SOUND_DEFINITION_TAG, sound_definition_index))->flags, _sound_definition_no_directional_attenuation_bit);
+		|| !TEST_BIT(((sound_definition const *)tag_get(SOUND_DEFINITION_TAG, sound_definition_index))->flags, _sound_definition_no_directional_attenuation_bit);
 }
 
 inline real sound_source_get_inner_cone_angle(s_sound_source const *source, long sound_definition_index)
@@ -245,7 +245,7 @@ inline real sound_source_get_inner_cone_angle(s_sound_source const *source, long
 	}
 	else
 	{
-		result = sound_definition_get_playback_parameters((s_cache_file_sound_definition const *)tag_get(SOUND_DEFINITION_TAG, sound_definition_index))->inner_cone_angle;
+		result = sound_definition_get_playback_parameters((sound_definition const *)tag_get(SOUND_DEFINITION_TAG, sound_definition_index))->inner_cone_angle;
 	}
 
 	return result;
@@ -263,7 +263,7 @@ inline real sound_source_get_outer_cone_angle(s_sound_source const *source, long
 	}
 	else
 	{
-		result = sound_definition_get_playback_parameters((s_cache_file_sound_definition const *)tag_get(SOUND_DEFINITION_TAG, sound_definition_index))->outer_cone_angle;
+		result = sound_definition_get_playback_parameters((sound_definition const *)tag_get(SOUND_DEFINITION_TAG, sound_definition_index))->outer_cone_angle;
 	}
 
 	return result;
@@ -281,13 +281,13 @@ inline real_decibel sound_source_get_outer_cone_gain_db(s_sound_source const *so
 	}
 	else
 	{
-		result = sound_definition_get_playback_parameters((s_cache_file_sound_definition const *)tag_get(SOUND_DEFINITION_TAG, sound_definition_index))->outer_cone_gain_db;
+		result = sound_definition_get_playback_parameters((sound_definition const *)tag_get(SOUND_DEFINITION_TAG, sound_definition_index))->outer_cone_gain_db;
 	}
 
 	return result;
 }
 
-inline real_decibel sound_pitch_range_map_gain_db(s_cache_file_sound_definition const *sound, s_cache_file_sound_pitch_range const *range, real pitch)
+inline real_decibel sound_pitch_range_map_gain_db(sound_definition const *sound, s_sound_pitch_range const *range, real pitch)
 {
 	real_decibel gain_db = k_maximum_sound_gain_db;
 
@@ -337,29 +337,29 @@ inline real sound_source_get_effect_scale(s_sound_source const *source, real rol
 	return result;
 }
 
-inline real sound_definition_map_pitch(s_cache_file_sound_definition const *sound, real pitch, real scale)
+inline real sound_definition_map_pitch(sound_definition const *sound, real pitch, real scale)
 {
 	return pitch + sound_scale_value(1.0f, scale, &sound_definition_get_scale_modifiers(sound)->pitch_bounds);
 }
 
-inline real_decibel sound_definition_map_gain_db(s_cache_file_sound_definition const *sound, real_decibel gain_db, real scale)
+inline real_decibel sound_definition_map_gain_db(sound_definition const *sound, real_decibel gain_db, real scale)
 {
 	return gain_db + sound_manager_master_gain_db(sound->class_index) + real_decibel_interpolate(_sound_gain_scale_intensity, sound_definition_get_scale_gain_lower_bound(sound), sound_definition_get_scale_gain_upper_bound(sound), scale);
 }
 
-inline real sound_definition_skip_fraction(s_cache_file_sound_definition const *sound, real scale)
+inline real sound_definition_skip_fraction(sound_definition const *sound, real scale)
 {
 	return sound_scale_value(sound_definition_get_playback_parameters(sound)->skip_fraction, scale, &sound_definition_get_scale_modifiers(sound)->skip_fraction_bounds);
 }
 
-inline real_decibel sound_definition_random_gain_db(s_cache_file_sound_definition const *sound)
+inline real_decibel sound_definition_random_gain_db(sound_definition const *sound)
 {
 	s_sound_definition_playback_parameters const *playback = sound_definition_get_playback_parameters(sound);
 
 	return playback->gain_base_db + real_decibel_interpolate(_sound_gain_scale_linear, k_unity_sound_gain_db, playback->gain_attenuation_range_db, _real_random(get_local_random_seed_address(), NULL, SOUND_MANAGER_INTERNALS_H, 511));
 }
 
-inline real sound_definition_random_pitch_deterministic(s_cache_file_sound_definition const *sound, unsigned long *random_seed)
+inline real sound_definition_random_pitch_deterministic(sound_definition const *sound, unsigned long *random_seed)
 {
 	match_assert(SOUND_MANAGER_INTERNALS_H, 518, random_seed);
 
@@ -368,7 +368,7 @@ inline real sound_definition_random_pitch_deterministic(s_cache_file_sound_defin
 	return _real_random_range(random_seed, NULL, SOUND_MANAGER_INTERNALS_H, 520, playback->pitch_bounds.lower_bound, playback->pitch_bounds.upper_bound);
 }
 
-inline real sound_definition_random_pitch(s_cache_file_sound_definition const *sound)
+inline real sound_definition_random_pitch(sound_definition const *sound)
 {
 	return sound_definition_random_pitch_deterministic(sound, get_local_random_seed_address());
 }

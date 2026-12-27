@@ -61,7 +61,9 @@ c_screen_xbox_live_task_progress_dialog::~c_screen_xbox_live_task_progress_dialo
 
 			if (IN_RANGE_INCLUSIVE(controller, _controller0, _controller3))
 			{
-				user_interface_controller_get_sign_in_setup(controller)->sign_in_or_out_failed_externally();
+				c_controller_sign_in_setup *sign_in_setup = user_interface_controller_get_sign_in_setup(controller);
+				match_assert(THIS_FILE, 62, sign_in_setup);
+				sign_in_setup->sign_in_or_out_failed_externally();
 			}
 			else
 			{
@@ -75,7 +77,7 @@ c_screen_xbox_live_task_progress_dialog::~c_screen_xbox_live_task_progress_dialo
 
 void c_screen_xbox_live_task_progress_dialog::initialize(c_screen_widget_setup_parameters *parameters)
 {
-	long tag_index = user_interface_locate_tag(m_id);
+	long tag_index = user_interface_locate_tag(get_id());
 	s_screen_layout_map layout_map = { NULL, 1, { { 0, NULL, NULL, 0 } } };
 	setup_from_tag(tag_index, &layout_map);
 	c_user_interface_widget::initialize();

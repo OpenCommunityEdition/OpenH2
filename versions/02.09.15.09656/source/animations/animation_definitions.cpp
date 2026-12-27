@@ -1200,17 +1200,17 @@ void c_model_animation_graph::node_matrices_from_orientations_with_reparenting(r
 
 			if (child_node_index == node_index)
 			{
-				real_point3d position;
-				real_vector3d forward;
-				real_vector3d up;
+				real_point3d child_pos;
+				real_vector3d child_forward;
+				real_vector3d child_up;
 
 				parent_matrix = &node_matrices[alternate_parent_node_index];
 
-				matrix4x3_to_point_and_vectors(&orientation_matrix, &position, &forward, &up);
-				position.y = -position.y;
-				forward.j = -forward.j;
-				up.j = -up.j;
-				matrix4x3_from_point_and_vectors(&orientation_matrix, &position, &forward, &up);
+				matrix4x3_to_point_and_vectors(&orientation_matrix, &child_pos, &child_forward, &child_up);
+				child_pos.y = -child_pos.y;
+				child_forward.j = -child_forward.j;
+				child_up.j = -child_up.j;
+				matrix4x3_from_point_and_vectors(&orientation_matrix, &child_pos, &child_forward, &child_up);
 			}
 
 			matrix4x3_multiply(parent_matrix, &orientation_matrix, &node_matrices[node_index]);
@@ -1314,7 +1314,7 @@ void *find_named_block_entry_with_size(tag_block const *block, string_id label, 
 {
 	long total_count = block->count;
 	void *result = NULL;
-	c_profile_section_scoped profile_scope(&profile_section_find_named_block_entry_with_size);
+	c_profile_section_scoped profile_scope_find_named_block_entry_with_size(&profile_section_find_named_block_entry_with_size);
 	long range_start = 0;
 	long range_end = total_count - 1;
 	bool finished = false;
@@ -1737,7 +1737,7 @@ bool c_model_animation_graph::test_inheritance_list() const
 
 void c_model_animation_graph::precache_animation(c_animation_id animation_id) const
 {
-	c_profile_section_scoped profile_scope(&profile_section_precache_animation);
+	c_profile_section_scoped profile_scope_precache_animation(&profile_section_precache_animation);
 
 	if (!animation_cache_unavailable() && animation_id.valid())
 	{
@@ -1798,7 +1798,7 @@ void c_model_animation::get_local_animation_data(c_animation_data *animation_dat
 
 void c_model_animation_graph::get_animation_data(c_animation_id animation_id, c_animation_data *animation_data) const
 {
-	c_profile_section_scoped profile_scope(&profile_section_get_animation_data);
+	c_profile_section_scoped profile_scope_get_animation_data(&profile_section_get_animation_data);
 
 	match_assert(THIS_FILE, 7974, animation_data);
 

@@ -1,3 +1,5 @@
+#ifdef _XBOX
+
 /* ---------- headers */
 
 #include "cseries/cseries.h"
@@ -72,3 +74,22 @@ void rasterizer_submit_texture_stage_state(
 
 	D3DDevice::SetTextureStageState(texture_stage, (D3DTEXTURESTAGESTATETYPE)state, value);
 }
+
+#else
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
+
+/* ---------- code */
+
+void rasterizer_submit_renderstate(unsigned long state, unsigned long value)
+{
+}
+
+void rasterizer_submit_stipple(real stipple_value)
+{
+}
+
+#endif // _XBOX

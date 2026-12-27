@@ -200,7 +200,7 @@ public:
 	class c_rigid_body
 	{
 	public:
-		c_rigid_body(hkRigidBody *rigid_body, char const *physics_model_rigid_body_indexes, long physics_model_rigid_body_indexes_count, bool plays_impact_effects);
+		c_rigid_body(hkRigidBody *rigid_body, char const *physics_model_rigid_body_indexes, long physics_model_rigid_body_index_count, bool plays_impact_effects);
 		~c_rigid_body();
 
 		hkRigidBody *get_rigid_body()

@@ -1,0 +1,831 @@
+# Names that map.txt lacks or that need more than a name, such as the sizes of variables: see docs/matching.md.
+# Names of functions belong into map.txt.
+
+_k_damaged_media_bitmap_english = 0x00C376B0 damaged_media.obj size:0x53D raw
+_k_damaged_media_bitmap_japanese = 0x00C37BF0 damaged_media.obj size:0xA94 raw
+_k_damaged_media_bitmap_german = 0x00C38688 damaged_media.obj size:0x4EE raw
+_k_damaged_media_bitmap_french = 0x00C38B78 damaged_media.obj size:0x59F raw
+_k_damaged_media_bitmap_spanish = 0x00C39118 damaged_media.obj size:0x4A5 raw
+_k_damaged_media_bitmap_italian = 0x00C395C0 damaged_media.obj size:0x455 raw
+_k_damaged_media_bitmap_korean = 0x00C39A18 damaged_media.obj size:0x787 raw
+_k_damaged_media_bitmap_traditional_chinese = 0x00C3A1A0 damaged_media.obj size:0x951 raw
+?k_fallback_font_data@@3QBEB = 0x00BC7AD8 font_fallback.obj size:0x4393A raw
+_k_game_variant_metadata_image = 0x00BC5B08 saved_game_files.obj size:0x1000 raw
+
+# Sizes of variables that the map names, for the references into them. From the definitions in our source.
+_k_compatible_builds = 0x00A64640 - size:0x8
+_light_volume_rotation_axes = 0x00A67778 - size:0x10
+?map@?2??HKeyFromString@CRegParser@ATL@@KAPAUHKEY__@@PAD@Z@4QBUkeymap@23@B = 0x00A68C48 - size:0x70
+_stipple_bit_order = 0x00A75178 - size:0x40
+_rasterizer_profile_meters = 0x00A754E8 - size:0x320
+_k_shader_extern_definitions = 0x00A78EA0 - size:0x468
+_object_memory_release_functions = 0x00AD0730 - size:0x60
+_k_melee_player_strikes = 0x00AD7058 - size:0x30
+?k_test_vectors@?DB@??projectile_detonate@@YAXJ_NM@Z@4QBTreal_vector3d@@B = 0x00ADABB4 - size:0xC
+_g_default_directories = 0x00AEF7A8 - size:0x70
+_k_category_constants = 0x00AF9278 - size:0x1E0
+?global_projection3d_mappings@@3QAY112$$CBFA = 0x00AFD0E0 - size:0x24
+?global_projection3d_inverse_mappings@@3QAY112$$CBFA = 0x00AFD104 - size:0x24
+_translate_funcs = 0x00B078AC - size:0x10
+_decal_wrap_parameters = 0x00B15A70 - size:0x40
+_map_memory_configuration_procs = 0x00B18BD0 - size:0x40
+_g_game_systems = 0x00B19348 - size:0xAA0
+_scenario_ai_master_blocks = 0x00B1AF08 - size:0x78
+_k_mip_level_test_colors = 0x00B1D0C0 - size:0xB0
+_bitmap_cache_usage_definitions = 0x00B2B5E8 - size:0xA0
+_global_pre_evaluator_table = 0x00B2BCF8 - size:0x60
+_global_post_evaluator_table = 0x00B2BD58 - size:0x38
+_pregame_frame_colors = 0x00B732A8 - size:0xD8
+_k_default_map_names = 0x00B7C158 - size:0x2F0
+_k_dive_possibilities = 0x00B7DE18 - size:0x54
+??_7c_list_shape@@6B@ = 0x00B91598 - size:0x44
+?g_involuntary_vocalization_names@@3QBW4string_id@@B = 0x00BA35D0 - size:0x58
+_k_dialogue_subject_color = 0x00BA3668 - size:0x10
+_k_dialogue_subject_color_dim = 0x00BA3678 - size:0x10
+_k_dialogue_cause_color = 0x00BA3688 - size:0x10
+_k_dialogue_cause_color_dim = 0x00BA3698 - size:0x10
+_k_dialogue_speaker_color = 0x00BA36A8 - size:0x10
+_k_dialogue_speaker_color_dim = 0x00BA36B8 - size:0x10
+_k_speaker_positions = 0x00BC5284 - size:0x3C
+??_7c_physical_memory_allocation@@6B@ = 0x00BC748C - size:0x8
+_built_in_game_variant_table = 0x00C0B550 - size:0x150
+_sense_ray_offsets = 0x00C3647C - size:0x24
+_sense_ray_divergences = 0x00C364A0 - size:0x24
+_avoidance_ray_angles = 0x00C364EC - size:0x20
+_k_emoticon_table = 0x00C3D8D0 - size:0x90
+_k_expected_row_block_counts = 0x00C46EA0 - size:0x44
+_configuration_table = 0x00C705F0 - size:0x78
+__dist_code = 0x00C70CB8 - size:0x200
+?rcDefault@CWindow@ATL@@2UtagRECT@@A = 0x00C976B0 - size:0x10
+?wc@?1??GetWndClassInfo@?$CWindowImpl@VCInstanceListView@@V?$CListViewCtrlT@VCWindow@ATL@@@WTL@@V?$CWinTraits@$0FGAAAAAA@$0A@@ATL@@@ATL@@SAAAU_ATL_WNDCLASSINFOA@3@XZ@4U43@A = 0x00C98198 - size:0x68
+?styles@@3PAUcolor_dialog_style_definition@@A = 0x00C99188 - size:0x50
+?wc@?1??GetWndClassInfo@?$CWindowImpl@VCDialogScrollView@@VCWindow@ATL@@V?$CWinTraits@$0FGAAAAAA@$0A@@3@@ATL@@SAAAU_ATL_WNDCLASSINFOA@3@XZ@4U43@A = 0x00C99398 - size:0x68
+_color_styles = 0x00C99400 - size:0x50
+?marker_config@@3Umarker_config_definition@@A = 0x00C9B9A8 - size:0x54
+?wc@?1??GetWndClassInfo@CMainFrame@@SAAAVCFrameWndClassInfo@WTL@@XZ@4V34@A = 0x00C9E8B8 - size:0x54
+?s_point@?1??OnHookMouseMove@?$CCommandBarCtrlImpl@VCCommandBarCtrl@WTL@@VCCommandBarCtrlBase@2@V?$CWinTraits@$0FGAAAAAA@$0A@@ATL@@@WTL@@QAEJIIJAAH@Z@4UtagPOINT@@A = 0x00C9F060 - size:0x8
+?wc@?1??GetWndClassInfo@CMdid3dView@@SAAAU_ATL_WNDCLASSINFOA@ATL@@XZ@4U34@A = 0x00C9F068 - size:0x68
+?wc@?1??GetWndClassInfo@?$CWindowImpl@VCOptionsView@@VCWindow@ATL@@V?$CWinTraits@$0FGAAAAAA@$0A@@3@@ATL@@SAAAU_ATL_WNDCLASSINFOA@3@XZ@4U43@A = 0x00C9F0D0 - size:0x68
+?wc@?1??GetWndClassInfo@COutputView@@SAAAU_ATL_WNDCLASSINFOA@ATL@@XZ@4U34@A = 0x00C9F138 - size:0x68
+?s_point@?1??OnHookMouseMove@?$CCommandBarCtrlImpl@VCMDICommandBarCtrl@WTL@@VCCommandBarCtrlBase@2@V?$CWinTraits@$0FGAAAAAA@$0A@@ATL@@@WTL@@QAEJIIJAAH@Z@4UtagPOINT@@A = 0x00C9F1A0 - size:0x8
+?wc@?1??GetWndClassInfo@?$CSplitterWindowT@$00@WTL@@SAAAU_ATL_WNDCLASSINFOA@ATL@@XZ@4U45@A = 0x00C9F440 - size:0x68
+?wc@?1??GetWndClassInfo@CChildFrame@@SAAAVCFrameWndClassInfo@WTL@@XZ@4V34@A = 0x00CA1D30 - size:0x54
+?wc@?1??GetWndClassInfo@CHierarchyMainFrame@@SAAAVCFrameWndClassInfo@WTL@@XZ@4V34@A = 0x00CA1D88 - size:0x54
+?wc@?1??GetWndClassInfo@CPropertyMainFrame@@SAAAVCFrameWndClassInfo@WTL@@XZ@4V34@A = 0x00CA1DE0 - size:0x54
+?wc@?1??GetWndClassInfo@COptionsMainFrame@@SAAAVCFrameWndClassInfo@WTL@@XZ@4V34@A = 0x00CA1E38 - size:0x54
+?wc@?1??GetWndClassInfo@COutputMainFrame@@SAAAVCFrameWndClassInfo@WTL@@XZ@4V34@A = 0x00CA1E90 - size:0x54
+?wc@?1??GetWndClassInfo@CMDICommandBarCtrl@WTL@@SAAAU_ATL_WNDCLASSINFOA@ATL@@XZ@4U45@A = 0x00CA1EE8 - size:0x68
+?wc@?1??GetWndClassInfo@CProgressWindow@@SAAAU_ATL_WNDCLASSINFOA@ATL@@XZ@4U34@A = 0x00CA7500 - size:0x68
+?wc@?1??GetWndClassInfo@?$CWindowImpl@Vc_dynamic_context_menu@@VCWindow@ATL@@V?$CWinTraits@$0FGAAAAAA@$0A@@3@@ATL@@SAAAU_ATL_WNDCLASSINFOA@3@XZ@4U43@A = 0x00CA7568 - size:0x68
+?rasterizer_clip_defaults@@3Urasterizer_clip_planes@@A = 0x00CA7B08 - size:0x8
+?throttle@?CI@??rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z@4Us_rasterizer_occlusion_warning_throttle@@A = 0x00CB1040 - size:0x8
+?throttle@?CD@??rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z@4Us_rasterizer_occlusion_warning_throttle@@A = 0x00CB1048 - size:0x8
+?throttle@?BO@??rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z@4Us_rasterizer_occlusion_warning_throttle@@A = 0x00CB1050 - size:0x8
+?throttle@?EM@??rasterizer_occlusion_update_visibility_test_results@@YAXXZ@4Us_rasterizer_occlusion_warning_throttle@@A = 0x00CB1058 - size:0x8
+?network_event_globals@@3Us_network_event_globals@@A = 0x00CBDA24 - size:0x1C
+?g_network_leaderboard_statistic_definitions@@3PAUs_network_leaderboard_statistic_definition@@A = 0x00CBE5C4 - size:0x30
+_g_logic_matchmaking_advertisement_globals = 0x00CBEE18 - size:0x140
+?profile_section_orientations_to_matrices@?BCJ@??object_compute_node_matrices_non_recursive@@YAXJ@Z@4Uprofile_section@@A = 0x00CBFCA8 - size:0x618
+_widget_type_definitions = 0x00CCABF0 - size:0xA8
+?default_projectile_material_response@@3Us_projectile_material_response_definition@@A = 0x00CDD280 - size:0x70
+_debug_memory_globals = 0x00CE6FB0 - size:0x38
+?initial_time@?1??system_debug_memory_internal@@YAXPBD0J@Z@4_JA = 0x00CE6FF8 - size:0x8
+_tag_field_type_definitions = 0x00CE7390 - size:0x1E0
+?scenario_light_block@@3Utag_block_definition@@A = 0x00CFE1D4 - size:0x38
+_scenario_game_type_enum = 0x00CFE548 - size:0xC
+_static_spawn_zone_data_relevant_games_flags = 0x00D0094C - size:0x8
+?scenario_group@@3Utag_group@@A = 0x00D01B00 - size:0x70
+?hs_type_names@@3PAPBDA = 0x00D022F0 - size:0xF8
+_g_profile_attribution_definitions = 0x00D02AF8 - size:0xF20
+_console_color = 0x00D03B64 - size:0x10
+_variables = 0x00D07BD0 - size:0x80
+?zone_block@@3Utag_block_definition@@A = 0x00D099E8 - size:0x38
+?squad_groups_block@@3Utag_block_definition@@A = 0x00D0F9A4 - size:0x3C
+?squads_block@@3Utag_block_definition@@A = 0x00D0FE04 - size:0x3C
+?scenario_ai_resource_group@@3Utag_group@@A = 0x00D123A8 - size:0x70
+?bitmap_type_string_table@?1??bitmap_type_get_string@@YAPBDF@Z@4PAPBDA = 0x00D131B8 - size:0x10
+?bitmap_format_string_table@?1??bitmap_format_get_string@@YAPBDF@Z@4PAPBDA = 0x00D131D0 - size:0x64
+_g_changed_tags = 0x00D142A4 - size:0x500
+?triggers_block@@3Utag_block_definition@@A = 0x00D14C5C - size:0x38
+?orders_block@@3Utag_block_definition@@A = 0x00D154A4 - size:0x3C
+_g_camera_script_placement = 0x00D15634 - size:0x8
+?g_time_code_stopwatch@@3V?$c_stop_watch_template@Vc_game_time_stop_watch_traits@@@@A = 0x00D157F0 - size:0x18
+_g_havok_globals = 0x00D16334 - size:0x18
+?g_havok_constants@@3Us_havok_constants@@A = 0x00D1634C - size:0x24
+_animation_index_struct = 0x00D20284 - size:0x10
+_matched_blending_states = 0x00D25E14 - size:0x20
+?event_description_table@@3PAUs_data_mine_event@@A = 0x00D27200 - size:0x1CFC
+?global_invalid_dead_point@@3Treal_point3d@@A = 0x00D291CC - size:0xC
+_g_havok_memory_globals = 0x00D2920C - size:0x28
+?defualt_new_hud_human_color@@3Treal_argb_color@@A = 0x00D2DEEC - size:0x10
+?defualt_new_hud_elite_color@@3Treal_argb_color@@A = 0x00D2DEFC - size:0x10
+_k_motion_sensor_offsets = 0x00D2DF20 - size:0xC
+?global_collision_function_names@@3PAPBDA = 0x00D30230 - size:0x30
+?global_ai_meter_definitions@@3PAUai_meter_definition@@A = 0x00D302E8 - size:0xD0
+_error_report_render_globals = 0x00D31618 - size:0x4278
+?g_game_results_statistic_definitions@@3PAUs_integer_statistic_definition@@A = 0x00D3DA08 - size:0x2D0
+?g_game_results_damage_statistic_definitions@@3PAUs_integer_statistic_definition@@A = 0x00D3DCD8 - size:0x70
+?g_game_results_player_vs_player_statistic_definitions@@3PAUs_integer_statistic_definition@@A = 0x00D3DD48 - size:0x20
+?g_game_results_medal_statistic_definitions@@3PAUs_integer_statistic_definition@@A = 0x00D3DD68 - size:0x200
+?global_behavior_list@@3PAPAVBehavior_header@@A = 0x00D40E20 - size:0x210
+_sound_class_block = 0x00D63754 - size:0x38
+_default_sound_class_definitions = 0x00D639C8 - size:0x1368
+?dialogue_priority_enum@@3Uenum_definition@@A = 0x00D65BB0 - size:0xC
+?g_debug_button_list@@3PAUs_debug_button@@A = 0x00D80074 - size:0x28
+?global_prop_types@@3PAUprop_type@@A = 0x00D896D8 - size:0x90
+_k_private_use_character_table = 0x00D93CE0 - size:0x624
+?g_codec_descriptions@@3PAVc_codec_description@@A = 0x00D95698 - size:0x168
+_g_online_player_data_globals = 0x00D9B8E0 - size:0x700
+?g_icosahedron_faces@@3PAUreal_plane3d@@A = 0x00D9C0F0 - size:0x140
+_z_errmsg = 0x00DA1C9C - size:0x28
+?_AtlWinModule@ATL@@3VCAtlWinModule@1@A = 0x00DA2E6C - size:0x2C
+?m_libid@CAtlModule@ATL@@2U_GUID@@A = 0x00DA2EA8 - size:0x10
+_stack_walk_globals = 0x00DA2F38 - size:0x118
+_section_reference_table = 0x00DA3050 - size:0x10
+_scenario_type_list = 0x00DA7078 - size:0x1530
+__1 = 0x00DA85E6 - size:0x4
+?copied_position@@3Treal_point3d@@A = 0x00DA86F8 - size:0xC
+_structure_markers = 0x00DA870C - size:0xC
+_global_light_volume_editing_flags = 0x00DA8740 - size:0x8
+?attributes@?1??get_light_volume_offset_attribute@@YAPBV?$light_volume_attribute@Treal_vector3d@@@@W4volume_pick_type@@_N@Z@4V?$map@U?$pair@W4volume_pick_type@@_N@std@@V?$shared_ptr@V?$light_volume_attribute@Treal_vector3d@@@@@boost@@U?$less@U?$pair@W4volume_pick_type@@_N@std@@@2@V?$allocator@U?$pair@$$CBU?$pair@W4volume_pick_type@@_N@std@@V?$shared_ptr@V?$light_volume_attribute@Treal_vector3d@@@@@boost@@@std@@@2@@std@@A = 0x00DA8750 - size:0xC
+?attributes@?1??get_attribute_wrapper@@YAPAV?$light_volume_attribute@Treal_point3d@@@@PATreal_point3d@@@Z@4V?$map@PATreal_point3d@@V?$shared_ptr@V?$light_volume_attribute@Treal_point3d@@@@@boost@@U?$less@PATreal_point3d@@@std@@V?$allocator@U?$pair@QATreal_point3d@@V?$shared_ptr@V?$light_volume_attribute@Treal_point3d@@@@@boost@@@std@@@5@@std@@A = 0x00DA8768 - size:0xC
+?attributes@?1??get_attribute_wrapper@@YAPAV?$light_volume_attribute@M@@PAM@Z@4V?$map@PAMV?$shared_ptr@V?$light_volume_attribute@M@@@boost@@U?$less@PAM@std@@V?$allocator@U?$pair@QAMV?$shared_ptr@V?$light_volume_attribute@M@@@boost@@@std@@@4@@std@@A = 0x00DA8778 - size:0xC
+?pickers@?1??get_pickers@@YAAAY0BB@V?$function@PAVlight_volume_attribute_picker@@Uunusable@0detail@boost@@U2034@U2034@U2034@U2034@U2034@U2034@U2034@U2034@U2034@@boost@@XZ@4PAV23@A = 0x00DA87B8 - size:0x110
+?handlers@?1??update_handler_list@?$self_registered_handler_list@V?$post_handler@Ugame_view_message@@Ugame_view_message_descriptor@@@@@@SAABV?$set@PAV?$post_handler@Ugame_view_message@@Ugame_view_message_descriptor@@@@U?$less@PAV?$post_handler@Ugame_view_message@@Ugame_view_message_descriptor@@@@@std@@V?$allocator@PAV?$post_handler@Ugame_view_message@@Ugame_view_message_descriptor@@@@@3@@std@@PAV?$post_handler@Ugame_view_message@@Ugame_view_message_descriptor@@@@_N@Z@4V34@A = 0x00DA8918 - size:0xC
+?editor_render_projection@@3Urender_projection@@A = 0x00DA8A40 - size:0xC0
+?editor_render_camera@@3Urender_camera@@A = 0x00DA8B00 - size:0x78
+?editor_globals@@3Ueditor_data@@A = 0x00DA8B78 - size:0x1128
+?crc_name_map@@3V?$map@KU?$dynamic_array_wrapper@J@@U?$less@K@std@@V?$allocator@U?$pair@$$CBKU?$dynamic_array_wrapper@J@@@std@@@3@@std@@A = 0x00DAA1E0 - size:0xC
+_modified_tags = 0x00DAA300 - size:0xC
+?window_globals@@3Uwindow_data@@A = 0x00DAA320 - size:0x94
+?_Module@@3VCAppModule@WTL@@A = 0x00DAA3BC - size:0x3C
+?map@?2??VTFromRegType@CRegParser@ATL@@KAHPBDAAG@Z@4QBUtypemap@23@B = 0x00DAA3FC - size:0x20
+?update_funcs@@3U?$dynamic_array_wrapper@P6AXXZ@@A = 0x00DAA44C - size:0xC
+?squad_visual@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vsquad_visual_info@@@boost@@A = 0x00DAC518 - size:0x8
+?area_visual@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Varea_visual_info@@@boost@@A = 0x00DAC520 - size:0x8
+?zone_visual@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vzone_visual_info@@@boost@@A = 0x00DAC528 - size:0x8
+?animation_recorder@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vanimation_recorder_tool@@@boost@@A = 0x00DAC530 - size:0x8
+?spawn_area_composite_picker@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vobject_picker_container_composite@@@boost@@A = 0x00DAC6D4 - size:0x8
+?sound_scenery_composite_picker@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vobject_picker_container_composite@@@boost@@A = 0x00DAC6DC - size:0x8
+?object_composite_picker@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vobject_picker_container_composite@@@boost@@A = 0x00DAC6E4 - size:0x8
+?trigger_volume_composite_picker@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vobject_picker_container_composite@@@boost@@A = 0x00DAC6EC - size:0x8
+?projection_volume_composite_picker@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vobject_picker_container_composite@@@boost@@A = 0x00DAC6F4 - size:0x8
+?projection_volume_default_picker@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vc_projection_volume_default_picker@@@boost@@A = 0x00DAC6FC - size:0x8
+?projection_volume_picker@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vc_projection_volume_picker@@@boost@@A = 0x00DAC704 - size:0x8
+?flight_hint_picker@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vc_ai_flight_hint_picker@@@boost@@A = 0x00DAC70C - size:0x8
+?well_hint_picker@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vc_ai_hint_well_picker@@@boost@@A = 0x00DAC714 - size:0x8
+?climb_hint_picker@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vc_ai_hint_line_picker@@@boost@@A = 0x00DAC71C - size:0x8
+?jump_hint_picker@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vc_ai_hint_quad_picker@@@boost@@A = 0x00DAC724 - size:0x8
+?decal_picker@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vscenario_decal_picker@@@boost@@A = 0x00DAC72C - size:0x8
+?light_picker@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vlight_volume_picker@@@boost@@A = 0x00DAC734 - size:0x8
+?spawn_area_picker@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vc_spawn_area_picker@@@boost@@A = 0x00DAC73C - size:0x8
+?collision_plane_picker@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vc_editor_collision_plane_picker@@@boost@@A = 0x00DAC744 - size:0x8
+?firing_position_picker@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vfire_point_picker@@@boost@@A = 0x00DAC74C - size:0x8
+?sound_scenery_picker@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vc_scenario_sound_scenery_picker@@@boost@@A = 0x00DAC754 - size:0x8
+?placement_object_picker@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vc_scenario_placement_object_picker@@@boost@@A = 0x00DAC75C - size:0x8
+?volume_picker@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vtrigger_volume_picker@@@boost@@A = 0x00DAC764 - size:0x8
+?object_picker@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vscenario_object_picker_container@@@boost@@A = 0x00DAC76C - size:0x8
+?object_collection@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vscenario_object_collection@@@boost@@A = 0x00DAC774 - size:0x8
+?null_extractor@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vfield_extractor_factory@@@boost@@A = 0x00DAC77C - size:0x8
+?create_tool@?1??get_entire_hierarchy@@YAPAVgeneric_node_information_factory@@XZ@4V?$shared_ptr@Vcreate_tool_implementation@@@boost@@A = 0x00DAC784 - size:0x8
+_selected_item_indices = 0x00DAC7F4 - size:0x10
+_ui_states = 0x00DACD34 - size:0x14
+?block_name_map@block_element_formatter@@0V?$map@PBUtag_block_definition@@Ublock_name_field_data@@U?$less@PBUtag_block_definition@@@std@@V?$allocator@U?$pair@QBUtag_block_definition@@Ublock_name_field_data@@@std@@@4@@std@@A = 0x00DACD70 - size:0xC
+_root_block_interfaces = 0x00DACD7C - size:0xC
+?handlers@?1??update_handler_list@?$self_registered_handler_list@V?$post_handler@Uobject_edit_message@@Uobject_edit_message_descriptor@@@@@@SAABV?$set@PAV?$post_handler@Uobject_edit_message@@Uobject_edit_message_descriptor@@@@U?$less@PAV?$post_handler@Uobject_edit_message@@Uobject_edit_message_descriptor@@@@@std@@V?$allocator@PAV?$post_handler@Uobject_edit_message@@Uobject_edit_message_descriptor@@@@@3@@std@@PAV?$post_handler@Uobject_edit_message@@Uobject_edit_message_descriptor@@@@_N@Z@4V34@A = 0x00DACE30 - size:0xC
+_cluster_renderers = 0x00DACE88 - size:0x1800
+_cluster_colors = 0x00DB1690 - size:0xC
+?g_first_person_weapon_status@@3PAUs_status_line@@A = 0x00DB16B0 - size:0xD80
+_terminal_globals = 0x00DB2430 - size:0x1C
+?global_d3d_caps@@3U_D3DCAPS8@@A = 0x00DB24D8 - size:0xD4
+_g_window_parameters_stack = 0x00DF4600 - size:0x530
+?global_frame_parameters@@3Urasterizer_frame_begin_parameters@@A = 0x00DF4DC8 - size:0x18
+?render_globals@@3Us_render_globals@@A = 0x00DF52E8 - size:0x108
+?sample_offsets@?1??update_placement_lighting@c_decorator_placement_definition@@QBE_NAAUs_decorator_placement@@JJJ@Z@4QBTreal_vector2d@@B = 0x00DF5420 - size:0x48
+_rasterizer_transparent_globals = 0x00DF546C - size:0x14
+_dynamic_geometry_globals = 0x00DF5488 - size:0x101FC
+_g_decorator_brush = 0x00E05688 - size:0x28
+_hardware_character_cache_globals = 0x00E058C8 - size:0x1810
+_dynamic_reflect_camera_position = 0x00E10A08 - size:0xC
+_rasterizer_memory_globals = 0x00E91FE8 - size:0x2D044
+?m_overide_lightprobe@c_prt_manager@@0PAY08MA = 0x00EBF030 - size:0x6C
+?m_model_info_new@c_prt_manager@@0PAUs_per_model_info_new@@A = 0x00EBF0A0 - size:0x9C0
+?g_rasterizer_lens_flare_globals@@3Us_rasterizer_lens_flare_globals@@A = 0x00EBFA70 - size:0x48
+?g_render_primitives_by_primitive_list_type@c_render_primitive_list@@0PAV1@A = 0x00EBFAD0 - size:0x48
+?render_object_globals@@3Us_render_object_globals@@A = 0x00EBFBA0 - size:0x3444
+_render_sky_globals = 0x00EC2FF0 - size:0x6A8
+?render_texture_camera_globals@@3Us_render_texture_camera_globals@@A = 0x00EC3698 - size:0x30
+?texture_camera_window@?BD@??render_texture_camera_window@@YA_NPBUrender_window@@@Z@4U2@A = 0x00EC36D0 - size:0x118
+?m_visible_cells@c_decorator_placement_definition@@0PAUs_visible_cell@@A = 0x00EC37F0 - size:0x1000
+_render_debug_structure_globals = 0x00EC4990 - size:0x30
+_k_render_debug_structure_color_grey = 0x00EC49C0 - size:0x8
+_k_render_debug_structure_color_white = 0x00EC49C8 - size:0x8
+_k_render_debug_structure_color_black = 0x00EC49D0 - size:0x8
+_k_render_debug_structure_color_yellow = 0x00EC49D8 - size:0x8
+_k_render_debug_structure_color_orange = 0x00EC49E0 - size:0x8
+_k_render_debug_structure_color_cyan_blue = 0x00EC49E8 - size:0x8
+_k_render_debug_structure_color_red_orange = 0x00EC49F0 - size:0x8
+_k_render_debug_structure_color_orange_yellow = 0x00EC49F8 - size:0x8
+_k_render_debug_structure_color_aqua = 0x00EC4A00 - size:0x8
+_k_render_debug_structure_color_green = 0x00EC4A08 - size:0x8
+_k_render_debug_structure_color_darkgreen = 0x00EC4A10 - size:0x8
+_k_render_debug_structure_color_white_grey = 0x00EC4A18 - size:0x8
+?m_lit_collections@c_first_person_model_renderer@@0PAUs_lit_first_person_collection@@A = 0x00EC4A20 - size:0x2040
+?m_visible_section_indices@c_first_person_model_renderer@@0PAFA = 0x00EC6A60 - size:0x40
+?detail_level_colors@?4??rasterizer_error_report_model_end@@YAXJJJPAEJJJJPBUs_model_skinning@@J@Z@4PAPBTreal_argb_color@@A = 0x00EC6AAC - size:0x18
+?skinning_storage@?4??rasterizer_error_report_model_begin@@YAXJF@Z@4Us_model_skinning@@A = 0x00EC6AC8 - size:0xA814
+?g_render_visible_globals@@3Us_render_visible_globals@@A = 0x00ED12E0 - size:0x7878
+?block_area_fractions@?1??rasterizer_decorator_decal_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x00EDE760 - size:0xC
+?block_areas@?1??rasterizer_decorator_decal_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x00EDE76C - size:0xC
+?block_area_fractions@?1??rasterizer_decorator_screen_sprite_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x00EDE77C - size:0xC
+?block_areas@?1??rasterizer_decorator_screen_sprite_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x00EDE788 - size:0xC
+?block_area_fractions@?1??rasterizer_decorator_axis_sprite_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x00EDE798 - size:0xC
+?block_areas@?1??rasterizer_decorator_axis_sprite_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x00EDE7A4 - size:0xC
+?block_area_fractions@?1??rasterizer_decorator_cross_sprite_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x00EDE7B4 - size:0xC
+?block_areas@?1??rasterizer_decorator_cross_sprite_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x00EDE7C0 - size:0xC
+_remote_command_globals = 0x00EDE868 - size:0x10514
+?g_bandwidth_profiler_globals@@3Us_bandwidth_profiler_globals@@A = 0x00EEED88 - size:0x1018
+_simulation_globals = 0x00EEFDC0 - size:0x1C
+?g_simulation_world_status_line@@3Us_status_line@@A = 0x00EEFDE8 - size:0x120
+?g_simulation_view_status_lines@@3PAUs_status_line@@A = 0x00EEFF08 - size:0x10E0
+?g_simulation_view_send_status_lines@@3PAUs_status_line@@A = 0x00EF0FE8 - size:0x10E0
+?event@?BB@??network_event_initialize@@YAXXZ@4Vc_network_event@@A = 0x00EF23D0 - size:0xC
+_k_debug_server_ip_list = 0x00EF2400 - size:0x30
+?g_netdebug_globals@@3Us_netdebug_globals@@A = 0x00EF2430 - size:0x2484
+?network_globals@@3Us_network_globals@@A = 0x00EF4A00 - size:0x4C
+?g_network_memory_status_line@@3Us_status_line@@A = 0x00EF4A78 - size:0x120
+?g_network_link_status_line@@3Us_status_line@@A = 0x00EF4B98 - size:0x120
+?g_network_simulation_status_lines@@3PAUs_status_line@@A = 0x00EF4CB8 - size:0x240
+?g_network_connection_status_lines@@3PAUs_status_line@@A = 0x00EF5FD8 - size:0x21C0
+?g_network_observer_status_lines@@3PAUs_status_line@@A = 0x00EF9278 - size:0x22E0
+?g_network_session_status_lines@@3PAUs_status_line@@A = 0x00EFB558 - size:0x6C0
+?network_shared_memory_globals@@3Us_network_shared_memory_globals@@A = 0x00F28F40 - size:0x10E0
+_network_time_globals = 0x00F2A75C - size:0xC
+_network_bandwidth_globals = 0x00F2AB08 - size:0x90
+?g_network_configuration@@3Us_network_configuration@@A = 0x00F2AC18 - size:0x1730
+_transport_globals = 0x00F2D370 - size:0x88
+_transport_security_globals = 0x00F2D568 - size:0x144
+_g_broadcast_search_globals = 0x00F2F258 - size:0x24
+_g_matchmaking_globals = 0x00F2F29C - size:0x38
+_g_network_search_globals = 0x00F2F374 - size:0x18
+_session_interface_globals = 0x00F2F390 - size:0x7D8
+?network_leaderboard_globals@@3Us_network_leaderboard_globals@@A = 0x00F2FCC8 - size:0x7110
+_g_network_storage_queue = 0x00F37080 - size:0x80
+_g_network_storage_queue_members = 0x00F37100 - size:0x280
+?g_network_connectivity_model_globals@@3Us_network_connectivity_globals@@A = 0x00F37380 - size:0xC
+_g_player_configuration_cache = 0x00F37508 - size:0x8E4C
+_k_raw_upload_servers = 0x00F403E8 - size:0x10
+?g_webstats_globals@@3Us_webstats_globals@@A = 0x00F403F8 - size:0xBA0
+_object_override_globals = 0x00F52F28 - size:0xC0
+_object_dump_globals = 0x00F52FE8 - size:0x111C
+_g_object_render_debug_data = 0x00F54110 - size:0x6000
+_object_marker_globals = 0x00F5F4E8 - size:0x2008
+?lights_globals@@3U__unnamed@@A = 0x00F616A0 - size:0x8
+_global_debug_damage_radius_data = 0x00F616D0 - size:0x14
+?x_wind@?1??cloth_update_wind@@YAXJPATreal_vector3d@@@Z@4T2@A = 0x010A5580 - size:0xC
+_file_timers = 0x010A56F0 - size:0x88
+_tag_group_globals = 0x010A899C - size:0xC
+?g_error_report_globals@@3Us_error_report_globals@@A = 0x010A89C0 - size:0x1580
+?error_globals@@3Us_error_global_data@@A = 0x010A9F40 - size:0x940
+?g_error_file_cache@@3Us_error_file_cache@@A = 0x010AA880 - size:0xB010
+_tag_file_globals = 0x010BFC30 - size:0x260
+_game_state_globals = 0x010C0410 - size:0x2540
+_g_font_indices = 0x010C2970 - size:0x2C
+_font_header_globals = 0x010C29A0 - size:0x1220
+_g_global_preferences = 0x010C3BC8 - size:0x408
+?g_cached_statistics@@3Us_async_statistics@@A = 0x010C3FD0 - size:0x34
+_g_async_statistics = 0x010C4008 - size:0x38
+_g_async_priority_statistics = 0x010C4040 - size:0x70
+?task_ms_time_history@@3PAY0CA@JA = 0x010C40B0 - size:0x480
+?async_history_globals@@3Us_async_history_globals@@A = 0x010C6B18 - size:0x2204
+?task_timings@@3PAUasync_task_times@@A = 0x010C8D48 - size:0x800
+?g_async_status_lines@@3PAUs_status_line@@A = 0x010C9550 - size:0xB40
+?g_runtime_state_globals@@3Us_runtime_state_globals@@A = 0x010CB4D8 - size:0x10
+_main_time_globals = 0x010CB4F0 - size:0x20
+_profile_globals = 0x010CB670 - size:0x26B0
+?collision_start_time@?MC@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA = 0x010CDD38 - size:0x8
+?collision_start_time@?KJ@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA = 0x010CDD40 - size:0x8
+?collision_start_time@?IK@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA = 0x010CDD48 - size:0x8
+?collision_start_time@?HL@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA = 0x010CDD50 - size:0x8
+?collision_start_time@?DE@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA = 0x010CDD58 - size:0x8
+?collision_start_time@?BP@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA = 0x010CDD60 - size:0x8
+_editor_camera_result = 0x010CDD68 - size:0x54
+_editor_camera_focus = 0x010CDDC0 - size:0x14
+_unit_offset = 0x010CDDDC - size:0xC
+_persisted_cameras = 0x010CDDF0 - size:0x40
+_console_globals = 0x010CDE38 - size:0xA0C
+?g_status_strings@@3PAUs_status_string@@A = 0x010CE850 - size:0x2AD0
+_game_time_statistics = 0x010D132C - size:0xC
+_director_globals = 0x010D1858 - size:0x50C
+?global_ai_debug_drawstack_last_position@@3Treal_point3d@@A = 0x010D1F98 - size:0xC
+?global_ai_debug_drawstack_next_position@@3Treal_point3d@@A = 0x010D1FA4 - size:0xC
+_global_temporary_render_color = 0x010D1FB0 - size:0x10
+?ai_debug@@3Uai_debug_state@@A = 0x010D1FC0 - size:0x9A5FC
+_g_ai_scratch_buffers = 0x0117B5CC - size:0x18
+?collision_start_time@?7??collision_bsp_test_vector@@YA_NKPBUcollision_bsp@@FPBEPBTreal_point3d@@PBTreal_vector3d@@MPAUcollision_bsp_test_vector_result@@@Z@4_JA = 0x0117B600 - size:0x8
+_global_decal_geometry = 0x0117B610 - size:0x7804
+_global_decal_origin = 0x01182E18 - size:0xC
+?style_all@@3V?$c_static_flags@$0KA@@@A = 0x01182EF8 - size:0x14
+_main_game_globals = 0x01182F10 - size:0x2450
+_progress_globals = 0x01185B98 - size:0x12C
+?g_exception_information@@3Us_exception_information@@A = 0x01186220 - size:0x2E8
+_main_globals = 0x0118C518 - size:0x52
+?g_sector_array@@3Udynamic_array@@A = 0x0118C5E8 - size:0xC
+?global_script_context@@3Uai_script_context@@A = 0x0118C774 - size:0x8
+?g_physics_debug_status_lines@@3V?$c_static_array@Us_status_line@@$01@@A = 0x0118C8D0 - size:0x240
+_structure_globals = 0x0118CB18 - size:0x1810
+?cs_globals@@3Ucommand_script_globals@@A = 0x0118E344 - size:0x8
+?g_typecasting_procedures@@3PAY0DO@P6AJJ@ZA = 0x0118E378 - size:0x3C10
+_hs_runtime_globals = 0x01191F90 - size:0x8
+?background_sound_meters@@3PAUs_status_line@@A = 0x01191FE8 - size:0x5A0
+?reverb_meters@@3PAUs_status_line@@A = 0x01192588 - size:0x5A0
+?cheat@@3Ucheat_globals@@A = 0x01192B68 - size:0xC
+_text_bounds_globals = 0x01193800 - size:0x10
+_screenshot_globals = 0x01193890 - size:0x114
+_movie_globals = 0x011939A4 - size:0x20
+?data_mine_globals@@3U_data_mine_globals@@A = 0x01198FB0 - size:0x40ACC
+?font_cache_globals@@3Us_font_cache_globals@@A = 0x011D9A88 - size:0x37C
+?g_debug_menu_globals@@3Us_debug_menu_globals@@A = 0x011D9E08 - size:0x4A0
+_profile_render_globals = 0x011DA2A8 - size:0x74100
+_g_user_interface_globals = 0x0124E3BC - size:0x11B8
+_g_beam_extern_info = 0x0124F578 - size:0x78
+_g_queued_beams = 0x0124F5F8 - size:0x800
+?local_game_engine_globals@@3Us_local_game_engine_globals@@A = 0x0124FE08 - size:0xC8
+_screen_fade_color = 0x01250120 - size:0xC
+_scenario_fog_globals = 0x01250138 - size:0x288
+?g_havok_memory@@3Vc_havok_memory@@A = 0x012503E0 - size:0x4020
+?m_stats@c_prediction_stats@@2PAUprediction_statistic@@A = 0x01255420 - size:0xD8
+_observer_globals = 0x01255F48 - size:0xD68
+?observer_meters@@3PAUs_status_line@@A = 0x01256CB8 - size:0x480
+?new_hud_last_known_good_user_states@@3PAUs_new_hud_temporary_user_state@@A = 0x01257288 - size:0x9C0
+_pregame_window = 0x01258870 - size:0x118
+?collision_usage_last_frame_buffer@@3PAUcollision_period@@A = 0x01258F18 - size:0xAE40
+?collision_usage_this_frame_buffer@@3PAUcollision_period@@A = 0x01263D58 - size:0xAE40
+?collision_usage_current@@3Ucollision_period@@A = 0x0126EB98 - size:0x15C8
+?global_collision_periods@@3PAFA = 0x01270160 - size:0x10
+_collision_debug_phantom_bsp_point = 0x012701C0 - size:0xC
+?collision_debug_vector@@3Treal_vector3d@@A = 0x012701D0 - size:0xC
+?collision_debug_point@@3Treal_point3d@@A = 0x012701DC - size:0xC
+?g_collision_debug_status_lines@@3PAUs_status_line@@A = 0x01270218 - size:0xA20
+?ai_profile@@3Uai_profile_state@@A = 0x01278558 - size:0xDDC
+?debug_obstacle_path_goal_point@@3Treal_point3d@@A = 0x0127A700 - size:0xC
+?debug_obstacle_path_start_point@@3Treal_point3d@@A = 0x0127A710 - size:0xC
+_xbox_sound_cache_globals = 0x0127A724 - size:0xC
+?sound_cache_lines@@3PAUs_status_line@@A = 0x0127A730 - size:0x480
+?collision_start_time@?7??collision_model_test_vector@@YA_NPBUcollision_model_instance@@KPBTreal_point3d@@PBTreal_vector3d@@PAUcollision_model_test_vector_result@@@Z@4_JA = 0x0127ABC0 - size:0x8
+?g_material_string_editor@@3Vc_material_string_editor@@A = 0x0127ABD4 - size:0x24
+_breakable_surface_group_entity_indices = 0x0127CD00 - size:0x20
+_breakable_surface_list = 0x0127CD20 - size:0x800
+?game_results_globals@@3Us_game_results_globals@@A = 0x0127D960 - size:0xDCE8
+_g_hopper_configurations = 0x0128B868 - size:0x6140
+?g_user_interface_automation_globals@@3Us_automation_settings@@A = 0x012919D0 - size:0x4BC
+?behavior_log@@3PAUbehavior_log_entry@@A = 0x01291EA0 - size:0x1040
+?global_stimulus_behavior_children@@3PAY0ID@Ucustom_child_entry@@A = 0x01292EE8 - size:0x24D8
+?g_precomputed_child_list_indices@@3PAY0BE@Uprecomputed_child_list@@A = 0x012976B8 - size:0x28F0
+?global_style_vector@@3V?$c_static_flags@$0KA@@@A = 0x01299FA8 - size:0x14
+_g_previous_tab_vector = 0x0129A334 - size:0x10
+_g_user_interface_controller_globals = 0x0129A378 - size:0x2EE8
+_g_user_interface_networking_globals = 0x0129D270 - size:0x20
+?g_debug_collision_damage_cache_entries@@3PAVc_debug_collision_damage_cache_entry@@A = 0x0129D2A8 - size:0x900
+_tag_memory_groups = 0x0131D62C - size:0xC
+?g_dialogue_record@@3PAUs_dialogue_trigger_record@@A = 0x0131D680 - size:0x1C20
+_g_tag_dependent_link_set = 0x013208B8 - size:0x18
+_g_tag_parent_link_set = 0x013208D0 - size:0x18
+_pc_game_state_globals = 0x01323F30 - size:0x10
+?g_saved_game_files_globals@@3Us_saved_game_files_globals@@A = 0x01323F58 - size:0x254
+_game_variant_globals = 0x013241B0 - size:0x8
+_g_async_task_buffer_state = 0x013241C0 - size:0x8010
+?wind_globals@@3U__unnamed@@A = 0x0132C1D0 - size:0xD0C
+_hs_compile_globals = 0x0132CFE8 - size:0x430
+?collision_start_time@?L@??addRayHit@c_instanced_geometry_ray_hit_collector@@MAEXABVhkCdBody@@ABUhkShapeRayCastOutput@@@Z@4_JA = 0x0132D418 - size:0x8
+?spawn_zone_globals@@3Us_spawn_zone_globals@@A = 0x0132D460 - size:0x9C
+?game_grief_globals@@3Us_game_grief_globals@@A = 0x0132D548 - size:0x10
+?turns@@3PAUturn_info@@A = 0x0132D570 - size:0x140
+?round_turn_collision_point@@3Treal_point3d@@A = 0x0132D6CC - size:0xC
+?ideal_round_aim_point@@3Treal_point3d@@A = 0x0132D6DC - size:0xC
+?round_aim_point@@3Treal_point3d@@A = 0x0132D6E8 - size:0xC
+?round_turn_center@@3Treal_point3d@@A = 0x0132D6F8 - size:0xC
+?g_debug_nondirectional_flying_ray_distances@@3PAMA = 0x0132D774 - size:0x10
+?g_debug_nondirectional_flying_ray_directions@@3PATreal_vector3d@@A = 0x0132D784 - size:0x30
+?g_debug_nondirectional_flying_ray_points@@3PATreal_point3d@@A = 0x0132D7B4 - size:0x30
+?avoidance_rays@@3PAY01Uvector_avoidance_ray@@A = 0x0132D7E8 - size:0x1C0
+?avoidance_directions@@3PATreal_vector3d@@A = 0x0132D9A8 - size:0x60
+?sense_rays@@3PAUvector_avoidance_ray@@A = 0x0132DA08 - size:0xFC
+?game_engines@@3PAPAVc_game_engine@@A = 0x0132DC68 - size:0x2C
+?input_abstraction_globals@@3U_input_abstraction_globals@@A = 0x0132DCA8 - size:0x1BC
+?g_impact_globals@@3Us_impact_globls@@A = 0x0132DE68 - size:0x98
+_g_crash_related_files = 0x0132DF10 - size:0x4004
+_multiplayer_sound_globals = 0x01331F48 - size:0xA0
+?g_last_known_session_state@@3Us_last_known_session_state@@A = 0x01331FF8 - size:0x80C
+?g_havok_simulation_island_cleanup_globals@@3Us_havok_simulation_island_cleanup_globals@@A = 0x01332804 - size:0x14
+?zero_velocity@?BJ@??contactPointAddedCallback@c_world_entity_listener@@UAEXAAUhkContactPointAddedEvent@@@Z@4VhkVector4@@A = 0x01332830 - size:0x10
+_g_havok_dump_globals = 0x01332848 - size:0xC
+?p2@?1??decompress_translation@?$c_fullframe_codec_template@Vc_quantized_quaternion_8byte@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SAXXZ@4Treal_point3d@@A = 0x01336818 - size:0xC
+?p1@?1??decompress_translation@?$c_fullframe_codec_template@Vc_quantized_quaternion_8byte@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SAXXZ@4Treal_point3d@@A = 0x01336824 - size:0xC
+?p2@?1??decompress_translation@?$c_fullframe_codec_template@V?$c_raw_data_wrapper@Ureal_quaternion@@@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SAXXZ@4Treal_point3d@@A = 0x01336830 - size:0xC
+?p1@?1??decompress_translation@?$c_fullframe_codec_template@V?$c_raw_data_wrapper@Ureal_quaternion@@@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SAXXZ@4Treal_point3d@@A = 0x0133683C - size:0xC
+_g_correction_orientations = 0x01336848 - size:0x1FE0
+_g_dual_orientation = 0x01338828 - size:0x20
+_g_orientation = 0x01338848 - size:0x20
+?g_settings@@3Us_compute_node_orientation_settings@@A = 0x01338868 - size:0x64
+?g_workspace@@3Us_compute_node_orientations_workspace@@A = 0x013388CC - size:0x14
+?g_particle_information@c_particle@@2Us_particle_information@@A = 0x01338988 - size:0x18
+_g_parser_state = 0x013389A8 - size:0x330
+_g_postgame_players = 0x01338CE8 - size:0x1140
+_g_postgame_teams = 0x01339E28 - size:0x840
+?g_shader_extern_info@@3Ushader_extern_info@@A = 0x0133A670 - size:0x78
+?g_clan_data_cache@@3Vc_clan_data_cache@@A = 0x0133B318 - size:0x2588
+?loading_progress_globals@@3Us_loading_progress_globals@@A = 0x0133D938 - size:0xC
+_color_component_ids = 0x00A65B3C property_complex_field_defs.obj size:0x8
+_k_sprite_corners = 0x00A72608 decorators.obj size:0x60
+_k_shader_texture_extern_definitions = 0x00A79308 shader_postprocess_definitions.obj size:0x230
+_g_layer_settings = 0x00A7DBC8 render_layers.obj size:0x384
+_data_type_description_table = 0x00B356F0 data_mining.obj size:0x30888
+_editor_window_globals = 0x00C9F630 editor_windows.obj size:0x1C
+_ai_point_types = 0x00CA3C14 firing_point_game_view_message_handler.obj size:0x28
+?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A = 0x00CA7B10 rasterizer_globals.obj size:0x2E8
+?stencilshadow_control@@3Us_stencilshadow_control_info@@A = 0x00CA7DF8 rasterizer_globals.obj size:0x100
+?throttle@?MO@??rasterizer_occlusion_submit@@YAJPBUs_rasterizer_occlusion_attachment_info@@PAXJ@Z@4Us_rasterizer_occlusion_warning_throttle@@A = 0x00CB1060 rasterizer_occlusion.obj size:0x8
+?throttle@?OG@??rasterizer_occlusion_submit@@YAJPBUs_rasterizer_occlusion_attachment_info@@PAXJ@Z@4Us_rasterizer_occlusion_warning_throttle@@A = 0x00CB1068 rasterizer_occlusion.obj size:0x8
+_vertex_declaration_effect = 0x00CB12E0 rasterizer_dx8_vertex_shaders_initialize.obj size:0x14
+_g_render_layer_globals = 0x00CB5CBC render_layers.obj size:0xC
+_unit_vehicle_enter_animation_names = 0x00CC6A64 units.obj size:0x18
+_unit_action_definitions = 0x00CC91E8 unit_action_system.obj size:0xF0
+?firing_positions_block@@3Utag_block_definition@@A = 0x00D0D688 ai_scenario_definitions.obj size:0x38
+_xbox_root_directory = 0x00D14198 tool_files_windows.obj size:0x100
+_g_tag_files_sync_globals = 0x00D142A0 tag_files_sync_pc.obj size:0x504
+_particle_controller_order = 0x00D75734 particle_movement_definitions.obj size:0x10
+?global_debug_key_list@@3PAUdebug_key@@A = 0x00D7FC78 debug_keys.obj size:0x410
+?global_clump_states@@3PAUclump_state@@A = 0x00D859B8 clump.obj size:0x34
+_g_editor_folder_fields = 0x00DA9DC4 editor_folders.obj size:0xC
+_g_editor_folders = 0x00DA9DD0 editor_folders.obj size:0xC
+?handlers@?1??update_handler_list@?$self_registered_handler_list@V?$post_handler@Us_hierarchy_view_message@@Us_hierarchy_view_message_descriptor@@@@@@SAABV?$set@PAV?$post_handler@Us_hierarchy_view_message@@Us_hierarchy_view_message_descriptor@@@@U?$less@PAV?$post_handler@Us_hierarchy_view_message@@Us_hierarchy_view_message_descriptor@@@@@std@@V?$allocator@PAV?$post_handler@Us_hierarchy_view_message@@Us_hierarchy_view_message_descriptor@@@@@3@@std@@PAV?$post_handler@Us_hierarchy_view_message@@Us_hierarchy_view_message_descriptor@@@@_N@Z@4V34@A = 0x00DAA434 editor_ugly_startup_wtl.obj size:0xC
+_visited_tags = 0x00DAA474 ide_calculate_baggage.obj size:0x10
+_bloat_sizes = 0x00DAA484 ide_calculate_baggage.obj size:0xC
+_total_sizes = 0x00DAA490 ide_calculate_baggage.obj size:0xC
+_global_hs_referenced_block_edit_handler = 0x00DACE18 hs_referenced_blocks.obj size:0x10
+_render_debug_globals = 0x00DB25C0 render_debug.obj size:0x42028
+?global_scene_parameters@@3Urasterizer_scene_begin_parameters@@A = 0x00DF45F0 rasterizer_globals.obj size:0x10
+?global_window_parameters@@3Urasterizer_window_begin_parameters@@A = 0x00DF4B30 rasterizer_globals.obj size:0x298
+?global_rasterizer_state@@3Urasterizer_state@@A = 0x00DF4DE0 rasterizer_globals.obj size:0x1D8
+?rasterizer_globals@@3Us_rasterizer_globals@@A = 0x00DF4FB8 rasterizer_globals.obj size:0xA0
+?render@@3Urender_parameters@@A = 0x00DF5058 render.obj size:0x290
+?g_rasterizer_occlusion_globals@@3Us_rasterizer_occlusion_globals@@A = 0x00E070E0 rasterizer_occlusion.obj size:0x90A0
+_stipple_patterns = 0x00E10180 rasterizer_stipple.obj size:0x880
+_rasterizer_profile_globals = 0x00E20E98 rasterizer_profile.obj size:0x71128
+_rasterizer_dx8_globals = 0x00E91FC8 rasterizer_dx8_debug.obj size:0x14
+_parse_globals = 0x00EDB070 pixel_shader_parser.obj size:0x36E8
+?block_area_fractions@?1??rasterizer_decorator_model_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x00EDE7D8 rasterizer_dx8_visible_section.obj size:0xC
+?block_areas@?1??rasterizer_decorator_model_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x00EDE7E4 rasterizer_dx8_visible_section.obj size:0xC
+?network_base_memory_globals@@3Us_network_base_memory_globals@@A = 0x00F004D8 network_memory.obj size:0x28A68
+_life_cycle_globals = 0x00F2C528 network_life_cycle.obj size:0xCD8
+_string_id_globals = 0x010A89AC tag_groups.obj size:0x14
+_input_globals = 0x010BFF90 input_windows.obj size:0x478
+?async_globals@@3Us_async_globals@@A = 0x010C4530 async.obj size:0x25A0
+?font_drawing_globals@@3Us_font_drawing_globals@@A = 0x01193810 draw_string.obj size:0x64
+?geometry_cache_debug_options@@3Ugeometry_cache_debug_options_definition@@A = 0x01193888 pc_geometry_cache.obj size:0x8
+_g_user_interface_globals = 0x0124E3B8 user_interface.obj size:0x11B8
+_loading_globals = 0x0124FEF8 loading.obj size:0x220
+?new_hud_global_shader_data@@3Us_new_hud_global_shader_data@@A = 0x01257208 new_hud.obj size:0x80
+_player_windows = 0x01258988 main_render.obj size:0x578
+?g_crash_text@@3Us_crash_text@@A = 0x0131FCBC upload_debug.obj size:0x608
+_g_simple_sound_globals = 0x01320918 sound_dsound_pc.obj size:0x3614
+?old_sound_definition_field_set@@3Utag_field_set@@A = 0x00D9AD78 - size:0x4C
+?large_sound_definition_field_sets@@3PAUtag_field_set@@A = 0x00D9A760 - size:0xE4
+_sound_definition_field_sets = 0x0129E228 - size:0x1C8
+outside 0x00A6381C editor_ugly_startup_wtl.obj ?rgszNeverDelete@CRegParser@ATL@@1QBQBDB +0x30 in ?RegisterSubkeys@CRegParser@ATL@@IAEJPADPAUHKEY__@@HH@Z at 0x51D
+outside 0x00A6381C editor_ugly_startup_wtl.obj ?rgszNeverDelete@CRegParser@ATL@@1QBQBDB +0x30 in ?RegisterSubkeys@CRegParser@ATL@@IAEJPADPAUHKEY__@@HH@Z at 0xF7
+outside 0x00A6777C light_volume_picker.obj _light_volume_offset_vectors -0xC in ?get_value@light_volume_constant_offset@@UBE?ATreal_vector3d@@ABUs_scenario_light@@@Z at 0x12
+outside 0x00A726B4 decorators.obj _k_decal_corners +0x30 in ?build_decal_vertices@@YA_NPAUrasterizer_vertex_decorator_decal@@PBTreal_point3d@@PBTreal_vector3d@@PAGFMMMKPBTreal_rectangle2d@@PBTreal_point2d@@_N@Z at 0x2B9
+outside 0x00A7582C rasterizer_profile.obj _rasterizer_profile_meters +0x344 in ?rasterizer_profile_artist_mode_display@@YAXXZ at 0xBC
+outside 0x00A75854 rasterizer_profile.obj _rasterizer_profile_meters +0x36C in ?rasterizer_profile_artist_mode_display@@YAXXZ at 0x47
+outside 0x00AF945C cseries_errors.obj _k_category_constants +0x1E4 in ?error_category_from_string@@YA?AW4e_error_category@@PBD@Z at 0x26
+outside 0x00AF945C cseries_errors.obj _k_category_constants +0x1E4 in ?errors_initialize@@YAXXZ at 0xFF
+outside 0x00B05CB8 hs_compile.obj ?hs_tag_reference_type_group_tags@@3QBJB -0x80 in ?hs_parse_tag_reference@@YA_NJ@Z at 0xC3
+outside 0x00B05CBC hs_compile.obj ?hs_object_type_masks@@3QBFB -0x70 in ?hs_parse_object_name@@YA_NJ@Z at 0xB9
+outside 0x00B05D50 hs_compile.obj ?hs_enum_table@@3QBUhs_enum_definition@@B -0x160 in ?hs_parse_enum@@YA_NJ@Z at 0x4D
+outside 0x00B05D50 hs_compile.obj ?hs_enum_table@@3QBUhs_enum_definition@@B -0x160 in ?hs_parse_enum@@YA_NJ@Z at 0x55
+outside 0x00B05D50 hs_runtime.obj ?hs_enum_table@@3QBUhs_enum_definition@@B -0x160 in ?hs_inspect_enum@@YAXFJPADJ@Z at 0x13
+outside 0x00B1E4AC bitmaps.obj ?texture_size_write_order@?1??bitmap_write_to_cache@@YA?AW4e_add_resource_result@@PAUbitmap_data@@PAX1JP6A?AW42@1PBXJPAJ@Z@Z@4QBW4e_texture_size@@B +0xC in ?bitmap_write_to_cache@@YA?AW4e_add_resource_result@@PAUbitmap_data@@PAX1JP6A?AW41@1PBXJPAJ@Z@Z at 0x124
+outside 0x00B65F78 data_mining.obj _data_type_description_table +0x30888 in ?verify_data_type_description_table@@YAXXZ at 0x86
+outside 0x00B65FBC data_mining.obj _data_type_description_table +0x308CC in ?data_mine_write_data_file_header@@YA_NPAUs_file_reference@@@Z at 0x155
+outside 0x00B682C0 data_mining.obj _data_type_description_table +0x32BD0 in ?verify_data_type_description_table@@YAXXZ at 0x1C2
+outside 0x00B6EDA0 observer.obj _observer_maximum_accelerations +0x18 in ?observer_update_accelerations@@YAXJ@Z at 0x199
+outside 0x00B77A94 function_editor_definitions.obj _function_parameter_field_ids +0x10 in ?initialize@c_function_default_editor_base@@UAEXXZ at 0x139
+outside 0x00BA362C dialogue_definitions.obj ?g_involuntary_vocalization_names@@3QBW4string_id@@B +0x5C in ?vocalization_sound_postprocess@@YA_NJPAX_N@Z at 0x51
+outside 0x00C36478 actor_moving_flying_vehicle_obstacle_avoidance.obj _sense_ray_offsets -0x4 in ?actor_move_initialize@@YAXXZ at 0x57
+outside 0x00C36478 actor_moving_flying_vehicle_obstacle_avoidance.obj _sense_ray_offsets -0x4 in ?actor_move_initialize@@YAXXZ at 0x68
+outside 0x00C3649C actor_moving_flying_vehicle_obstacle_avoidance.obj _sense_ray_divergences -0x4 in ?actor_move_initialize@@YAXXZ at 0x48
+outside 0x00C364C0 actor_moving_flying_vehicle_obstacle_avoidance.obj _sense_ray_angles -0x4 in ?actor_move_initialize@@YAXXZ at 0x3A
+outside 0x00C46EE4 havok_runtime_pool.obj _k_expected_row_block_counts +0x44 in ?havok_compute_runtime_pool_memory_in_use@@YAXPAUs_runtime_pool_memory_usage@@PAVhkMemory@@@Z at 0x1DF
+outside 0x00CB09F4 decorators.obj ?triangle_vertex_order@?DN@??build_cache_block@c_decorator_placement_definition@@AAEXJJJJ@Z@4QBJB +0xC in ?build_cache_block@c_decorator_placement_definition@@AAEXJJJJ@Z at 0x9B2
+outside 0x00CB12FC rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x4 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0xB8
+outside 0x00CB1300 rasterizer_dx8_main.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x8 in ?rasterizer_set_vertex_shader@@YAXF@Z at 0x8C
+outside 0x00CB1300 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x8 in ?rasterizer_vertex_shaders_dispose@@YAXXZ at 0x6
+outside 0x00CB130C rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x14 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x62
+outside 0x00CB1320 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x28 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x4E
+outside 0x00CB1334 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x3C in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x58
+outside 0x00CB1348 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x50 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x44
+outside 0x00CB135C rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x64 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x6C
+outside 0x00CB1370 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x78 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x24
+outside 0x00CB1384 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x8C in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x76
+outside 0x00CB1398 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0xA0 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x29
+outside 0x00CB13AC rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0xB4 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x2E
+outside 0x00CB13C0 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0xC8 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x80
+outside 0x00CB13D4 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0xDC in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x8A
+outside 0x00CB13E8 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0xF0 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x94
+outside 0x00CB13FC rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x104 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x9D
+outside 0x00CB1410 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x118 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0xA2
+outside 0x00CB1424 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x12C in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0xA7
+outside 0x00CB1438 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x140 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0xAD
+outside 0x00CE68BC game_globals.obj ?global_grenade_type_enum@@3Uenum_definition@@A +0x4 in ?format_grenade_block@@YAPADJPAUtag_block@@JPADI@Z at 0x53
+outside 0x00CFFD50 camera_point_game_view_message_handler.obj ?scenario_cutscene_camera_point_block@@3Utag_block_definition@@A +0x1C in ?can_handle_type@camera_point_game_view_message_handler@@EAE_NABUgame_view_message_descriptor@@@Z at 0x13
+outside 0x00D02ABC profile.obj ?k_profile_mode_names@@3PAPBDA +0x44 in ?profile_set_mode_by_name@@YAXPBD@Z at 0x5A
+outside 0x00D09504 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_play_internal@@YA_NJFG@Z at 0xD5
+outside 0x00D09504 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_verify@@YAXPBUrecorded_animation_definition@@@Z at 0x18
+outside 0x00D09504 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_verify@@YAXPBUrecorded_animation_definition@@@Z at 0x57
+outside 0x00D14197 tool_files_windows.obj _xbox_root_directory -0x1 in ?xbox_set_root_directory@@YAXPBD@Z at 0x4F
+outside 0x00D22D30 game_sound.obj ?k_background_sound_type_names@@3PAPBDA +0xC in ?game_sound_update_background_sound@@YAXPAUstructure_bsp@@JPBTreal_point3d@@JJM@Z at 0xAA0
+outside 0x00D28EFC data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1CFC in ?data_mine_list_events@@YAXXZ at 0x20
+outside 0x00D28EFC data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1CFC in ?get_event_index_by_command@@YA_NPBDPAJ@Z at 0xA9
+outside 0x00D28EFC data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1CFC in ?print_matching_event_commands@@YAXPBD@Z at 0x7A
+outside 0x00D28F3C data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1D3C in ?data_mine_show_displayed_events@@YAXXZ at 0x4E
+outside 0x00D28F3C data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1D3C in ?data_mine_show_tracked_events@@YAXXZ at 0x4E
+outside 0x00D28F3C data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1D3C in ?verify_event_description_table@@YAXXZ at 0xBC
+outside 0x00D28F80 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1D80 in ?data_mine_write_data_file_header@@YA_NPAUs_file_reference@@@Z at 0xF5
+outside 0x00D28F80 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1D80 in ?get_event_index_by_description@@YA_NPBDPAJ@Z at 0xA9
+outside 0x00D2FE21 old_render_debug.obj ?global_vector_palette@@3PAKA +0x1 in ?render_debug_vector_palette@@YAXXZ at 0x9A
+outside 0x00D30221 old_render_debug.obj ?global_vector_palette@@3PAKA +0x401 in ?render_debug_vector_palette@@YAXXZ at 0x1B8
+outside 0x00D9E8CC havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x4 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x42
+outside 0x00D9E8CC havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x4 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x4B
+outside 0x00D9E8CC havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x4 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0xAE
+outside 0x00D9E8CC havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x4 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x37
+outside 0x00D9E8CC havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x4 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x40
+outside 0x00D9E8CC havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x4 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0xA4
+outside 0x00D9E8D0 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x8 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x55
+outside 0x00D9E8D0 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x8 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x5E
+outside 0x00D9E8D0 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x8 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x4A
+outside 0x00D9E8D0 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x8 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x53
+outside 0x00D9E8D4 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0xC in ?printMemoryClassTree@c_runtime_pool@@IAEXPAVhkOstream@@HH@Z at 0x22
+outside 0x00D9E8D4 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0xC in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x68
+outside 0x00D9E8D4 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0xC in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x5D
+outside 0x00D9E8D8 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?printMemoryClassTree@c_runtime_pool@@IAEXPAVhkOstream@@HH@Z at 0x14
+outside 0x00D9E8D8 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x114
+outside 0x00D9E8D8 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x1C
+outside 0x00D9E8D8 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x25
+outside 0x00D9E8D8 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x88
+outside 0x00D9E8D8 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x91
+outside 0x00D9E8D8 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0xDB
+outside 0x00D9E8D8 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x10A
+outside 0x00D9E8D8 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x11
+outside 0x00D9E8D8 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x1A
+outside 0x00D9E8D8 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x7E
+outside 0x00D9E8D8 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x87
+outside 0x00D9E8D8 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0xD1
+outside 0x00D9E8DC havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x14 in ?printMemoryClassTree@c_runtime_pool@@IAEXPAVhkOstream@@HH@Z at 0x1B
+outside 0x00D9E8DC havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x14 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x2F
+outside 0x00D9E8DC havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x14 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x38
+outside 0x00D9E8DC havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x14 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x9B
+outside 0x00D9E8DC havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x14 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0xA4
+outside 0x00D9E8DC havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x14 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x24
+outside 0x00D9E8DC havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x14 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x2D
+outside 0x00D9E8DC havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x14 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x91
+outside 0x00D9E8DC havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x14 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x9A
+outside 0x00D9E8FC havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x34 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x1
+outside 0x00D9F004 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x73C in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x2
+outside 0x00D9F028 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x760 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x13F
+outside 0x00D9F480 terminal.obj __iob +0x20 in ?terminal_printf@@YAXPBTreal_argb_color@@PBDZZ at 0xF4
+outside 0x00D9F4A0 cseries_errors.obj __iob +0x40 in ?error_va@@YAXW4e_error_category@@W4e_error_priority@@PBDPAD@Z at 0x2EB
+outside 0x00D9F4A0 tif_error.obj __iob +0x40 in _defaultHandler at 0x11
+outside 0x00D9F4A0 tif_error.obj __iob +0x40 in _defaultHandler at 0x26
+outside 0x00D9F4A0 tif_error.obj __iob +0x40 in _defaultHandler at 0x35
+outside 0x00D9F4A0 tif_warning.obj __iob +0x40 in _defaultHandler at 0x11
+outside 0x00D9F4A0 tif_warning.obj __iob +0x40 in _defaultHandler at 0x23
+outside 0x00D9F4A0 tif_warning.obj __iob +0x40 in _defaultHandler at 0x35
+outside 0x00D9F4A0 tif_warning.obj __iob +0x40 in _defaultHandler at 0x44
+outside 0x00DA172C tif_compress.obj _CompressionSchemes +0x30 in _TIFFNoRowDecode at 0x19
+outside 0x00DA172C tif_compress.obj _CompressionSchemes +0x30 in _TIFFNoRowEncode at 0x19
+outside 0x00DA172C tif_compress.obj _CompressionSchemes +0x30 in _TIFFNoStripDecode at 0x19
+outside 0x00DA172C tif_compress.obj _CompressionSchemes +0x30 in _TIFFNoStripEncode at 0x19
+outside 0x00DA172C tif_compress.obj _CompressionSchemes +0x30 in _TIFFNoTileDecode at 0x19
+outside 0x00DA172C tif_compress.obj _CompressionSchemes +0x30 in _TIFFNoTileEncode at 0x19
+outside 0x00DA172C tif_compress.obj _CompressionSchemes +0x30 in _TIFFSetCompressionScheme at 0x1A
+outside 0x00DACD8C decorator_decal_field_extractor.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x4 in ?add_item@c_decorator_decal_field_extractor@@UAEJXZ at 0x29
+outside 0x00DACD8C decorator_decal_field_extractor.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x4 in ?update@c_decorator_decal_field_extractor@@UAEXPBUtag_field@@PBXABVc_selection_updater@@ABVbit_vector@@@Z at 0x2B
+outside 0x00DACD8C decorator_paint_game_view_message_handler.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x4 in ?process_post@c_decorator_paint_game_view_message_handler@@EAEXABUgame_view_message@@@Z at 0x114
+outside 0x00DACD8C decorator_paint_game_view_message_handler.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x4 in ?process_post@c_decorator_paint_game_view_message_handler@@EAEXABUgame_view_message@@@Z at 0x8B
+outside 0x00DACD90 decorator_decal_field_extractor.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x8 in ?add_item@c_decorator_decal_field_extractor@@UAEJXZ at 0x21
+outside 0x00DACD90 decorator_decal_field_extractor.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x8 in ?update@c_decorator_decal_field_extractor@@UAEXPBUtag_field@@PBXABVc_selection_updater@@ABVbit_vector@@@Z at 0x23
+outside 0x00DACD90 decorator_paint_game_view_message_handler.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x8 in ?process_post@c_decorator_paint_game_view_message_handler@@EAEXABUgame_view_message@@@Z at 0x10D
+outside 0x00DACD90 decorator_paint_game_view_message_handler.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x8 in ?process_post@c_decorator_paint_game_view_message_handler@@EAEXABUgame_view_message@@@Z at 0x83
+outside 0x00DACD94 decorator_decal_field_extractor.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0xC in ?add_item@c_decorator_decal_field_extractor@@UAEJXZ at 0x19
+outside 0x00DACD94 decorator_decal_field_extractor.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0xC in ?update@c_decorator_decal_field_extractor@@UAEXPBUtag_field@@PBXABVc_selection_updater@@ABVbit_vector@@@Z at 0x1B
+outside 0x00DACD94 decorator_paint_game_view_message_handler.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0xC in ?process_post@c_decorator_paint_game_view_message_handler@@EAEXABUgame_view_message@@@Z at 0x105
+outside 0x00DACD94 decorator_paint_game_view_message_handler.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0xC in ?process_post@c_decorator_paint_game_view_message_handler@@EAEXABUgame_view_message@@@Z at 0x7B
+outside 0x00DACD9C decorator_paint_game_view_message_handler.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x14 in ?process_post@c_decorator_paint_game_view_message_handler@@EAEXABUgame_view_message@@@Z at 0x141
+outside 0x00DACD9C decorator_paint_game_view_message_handler.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x14 in ?process_post@c_decorator_paint_game_view_message_handler@@EAEXABUgame_view_message@@@Z at 0x14E
+outside 0x00DACD9C decorator_paint_game_view_message_handler.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x14 in ?process_post@c_decorator_paint_game_view_message_handler@@EAEXABUgame_view_message@@@Z at 0x167
+outside 0x00DACDC4 decorator_paint_game_view_message_handler.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x3C in ?process_post@c_decorator_paint_game_view_message_handler@@EAEXABUgame_view_message@@@Z at 0x1A1
+outside 0x00DACDC4 decorator_paint_game_view_message_handler.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x3C in ?process_post@c_decorator_paint_game_view_message_handler@@EAEXABUgame_view_message@@@Z at 0x1AE
+outside 0x00DACDC4 decorator_paint_game_view_message_handler.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x3C in ?process_post@c_decorator_paint_game_view_message_handler@@EAEXABUgame_view_message@@@Z at 0x1C3
+outside 0x00E05684 rasterizer_dx8_dynamic_geometry.obj _dynamic_geometry_globals +0x101FC in ?rasterizer_dynamic_geometry_initialize@@YAXXZ at 0x1C
+outside 0x00EBFA64 render_prt.obj ?m_model_info_new@c_prt_manager@@0PAUs_per_model_info_new@@A +0x9C4 in ?init_frame@c_prt_manager@@SAXXZ at 0x3B
+outside 0x00EC6E64 render_first_person.obj ?m_lit_collections@c_first_person_model_renderer@@0PAUs_lit_first_person_collection@@A +0x2444 in ?begin_scene@c_first_person_model_renderer@@SAXXZ at 0x6E
+outside 0x00EDACA4 pixel_shader_parser.obj _parse_globals -0x3CC in ?parse_pixel_shader@@YA_NPBD0PBUs_parse_register_ptr@@JJPAUs_parse_combiner@@PAJ_N@Z at 0x31B
+outside 0x00EF48B4 network_debug_dump.obj ?g_netdebug_globals@@3Us_netdebug_globals@@A +0x2484 in ?netdebug_get_next_task@@YAXXZ at 0x1E
+outside 0x00EF48B4 network_debug_dump.obj ?g_netdebug_globals@@3Us_netdebug_globals@@A +0x2484 in ?netdebug_queue_task@@YA_NPAUs_netdebug_upload_task@@@Z at 0x54
+outside 0x00EF83C8 network_globals.obj ?g_network_connection_status_lines@@3PAUs_status_line@@A +0x23F0 in ?network_status_lines_update@@YAXXZ at 0x6EE
+outside 0x00EFB788 network_globals.obj ?g_network_observer_status_lines@@3PAUs_status_line@@A +0x2510 in ?network_status_lines_update@@YAXXZ at 0xF11
+outside 0x00EFBE48 network_globals.obj ?g_network_session_status_lines@@3PAUs_status_line@@A +0x8F0 in ?network_status_lines_update@@YAXXZ at 0x11C8
+outside 0x00F2A020 network_memory.obj ?network_shared_memory_globals@@3Us_network_shared_memory_globals@@A +0x10E0 in ?network_heap_describe@@YAPADPADJ@Z at 0x93
+outside 0x00F2A020 network_memory.obj ?network_shared_memory_globals@@3Us_network_shared_memory_globals@@A +0x10E0 in ?network_memory_shared_dispose@@YAXXZ at 0x2EC
+outside 0x00F2A028 network_memory.obj ?network_shared_memory_globals@@3Us_network_shared_memory_globals@@A +0x10E8 in ?network_memory_shared_initialize@@YAXW4e_map_memory_configuration@@@Z at 0x716
+outside 0x00F2D6AC transport_security.obj _transport_security_globals +0x144 in ?transport_security_shutdown@@YAXXZ at 0x10
+outside 0x00F2D6AC transport_security.obj _transport_security_globals +0x144 in ?transport_security_shutdown@@YAXXZ at 0x5B
+outside 0x00F37100 network_storage_queue.obj _g_network_storage_queue +0x80 in ?network_storage_queue_dispose_member@@YAXJW4e_network_storage_queue_task_result@@@Z at 0x9C
+outside 0x00F37380 network_storage_queue.obj _g_network_storage_queue_members +0x280 in ?network_storage_queue_download_item@@YAJPAVc_network_storage_item_interface@@PAUs_network_storage_file_header@@J@Z at 0x11
+outside 0x00F37380 network_storage_queue.obj _g_network_storage_queue_members +0x280 in ?network_storage_queue_upload_item@@YAJPAVc_network_storage_item_interface@@PAUs_network_storage_file_header@@J@Z at 0x14
+outside 0x00F403B0 player_configuration_cache.obj _g_player_configuration_cache +0x8EA8 in ?clear_player_configuration_cache@@YAXXZ at 0x85
+outside 0x00F403B2 player_configuration_cache.obj _g_player_configuration_cache +0x8EAA in ?internal_insert_cache_member_at_index@@YAJPBUs_player_identifier@@JPBUs_player_configuration@@@Z at 0x588
+outside 0x00F52FE8 objects.obj _object_override_globals +0xC0 in ?object_override_create@@YAJJ@Z at 0x7A
+outside 0x00F52FE8 objects.obj _object_override_globals +0xC0 in ?object_override_create@@YAJJ@Z at 0xC3
+outside 0x00F52FE8 objects.obj _object_override_globals +0xC0 in ?object_override_find@@YAJJ@Z at 0x3A
+outside 0x00F52FE8 objects.obj _object_override_globals +0xC0 in ?object_override_find@@YAJJ@Z at 0x8B
+outside 0x010C40B0 async.obj _g_async_priority_statistics +0x70 in ?async_statistics_display@@YAXXZ at 0x57C
+outside 0x010C6AFC async.obj ?async_globals@@3Us_async_globals@@A +0x25CC in ?async_initialize@@YAXXZ at 0x120
+outside 0x010CB4D0 async.obj ?g_async_category_status_lines@@3PAUs_status_line@@A +0xA20 in ?async_statistics_display@@YAXXZ at 0x28A
+outside 0x010CB4D0 async.obj ?g_async_category_status_lines@@3PAUs_status_line@@A +0xA20 in ?async_statistics_display@@YAXXZ at 0x2CF
+outside 0x010CB4D0 async.obj ?g_async_category_status_lines@@3PAUs_status_line@@A +0xA20 in ?async_statistics_display@@YAXXZ at 0x337
+outside 0x010D1320 console.obj ?g_status_strings@@3PAUs_status_string@@A +0x2AD0 in ?status_string_internal@@YAXPBD0@Z at 0x30
+outside 0x010D1424 console.obj ?g_status_strings@@3PAUs_status_string@@A +0x2BD4 in ?status_line_draw@@YAXXZ at 0x74
+outside 0x010D1424 console.obj ?g_status_strings@@3PAUs_status_string@@A +0x2BD4 in ?status_string_internal@@YAXPBD0@Z at 0x53
+outside 0x010D1D68 director.obj _director_globals +0x510 in ?director_update@@YAXM@Z at 0x264
+outside 0x010D1D68 director.obj _director_globals +0x510 in ?director_update@@YAXM@Z at 0x5B
+outside 0x010D1D70 director.obj _director_globals +0x518 in ?director_restore_camera@@YAXXZ at 0x2A
+outside 0x010D1D70 director.obj _director_globals +0x518 in ?director_restore_camera@@YAXXZ at 0x85
+outside 0x010D1D70 director.obj _director_globals +0x518 in ?director_restore_camera@@YAXXZ at 0xDD
+outside 0x010D1DB4 director.obj _director_globals +0x55C in ?director_initialize_for_new_map@@YAXXZ at 0x119
+outside 0x010D1DB4 director.obj _director_globals +0x55C in ?director_initialize_for_new_map@@YAXXZ at 0x19D
+outside 0x010D1DB4 director.obj _director_globals +0x55C in ?director_initialize_for_new_map@@YAXXZ at 0x5A
+outside 0x010D1E70 director.obj _director_globals +0x618 in ?director_script_camera@@YAX_N@Z at 0x156
+outside 0x010D1E70 director.obj _director_globals +0x618 in ?director_script_camera@@YAX_N@Z at 0x29
+outside 0x010D1E70 director.obj _director_globals +0x618 in ?director_script_camera@@YAX_N@Z at 0x8A
+outside 0x0117B5E4 ai.obj _g_ai_scratch_buffers +0x18 in ?ai_scratch_allocate@@YAPAXI@Z at 0x7E
+outside 0x0117B5E4 ai.obj _g_ai_scratch_buffers +0x18 in ?ai_scratch_free@@YAXPAX@Z at 0x26
+outside 0x0117B5EC ai.obj _g_ai_scratch_buffers +0x20 in ?ai_scratch_allocate@@YAPAXI@Z at 0x60
+outside 0x011937F8 cheats.obj _cheat_strings +0xC80 in ?cheats_process_gamepad@@YA_NJPBUgamepad_state@@@Z at 0x6D
+outside 0x01256D60 observer.obj _observer_globals +0xE18 in ?observer_update@@YAXM@Z at 0x1D5
+outside 0x01256D60 observer.obj _observer_globals +0xE18 in ?observer_update@@YAXM@Z at 0x4B
+outside 0x01256D70 observer.obj _observer_globals +0xE28 in ?observer_initialize_for_new_structure_bsp@@YAXXZ at 0x27
+outside 0x01256D70 observer.obj _observer_globals +0xE28 in ?observer_initialize_for_new_structure_bsp@@YAXXZ at 0x7B
+outside 0x01258870 main_render.obj _player_windows -0x118 in ?main_render_game@@YAXXZ at 0x204
+outside 0x01263D58 collision_usage.obj ?collision_usage_last_frame_buffer@@3PAUcollision_period@@A +0xAE40 in ?collision_log_query_functions@@YA_NPAPAPBDPAMPAJ@Z at 0x108
+outside 0x0127015E collision_usage.obj ?global_collision_periods@@3PAFA -0x2 in ?collision_log_begin_period@@YAXF@Z at 0x19
+outside 0x0127015E collision_usage.obj ?global_collision_periods@@3PAFA -0x2 in ?collision_log_end_period@@YAXXZ at 0x16
+outside 0x0127015E collision_usage.obj ?global_collision_periods@@3PAFA -0x2 in ?collision_log_get_current_user@@YAFF@Z at 0xEE
+outside 0x0127016E collision_usage.obj ?global_current_collision_users@@3PAFA -0x2 in ?collision_log_get_current_user@@YAFF@Z at 0x4F
+outside 0x0127D520 breakable_surfaces.obj _breakable_surface_list +0x800 in ?breakable_surfaces_dispose_from_old_structure_bsp@@YAXXZ at 0x1A
+outside 0x0128B64C game_results.obj ?game_results_globals@@3Us_game_results_globals@@A +0xDCEC in ?game_results_set_game_finished@@YAXXZ at 0xD4
+outside 0x0128B64C game_results.obj ?game_results_globals@@3Us_game_results_globals@@A +0xDCEC in ?game_results_update@@YAXXZ at 0x65F
+outside 0x0129DBA8 havok_collision_damage.obj ?g_debug_collision_damage_cache_entries@@3PAVc_debug_collision_damage_cache_entry@@A +0x900 in ?havok_collision_damage_initialize_for_new_map@@YAXXZ at 0x1A
+outside 0x0129DBA8 havok_collision_damage.obj ?g_debug_collision_damage_cache_entries@@3PAVc_debug_collision_damage_cache_entry@@A +0x900 in ?havok_collision_damage_render_debug@@YAXXZ at 0x157
+outside 0x0129DBA8 havok_collision_damage.obj ?g_debug_collision_damage_cache_entries@@3PAVc_debug_collision_damage_cache_entry@@A +0x900 in ?havok_component_applied_damage_in_cache_entry@c_debug_collision_damage_cache_entry@@SA_NJ@Z at 0x7C
+outside 0x0129DBA8 havok_collision_damage.obj ?g_debug_collision_damage_cache_entries@@3PAVc_debug_collision_damage_cache_entry@@A +0x900 in ?havok_component_recieved_damage_in_cache_entry@c_debug_collision_damage_cache_entry@@SA_NJ@Z at 0x7C
+outside 0x0129DBEC havok_collision_damage.obj ?g_debug_collision_damage_cache_entries@@3PAVc_debug_collision_damage_cache_entry@@A +0x944 in ?havok_collision_damage_render_debug@@YAXXZ at 0xF6
+outside 0x0132D4FC game_engine_spawning.obj ?spawn_zone_globals@@3Us_spawn_zone_globals@@A +0x9C in ?game_engine_build_spawn_zone_globals@@YAXXZ at 0x104
+outside 0x0132D4FC game_engine_spawning.obj ?spawn_zone_globals@@3Us_spawn_zone_globals@@A +0x9C in ?game_engine_build_spawn_zone_globals@@YAXXZ at 0x14D
+outside 0x0132D4FC game_engine_spawning.obj ?spawn_zone_globals@@3Us_spawn_zone_globals@@A +0x9C in ?game_engine_build_spawn_zone_globals@@YAXXZ at 0x70
+outside 0x0132D4FC game_engine_spawning.obj ?spawn_zone_globals@@3Us_spawn_zone_globals@@A +0x9C in ?game_engine_build_spawn_zone_globals@@YAXXZ at 0xBB
+outside 0x01331FF8 game_engine_multiplayer_sounds.obj _multiplayer_sound_globals +0xB0 in ?get_sound_event@@YAPAUs_recent_sound_event@@PBUs_game_engine_event_data@@@Z at 0x88
+outside 0x01338844 animation_compute_orientations.obj _g_correction_orientations +0x1FFC in ??$compute_node_orientations_template@$03$0A@$00$00@@YAXXZ at 0xA5C
+outside 0x01338844 animation_compute_orientations.obj _g_correction_orientations +0x1FFC in ??$compute_node_orientations_template@$03$0A@$00$00@@YAXXZ at 0xB35
+outside 0x01338844 animation_compute_orientations.obj _g_correction_orientations +0x1FFC in ??$compute_node_orientations_template@$03$0A@$00$0A@@@YAXXZ at 0x6DC
+outside 0x01338844 animation_compute_orientations.obj _g_correction_orientations +0x1FFC in ??$compute_node_orientations_template@$03$0A@$00$0A@@@YAXXZ at 0x747
+outside 0x01338844 animation_compute_orientations.obj _g_correction_orientations +0x1FFC in ??$compute_node_orientations_template@$03$0A@$0A@$00@@YAXXZ at 0xA30
+outside 0x01338844 animation_compute_orientations.obj _g_correction_orientations +0x1FFC in ??$compute_node_orientations_template@$03$0A@$0A@$0A@@@YAXXZ at 0x65C
+outside 0x0133F37C editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ?Create@?$CWindowImplBaseT@V?$CEditT@VCWindow@ATL@@@WTL@@V?$CWinTraits@$0FGAAAAAA@$0A@@ATL@@@ATL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKV_U_MENUorID@2@GPAX@Z at 0x50
+outside 0x0133F37C editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ?Create@?$CWindowImplBaseT@VCMDIWindow@WTL@@V?$CWinTraits@$0GMPAAAA@$0EABAA@@ATL@@@ATL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKV_U_MENUorID@2@GPAX@Z at 0x50
+outside 0x0133F37C editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ?Create@?$CWindowImplBaseT@VCWindow@ATL@@V?$CWinTraits@$0FGAAAAAA@$0A@@2@@ATL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKV_U_MENUorID@2@GPAX@Z at 0x50
+outside 0x0133F37C editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ?CreateSimpleReBarCtrl@?$CFrameWindowImplBase@VCMDIWindow@WTL@@V?$CWinTraits@$0FGMPAAAA@$0EA@@ATL@@@WTL@@SAPAUHWND__@@PAU3@KI@Z at 0x2E
+outside 0x0133F37C editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ?DoTrackPopupMenu@?$CCommandBarCtrlImpl@VCCommandBarCtrl@WTL@@VCCommandBarCtrlBase@2@V?$CWinTraits@$0FGAAAAAA@$0A@@ATL@@@WTL@@QAEHPAUHMENU__@@IHHPAUtagTPMPARAMS@@@Z at 0x31
+outside 0x0133F37C editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ?DoTrackPopupMenu@?$CCommandBarCtrlImpl@VCMDICommandBarCtrl@WTL@@VCCommandBarCtrlBase@2@V?$CWinTraits@$0FGAAAAAA@$0A@@ATL@@@WTL@@QAEHPAUHMENU__@@IHHPAUtagTPMPARAMS@@@Z at 0x31
+outside 0x0133F37C editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ?OnAllHookMessages@?$CMDICommandBarCtrlImpl@VCMDICommandBarCtrl@WTL@@VCCommandBarCtrlBase@2@V?$CWinTraits@$0FGAAAAAA@$0A@@ATL@@@WTL@@QAEJIIJAAH@Z at 0xAD
+outside 0x0133F37C editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ?OnCreate@?$CCommandBarCtrlImpl@VCCommandBarCtrl@WTL@@VCCommandBarCtrlBase@2@V?$CWinTraits@$0FGAAAAAA@$0A@@ATL@@@WTL@@QAEJIIJAAH@Z at 0x15E
+outside 0x0133F37C editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ?OnCreate@?$CCommandBarCtrlImpl@VCMDICommandBarCtrl@WTL@@VCCommandBarCtrlBase@2@V?$CWinTraits@$0FGAAAAAA@$0A@@ATL@@@WTL@@QAEJIIJAAH@Z at 0x17D
+outside 0x0133F37C editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ?Register@CFrameWndClassInfo@WTL@@QAEGPAP6GJPAUHWND__@@IIJ@Z@Z at 0x2E
+outside 0x0133F37C editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ?Run@@YAHPADH@Z at 0x194
+outside 0x0133F37C hierarchy_view.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ?Create@CWindow@ATL@@QAEPAUHWND__@@PBDPAU3@V_U_RECT@2@0KKV_U_MENUorID@2@PAX@Z at 0x1E
+outside 0x0133F37C hierarchy_view.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ?OnCreate@CTreelistviewView@@QAEJIIJAAH@Z at 0x73
+outside 0x0133F37C ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ?Create@?$CWindowImplBaseT@VCCommandBarCtrlBase@WTL@@V?$CWinTraits@$0FGAAAAAA@$0A@@ATL@@@ATL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKV_U_MENUorID@2@GPAX@Z at 0x50
+outside 0x0133F37C ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ?CreateMDIClient@?$CMDIFrameWindowImpl@VCMainFrame@@VCMDIWindow@WTL@@V?$CWinTraits@$0GMPAAAA@$0EABAA@@ATL@@@WTL@@QAEPAUHWND__@@PAUHMENU__@@II@Z at 0x80
+outside 0x0133F37C progresswindow.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ?Create@?$CProgressBarCtrlT@VCWindow@ATL@@@WTL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKV_U_MENUorID@2@PAX@Z at 0x1E
+outside 0x0133F37C property_complex_field_defs.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ?Create@?$CButtonT@VCWindow@ATL@@@WTL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKV_U_MENUorID@2@PAX@Z at 0x1E
+outside 0x0133F37C property_complex_field_defs.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ?Create@?$CStaticT@VCWindow@ATL@@@WTL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKV_U_MENUorID@2@PAX@Z at 0x1E
+outside 0x0133F37C property_complex_field_defs.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ?create_flags_check_box@@YAPAUHWND__@@PAU1@PAVfield_information@@PAUflags_definition@@@Z at 0x26D
+outside 0x0133F37C tag_information.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ??1CAtlWinModule@ATL@@QAE@XZ at 0x1
+outside 0x0133F380 animation_recorder_tool.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?DoModal@?$CSapienSimpleDialog@$00@@QAEHGV?$function@XAAVCWindow@ATL@@Uunusable@0detail@boost@@U3045@U3045@U3045@U3045@U3045@U3045@U3045@U3045@@boost@@0PAUHWND__@@@Z at 0x8E
+outside 0x0133F380 animation_recorder_tool.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?DoModal@?$CSimpleDialog@$0GE@$0A@@ATL@@QAEHPAUHWND__@@@Z at 0x1A
+outside 0x0133F380 animation_recorder_tool.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?ExecuteDlgInit@?$CDialogImplBaseT@VCWindow@ATL@@@ATL@@QAEHH@Z at 0xE
+outside 0x0133F380 animation_recorder_tool.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnInitDialog@CCinemaSaveDlg@@QAEJIIJAAH@Z at 0xA5
+outside 0x0133F380 animation_recorder_tool.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnInitDialog@CCinemaSaveDlg@@QAEJIIJAAH@Z at 0xE1
+outside 0x0133F380 animation_recorder_tool.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?save_current_animation@unit_input_recorder@@AAEXXZ at 0x7E
+outside 0x0133F380 camera_point_game_view_message_handler.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?handle_key_press@camera_point_game_view_message_handler@@AAE_NABUgame_view_message@@AAV?$block_interface_wrapper@Uscenario_cutscene_camera_point@@@@@Z at 0x129
+outside 0x0133F380 create_tool_implementation.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?DoModal@?$CDialogImpl@Vc_object_reset_z_dialog@@VCWindow@ATL@@@ATL@@QAEHPAUHWND__@@J@Z at 0x1A
+outside 0x0133F380 editor.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ??0?$CFileDialogImpl@VCFileDialog@WTL@@@WTL@@QAE@HPBD0K0PAUHWND__@@@Z at 0x86
+outside 0x0133F380 editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?CreateEx@?$CMDIFrameWindowImpl@VCMainFrame@@VCMDIWindow@WTL@@V?$CWinTraits@$0GMPAAAA@$0EABAA@@ATL@@@WTL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@KKPAX@Z at 0x3D
+outside 0x0133F380 editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?CreateEx@?$CMDIFrameWindowImpl@VCMainFrame@@VCMDIWindow@WTL@@V?$CWinTraits@$0GMPAAAA@$0EABAA@@ATL@@@WTL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@KKPAX@Z at 0x7A
+outside 0x0133F380 editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?CreateEx@?$CMDIFrameWindowImpl@VCMainFrame@@VCMDIWindow@WTL@@V?$CWinTraits@$0GMPAAAA@$0EABAA@@ATL@@@WTL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@KKPAX@Z at 0xB
+outside 0x0133F380 editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnCreate@CChildFrame@@QAEJIIJAAH@Z at 0x7A
+outside 0x0133F380 editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnCreate@CHierarchyMainFrame@@QAEJIIJAAH@Z at 0x5A
+outside 0x0133F380 editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnCreate@CHierarchyMainFrame@@QAEJIIJAAH@Z at 0xEB
+outside 0x0133F380 editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnCreate@CPropertyMainFrame@@QAEJIIJAAH@Z at 0x4F
+outside 0x0133F380 editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnMenuSelect@?$CFrameWindowImplBase@VCMDIWindow@WTL@@V?$CWinTraits@$0FGMPAAAA@$0EA@@ATL@@@WTL@@QAEJIIJAAH@Z at 0xA5
+outside 0x0133F380 editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnMenuSelect@?$CFrameWindowImplBase@VCMDIWindow@WTL@@V?$CWinTraits@$0GMPAAAA@$0EABAA@@ATL@@@WTL@@QAEJIIJAAH@Z at 0xA5
+outside 0x0133F380 editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnToolTipTextA@?$CFrameWindowImplBase@VCMDIWindow@WTL@@V?$CWinTraits@$0FGMPAAAA@$0EA@@ATL@@@WTL@@QAEJHPAUtagNMHDR@@AAH@Z at 0x23
+outside 0x0133F380 editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnToolTipTextA@?$CFrameWindowImplBase@VCMDIWindow@WTL@@V?$CWinTraits@$0GMPAAAA@$0EABAA@@ATL@@@WTL@@QAEJHPAUtagNMHDR@@AAH@Z at 0x23
+outside 0x0133F380 editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnToolTipTextW@?$CFrameWindowImplBase@VCMDIWindow@WTL@@V?$CWinTraits@$0FGMPAAAA@$0EA@@ATL@@@WTL@@QAEJHPAUtagNMHDR@@AAH@Z at 0x28
+outside 0x0133F380 editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnToolTipTextW@?$CFrameWindowImplBase@VCMDIWindow@WTL@@V?$CWinTraits@$0GMPAAAA@$0EABAA@@ATL@@@WTL@@QAEJHPAUtagNMHDR@@AAH@Z at 0x28
+outside 0x0133F380 editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?Register@CFrameWndClassInfo@WTL@@QAEGPAP6GJPAUHWND__@@IIJ@Z@Z at 0x124
+outside 0x0133F380 editor_ugly_startup_wtl.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?Register@CFrameWndClassInfo@WTL@@QAEGPAP6GJPAUHWND__@@IIJ@Z@Z at 0x14A
+outside 0x0133F380 hierarchy_view.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnCreate@CTreelistviewView@@QAEJIIJAAH@Z at 0x146
+outside 0x0133F380 hierarchy_view.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnCreate@CTreelistviewView@@QAEJIIJAAH@Z at 0x168
+outside 0x0133F380 hierarchy_view.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnCreate@CTreelistviewView@@QAEJIIJAAH@Z at 0x186
+outside 0x0133F380 hierarchy_view.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnCreate@CTreelistviewView@@QAEJIIJAAH@Z at 0x1CA
+outside 0x0133F380 hierarchy_view.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnCreate@CTreelistviewView@@QAEJIIJAAH@Z at 0x1EB
+outside 0x0133F380 hierarchy_view.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnEditTypes@CTreelistviewView@@QAEJGGPAUHWND__@@AAH@Z at 0x2C
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?AtlIsAlphaBitmapResource@WTL@@YA_NV_U_STRINGorID@1@@Z at 0x18
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?AtlIsAlphaBitmapResource@WTL@@YA_NV_U_STRINGorID@1@@Z at 0x8
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?Create@?$CMDIChildWindowImpl@VCChildFrame@@VCMDIWindow@WTL@@V?$CWinTraits@$0FGMPAAAA@$0EA@@ATL@@@WTL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKIPAX@Z at 0x23
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?Create@?$CMDIChildWindowImpl@VCHierarchyMainFrame@@VCMDIWindow@WTL@@V?$CWinTraits@$0FGMPAAAA@$0EA@@ATL@@@WTL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKIPAX@Z at 0x23
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?Create@?$CMDIChildWindowImpl@VCOptionsMainFrame@@VCMDIWindow@WTL@@V?$CWinTraits@$0FGMPAAAA@$0EA@@ATL@@@WTL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKIPAX@Z at 0x23
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?Create@?$CMDIChildWindowImpl@VCOutputMainFrame@@VCMDIWindow@WTL@@V?$CWinTraits@$0FGMPAAAA@$0EA@@ATL@@@WTL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKIPAX@Z at 0x23
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?Create@?$CMDIChildWindowImpl@VCPropertyMainFrame@@VCMDIWindow@WTL@@V?$CWinTraits@$0FGMPAAAA@$0EA@@ATL@@@WTL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKIPAX@Z at 0x23
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?CreateEx@?$CMDIChildWindowImpl@VCChildFrame@@VCMDIWindow@WTL@@V?$CWinTraits@$0FGMPAAAA@$0EA@@ATL@@@WTL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKPAX@Z at 0x23
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?CreateEx@?$CMDIChildWindowImpl@VCChildFrame@@VCMDIWindow@WTL@@V?$CWinTraits@$0FGMPAAAA@$0EA@@ATL@@@WTL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKPAX@Z at 0x72
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?CreateEx@?$CMDIChildWindowImpl@VCHierarchyMainFrame@@VCMDIWindow@WTL@@V?$CWinTraits@$0FGMPAAAA@$0EA@@ATL@@@WTL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKPAX@Z at 0x23
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?CreateEx@?$CMDIChildWindowImpl@VCHierarchyMainFrame@@VCMDIWindow@WTL@@V?$CWinTraits@$0FGMPAAAA@$0EA@@ATL@@@WTL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKPAX@Z at 0x72
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?CreateEx@?$CMDIChildWindowImpl@VCOptionsMainFrame@@VCMDIWindow@WTL@@V?$CWinTraits@$0FGMPAAAA@$0EA@@ATL@@@WTL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKPAX@Z at 0x23
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?CreateEx@?$CMDIChildWindowImpl@VCOptionsMainFrame@@VCMDIWindow@WTL@@V?$CWinTraits@$0FGMPAAAA@$0EA@@ATL@@@WTL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKPAX@Z at 0x72
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?CreateEx@?$CMDIChildWindowImpl@VCOutputMainFrame@@VCMDIWindow@WTL@@V?$CWinTraits@$0FGMPAAAA@$0EA@@ATL@@@WTL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKPAX@Z at 0x23
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?CreateEx@?$CMDIChildWindowImpl@VCOutputMainFrame@@VCMDIWindow@WTL@@V?$CWinTraits@$0FGMPAAAA@$0EA@@ATL@@@WTL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKPAX@Z at 0x72
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?CreateEx@?$CMDIChildWindowImpl@VCPropertyMainFrame@@VCMDIWindow@WTL@@V?$CWinTraits@$0FGMPAAAA@$0EA@@ATL@@@WTL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKPAX@Z at 0x23
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?CreateEx@?$CMDIChildWindowImpl@VCPropertyMainFrame@@VCMDIWindow@WTL@@V?$CWinTraits@$0FGMPAAAA@$0EA@@ATL@@@WTL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBDKKPAX@Z at 0x72
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?LoadBitmapA@?$CBitmapT@$00@WTL@@QAEPAUHBITMAP__@@V_U_STRINGorID@2@@Z at 0xB
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?LoadMappedBitmap@?$CBitmapT@$00@WTL@@QAEPAUHBITMAP__@@IIPAU_COLORMAP@@H@Z at 0x17
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnAppAbout@CMainFrame@@QAEJGGPAUHWND__@@AAH@Z at 0x39
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnDropObjects@CMainFrame@@QAEJGGPAUHWND__@@AAH@Z at 0xCD
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnScenarioSetActiveAi@CMainFrame@@QAEJGGPAUHWND__@@AAH@Z at 0xBA
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnScenarioSplitAi@CMainFrame@@QAEJGGPAUHWND__@@AAH@Z at 0xBE
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnSwitchBsp@CMainFrame@@QAEJGGPAUHWND__@@AAH@Z at 0x40
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnXboxConnect@CMainFrame@@QAEJGGPAUHWND__@@AAH@Z at 0x101
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?_LoadImagesHelper@?$CCommandBarCtrlImpl@VCMDICommandBarCtrl@WTL@@VCCommandBarCtrlBase@2@V?$CWinTraits@$0FGAAAAAA@$0A@@ATL@@@WTL@@QAEHV_U_STRINGorID@2@_NIPAU_COLORMAP@@H@Z at 0xD
+outside 0x0133F380 ide_frame.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?_LoadImagesHelper@?$CCommandBarCtrlImpl@VCMDICommandBarCtrl@WTL@@VCCommandBarCtrlBase@2@V?$CWinTraits@$0FGAAAAAA@$0A@@ATL@@@WTL@@QAEHV_U_STRINGorID@2@_NIPAU_COLORMAP@@H@Z at 0xD4
+outside 0x0133F380 options_view.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?SetDialog@COptionsView@@QAEXHPAVCMessageMap@ATL@@@Z at 0x44
+outside 0x0133F380 property_complex_field_defs.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?create_flags_check_box@@YAPAUHWND__@@PAU1@PAVfield_information@@PAUflags_definition@@@Z at 0x33A
+outside 0x0133F380 property_field_dialog.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?Create@CFieldDialog@@QAEPAUHWND__@@PAVfield_information@@PAU2@PAVproperty_view_interface@@@Z at 0x46
+outside 0x0133F380 property_view.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?OnCreate@CDialogScrollView@@QAEJIIJAAH@Z at 0x20
+outside 0x0133F380 type_list_dlg.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?Create@?$CDialogImpl@VCTypeListDlg@@VCWindow@ATL@@@ATL@@QAEPAUHWND__@@PAU3@J@Z at 0x22
+outside 0x0133F380 type_list_dlg.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x8 in ?Create@CTypeListDlg@@QAEPAUHWND__@@PAU2@J@Z at 0x22
+outside 0x0133F3E4 editor_ugly_startup_wtl.obj ?_AtlComModule@ATL@@3VCAtlComModule@1@A +0x8 in ?Init@CComModule@ATL@@QAEJPAU_ATL_OBJMAP_ENTRY30@2@PAUHINSTANCE__@@PBU_GUID@@@Z at 0x52
+outside 0x0133F3E4 editor_ugly_startup_wtl.obj ?_AtlComModule@ATL@@3VCAtlComModule@1@A +0x8 in ?Term@CComModule@ATL@@QAEXXZ at 0x35
+outside 0x0133F3E8 editor_ugly_startup_wtl.obj ?_AtlComModule@ATL@@3VCAtlComModule@1@A +0xC in ?Init@CComModule@ATL@@QAEJPAU_ATL_OBJMAP_ENTRY30@2@PAUHINSTANCE__@@PBU_GUID@@@Z at 0x58
+outside 0x0133F3E8 editor_ugly_startup_wtl.obj ?_AtlComModule@ATL@@3VCAtlComModule@1@A +0xC in ?Init@CComModule@ATL@@QAEJPAU_ATL_OBJMAP_ENTRY30@2@PAUHINSTANCE__@@PBU_GUID@@@Z at 0x6C
+outside 0x0133F3E8 editor_ugly_startup_wtl.obj ?_AtlComModule@ATL@@3VCAtlComModule@1@A +0xC in ?Term@CComModule@ATL@@QAEXXZ at 0x3B
+outside 0x0133F3E8 editor_ugly_startup_wtl.obj ?_AtlComModule@ATL@@3VCAtlComModule@1@A +0xC in ?Term@CComModule@ATL@@QAEXXZ at 0x4D
+outside 0x0133F49C recorded_animation_compress.obj ?_Fpz@std@@3_JA +0x4 in ?seekoff@?$basic_filebuf@DU?$char_traits@D@std@@@std@@MAE?AV?$fpos@H@2@JHH@Z at 0x122
+outside 0x0133F49C recorded_animation_compress.obj ?_Fpz@std@@3_JA +0x4 in ?seekoff@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MAE?AV?$fpos@H@2@JHH@Z at 0x19
+outside 0x0133F49C recorded_animation_compress.obj ?_Fpz@std@@3_JA +0x4 in ?seekpos@?$basic_filebuf@DU?$char_traits@D@std@@@std@@MAE?AV?$fpos@H@2@V32@H@Z at 0xD4
+outside 0x0133F49C recorded_animation_compress.obj ?_Fpz@std@@3_JA +0x4 in ?seekpos@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MAE?AV?$fpos@H@2@V32@H@Z at 0x19
+constant 0x00B400B4 network_configuration.obj
+constant 0x00BFFDEE render_layers.obj
+constant 0x00C0C0C0 editor_ugly_startup_wtl.obj
+constant 0x00CC0020 editor_ugly_startup_wtl.obj
+constant 0x00CC0020 structure_paint_game_view_message_handler.obj
+constant 0x00CC0020 upload_debug.obj
+constant 0x00EE0086 editor_ugly_startup_wtl.obj
+constant 0x00FF4060 rasterizer_dx8_main.obj
+constant 0x0100030C screen_pause_game.obj
+constant 0x0100030C tag_files.obj
+constant 0x0100030C user_interface.obj
+constant 0x0100030C user_interface_text.obj
+constant 0x01000310 tag_files.obj
+constant 0x01000310 user_interface.obj
+constant 0x01000310 user_interface_text.obj
+constant 0x01290000 tif_dir.obj
+
+# The last variable of an object that has only data, before what the map does not name: sizes from the definitions in our source.
+?color_table_group@@3Utag_group@@A = 0x00D770B0 color_table_group.obj size:0x70
+?global_camera_track_reference@@3Utag_reference_definition@@A = 0x00D5CB98 camera_track_definitions.obj size:0xC
+?global_error_report_categories_block@@3Utag_block_definition@@A = 0x00D819AC error_report_definitions.obj size:0x38
+_error_report_quads_block_fields = 0x00D81B48 error_report_definitions.obj size:0xB0
+?hs_unit_seat_block@@3Utag_block_definition@@A = 0x00D79F14 hs_scenario_definitions.obj size:0x38
+?hud_message_text_group@@3Utag_group@@A = 0x00D6CEC0 hud_messaging_definitions.obj size:0x70
+?global_equipment_reference@@3Utag_reference_definition@@A = 0x00CE6A48 equipment_definitions.obj size:0xC
+?global_garbage_reference@@3Utag_reference_definition@@A = 0x00D68640 garbage_definitions.obj size:0xC
+?physics_group@@3Utag_group@@A = 0x00D76C98 physics_definitions.obj size:0x70
+?multiplayer_scenario_description_group@@3Utag_group@@A = 0x00D6D898 multiplayer_scenario_description.obj size:0x70
+?wind_group@@3Utag_group@@A = 0x00D72B50 wind_definitions.obj size:0x70
+?shader_effect_map_flags@@3Uflags_definition@@A = 0x00D9AF00 old_shader_definitions.obj size:0xC
+?shader_texture_state_constant_block@@3Utag_block_definition@@A = 0x00CBD47C shader_state_definitions.obj size:0x38
+?global_structure_physics_struct@@3Utag_struct_definition@@A = 0x00D8094C structure_physics_definitions.obj size:0x10
+?crate_export_functions@@3Uenum_definition@@A = 0x00CDC5C4 crate_definitions.obj size:0xC

@@ -5,6 +5,7 @@
 #include "input/controllers.h"
 #include "interface/online_processes/login_and_qos_process.h"
 #include "interface/screens/screen_error_dialog.h"
+#include "networking/online/voice_xbox.h"
 #include "interface/screens/screen_xbox_live_task_progress_dialog.h"
 #include "interface/user_interface.h"
 #include "interface/user_interface_channel.h"
@@ -19,7 +20,6 @@
 #include "networking/online/online_task.h"
 #include "networking/online/online_task_xbox.h"
 #include "networking/online/online_xbox.h"
-#include "networking/online/voice_xbox.h"
 #include "saved_games/player_profile.h"
 
 /* ---------- constants */
@@ -28,7 +28,11 @@
 
 /* ---------- macros */
 
+#ifdef _XBOX
 #define ONLINE_USER_VALID(user) ((user).xuid.userid != 0 && (user).szGamertag[0] != '\0')
+#else
+#define ONLINE_USER_VALID(user) false
+#endif
 
 /* ---------- globals */
 
@@ -60,8 +64,8 @@ void c_controller_sign_in_setup::begin(e_controller_index controller_index)
 
 void c_controller_sign_in_setup::set_player_profile(long player_profile_index)
 {
-	match_assert(THIS_FILE, 55, player_profile_index != NONE);
-	match_assert(THIS_FILE, 56, m_state == _sign_in_state_none);
+	match_assert(THIS_FILE, 54, player_profile_index != NONE);
+	match_assert(THIS_FILE, 55, m_state == _sign_in_state_none);
 
 	if (player_profile_get(player_profile_index, &m_player_profile))
 	{
@@ -71,9 +75,9 @@ void c_controller_sign_in_setup::set_player_profile(long player_profile_index)
 
 void c_controller_sign_in_setup::set_player_profile_explicit(s_player_profile *profile, long player_profile_index)
 {
-	match_assert(THIS_FILE, 70, profile);
-	match_assert(THIS_FILE, 71, player_profile_index != NONE);
-	match_assert(THIS_FILE, 72, m_state == _sign_in_state_none);
+	match_assert(THIS_FILE, 69, profile);
+	match_assert(THIS_FILE, 70, player_profile_index != NONE);
+	match_assert(THIS_FILE, 71, m_state == _sign_in_state_none);
 
 	csmemcpy(&m_player_profile, profile, sizeof(m_player_profile));
 	m_player_profile_index = player_profile_index;
@@ -86,15 +90,15 @@ long c_controller_sign_in_setup::get_player_profile(void)
 
 void c_controller_sign_in_setup::set_live_account(_XONLINE_USER const *online_user)
 {
-	match_assert(THIS_FILE, 91, online_user);
-	match_assert(THIS_FILE, 92, m_state == _sign_in_state_none);
+	match_assert(THIS_FILE, 90, online_user);
+	match_assert(THIS_FILE, 91, m_state == _sign_in_state_none);
 
 	csmemcpy(&m_online_user, online_user, sizeof(m_online_user));
 }
 
 void c_controller_sign_in_setup::get_live_account(_XONLINE_USER *online_user)
 {
-	match_assert(THIS_FILE, 102, online_user);
+	match_assert(THIS_FILE, 101, online_user);
 
 	/* only copies the size of the pointer */
 	csmemcpy(online_user, &m_online_user, sizeof(online_user));
@@ -102,9 +106,13 @@ void c_controller_sign_in_setup::get_live_account(_XONLINE_USER *online_user)
 
 bool c_controller_sign_in_setup::verify_passcode(byte const passcode[XONLINE_PASSCODE_LENGTH])
 {
+#ifdef _XBOX
 	match_assert(THIS_FILE, 114, m_state == _sign_in_state_none);
 
 	return csmemcmp(m_online_user.passcode, passcode, XONLINE_PASSCODE_LENGTH) == 0;
+#else
+	return false;
+#endif
 }
 
 void c_controller_sign_in_setup::set_completion_callback(void (*completion_callback)(e_controller_index, bool))
@@ -114,8 +122,8 @@ void c_controller_sign_in_setup::set_completion_callback(void (*completion_callb
 
 void c_controller_sign_in_setup::sign_in(void (*completion_callback)(e_controller_index, bool))
 {
-	match_assert(THIS_FILE, 133, m_state == _sign_in_state_none);
-	match_assert(THIS_FILE, 134, m_player_profile_index != NONE);
+	match_assert(THIS_FILE, 132, m_state == _sign_in_state_none);
+	match_assert(THIS_FILE, 133, m_player_profile_index != NONE);
 
 	if (m_player_profile_index != NONE)
 	{
@@ -165,8 +173,8 @@ void c_controller_sign_in_setup::sign_out_confirm(e_ui_error confirmation_error,
 
 void c_controller_sign_in_setup::switch_profile(long player_profile_index)
 {
-	match_assert(THIS_FILE, 204, m_state == _sign_in_state_none);
-	match_assert(THIS_FILE, 205, player_profile_index != NONE);
+	match_assert(THIS_FILE, 203, m_state == _sign_in_state_none);
+	match_assert(THIS_FILE, 204, player_profile_index != NONE);
 
 	if (player_profile_get(player_profile_index, &m_player_profile))
 	{
@@ -174,10 +182,12 @@ void c_controller_sign_in_setup::switch_profile(long player_profile_index)
 
 		m_player_profile_index = player_profile_index;
 
+#ifdef _XBOX
 		if (online_user_is_valid(&m_online_user))
 		{
 			gamertag.set(m_online_user.szGamertag);
 		}
+#endif
 
 		user_interface_controller_set_player_profile(m_controller_index, &m_player_profile, m_player_profile_index);
 		global_preferences_set_last_used_player_profile(m_controller_index, m_player_profile.name);
@@ -189,7 +199,7 @@ void c_controller_sign_in_setup::sign_out_internal(void)
 {
 	if (user_interface_controller_xbox_live_account_signed_in(m_controller_index))
 	{
-		match_assert(THIS_FILE, 235, m_state == _sign_in_state_none);
+		match_assert(THIS_FILE, 234, m_state == _sign_in_state_none);
 
 		if (!user_interface_active_on_channel_in_any_window(_user_interface_channel_game_error))
 		{
@@ -232,7 +242,7 @@ void c_controller_sign_in_setup::sign_out_internal(void)
 	}
 	else
 	{
-		match_assert(THIS_FILE, 289, m_state == _sign_in_state_none);
+		match_assert(THIS_FILE, 288, m_state == _sign_in_state_none);
 
 		user_interface_controller_reset(m_controller_index);
 		m_state = _sign_in_state_none;
@@ -246,7 +256,7 @@ void c_controller_sign_in_setup::sign_out_internal(void)
 
 void c_controller_sign_in_setup::sign_in_to_live_internal(void)
 {
-	match_assert(THIS_FILE, 309, m_state == _sign_in_state_signing_in);
+	match_assert(THIS_FILE, 308, m_state == _sign_in_state_signing_in);
 
 	if (!user_interface_active_on_channel_in_any_window(_user_interface_channel_game_error))
 	{
@@ -273,8 +283,8 @@ void c_controller_sign_in_setup::sign_in_to_live_internal(void)
 
 void c_controller_sign_in_setup::sign_in_to_live_update(c_screen_xbox_live_task_progress_dialog *dialog)
 {
-	match_assert(THIS_FILE, 343, dialog);
-	match_assert(THIS_FILE, 344, dialog->get_data());
+	match_assert(THIS_FILE, 342, dialog);
+	match_assert(THIS_FILE, 343, dialog->get_data());
 
 	long task = dialog->get_task_index();
 	c_controller_sign_in_setup *setup = (c_controller_sign_in_setup *)dialog->get_data();
@@ -294,6 +304,7 @@ void c_controller_sign_in_setup::sign_in_to_live_update(c_screen_xbox_live_task_
 
 			online_get_logged_on_users(players);
 
+#ifdef _XBOX
 			if (logon_result == _online_logon_connection_established &&
 				ONLINE_USER_VALID(players[setup->m_controller_index]) &&
 				players[setup->m_controller_index].hr >= 0)
@@ -307,6 +318,7 @@ void c_controller_sign_in_setup::sign_in_to_live_update(c_screen_xbox_live_task_
 				setup->sign_in_to_or_out_from_live_succeeded();
 			}
 			else
+#endif
 			{
 				if (setup->m_state == _sign_in_state_signing_in)
 				{
@@ -342,14 +354,16 @@ void c_controller_sign_in_setup::sign_in_to_or_out_from_live_succeeded(void)
 
 	if (m_state == _sign_in_state_signing_in)
 	{
-		match_assert(THIS_FILE, 426, ONLINE_USER_VALID(players[m_controller_index]));
+		match_assert(THIS_FILE, 425, ONLINE_USER_VALID(players[m_controller_index]));
 
 		m_state = _sign_in_state_none;
 		user_interface_controller_xbox_live_account_set_signed_in(m_controller_index, true);
 		user_interface_controller_set_player_profile(m_controller_index, &m_player_profile, m_player_profile_index);
 		global_preferences_set_last_used_player_profile(m_controller_index, m_player_profile.name);
 		user_interface_controller_set_xbox_live_account(m_controller_index, &m_online_user);
+#ifdef _XBOX
 		user_interface_controller_set_last_used_gamertag(m_controller_index, m_online_user.szGamertag);
+#endif
 		user_interface_controller_initiate_search_for_clan(m_controller_index);
 
 		if (online_get_recommended_message_available())

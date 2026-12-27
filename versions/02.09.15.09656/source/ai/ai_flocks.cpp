@@ -665,12 +665,12 @@ void accumulate_danger_vector(
 			{
 				real accum = 0.0f;
 				real_point3d origin;
-				real_vector3d boid_to_object;
+				real_vector3d boid_to_player;
 				real distance;
 
 				object_get_origin(player->unit_index, &origin);
-				vector_from_points3d(position, &origin, &boid_to_object);
-				distance = normalize3d(&boid_to_object);
+				vector_from_points3d(position, &origin, &boid_to_player);
+				distance = normalize3d(&boid_to_player);
 				if (distance < danger_radius)
 				{
 					accum = 1.0f;
@@ -682,7 +682,7 @@ void accumulate_danger_vector(
 
 				if (accum > 0.0f)
 				{
-					point_from_line3d((real_point3d *)normal_ref, &boid_to_object, -accum, (real_point3d *)normal_ref);
+					point_from_line3d((real_point3d *)normal_ref, &boid_to_player, -accum, (real_point3d *)normal_ref);
 					if (accum > max_accum)
 					{
 						max_accum = accum;

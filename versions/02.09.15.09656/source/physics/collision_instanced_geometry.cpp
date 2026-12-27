@@ -100,16 +100,16 @@ bool collision_instanced_geometry_cluster_test_vector(long cluster_index, unsign
 
 	if (cluster->collision_mopp_code.size > 0)
 	{
-		c_cluster_instanced_geometry_shape cluster_shape(structure_bsp, cluster);
+		c_cluster_instanced_geometry_shape collection_shape(structure_bsp, cluster);
 		hkMoppCode const *mopp_code = mopp_code_data_get_mopp_code(&cluster->collision_mopp_code, 0);
-		hkMoppBvTreeShape mopp_shape(&cluster_shape, mopp_code);
+		hkMoppBvTreeShape mopp_shape(&collection_shape, mopp_code);
 		hkShapeRayCastInput input;
 		hkMotionState motion_state;
 		hkCollidable body(&mopp_shape, &motion_state);
 		c_instanced_geometry_ray_hit_collector collector(flags, bsp_flags, point, vector, collision);
 
 		/* the shapes live on the stack */
-		cluster_shape.m_memSizeAndCallbackFlag = 0;
+		collection_shape.m_memSizeAndCallbackFlag = 0;
 		mopp_shape.m_memSizeAndCallbackFlag = 0;
 
 		real_point3d end_point;

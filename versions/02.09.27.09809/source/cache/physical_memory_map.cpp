@@ -8,7 +8,7 @@
 /* port: use the desktop page service without Xbox headers. */
 #include "xbox/physical_memory.h"
 #else
-#include <xtl.h>
+#include "cseries/system_headers.h"
 #endif
 
 /* ---------- constants */
@@ -50,7 +50,7 @@ struct s_physical_memory_globals
 /* ---------- prototypes */
 
 static void physical_memory_mark_free_as_read_only(void);
-static void memory_set_4byte(void *address, long value, long length);
+static void memory_set_4byte(void *ptr, long value, long length);
 
 /* ---------- globals */
 

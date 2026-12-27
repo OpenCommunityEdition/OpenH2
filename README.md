@@ -192,8 +192,10 @@ Keep game files, SDKs, symbols and local test data out of commits.
 
 OpenH2 builds on the [Halo 2 Xbox decompilation](https://github.com/OpenCommunityEdition/halo2).
 The native port uses [`sep27`](versions/02.09.27.09809/source). The two
-[September 15 configurations](versions/02.09.15.09656/source) are for verification.
+[September 15 configurations](versions/02.09.15.09656/source) and
+[TU 1.5 Debug](versions/02.09.27.09809_TU1.5/source) are for verification.
 The [retail Xbox release](docs/m0-retail.md) determines how the port should behave.
+See the [migration plan](docs/phase-1.md#tu-15-migration) for the retail audit.
 
 The results below compare compiled functions against the Xbox originals.
 We track native builds and in-game behaviour separately.
@@ -211,6 +213,7 @@ or Linux x86-64, supply `halo2symbols.xbe` and `halo2symbols.map` together.
 | `symbols` | September 15 `halo2symbols.xbe` | `/Od /GS /Gs100` |
 | `profile` | September 15 `halo2profile.xbe` | `/O2 /Gz /Gs100` |
 | `sep27` | September 27 `halo2profile.xbe` | `/O2 /Gz` |
+| `tu15_debug` | March 20, 2007 `halo2debug.xbe` | `/O2 /Oy- /DDEBUG` |
 
 ```sh
 python -m pip install -r requirements.txt
@@ -218,8 +221,9 @@ python bootstrap.py --orig "path/to/Halo 2 02.09.15.09656 - Sep 15 2004"
 ninja symbols
 ```
 
-Use `ninja profile` or `ninja sep27` with the corresponding files. With all
-three configurations set up, run `ninja progress` to verify matching and
+Use `ninja profile` or `ninja sep27` with the corresponding files.
+[TU 1.5 setup](docs/setup.md#xbox-tu-15-debug) uses upstream's reconstructed
+map. With the four Xbox configurations set up, run `ninja progress` to verify matching and
 `ninja readme` to refresh these results.
 
 <!-- progress: written by `ninja readme`, do not edit -->

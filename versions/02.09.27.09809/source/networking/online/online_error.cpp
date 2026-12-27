@@ -69,6 +69,7 @@ e_ui_error online_error_to_game_error_condition(dword error)
 {
 	e_ui_error result = _ui_error_live_unknown;
 
+#ifdef _XBOX
 	for (unsigned int index = 0; index < NUMBEROF(k_online_error_table); index++)
 	{
 		if (k_online_error_table[index].error_code == error)
@@ -77,6 +78,7 @@ e_ui_error online_error_to_game_error_condition(dword error)
 			break;
 		}
 	}
+#endif // _XBOX
 
 	return result;
 }
@@ -85,6 +87,7 @@ char const *online_error_get_string(dword hresult)
 {
 	char const *result = NULL;
 
+#ifdef _XBOX
 	for (unsigned int index = 0; index < NUMBEROF(k_online_error_table); index++)
 	{
 		if (k_online_error_table[index].error_code == hresult)
@@ -99,6 +102,7 @@ char const *online_error_get_string(dword hresult)
 		int winsock_error = hresult & 0xFFFF;
 		result = winsock_error_to_string(winsock_error);
 	}
+#endif // _XBOX
 
 	if (result == NULL)
 	{

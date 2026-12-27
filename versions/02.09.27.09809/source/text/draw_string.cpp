@@ -202,8 +202,8 @@ static void text_bounds_draw_character(
 	void *permutation_context)
 {
 	s_font_header const *font_header = font_get_header(font);
-	real x1 = screen_x + scale * bitmap_width + 1.0f;
-	real y1 = screen_y + scale * bitmap_height + 1.0f;
+	real x1 = screen_x + (scale * bitmap_width) + 1.0f;
+	real y1 = screen_y + (scale * bitmap_height) + 1.0f;
 
 	if (screen_x < text_bounds_globals.bounds.x0)
 	{
@@ -496,9 +496,9 @@ void draw_utf32_string(
 				}
 			}
 
-			cursor.x = line_bounds.x0 + parse_state.font_header->leading_width * scale;
-			cursor.y = line_bounds.y0 + (parse_state.font_header->ascending_height + (line_count + tab_stop_line_count) *
-				(parse_state.font_header->ascending_height + parse_state.font_header->descending_height + height_adjust + parse_state.font_header->leading_height)) * scale;
+			cursor.x = line_bounds.x0 + (parse_state.font_header->leading_width * scale);
+			cursor.y = line_bounds.y0 + ((parse_state.font_header->ascending_height + (line_count + tab_stop_line_count) *
+				(parse_state.font_header->ascending_height + parse_state.font_header->descending_height + height_adjust + parse_state.font_header->leading_height)) * scale);
 
 			line_result = build_one_line_of_text_to_draw(&cursor, &line_bounds, scale, &parse_state);
 
@@ -513,7 +513,7 @@ void draw_utf32_string(
 				break;
 			}
 
-			if (line_bounds.y1 > cursor.y)
+			if (cursor.y < line_bounds.y1)
 			{
 				real_rectangle2d real_clip;
 				real_rectangle2d const *clip_reference;

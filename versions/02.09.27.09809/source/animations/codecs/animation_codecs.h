@@ -35,7 +35,10 @@ enum e_animation_codec_type
 {
 	k_single_frame_codec = 0,
 	k_full_frame_codec,
-	k_large_key_frame_codec
+	k_large_key_frame_codec,
+#ifdef TAG_BUILD
+	k_small_key_frame_codec
+#endif
 };
 
 enum e_animation_codec_time_value
@@ -49,10 +52,18 @@ enum e_animation_codec_time_value
 
 class c_model_animation;
 class c_model_animation_graph;
+template<typename t_type> struct array_template;
 
 /* ---------- types */
 
-typedef bool (*codec_animation_compressor)(byte codec_index, c_model_animation_graph const *graph, c_model_animation *animation, void *buffer);
+/* only the tag builds compress animations */
+#ifdef TAG_BUILD
+typedef array_template<byte> animation_codec_buffer;
+#else
+typedef void animation_codec_buffer;
+#endif
+
+typedef bool (*codec_animation_compressor)(byte codec_index, c_model_animation_graph const *graph, c_model_animation *animation, animation_codec_buffer *compressed_data);
 
 class c_codec_description
 {
@@ -75,6 +86,13 @@ void codec_system_decompress_translation_component(s_animation_codec_header cons
 void codec_system_decompress_subframe_scale_component(s_animation_codec_header const *compression_header, unsigned long node_index, unsigned long frame_index_a, unsigned long frame_index_b, real weight_a, real weight_b, real_orientation *output);
 void codec_system_decompress_scale_component(s_animation_codec_header const *compression_header, unsigned long node_index, unsigned long frame_index_a, unsigned long frame_index_b, real weight_a, real weight_b, real_orientation *output);
 c_codec_description const *get_codec_description(long type);
+
+#ifdef TAG_BUILD
+bool compress_animation(long graph_index, c_model_animation *animation, long compression_setting);
+real compute_codec_score(real error_value, real compression_rate);
+void decompress_node_orientation(c_model_animation_graph const *graph, c_model_animation const *animation, s_animation_codec_header const *compression_header, long node_index, unsigned long frame_index, real_orientation *orientation);
+void decompress_node_orientation_to_root(c_model_animation_graph const *graph, c_model_animation const *animation, s_animation_codec_header const *compression_header, long node_index, unsigned long frame_index, real_orientation *orientation);
+#endif
 
 /* ---------- globals */
 

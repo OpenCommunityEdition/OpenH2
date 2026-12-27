@@ -261,6 +261,9 @@ bool player_active_camouflage_on(void);
 bool player_flashlight_on(void);
 long find_best_starting_location_index(long player_index, long unit_definition_index, bool use_seed, bool predicted_spawn);
 bool player_spawn(long player_index);
+#ifdef DEBUG
+bool player_spawn_in_editor(long player_index);
+#endif
 void players_compute_combined_pvs(unsigned long *combined_pvs, bool local_only, long *activation_reason);
 void player_find_action_context(long player_index, s_player_action_context *out_action_context);
 bool player_interaction_exists(long player_index, unsigned long object_type_mask, s_player_interaction const *interaction);

@@ -4357,7 +4357,7 @@ _profile_section_vehicle_find_pathfinding_location = 0x00C49280 vehicles.obj siz
 _turn_rate_scale_when_boosting = 0x00C49898 vehicles.obj size:0x4
 _g_enable_ghost_effects = 0x00E97309 vehicles.obj size:0x1
 ?air_friction_force_scale@?N@??update_human_plane_physics@@YAXJPAUs_havok_vehicle_physics_instance@@@Z@4MA = 0x00E978B0 vehicles.obj size:0x4
-?$S29@?N@??update_human_plane_physics@@YAXJPAUs_havok_vehicle_physics_instance@@@Z@4IA = 0x00E978B4 vehicles.obj size:0x4
+?$S23@?N@??update_human_plane_physics@@YAXJPAUs_havok_vehicle_physics_instance@@@Z@4IA = 0x00E978B4 vehicles.obj size:0x4
 
 # rasterizer_xbox_lights.obj
 ?global_plasma_matrix@@3PATreal_vector3d@@A = 0x00C31E64 rasterizer_xbox_lights.obj size:0x24 raw

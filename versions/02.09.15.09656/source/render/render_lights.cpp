@@ -434,7 +434,7 @@ static void render_cinematic_shadows(void)
 	c_visibility_collection *collection = render_section_visibility_get_collection();
 	c_index_collection *lit_objects = collection->get_objects();
 	long original_model_group_count = render_section_visibility_get_model_group_count();
-	long next_model_group_index = 0;
+	long max_model_group_index = 0;
 
 	for (long index = 0; index < render_globals.cinematic_shadow_count; index++)
 	{
@@ -461,7 +461,7 @@ static void render_cinematic_shadows(void)
 					visibility_draw_projected_box(&collection->get_region()->projections[0], &projected_bounds, global_real_argb_blue);
 				}
 
-				collection->create_render_visible_sections_from_object(item_index, false, &next_model_group_index, index + original_model_group_count, true);
+				collection->create_render_visible_sections_from_object(item_index, false, &max_model_group_index, index + original_model_group_count, true);
 				render_section_visibility_create_section_render_primitives(_visibility_collection_type_cinematic_shadow, FLAG(_render_visible_section_lit_bit), index + original_model_group_count);
 				rasterizer_shadow_buffer_set_cinematic_shadow_projection(&projected_bounds, &projection->volume.frustum_bounds);
 
@@ -522,7 +522,7 @@ bool render_light_is_active_according_to_first_third_person_flags(long light_ind
 bool render_lights_should_render_light(long light_index, light_geometry *geometry)
 {
 	bool light_visible = false;
-	bool geometry_built = false;
+	bool light_renderable = false;
 	bool result = true;
 
 	match_assert(THIS_FILE, 656, geometry);
@@ -536,11 +536,11 @@ bool render_lights_should_render_light(long light_index, light_geometry *geometr
 		{
 			light_state *state = &light->state;
 
-			geometry_built = light_build_render_geometry(light_index, geometry, true);
+			light_renderable = light_build_render_geometry(light_index, geometry, true);
 			light_visible = rasterizer_light_visible(light_index, state, definition, geometry);
 		}
 
-		if (geometry_built)
+		if (light_renderable)
 		{
 			bool valid = light_geometry_is_valid(tag_name_strip_path(tag_get_name(light->definition_index)), definition, geometry);
 
@@ -559,7 +559,7 @@ bool render_lights_should_render_light(long light_index, light_geometry *geometr
 
 		result &= render_light_restrict_by_light_index == NONE || render_light_restrict_by_light_index == light_index;
 		result &= !render_default_lighting_at_console || !console_is_active();
-		result &= geometry_built;
+		result &= light_renderable;
 		result &= light_visible;
 		result &= light->location.cluster_index != NONE
 			|| (TEST_FLAG(definition->flags, _light_render_first_person_only_bit) && TEST_FLAG(definition->flags, _light_first_person_move_to_camera_bit));
@@ -575,24 +575,24 @@ bool render_lights_should_render_light(long light_index, light_geometry *geometr
 void render_light_visibility_postprocess(c_visibility_collection *collection, long light_index, long definition_index, long object_index, long ultimate_parent_object_index, bool spherical, bool *cast_shadows)
 {
 	light_datum *light = light_get(light_index);
-	light_definition *definition = light_definition_get(definition_index);
+	light_definition *light_definition = light_definition_get(definition_index);
 
-	if (TEST_FLAG(definition->flags, _light_environment_doesnt_cast_stencil_shadows_bit))
+	if (TEST_FLAG(light_definition->flags, _light_environment_doesnt_cast_stencil_shadows_bit))
 	{
 		collection->postprocess_filter_force_lit_and_shadow_casting(true, false, false, true, true, NONE);
 	}
 
-	if (TEST_FLAG(definition->flags, _light_objects_dont_cast_stencil_shadows_bit))
+	if (TEST_FLAG(light_definition->flags, _light_objects_dont_cast_stencil_shadows_bit))
 	{
 		collection->postprocess_filter_force_lit_and_shadow_casting(true, false, true, false, false, NONE);
 	}
 
-	if (TEST_FLAG(definition->flags, _light_ignore_parent_object_bit)
-		|| TEST_FLAG(definition->flags, _light_dont_shadow_parent_bit)
-		|| TEST_FLAG(definition->flags, _light_ignore_all_parents_bit))
+	if (TEST_FLAG(light_definition->flags, _light_ignore_parent_object_bit)
+		|| TEST_FLAG(light_definition->flags, _light_dont_shadow_parent_bit)
+		|| TEST_FLAG(light_definition->flags, _light_ignore_all_parents_bit))
 	{
-		bool lit = !TEST_FLAG(definition->flags, _light_ignore_parent_object_bit) | !TEST_FLAG(definition->flags, _light_ignore_all_parents_bit);
-		bool shadow_casting = !TEST_FLAG(definition->flags, _light_dont_shadow_parent_bit) | !TEST_FLAG(definition->flags, _light_ignore_all_parents_bit);
+		bool lit = !TEST_FLAG(light_definition->flags, _light_ignore_parent_object_bit) | !TEST_FLAG(light_definition->flags, _light_ignore_all_parents_bit);
+		bool shadow_casting = !TEST_FLAG(light_definition->flags, _light_dont_shadow_parent_bit) | !TEST_FLAG(light_definition->flags, _light_ignore_all_parents_bit);
 
 		collection->postprocess_filter_force_lit_and_shadow_casting(lit, shadow_casting, true, false, false, object_index);
 
@@ -601,13 +601,13 @@ void render_light_visibility_postprocess(c_visibility_collection *collection, lo
 			collection->postprocess_filter_force_lit_and_shadow_casting(lit, shadow_casting, true, false, false, ultimate_parent_object_index);
 		}
 	}
-	else if (TEST_FLAG(definition->flags, _light_ignore_all_parents_bit))
+	else if (TEST_FLAG(light_definition->flags, _light_ignore_all_parents_bit))
 	{
 		collection->postprocess_filter_force_lit_and_shadow_casting(false, false, true, false, false, ultimate_parent_object_index);
 	}
 
 	if (collection->get_clusters()->get_count() > 0
-		&& TEST_FLAG(definition->flags, _light_force_cast_environment_shadows_through_portals_bit)
+		&& TEST_FLAG(light_definition->flags, _light_force_cast_environment_shadows_through_portals_bit)
 		&& collection->get_clusters()->get_count() > 1)
 	{
 		light->state.shadow_fade = 1.0f;
@@ -679,13 +679,13 @@ void render_lights_new(void)
 
 		if (debug_light_suppressor == _debug_light_suppressor_lights)
 		{
-			c_static_string<256> string;
-			real_point3d center;
+			c_static_string<256> str;
+			real_point3d point;
 			real radius;
 
-			light_get_bounding_sphere(lights[index].light_index, &center, &radius);
-			string.append_print("%d: %f, %f", index, lights[index].scale, lights[index].screen_size);
-			render_debug_string_at_point(&center, string.get_string(), global_real_argb_yellow);
+			light_get_bounding_sphere(lights[index].light_index, &point, &radius);
+			str.append_print("%d: %f, %f", index, lights[index].scale, lights[index].screen_size);
+			render_debug_string_at_point(&point, str.get_string(), global_real_argb_yellow);
 		}
 
 		if (lights[index].scale > minimum_scale)
@@ -822,8 +822,8 @@ long get_rendered_lightmap_shadows(c_static_array<s_incoming_light, MAXIMUM_REND
 	{
 		long lightmap_shadow_object_index = objects->get_item(index);
 		word visible_object_flags = objects->get_flags(index);
-		real shadow_opacity;
-		bool is_creature;
+		real lightmap_shadow_alpha;
+		bool use_simple_lightmap_shadows;
 
 		match_assert(THIS_FILE, 1742, lightmap_shadow_object_index!=NONE);
 
@@ -831,7 +831,7 @@ long get_rendered_lightmap_shadows(c_static_array<s_incoming_light, MAXIMUM_REND
 			|| (depth_range == _render_scene_depth_range_far && TEST_FLAG(visible_object_flags, _visible_item_in_far_bit))
 			|| (depth_range == _render_scene_depth_range_near && TEST_FLAG(visible_object_flags, _visible_item_in_near_bit)))
 		{
-			bool should_cast_shadow = render_object_should_cast_lightmap_shadows(lightmap_shadow_object_index, &shadow_opacity, &is_creature);
+			bool should_cast_shadow = render_object_should_cast_lightmap_shadows(lightmap_shadow_object_index, &lightmap_shadow_alpha, &use_simple_lightmap_shadows);
 
 			if (should_cast_shadow && shadow_count < MAXIMUM_RENDERED_LIGHTMAP_SHADOWS)
 			{
@@ -842,7 +842,7 @@ long get_rendered_lightmap_shadows(c_static_array<s_incoming_light, MAXIMUM_REND
 
 				shadows[shadow_count].light_index = lightmap_shadow_object_index;
 				shadows[shadow_count].object_index = lightmap_shadow_object_index;
-				shadows[shadow_count].scale = shadow_opacity;
+				shadows[shadow_count].scale = lightmap_shadow_alpha;
 				shadows[shadow_count].screen_size = render_projection_sphere_diameter_in_pixels(&render.projection, &center, radius);
 				shadows[shadow_count].first_person = render_object_is_first_person(lightmap_shadow_object_index);
 				shadows[shadow_count].attached_to_weapon = false;

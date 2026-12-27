@@ -668,7 +668,7 @@ static int dialogue_still_desirable(ai_dialogue_definitions *dialogue_globals, l
 				result = false;
 			}
 			else if (record->ai_packet.dialogue_index >= 0 &&
-				record->ai_packet.dialogue_index < k_number_of_dialogue_events &&
+				record->ai_packet.dialogue_index < k_dialogue_type_count &&
 				record->ai_packet.listener_object_index != NONE)
 			{
 				switch (record->ai_packet.dialogue_index)

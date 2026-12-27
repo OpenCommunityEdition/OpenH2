@@ -60,7 +60,7 @@ enum
 
 inline void matrix4x3_rotation_from_vectors_up_forward(real_matrix4x3 *matrix, real_vector3d const *forward, real_vector3d const *up);
 inline void real_matrix4x3_to_s_model_skinning_matrix_scale_xy(s_model_skinning_matrix *skinning_matrix, real_matrix4x3 const *matrix, real scale_x, real scale_y);
-static unsigned long FtoDW(real f);
+static unsigned long FtoDW(real value);
 
 /* ---------- globals */
 
@@ -409,10 +409,10 @@ bool c_water_renderer::render_water(bool enable, bool clear_alpha)
 			if (visible && geometry_cache_block_load(&water->block_info) && water->shader.index != NONE)
 			{
 				long shader_index = water->shader.index;
-				s_shader_pass_postprocess_implementation_new const *implementation = shader_get_pass_implementation(shader_index, 0, _render_layer_lightmap_indirect, 0, 0);
-				long vertex_shader_index = implementation->vertex_shader_index;
-				bool has_refraction = TEST_BIT(implementation->flags, _shader_pass_implementation_refraction_bit);
-				bool has_reflection = TEST_BIT(implementation->flags, _shader_pass_implementation_reflection_bit);
+				s_shader_pass_postprocess_implementation_new const *postprocess_implementation = shader_get_pass_implementation(shader_index, 0, _render_layer_lightmap_indirect, 0, 0);
+				long vertex_shader_index = postprocess_implementation->vertex_shader_index;
+				bool has_refraction = TEST_BIT(postprocess_implementation->required_texture_externs, _shader_pass_implementation_refraction_bit);
+				bool has_reflection = TEST_BIT(postprocess_implementation->required_texture_externs, _shader_pass_implementation_reflection_bit);
 
 				if (has_refraction)
 				{

@@ -4,6 +4,7 @@
 #include "cseries/cseries_errors.h"
 #include "cache/texture_cache.h"
 #include "game/multiplayer_game_hopper.h"
+#include "game/multiplayer_game_hopper_configuration_file.h"
 #include "game/multiplayer_game_hopper_file.h"
 #include "game/players.h"
 #include "input/controllers.h"
@@ -29,21 +30,11 @@
 
 enum
 {
-	k_hopper_timeout_never = 0x7fffffff,
-	k_multiplayer_hopper_storage_buffer_size = 0x20000
-};
-
-/* ---------- types */
-
-struct s_multiplayer_game_config
-{
-	c_hopper_configuration hopper_configurations[k_maximum_hoppers];
-	s_game_variant_playlist playlists[k_maximum_hoppers];
+	k_hopper_timeout_never = 0x7fffffff
 };
 
 /* ---------- prototypes */
 
-void multiplayer_game_hopper_file_build_default(s_multiplayer_game_config *config_file);
 static bool game_hopper_file_build_default_file(c_network_storage_item_interface *interface_item);
 static bool write_hopper_configuration_to_utility_drive(s_multiplayer_game_config *config_file);
 static void build_hopper_file_reference(s_file_reference *file_reference);
@@ -76,12 +67,12 @@ static c_hopper_configuration g_hopper_configurations[k_maximum_hoppers] = {};
 
 long c_hopper_configuration::get_maximum_match_skill_level(long skill_level) const
 {
-	match_assert(THIS_FILE, 112, is_valid());
-	match_assert(THIS_FILE, 113, skill_level>=0&&skill_level<=k_maximum_player_skill_level);
+	match_assert(THIS_FILE, 110, is_valid());
+	match_assert(THIS_FILE, 111, skill_level>=0&&skill_level<=k_maximum_player_skill_level);
 
 	long maximum_match_skill_level = m_maximum_match_skill_levels[skill_level];
 
-	match_assert(THIS_FILE, 116, maximum_match_skill_level>=skill_level&&maximum_match_skill_level<=k_maximum_player_skill_level);
+	match_assert(THIS_FILE, 114, maximum_match_skill_level>=skill_level&&maximum_match_skill_level<=k_maximum_player_skill_level);
 
 	return maximum_match_skill_level;
 }
@@ -90,31 +81,31 @@ long c_hopper_configuration::get_minimum_match_skill_level(long skill_level) con
 {
 	long minimum_match_skill_level = skill_level;
 
-	match_assert(THIS_FILE, 126, is_valid());
-	match_assert(THIS_FILE, 127, skill_level>=0&&skill_level<=k_maximum_player_skill_level);
+	match_assert(THIS_FILE, 124, is_valid());
+	match_assert(THIS_FILE, 125, skill_level>=0&&skill_level<=k_maximum_player_skill_level);
 
 	while (minimum_match_skill_level > 0 && get_maximum_match_skill_level(minimum_match_skill_level - 1) >= skill_level)
 	{
 		minimum_match_skill_level--;
 	}
 
-	match_assert(THIS_FILE, 135, minimum_match_skill_level<=skill_level&&minimum_match_skill_level>=0);
+	match_assert(THIS_FILE, 133, minimum_match_skill_level<=skill_level&&minimum_match_skill_level>=0);
 
 	return minimum_match_skill_level;
 }
 
 void c_hopper_configuration::get_name(e_language language, wchar_t (&name)[k_hopper_maximum_name_length]) const
 {
-	match_assert(THIS_FILE, 144, is_valid());
-	match_assert(THIS_FILE, 145, language>=0&&language<k_language_count);
+	match_assert(THIS_FILE, 142, is_valid());
+	match_assert(THIS_FILE, 143, language>=0&&language<k_language_count);
 
 	utf8_string_to_wchar_string(m_name[language], name, k_hopper_maximum_name_length);
 }
 
 void c_hopper_configuration::get_description(e_language language, wchar_t (&description)[k_hopper_description_length]) const
 {
-	match_assert(THIS_FILE, 155, is_valid());
-	match_assert(THIS_FILE, 156, language>=0&&language<k_language_count);
+	match_assert(THIS_FILE, 153, is_valid());
+	match_assert(THIS_FILE, 154, language>=0&&language<k_language_count);
 
 	utf8_string_to_wchar_string(m_description[language], description, k_hopper_description_length);
 }
@@ -140,7 +131,7 @@ s_leaderboard_identifier c_hopper_configuration::get_monthly_leaderboard_identif
 
 long c_hopper_configuration::get_give_up_timeout_msec(void) const
 {
-	match_assert(THIS_FILE, 191, is_valid());
+	match_assert(THIS_FILE, 189, is_valid());
 
 	return m_give_up_timeout_msec;
 }
@@ -151,7 +142,7 @@ long c_hopper_configuration::get_game_start_timeout_msec(long player_count) cons
 	long minimum_player_count = get_minimum_player_count();
 	long timeout;
 
-	match_assert(THIS_FILE, 203, is_valid());
+	match_assert(THIS_FILE, 201, is_valid());
 
 	if (player_count < minimum_player_count || player_count > maximum_player_count)
 	{
@@ -163,7 +154,7 @@ long c_hopper_configuration::get_game_start_timeout_msec(long player_count) cons
 	}
 	else
 	{
-		match_assert(THIS_FILE, 215, player_count>0);
+		match_assert(THIS_FILE, 213, player_count>0);
 
 		timeout = m_game_start_timeouts[player_count - 1];
 	}
@@ -199,8 +190,8 @@ e_hopper_status c_hopper_configuration::get_status(void) const
 
 void c_hopper_configuration::set_status(e_hopper_status status)
 {
-	match_assert(THIS_FILE, 254, is_valid());
-	match_assert(THIS_FILE, 255, status>=0&&status<k_hopper_status_count);
+	match_assert(THIS_FILE, 252, is_valid());
+	match_assert(THIS_FILE, 253, status>=0&&status<k_hopper_status_count);
 
 	m_status = status;
 }
@@ -209,7 +200,7 @@ long c_hopper_configuration::get_minimum_squad_size(void) const
 {
 	long minimum_squad_size = 0;
 
-	match_assert(THIS_FILE, 265, is_valid());
+	match_assert(THIS_FILE, 263, is_valid());
 
 	switch (m_hopper_type)
 	{
@@ -235,7 +226,7 @@ long c_hopper_configuration::get_maximum_squad_size(void) const
 {
 	long maximum_squad_size = 0;
 
-	match_assert(THIS_FILE, 585, is_valid());
+	match_assert(THIS_FILE, 293, is_valid());
 
 	switch (m_hopper_type)
 	{
@@ -263,7 +254,7 @@ long c_hopper_configuration::get_minimum_player_count(void) const
 {
 	long players = 0;
 
-	match_assert(THIS_FILE, 595, is_valid());
+	match_assert(THIS_FILE, 326, is_valid());
 
 	switch (m_hopper_type)
 	{
@@ -291,7 +282,7 @@ long c_hopper_configuration::get_maximum_player_count(void) const
 {
 	long players = 0;
 
-	match_assert(THIS_FILE, 604, is_valid());
+	match_assert(THIS_FILE, 359, is_valid());
 
 	switch (m_hopper_type)
 	{
@@ -319,7 +310,7 @@ long c_hopper_configuration::get_minimum_team_size(void) const
 {
 	long players = 0;
 
-	match_assert(THIS_FILE, 612, is_valid());
+	match_assert(THIS_FILE, 392, is_valid());
 
 	switch (m_hopper_type)
 	{
@@ -347,7 +338,7 @@ long c_hopper_configuration::get_maximum_team_size(void) const
 {
 	long players = 0;
 
-	match_assert(THIS_FILE, 622, is_valid());
+	match_assert(THIS_FILE, 425, is_valid());
 
 	switch (m_hopper_type)
 	{
@@ -626,11 +617,15 @@ void c_hopper_configuration::build_universal(e_hopper_type hopper_type, s_leader
 	m_status = _hopper_status_none;
 	m_leaderboard_identifier = leaderboard_identifier;
 
+#ifdef TAG_BUILD
+	unicode_string_list_index = tag_load(MULTILINGUAL_UNICODE_STRING_LIST_GROUP_TAG, k_multiplayer_hopper_unicode_string_list, FLAG(_tag_load_without_children_bit));
+#else
 	s_user_interface_tag_globals const *user_interface_tag_globals = user_interface_tag_globals_try_and_get();
 	if (user_interface_tag_globals)
 	{
 		unicode_string_list_index = user_interface_tag_globals->multiplayer_hopper_strings.index;
 	}
+#endif
 
 	if (unicode_string_list_index != NONE)
 	{
@@ -690,7 +685,7 @@ void c_hopper_configuration::build_universal(e_hopper_type hopper_type, s_leader
 	{
 		long timeout = game_start_timeouts[player_count - 1];
 
-		match_assert(THIS_FILE, 859, timeout==k_hopper_timeout_never||(timeout>=0&&timeout<=maximum_game_start_timeout_msec));
+		match_assert(THIS_FILE, 828, timeout==k_hopper_timeout_never||(timeout>=0&&timeout<=maximum_game_start_timeout_msec));
 
 		m_game_start_timeouts[player_count - 1] = timeout;
 	}
@@ -712,12 +707,12 @@ void c_hopper_configuration::build_ffa_game_start_timeouts(long minimum_player_c
 		}
 		else
 		{
-			match_assert(THIS_FILE, 885, maximum_player_count>minimum_player_count);
+			match_assert(THIS_FILE, 854, maximum_player_count>minimum_player_count);
 
 			timeout_msec = (maximum_player_count - player_count) * maximum_game_start_timeout_msec / (maximum_player_count - minimum_player_count);
 		}
 
-		match_assert(THIS_FILE, 890, timeout_msec==k_hopper_timeout_never||(timeout_msec>=0&&timeout_msec<=maximum_game_start_timeout_msec));
+		match_assert(THIS_FILE, 859, timeout_msec==k_hopper_timeout_never||(timeout_msec>=0&&timeout_msec<=maximum_game_start_timeout_msec));
 
 		game_start_timeouts[player_count - 1] = timeout_msec;
 	}
@@ -728,7 +723,7 @@ void c_hopper_configuration::build_team_game_start_timeouts(long team_count, lon
 	long maximum_player_count = team_count * maximum_team_size;
 	long minimum_player_count = team_count * minimum_team_size;
 
-	match_assert(THIS_FILE, 906, team_count>0);
+	match_assert(THIS_FILE, 875, team_count>0);
 
 	for (long player_count = 1; player_count <= k_maximum_players; player_count++)
 	{
@@ -746,13 +741,13 @@ void c_hopper_configuration::build_team_game_start_timeouts(long team_count, lon
 		{
 			long smallest_team_size = player_count / team_count;
 
-			match_assert(THIS_FILE, 924, maximum_player_count>minimum_player_count);
-			match_assert(THIS_FILE, 925, smallest_team_size>=minimum_team_size&&smallest_team_size<=maximum_team_size);
+			match_assert(THIS_FILE, 893, maximum_player_count>minimum_player_count);
+			match_assert(THIS_FILE, 894, smallest_team_size>=minimum_team_size&&smallest_team_size<=maximum_team_size);
 
 			timeout_msec = (maximum_team_size - smallest_team_size) * maximum_game_start_timeout_msec / (maximum_team_size - minimum_team_size);
 		}
 
-		match_assert(THIS_FILE, 930, timeout_msec==k_hopper_timeout_never||(timeout_msec>=0&&timeout_msec<=maximum_game_start_timeout_msec));
+		match_assert(THIS_FILE, 899, timeout_msec==k_hopper_timeout_never||(timeout_msec>=0&&timeout_msec<=maximum_game_start_timeout_msec));
 
 		game_start_timeouts[player_count - 1] = timeout_msec;
 	}
@@ -766,7 +761,7 @@ void c_hopper_configuration::build_ranked_teams(string_id name, string_id descri
 	build_universal(_hopper_type_ranked_teams, leaderboard_identifier, name, description, maximum_game_start_timeout_msec, game_start_timeouts, give_up_timeout_msec);
 	m_ranked_teams = *ranked_teams_configuration;
 
-	match_assert(THIS_FILE, 960, is_valid());
+	match_assert(THIS_FILE, 928, is_valid());
 }
 
 void c_hopper_configuration::build_unranked_teams(string_id name, string_id description, s_leaderboard_identifier leaderboard_identifier, s_unranked_teams_hopper_configuration const *unranked_teams_configuration, long maximum_game_start_timeout_msec, long give_up_timeout_msec)
@@ -777,7 +772,7 @@ void c_hopper_configuration::build_unranked_teams(string_id name, string_id desc
 	build_universal(_hopper_type_unranked_teams, leaderboard_identifier, name, description, maximum_game_start_timeout_msec, game_start_timeouts, give_up_timeout_msec);
 	m_unranked_teams = *unranked_teams_configuration;
 
-	match_assert(THIS_FILE, 986, is_valid());
+	match_assert(THIS_FILE, 953, is_valid());
 }
 
 void c_hopper_configuration::build_ffa(bool ranked, string_id name, string_id description, s_leaderboard_identifier leaderboard_identifier, s_ffa_hopper_configuration const *ffa_configuration, long maximum_game_start_timeout_msec, long give_up_timeout_msec)
@@ -789,7 +784,7 @@ void c_hopper_configuration::build_ffa(bool ranked, string_id name, string_id de
 	build_universal(hopper_type, leaderboard_identifier, name, description, maximum_game_start_timeout_msec, game_start_timeouts, give_up_timeout_msec);
 	m_ffa = *ffa_configuration;
 
-	match_assert(THIS_FILE, 1013, is_valid());
+	match_assert(THIS_FILE, 979, is_valid());
 }
 
 void c_hopper_configuration::build_clan(string_id name, string_id description, s_leaderboard_identifier leaderboard_identifier, s_clan_hopper_configuration const *clan_configuration, long give_up_timeout_msec)
@@ -801,12 +796,12 @@ void c_hopper_configuration::build_clan(string_id name, string_id description, s
 	build_universal(_hopper_type_clan, leaderboard_identifier, name, description, maximum_game_start_timeout_msec, game_start_timeouts, give_up_timeout_msec);
 	m_clan = *clan_configuration;
 
-	match_assert(THIS_FILE, 1039, is_valid());
+	match_assert(THIS_FILE, 1004, is_valid());
 }
 
 void c_hopper_configuration::build(e_network_game_hopper hopper)
 {
-	match_assert(THIS_FILE, 1044, hopper>=0&&hopper<k_network_game_hopper_count);
+	match_assert(THIS_FILE, 1009, hopper>=0&&hopper<k_network_game_hopper_count);
 
 	csmemset(this, 0, sizeof(c_hopper_configuration));
 
@@ -995,7 +990,7 @@ bool multiplayer_game_hopper_file_downloading(real *progress)
 
 void multiplayer_game_hopper_file_build_default(s_multiplayer_game_config *config_file)
 {
-	match_assert(THIS_FILE, 1555, config_file);
+	match_assert(THIS_FILE, 1474, config_file);
 
 	csmemset(config_file, 0, sizeof(s_multiplayer_game_config));
 
@@ -1044,6 +1039,7 @@ static bool game_hopper_file_build_default_file(c_network_storage_item_interface
 
 static bool write_hopper_configuration_to_utility_drive(s_multiplayer_game_config *config_file)
 {
+#ifdef _XBOX
 	s_file_reference file_reference;
 	{
 		bool success = false;
@@ -1077,14 +1073,19 @@ static bool write_hopper_configuration_to_utility_drive(s_multiplayer_game_confi
 
 		return success;
 	}
+#else
+	return false;
+#endif
 }
 
 static void build_hopper_file_reference(s_file_reference *file_reference)
 {
+#ifdef _XBOX
 	match_assert(THIS_FILE, 1465, file_reference);
 
 	file_reference_create_from_path(file_reference, "n:\\", true);
 	file_reference_set_name(file_reference, k_xbox_hopper_filename);
+#endif
 }
 
 static bool game_hopper_file_build_local_file(c_network_storage_item_interface *interface_item)
@@ -1096,7 +1097,7 @@ static bool game_hopper_file_build_local_file(c_network_storage_item_interface *
 		byte const *compressed_buffer = interface_item->get_readonly_payload();
 		unsigned long compressed_size = interface_item->get_payload_size();
 
-		match_assert(THIS_FILE, 1619, compressed_buffer);
+		match_assert(THIS_FILE, 1541, compressed_buffer);
 
 		if (compressed_buffer && compressed_size > 0)
 		{
@@ -1113,7 +1114,7 @@ static bool game_hopper_file_build_local_file(c_network_storage_item_interface *
 
 					if (runtime_data_decompress(compressed_buffer, compressed_size, decompressed_buffer, &actual_size, decompressed_size))
 					{
-						match_assert(THIS_FILE, 1656, actual_size >= sizeof(s_multiplayer_game_config));
+						match_assert(THIS_FILE, 1559, actual_size >= sizeof(s_multiplayer_game_config));
 
 						if (write_hopper_configuration_to_utility_drive(decompressed_buffer))
 						{
@@ -1140,9 +1141,9 @@ static bool game_hopper_file_build_local_file(c_network_storage_item_interface *
 
 bool multiplayer_game_hopper_file_read_hopper_configuration(e_network_game_hopper hopper_index, c_hopper_configuration *hopper_configuration)
 {
-	match_assert(THIS_FILE, 1698, hopper_index>=0 && hopper_index<k_maximum_hoppers);
-	match_assert(THIS_FILE, 1699, hopper_configuration);
-	match_assert(THIS_FILE, 1700, g_multiplayer_hopper_file_interface.valid());
+	match_assert(THIS_FILE, 1590, hopper_index>=0 && hopper_index<k_maximum_hoppers);
+	match_assert(THIS_FILE, 1591, hopper_configuration);
+	match_assert(THIS_FILE, 1592, g_multiplayer_hopper_file_interface.valid());
 
 	bool success = false;
 
@@ -1151,7 +1152,7 @@ bool multiplayer_game_hopper_file_read_hopper_configuration(e_network_game_hoppe
 		s_file_reference file_reference;
 		build_hopper_file_reference(&file_reference);
 
-		match_assert(THIS_FILE, 1712, file_exists(&file_reference));
+		match_assert(THIS_FILE, 1604, file_exists(&file_reference));
 
 		unsigned long error = 0;
 
@@ -1173,9 +1174,9 @@ bool multiplayer_game_hopper_file_read_hopper_configuration(e_network_game_hoppe
 
 bool multiplayer_game_hopper_file_read_variant_playlist(e_network_game_hopper hopper_index, s_game_variant_playlist *game_variant_playlist)
 {
-	match_assert(THIS_FILE, 1740, hopper_index>=0 && hopper_index<k_maximum_hoppers);
-	match_assert(THIS_FILE, 1741, game_variant_playlist);
-	match_assert(THIS_FILE, 1742, g_multiplayer_hopper_file_interface.valid());
+	match_assert(THIS_FILE, 1630, hopper_index>=0 && hopper_index<k_maximum_hoppers);
+	match_assert(THIS_FILE, 1631, game_variant_playlist);
+	match_assert(THIS_FILE, 1632, g_multiplayer_hopper_file_interface.valid());
 
 	bool success = false;
 
@@ -1184,7 +1185,7 @@ bool multiplayer_game_hopper_file_read_variant_playlist(e_network_game_hopper ho
 		s_file_reference file_reference;
 		build_hopper_file_reference(&file_reference);
 
-		match_assert(THIS_FILE, 1753, file_exists(&file_reference));
+		match_assert(THIS_FILE, 1644, file_exists(&file_reference));
 
 		unsigned long error = 0;
 
@@ -1208,8 +1209,8 @@ bool multiplayer_game_hopper_file_hopper_is_valid(e_network_game_hopper hopper_i
 {
 	bool valid = false;
 
-	match_assert(THIS_FILE, 1797, hopper_index>=0 && hopper_index<k_maximum_hoppers);
-	match_assert(THIS_FILE, 1798, g_multiplayer_hopper_file_interface.valid());
+	match_assert(THIS_FILE, 1671, hopper_index>=0 && hopper_index<k_maximum_hoppers);
+	match_assert(THIS_FILE, 1672, g_multiplayer_hopper_file_interface.valid());
 
 	if (multiplayer_game_hopper_file_ready())
 	{
@@ -1221,8 +1222,8 @@ bool multiplayer_game_hopper_file_hopper_is_valid(e_network_game_hopper hopper_i
 
 c_hopper_configuration const *multiplayer_game_hopper_file_get_cached_hopper_configuration(e_network_game_hopper hopper)
 {
-	match_assert(THIS_FILE, 1811, hopper>=0 && hopper<k_maximum_hoppers);
-	match_assert(THIS_FILE, 1812, g_multiplayer_hopper_file_interface.valid());
+	match_assert(THIS_FILE, 1685, hopper>=0 && hopper<k_maximum_hoppers);
+	match_assert(THIS_FILE, 1686, g_multiplayer_hopper_file_interface.valid());
 
 	return &g_hopper_configurations[hopper];
 }
@@ -1294,8 +1295,8 @@ e_hopper_status multiplayer_game_hopper_file_calculate_hopper_status(e_network_g
 {
 	e_hopper_status status = _hopper_status_none;
 
-	match_assert(THIS_FILE, 1895, hopper>=0 && hopper<k_maximum_hoppers);
-	match_assert(THIS_FILE, 1896, g_multiplayer_hopper_file_interface.valid());
+	match_assert(THIS_FILE, 1767, hopper>=0 && hopper<k_maximum_hoppers);
+	match_assert(THIS_FILE, 1768, g_multiplayer_hopper_file_interface.valid());
 
 	if (g_multiplayer_hopper_file_interface.ready())
 	{

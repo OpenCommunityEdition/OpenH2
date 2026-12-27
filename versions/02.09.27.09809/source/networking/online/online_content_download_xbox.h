@@ -23,7 +23,14 @@ struct s_downloaded_content
 
 bool downloaded_content_find_first(s_downloaded_content_find **find_handle, s_downloaded_content *content);
 bool downloaded_content_find_next(s_downloaded_content_find *find_handle, s_downloaded_content *content);
+#ifdef _XBOX
 bool online_content_search_new_content_is_available(void);
+#else
+inline bool online_content_search_new_content_is_available(void)
+{
+	return false;
+}
+#endif
 long online_content_search_for_new_content(void);
 void online_content_search_notify_new_content_results(long result);
 

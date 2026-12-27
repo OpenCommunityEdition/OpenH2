@@ -428,12 +428,12 @@ static e_character_data_index character_data_find(e_font_index font_index, e_utf
 
 static e_character_data_index character_data_allocate(e_font_index font_index, e_utf32 character)
 {
-	e_character_data_index character_data_index = character_data_find(font_index, character);
+	e_character_data_index datum_index = character_data_find(font_index, character);
 
-	if (character_data_index == _character_data_index_none)
+	if (datum_index == _character_data_index_none)
 	{
-		character_data_index = (e_character_data_index)datum_new(font_cache_globals.character_data);
-		if (character_data_index == _character_data_index_none)
+		datum_index = (e_character_data_index)datum_new(font_cache_globals.character_data);
+		if (datum_index == _character_data_index_none)
 		{
 			long time = font_cache_globals.time;
 			long oldest_age = 0;
@@ -449,21 +449,21 @@ static e_character_data_index character_data_allocate(e_font_index font_index, e
 					if (age > oldest_age)
 					{
 						oldest_age = age;
-						character_data_index = (e_character_data_index)iterator.get_index();
+						datum_index = (e_character_data_index)iterator.get_index();
 					}
 				}
 			}
 
-			if (character_data_index != _character_data_index_none)
+			if (datum_index != _character_data_index_none)
 			{
-				character_data_free(character_data_index);
-				character_data_index = (e_character_data_index)datum_new_at_index(font_cache_globals.character_data, character_data_index);
+				character_data_free(datum_index);
+				datum_index = (e_character_data_index)datum_new_at_index(font_cache_globals.character_data, datum_index);
 			}
 		}
 
-		if (character_data_index != _character_data_index_none)
+		if (datum_index != _character_data_index_none)
 		{
-			s_character_datum *character_datum = character_get(character_data_index);
+			s_character_datum *character_datum = character_get(datum_index);
 
 			datum_clear(character_datum, sizeof(s_character_datum));
 			character_datum->key.character = character;
@@ -478,14 +478,14 @@ static e_character_data_index character_data_allocate(e_font_index font_index, e
 			character_datum->hardware_block_index = NONE;
 
 			{
-				bool added = font_cache_globals.character_hash_table.add(&character_datum->key, &character_data_index);
+				bool added = font_cache_globals.character_hash_table.add(&character_datum->key, &datum_index);
 
 				match_assert(THIS_FILE, 575, added);
 			}
 		}
 	}
 
-	return character_data_index;
+	return datum_index;
 }
 
 static void character_data_free(e_character_data_index character_data_index)
@@ -893,9 +893,9 @@ static long font_read_position(e_font_index font_index, void *buffer, long size,
 	}
 	else
 	{
-		s_file_handle file = font_index_get_file(font_index);
+		s_file_handle file_handle = font_index_get_file(font_index);
 
-		async_task_id = async_read_position(file, buffer, size, offset, _async_category_text, priority, bytes_read, done);
+		async_task_id = async_read_position(file_handle, buffer, size, offset, _async_category_text, priority, bytes_read, done);
 	}
 
 	return async_task_id;

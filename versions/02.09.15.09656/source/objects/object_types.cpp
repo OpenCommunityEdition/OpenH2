@@ -1326,10 +1326,10 @@ static bool should_render_debug_object(long object_index)
 	{
 		if (debug_objects_type_mask == 0 || TEST_BIT(debug_objects_type_mask, object_get_type(object_index)))
 		{
-			bool is_first_person_object;
+			bool first_person_only;
 
-			render_object_should_be_visible(object_index, &is_first_person_object);
-			if (!is_first_person_object)
+			render_object_should_be_visible(object_index, &first_person_only);
+			if (!first_person_only)
 			{
 				should_render = true;
 			}

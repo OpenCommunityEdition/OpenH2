@@ -73,6 +73,10 @@ void error_enable_display_by_string(char const *name, bool enable);
 void __cdecl error_va(e_error_category category, e_error_priority priority, char const *format, char *arguments);
 void errors_output_to_debug_file(bool output_to_debug_file);
 void errors_overflow_suppression_enable(bool overflow_suppression);
+#ifdef TAG_BUILD
+void errors_suppress_dialogs(bool suppress);
+bool errors_dialogs_suppressed(void);
+#endif
 char const *error_get(void);
 void errors_clear(void);
 void errors_idle(void);

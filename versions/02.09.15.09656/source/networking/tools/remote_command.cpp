@@ -531,7 +531,7 @@ void remote_camera_force_update(
 
 bool remote_add_object(
 	long object_type,
-	long new_object_count)
+	long original_object_count)
 {
 	return false;
 }

@@ -1,0 +1,116 @@
+{
+    // tool.exe of Halo 2 02.09.27.09809 (Sep 27 2004): the command line program that imports assets into tags and builds maps.
+    // It shares its source with the game (sep27). It came without a map: map.txt was rebuilt, see docs/windows_programs_2004.md.
+    // Compiler: cl 13.10.3077 (Visual C++ 7.1), the same as for the game, but optimized with /O2 and with asserts.
+    // Paths are relative to build/cl, where tools/cl.py runs the compiler.
+    "name": "tool04",
+    "title": "02.09.27.09809, Sep 27 2004, tool.exe (Windows, optimized, with asserts)",
+    // C++ headers of 7.1, then the Windows and DirectX 8 headers that only the package of 7.0 has. The Xbox SDK's come last, for
+    // the files that still include some.
+    "headers": ["13.10.3077", "13.00.9466", "xdk"],
+    "executable": "tool",
+    "sha256": {
+        "exe": "59e2c374739342e1012791eb784a2bec7b17edfa06587cfb63a9fb0dbc75cf5b"
+    },
+    // `executable` stands for the objects that are linked without a library. That the libraries are those of the game is a guess.
+    "libraries": [
+        "executable",
+        "blamlibWin32Tag_Debug",
+        "graphicslibWin32Tag_Debug",
+        "libtiffWin32Tag_Debug",
+        "networkinglibWin32Tag_Debug",
+        "objectslibWin32Tag_Debug",
+        "zlibWin32Tag_Debug"
+    ],
+    // The linker folded functions with the same code.
+    "folded": true,
+    "progress_categories": {
+        "tool": "tool",
+        "blamlib": "blamlib",
+        "graphicslib": "graphicslib",
+        "libtiff": "libtiff",
+        "networkinglib": "networkinglib",
+        "objectslib": "objectslib",
+        "zlib": "zlib"
+    },
+    "extracted_data": {
+        "damaged_media_english.inl": {"symbol": "_k_damaged_media_bitmap_english", "size": "0x53D"},
+        "damaged_media_japanese.inl": {"symbol": "_k_damaged_media_bitmap_japanese", "size": "0xA94"},
+        "damaged_media_german.inl": {"symbol": "_k_damaged_media_bitmap_german", "size": "0x4EE"},
+        "damaged_media_french.inl": {"symbol": "_k_damaged_media_bitmap_french", "size": "0x59F"},
+        "damaged_media_spanish.inl": {"symbol": "_k_damaged_media_bitmap_spanish", "size": "0x4A5"},
+        "damaged_media_italian.inl": {"symbol": "_k_damaged_media_bitmap_italian", "size": "0x455"},
+        "damaged_media_korean.inl": {"symbol": "_k_damaged_media_bitmap_korean", "size": "0x787"},
+        "damaged_media_traditional_chinese.inl": {"symbol": "_k_damaged_media_bitmap_traditional_chinese", "size": "0x951"},
+        "fallback_font_data.inl": {"symbol": "?k_fallback_font_data@@3QBEB", "size": "0x4393A"},
+        "saved_game_image.inl": {"symbol": "_k_game_variant_metadata_image", "size": "0x1000"}
+    },
+    // Files with source that do not compile for Windows yet, most of them because they use the Xbox. Take a line out once one does.
+    "unported": [
+        "networking/online/online_task_xbox.cpp"
+    ],
+    "source_cflags": {
+        "versions/02.09.27.09809/source/physics/havok_dump.cpp": "game_havok_precompiled",
+        "versions/02.09.27.09809/source/physics/havok_shapes.cpp": "game_havok_precompiled",
+        "versions/02.09.27.09809/source/physics/physics_model_definitions.cpp": "game_havok_shapes_precompiled",
+        "versions/02.09.27.09809/source/sound/game_sound_definitions.cpp": "game_random_precompiled",
+        // As in the game: these functions stand next to each other without padding.
+        "versions/02.09.27.09809/source/interface/": "game_size",
+        "versions/02.09.27.09809/source/source_control/": "game_atl",
+        "versions/02.09.27.09809/source/cache/cache_file_builder.cpp": "game_atl",
+        "versions/02.09.27.09809/source/tag_files/file_change_watch_pc.cpp": "game_atl",
+        "versions/02.09.27.09809/source/tool/import_video_windows.cpp": "game_executable_atl",
+        "versions/02.09.27.09809/source/interface/debug_menu/": "game"
+    },
+    "cflags": {
+        // /D_WIN32_WINNT=0x0400: the program imports SwitchToThread, which the headers only have from there on.
+        // /DHK_DEBUG: with it 125 functions more match.
+        "common": {
+            "flags": ["/nologo", "/O2", "/Oy-", "/DWIN32", "/D_WIN32_WINNT=0x0400", "/DTAG_BUILD", "/DDEBUG", "/DASSERTS_ENABLED", "/DHK_DEBUG", "/DCOMPILING_ROCKALL_LIBRARY", "/I..\\..\\source"]
+        },
+        "game": {
+            "base": "common",
+            "flags": ["/GF", "/Z7", "/TP", "/GX"]
+        },
+        // Library files that use the strings of ATL 7.1, which comes with the compiler.
+        "game_atl": {
+            "base": "game",
+            "flags": ["/D_MBCS", "/DSHANDLE_PTR=long", "/I..\\..\\..\\..\\build\\compilers\\vc71-13.10.3077\\mfc\\include"]
+        },
+        "game_size": {
+            "base": "game",
+            "flags": ["/Os"]
+        },
+        "game_executable": {
+            "base": "game",
+            "flags": ["/DTOOL_BUILD"]
+        },
+        "game_executable_atl": {
+            "base": "game_atl",
+            "flags": ["/DTOOL_BUILD"]
+        },
+        // Files of the libraries that match only with a precompiled header, which they make themselves: see tools/cl_precompiled.py.
+        "game_havok_precompiled": {
+            "base": "game",
+            "flags": ["/Ycphysics/havok_utilities.h"]
+        },
+        "game_havok_shapes_precompiled": {
+            "base": "game",
+            "flags": ["/Ycphysics/havok_tag_shapes.h"]
+        },
+        "game_random_precompiled": {
+            "base": "game",
+            "flags": ["/Ycmath/random_math.h"]
+        },
+        "library": {
+            "flags": ["/nologo", "/TC", "/O2", "/Oy-", "/GF", "/DWIN32"]
+        },
+        "libtiff": {
+            "base": "library",
+            "flags": ["/DMSDOS", "/Dopen=_open", "/Dclose=_close", "/Dread=_read", "/Dwrite=_write", "/Dlseek=_lseek", "/Dfstat=_fstat"]
+        },
+        "zlib": {
+            "flags": ["/nologo", "/TC", "/O2", "/Oy-", "/DWIN32"]
+        }
+    }
+}

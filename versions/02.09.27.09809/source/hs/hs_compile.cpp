@@ -38,6 +38,9 @@
 #include "tag_files/tag_group_dependencies.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
+#ifdef TAG_BUILD
+#include "tag_files/tag_groups_list.h"
+#endif
 
 /* ---------- constants */
 
@@ -82,7 +85,7 @@ struct s_hs_compile_state
 	long reference_count;
 	long unit_seat_count;
 	long script_root_expression_indices[k_maximum_hs_scripts_per_scenario];
-	long syntax_node_flags[BIT_VECTOR_SIZE_IN_LONGS(k_maximum_hs_syntax_nodes_per_scenario)];
+	long allocated_syntax_nodes[BIT_VECTOR_SIZE_IN_LONGS(k_maximum_hs_syntax_nodes_per_scenario)];
 };
 
 /* ---------- prototypes */
@@ -896,19 +899,26 @@ static void hs_compile_capture_state(scenario *scenario, s_hs_compile_state *com
 		compile_state->script_root_expression_indices[script_index] = script->root_expression_index;
 	}
 
-	csmemset(compile_state->syntax_node_flags, 0, sizeof(compile_state->syntax_node_flags));
+	csmemset(compile_state->allocated_syntax_nodes, 0, sizeof(compile_state->allocated_syntax_nodes));
 
 	for (long expression_index = data_next_index(g_hs_syntax_data, NONE); expression_index!=NONE; expression_index = data_next_index(g_hs_syntax_data, expression_index))
 	{
 		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(expression_index);
 
-		BIT_VECTOR_SET_FLAG(compile_state->syntax_node_flags, absolute_index, true);
+		BIT_VECTOR_SET_FLAG(compile_state->allocated_syntax_nodes, absolute_index, true);
 	}
 }
 
 static void hs_compile_restore_state(scenario *scenario, s_hs_compile_state const *compile_state)
 {
 	short script_index;
+
+#ifdef TAG_BUILD
+	tag_block_resize(&scenario->hs_scripts, compile_state->script_count);
+	tag_block_resize(&scenario->hs_globals, compile_state->global_count);
+	tag_block_resize(&scenario->hs_references, compile_state->reference_count);
+	tag_block_resize(&scenario->hs_unit_seats, compile_state->unit_seat_count);
+#endif
 
 	for (script_index = 0; script_index<scenario->hs_scripts.count; script_index++)
 	{
@@ -924,7 +934,7 @@ static void hs_compile_restore_state(scenario *scenario, s_hs_compile_state cons
 	{
 		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(expression_index);
 
-		if (!BIT_VECTOR_TEST_FLAG(compile_state->syntax_node_flags, absolute_index))
+		if (!BIT_VECTOR_TEST_FLAG(compile_state->allocated_syntax_nodes, absolute_index))
 		{
 			datum_delete(g_hs_syntax_data, expression_index);
 		}
@@ -947,6 +957,16 @@ void hs_compile_initialize(bool permanent)
 	{
 		editor_reset_script_referenced_blocks();
 		resize_scenario_syntax_data(k_maximum_hs_syntax_nodes_per_scenario);
+#ifdef TAG_BUILD
+		scenario *scenario = global_scenario_get();
+
+		tag_block_delete_all_elements(&scenario->hs_scripts);
+		tag_block_delete_all_elements(&scenario->hs_globals);
+		tag_block_delete_all_elements(&scenario->hs_references);
+		tag_block_delete_all_elements(&scenario->hs_unit_seats);
+		tag_data_resize(&scenario->hs_string_constants, 0);
+		data_delete_all(g_hs_syntax_data);
+#endif
 	}
 }
 
@@ -962,6 +982,13 @@ void hs_compile_dispose(void)
 		}
 		else
 		{
+#ifdef TAG_BUILD
+			scenario *scenario = global_scenario_get();
+
+			tag_block_delete_all_elements(&scenario->hs_scripts);
+			tag_block_delete_all_elements(&scenario->hs_globals);
+			tag_data_resize(&scenario->hs_string_constants, 0);
+#endif
 			data_delete_all(g_hs_syntax_data);
 		}
 
@@ -1138,8 +1165,122 @@ void hs_compile(long source_file_size, char const *source_file_data, char const 
 	}
 }
 
+#ifdef TAG_BUILD
+static long hs_find_string_constant(char const *string)
+{
+	long offset = 0;
+
+	while (offset<hs_compile_globals.string_constant_buffer_offset)
+	{
+		char const *string_constant = hs_compile_globals.string_constant_buffer + offset;
+
+		if (!strcmp(string, string_constant))
+		{
+			return offset;
+		}
+
+		offset += strlen(string_constant) + 1;
+	}
+
+	return NONE;
+}
+
+static long hs_concatenate_string_constant(char const *string)
+{
+	long offset = hs_find_string_constant(string);
+
+	if (offset==NONE)
+	{
+		short length = strlen(string) + 1;
+
+		if (length<hs_compile_globals.string_constant_buffer_size)
+		{
+			csmemcpy(hs_compile_globals.string_constant_buffer + hs_compile_globals.string_constant_buffer_offset, string, length);
+			offset = hs_compile_globals.string_constant_buffer_offset;
+			hs_compile_globals.string_constant_buffer_offset += length;
+			hs_compile_globals.string_constant_buffer_size -= length;
+		}
+		else
+		{
+			match_vassert(THIS_FILE, 780, false, "ran out of script string constant memory");
+		}
+	}
+
+	return offset;
+}
+
+static void hs_concatenate_expression(long expression_index)
+{
+	hs_syntax_node *expression = hs_syntax_get(expression_index);
+
+	SET_FLAG(expression->flags, _hs_syntax_node_permanent_bit, true);
+
+	if (TEST_BIT(hs_syntax_get(expression_index)->flags, _hs_syntax_node_primitive_bit))
+	{
+		if (expression->type==_hs_function_name)
+		{
+			if (expression->source_offset!=NONE)
+			{
+				expression->source_offset = hs_concatenate_string_constant(hs_compile_globals.compiled_source + expression->source_offset);
+			}
+			else
+			{
+				expression->source_offset = hs_concatenate_string_constant(hs_function_get(expression->function_index)->name);
+			}
+		}
+		else if (TEST_BIT(expression->flags, _hs_syntax_node_variable_bit) || expression->type>=_hs_type_string)
+		{
+			expression->source_offset = hs_concatenate_string_constant(hs_compile_globals.compiled_source + expression->source_offset);
+		}
+	}
+	else
+	{
+		long argument_index;
+
+		for (argument_index = expression->data; argument_index!=NONE; argument_index = hs_syntax_get(argument_index)->next_node_index)
+		{
+			hs_concatenate_expression(argument_index);
+		}
+	}
+}
+
+static void hs_compile_store_string_constants(void)
+{
+	scenario *scenario = global_scenario_get();
+	bool success = false;
+
+	if (tag_data_resize(&scenario->hs_string_constants, hs_compile_globals.compiled_source_size))
+	{
+		short global_index;
+		short script_index;
+
+		hs_compile_globals.string_constant_buffer = (char *)scenario->hs_string_constants.address;
+		hs_compile_globals.string_constant_buffer_offset = 0;
+		hs_compile_globals.string_constant_buffer_size = hs_compile_globals.compiled_source_size;
+
+		for (global_index = 0; global_index < scenario->hs_globals.count; global_index++)
+		{
+			hs_concatenate_expression(TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_globals, global_index, hs_global_internal)->initialization_expression_index);
+		}
+
+		for (script_index = 0; script_index < scenario->hs_scripts.count; script_index++)
+		{
+			hs_concatenate_expression(TAG_BLOCK_GET_ELEMENT(&scenario->hs_scripts, script_index, hs_script)->root_expression_index);
+		}
+
+		hs_node_gc();
+		success = tag_data_resize(&scenario->hs_string_constants, hs_compile_globals.string_constant_buffer_offset + HS_MAXIMUM_DYNAMIC_SOURCE_DATA_BYTES);
+	}
+
+	match_vassert(THIS_FILE, 517, success, "increase MAXIMUM_HS_STRING_DATA_PER_SCENARIO");
+}
+#endif
+
 static void hs_compile_finish(void)
 {
+#ifdef TAG_BUILD
+	hs_compile_store_string_constants();
+#endif
 }
 
 bool hs_verify_source_offset(long source_offset)
@@ -1364,6 +1505,24 @@ static bool hs_add_global(long expression_index)
 					if (hs_parse(initialization_index, type))
 					{
 						/* tag block elements can only be added in editor builds */
+#ifdef TAG_BUILD
+						short global_index = (short)tag_block_add_element(&global_scenario_get()->hs_globals);
+
+						if (global_index!=NONE)
+						{
+							hs_global_internal *global = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_globals, global_index, hs_global_internal);
+
+							csstrnzcpy(global->name, global_name, sizeof(global->name));
+							global->type = type;
+							global->initialization_expression_index = initialization_index;
+							success = true;
+						}
+						else
+						{
+							hs_compile_globals.error_message = "i couldn't allocate space for this global.";
+							hs_compile_globals.error_offset = hs_syntax_get(expression_index)->source_offset;
+						}
+#endif
 					}
 
 					hs_compile_globals.disallow_blocks = false;
@@ -1469,6 +1628,15 @@ static bool hs_add_script(long expression_index)
 						if (script_index==NONE)
 						{
 							/* tag block elements can only be added in editor builds */
+#ifdef TAG_BUILD
+							script_index = tag_block_add_element(&scenario->hs_scripts);
+
+							if (script_index==NONE)
+							{
+								hs_compile_globals.error_message = "i couldn't allocate a script.";
+								hs_compile_globals.error_offset = hs_syntax_get(expression_index)->source_offset;
+							}
+#endif
 						}
 						else
 						{
@@ -2358,6 +2526,32 @@ static bool hs_parse_unit_seat_mapping(long expression_index)
 					}
 				}
 
+#ifdef TAG_BUILD
+				if (seat_mapping_start_index==NONE)
+				{
+					if (hs_compile_globals.permanent)
+					{
+						seat_mapping_start_index = scenario->hs_unit_seats.count;
+
+						if (tag_block_resize(&scenario->hs_unit_seats, scenario->hs_unit_seats.count + seat_mapping_count))
+						{
+							s_hs_unit_seat_mapping *new_seat_mappings = TAG_BLOCK_GET_RANGE(&scenario->hs_unit_seats, seat_mapping_start_index, seat_mapping_count, s_hs_unit_seat_mapping);
+
+							csmemcpy(new_seat_mappings, mapping_stack.get_elements(), seat_mapping_count * sizeof(s_hs_unit_seat_mapping));
+						}
+						else
+						{
+							hs_compile_globals.error_message = "ran out of unit seat space for scripts (tell someone to raise the hs_unit_seat_block maximum)";
+							seat_mapping_start_index = NONE;
+						}
+					}
+					else
+					{
+						hs_compile_globals.error_message = "couldn't find a precompiled unit seat mapping";
+					}
+				}
+#endif
+
 				if (seat_mapping_start_index!=NONE)
 				{
 					expression->data = hs_encode_unit_seat_mapping(seat_mapping_start_index, seat_mapping_count);
@@ -2379,6 +2573,143 @@ static bool hs_unit_seat_mappings_match(s_hs_unit_seat_mapping const &lhs, s_hs_
 	return csmemcmp(&lhs, &rhs, sizeof(s_hs_unit_seat_mapping)) == 0;
 }
 
+#ifdef TAG_BUILD
+static long tag_load_fancy(unsigned long *group_tag, char const *name)
+{
+	if (tag_group_get(*group_tag)->child_count)
+	{
+		tag_group *group;
+
+		for (group = tag_group_get_next(NULL); group; group = tag_group_get_next(group))
+		{
+			if (!group->child_count && tag_group_get_base_class(group->group_tag)==*group_tag)
+			{
+				if (tag_load(group->group_tag, name, FLAG(_tag_load_fail_silently_bit) | FLAG(_tag_load_without_default_bit))!=NONE)
+				{
+					*group_tag = group->group_tag;
+					break;
+				}
+			}
+		}
+	}
+
+	return tag_load(*group_tag, name, FLAG(_tag_load_fail_silently_bit) | FLAG(_tag_load_without_default_bit));
+}
+
+static bool tag_group_tag_from_extension(char const *extension, unsigned long *group_tag)
+{
+	for (short group_index = 0; group_index < NUMBEROF(tag_groups_list); group_index++)
+	{
+		tag_group const *group = tag_groups_list[group_index];
+
+		if (!strcmp(extension, group->name))
+		{
+			*group_tag = group->group_tag;
+			return true;
+		}
+	}
+
+	return false;
+}
+
+static bool hs_parse_tag_reference(long expression_index)
+{
+	hs_syntax_node *expression = hs_syntax_get(expression_index);
+	scenario *scenario = global_scenario_get();
+	char const *name = hs_compile_globals.compiled_source + expression->source_offset;
+	bool success = false;
+	bool valid = true;
+	char const *period;
+	char actual_tag_name[256];
+	unsigned long group_tag;
+	unsigned short name_length;
+	bool has_extension;
+	short reference_index;
+
+	match_assert(THIS_FILE, 2073, HS_TYPE_IS_TAG_REFERENCE(expression->type));
+
+	period = strrchr(name, '.');
+
+	if (period)
+	{
+		char const *extension = period + 1;
+
+		name_length = (unsigned short)(period - name);
+		has_extension = true;
+
+		if (!tag_group_tag_from_extension(extension, &group_tag))
+		{
+			csnzprintf(hs_compile_globals.error_buffer, sizeof(hs_compile_globals.error_buffer), "Invalid tag file type: %s", extension);
+			hs_compile_globals.error_message = hs_compile_globals.error_buffer;
+			hs_compile_globals.error_offset = expression->source_offset;
+			valid = false;
+		}
+	}
+	else
+	{
+		name_length = (unsigned short)strlen(name);
+		group_tag = hs_tag_reference_type_group_tags[expression->type - FIRST_HS_TAG_REFERENCE_TYPE];
+		has_extension = false;
+	}
+
+	if (valid)
+	{
+		csstrnzcpy(actual_tag_name, name, MIN(sizeof(actual_tag_name), name_length + 1));
+
+		for (reference_index = 0; reference_index < scenario->hs_references.count; reference_index++)
+		{
+			hs_tag_reference *reference = TAG_BLOCK_GET_ELEMENT(&scenario->hs_references, reference_index, hs_tag_reference);
+
+			if (!strncmp(reference->reference.name, name, name_length) &&
+				strlen(reference->reference.name) == name_length &&
+				((!has_extension && tag_group_get_base_class(reference->reference.group_tag) == group_tag) || (has_extension && reference->reference.group_tag == group_tag)))
+			{
+				expression->data = reference->reference.index;
+				success = true;
+				break;
+			}
+		}
+
+		if (!success)
+		{
+			if (has_extension)
+			{
+				expression->data = tag_load(group_tag, actual_tag_name, FLAG(_tag_load_fail_silently_bit) | FLAG(_tag_load_without_default_bit));
+			}
+			else
+			{
+				expression->data = tag_load_fancy(&group_tag, name);
+			}
+
+			if (expression->data != NONE)
+			{
+				short new_reference_index = (short)tag_block_add_element(&scenario->hs_references);
+
+				if (new_reference_index != NONE)
+				{
+					hs_tag_reference *reference = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_references, new_reference_index, hs_tag_reference);
+
+					tag_reference_set(&reference->reference, group_tag, actual_tag_name);
+					reference->reference.index = expression->data;
+					success = true;
+				}
+				else
+				{
+					match_vassert(THIS_FILE, 2144, false, "increase MAXIMUM_HS_REFERENCES_PER_SCENARIO");
+				}
+			}
+			else
+			{
+				csnzprintf(hs_compile_globals.error_buffer, sizeof(hs_compile_globals.error_buffer), "this is not a reference to a %s tag.", hs_type_names[expression->type]);
+				hs_compile_globals.error_message = hs_compile_globals.error_buffer;
+				hs_compile_globals.error_offset = expression->source_offset;
+			}
+		}
+	}
+
+	return success;
+}
+#else
 static bool hs_parse_tag_reference(long expression_index)
 {
 	unsigned long group_tag;
@@ -2411,6 +2742,7 @@ static bool hs_parse_tag_reference(long expression_index)
 
 	return true;
 }
+#endif
 
 static bool hs_parse_enum(long expression_index)
 {
@@ -2610,10 +2942,10 @@ static bool hs_parse_cutscene_title(long expression_index)
 
 	return hs_parse_tag_block_element_string_id(
 		expression_index,
-		&((scenario_cutscene_title *)NULL)->name,
+		&((s_scenario_cutscene_title *)NULL)->name,
 		global_scenario_index,
 		&global_scenario_get()->cutscene_chapter_titles,
-		sizeof(scenario_cutscene_title));
+		sizeof(s_scenario_cutscene_title));
 }
 
 static bool hs_parse_cutscene_recording(long expression_index)

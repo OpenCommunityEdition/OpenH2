@@ -75,12 +75,12 @@ bool compare_quantized_unit_vectors3d(real_vector3d const *value1, real_vector3d
 	{
 		real_vector3d dequantized_value1;
 		real_vector3d dequantized_value2;
-		real_vector3d difference;
+		real_vector3d separation_vector;
 
 		dequantize_unit_vector3d(quantized_value1, &dequantized_value1);
 		dequantize_unit_vector3d(quantized_value2, &dequantized_value2);
-		subtract_vectors3d(&dequantized_value1, &dequantized_value2, &difference);
-		vectors_equal = magnitude_squared3d(&difference) < k_quantized_unit_vector_tolerance;
+		subtract_vectors3d(&dequantized_value1, &dequantized_value2, &separation_vector);
+		vectors_equal = magnitude_squared3d(&separation_vector) < k_quantized_unit_vector_tolerance;
 	}
 
 	return vectors_equal;

@@ -522,7 +522,7 @@ bool rasterizer_build_fake_bitmap_from_texture(void const *void_texture, bitmap_
 
 	source_texture->GetLevelDesc(0, &desc);
 	csmemset(bitmap, 0, sizeof(bitmap_data));
-	bitmap->signature= BITMAP_SIGNATURE;
+	bitmap->signature= k_bitmap_signature;
 	bitmap->width= (short)desc.Width;
 	bitmap->height= (short)desc.Height;
 	bitmap->depth= 1;

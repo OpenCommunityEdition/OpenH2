@@ -122,9 +122,9 @@ void rumble_player_set_scripted_scale(real scale)
 
 void rumble_update(real dt)
 {
-	bool rumble_updated[k_number_of_controllers];
+	bool vibration_updated[k_number_of_controllers];
 
-	csmemset(rumble_updated, 0, sizeof(rumble_updated));
+	csmemset(vibration_updated, 0, sizeof(vibration_updated));
 
 	if (main_time_halted() || simulation_starting_up())
 	{
@@ -134,7 +134,7 @@ void rumble_update(real dt)
 		for (long user_index = 0; user_index < k_number_of_users; user_index++)
 		{
 			player_rumble_datum *rumble_datum = rumble_get(user_index);
-			rumble_data rumble = rumble_calculate(rumble_datum);
+			rumble_data vibration = rumble_calculate(rumble_datum);
 			long player_index = player_index_from_user_index(user_index);
 
 			for (long impulse_index = 0; impulse_index < k_maximum_rumble_impulses; impulse_index++)
@@ -148,9 +148,9 @@ void rumble_update(real dt)
 
 				if (player->controller_index != NONE && user_interface_controller_get_rumble_enabled(player->controller_index))
 				{
-					input_set_gamepad_rumbler_state((short)player->controller_index, rumble.left_frequency, rumble.right_frequency);
+					input_set_gamepad_rumbler_state((short)player->controller_index, vibration.left_frequency, vibration.right_frequency);
 					match_assert(THIS_FILE, 186, player->controller_index>=0 && player->controller_index<k_number_of_controllers);
-					rumble_updated[player->controller_index] = true;
+					vibration_updated[player->controller_index] = true;
 				}
 			}
 		}
@@ -158,7 +158,7 @@ void rumble_update(real dt)
 
 	for (long controller_index = 0; controller_index < k_number_of_controllers; controller_index++)
 	{
-		if (!rumble_updated[controller_index])
+		if (!vibration_updated[controller_index])
 		{
 			input_set_gamepad_rumbler_state((short)controller_index, 0, 0);
 		}
@@ -255,12 +255,12 @@ static rumble_data rumble_calculate(player_rumble_datum *datum)
 	{
 		if (datum->impulse[impulse_index].damage_response_index != NONE && datum->impulse[impulse_index].class_index != NONE)
 		{
-			s_damage_effect_definition *damage_effect = damage_effect_definition_get(datum->impulse[impulse_index].damage_response_index);
+			s_damage_effect_definition *damage_effect_definition = damage_effect_definition_get(datum->impulse[impulse_index].damage_response_index);
 			real time_elapsed = datum->time_elapsed[impulse_index];
 
-			if (datum->impulse[impulse_index].class_index >= 0 && datum->impulse[impulse_index].class_index < damage_effect->player_responses.count)
+			if (datum->impulse[impulse_index].class_index >= 0 && datum->impulse[impulse_index].class_index < damage_effect_definition->player_responses.count)
 			{
-				s_damage_effect_player_response_definition *rumble = TAG_BLOCK_GET_ELEMENT(&damage_effect->player_responses, datum->impulse[impulse_index].class_index, s_damage_effect_player_response_definition);
+				s_damage_effect_player_response_definition *rumble = TAG_BLOCK_GET_ELEMENT(&damage_effect_definition->player_responses, datum->impulse[impulse_index].class_index, s_damage_effect_player_response_definition);
 
 				for (long frequency_index = 0; frequency_index < NUMBER_OF_RUMBLE_FREQUENCIES; frequency_index++)
 				{

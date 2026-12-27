@@ -7,7 +7,6 @@
 #include "input/controllers.h"
 #include "interface/screens/online_menu_player_data.h"
 #include "interface/screens/screen_error_dialog.h"
-#include "interface/screens/screen_online_y_menu_friends_list.h"
 #include "interface/screens/screen_online_y_menu_player_selected_list.h"
 #include "interface/screens/screen_xbox_live_message_display.h"
 #include "interface/user_interface.h"
@@ -32,7 +31,7 @@
 #include "networking/online/voice_xbox.h"
 #include "tag_files/string_ids.h"
 
-#include <xtl.h>
+#include "cseries/system_headers.h"
 
 /* ---------- constants */
 
@@ -49,7 +48,11 @@ enum
 
 enum
 {
+#ifdef _XBOX
 	XONLINE_PROP_VOICE_DATA_CODEC_WMAVOICE_V90 = 1
+#else
+	XONLINE_PROP_VOICE_DATA_CODEC_WMAVOICE_V90 = NONE
+#endif
 };
 
 /* ---------- types */
@@ -68,6 +71,27 @@ static bool compare_message_elements(void const *a, void const *b, void const *c
 c_xbox_live_message_display_list *c_xbox_live_message_display_list::m_message_display_screen;
 
 /* ---------- code */
+
+#ifndef _XBOX
+/* there is no voice on Windows */
+
+void voice_device_set_processing_mode(e_controller_index controller_index, e_voice_processing_mode mode)
+{
+}
+
+e_voice_processing_mode voice_device_get_processing_mode(e_controller_index controller_index)
+{
+	return _voice_processing_mode_inactive;
+}
+
+void voice_mail_playback_begin(e_controller_index controller_index, void const *buffer, long buffer_size)
+{
+}
+
+void voice_mail_playback_end(e_controller_index controller_index)
+{
+}
+#endif // _XBOX
 
 c_xbox_live_message_display_list::c_xbox_live_message_display_list(short controller_mask) :
 	c_list_widget(controller_mask),
@@ -148,9 +172,13 @@ void c_xbox_live_message_display_list::set_current_message(s_message_summary con
 
 	if (m_current_message != NULL)
 	{
+#ifndef TAG_BUILD
 		bool in_squad = false;
+#ifdef _XBOX
 		in_squad = user_interface_network_player_is_in_squad(reinterpret_cast<s_player_identifier const *>(message));
+#endif
 		bool can_accept_game = !in_squad;
+#endif
 
 		include_skip = true;
 		add_send_feedback = true;
@@ -161,7 +189,11 @@ void c_xbox_live_message_display_list::set_current_message(s_message_summary con
 		}
 		else if (online_message_is_game_invite(m_current_message))
 		{
+#ifdef TAG_BUILD
+			accept_invite = true;
+#else
 			accept_invite = can_accept_game;
+#endif
 			can_decline_invite = true;
 		}
 		else if (online_message_is_clan_recruit(m_current_message))
@@ -684,10 +716,12 @@ void c_screen_xbox_live_message_display::update_details_task()
 					&requires_download,
 					&bytes_retrieved))
 				{
+#ifdef _XBOX
 					if (m_message_language != XGetLanguage())
 					{
 						error(_error_silent, "received a message in a foreign language, huzzah");
 					}
+#endif
 				}
 				else
 				{

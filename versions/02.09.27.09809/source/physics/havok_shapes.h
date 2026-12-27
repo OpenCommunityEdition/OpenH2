@@ -137,6 +137,14 @@ public:
 	bool is_key_alive(hkShapeKey key) const;
 	static void notify_mopp_object_deleted(long object_index, long havok_mopp_index);
 	static void notify_mopp_object_created(long object_index, long havok_mopp_index);
+#ifdef TAG_BUILD
+	void begin_building_mopp_code();
+	void end_building_mopp_code();
+	void verify_child_shapes();
+#ifdef TAG_BUILD
+	bool scenery_changed();
+#endif
+#endif
 
 private:
 	hkShape const *get_child_object_shape(hkShapeKey key, AllocBuffer &buffer) const;
@@ -146,6 +154,11 @@ private:
 
 	static c_environment_surface_shape *g_environment_surface_shape;
 
+#ifdef TAG_BUILD
+	long m_poop_shape_count;
+	long m_scenery_shape_count;
+	bool m_building_mopp_code;
+#endif
 	hkVector4 m_center;
 	hkVector4 m_half_extent;
 };
@@ -223,13 +236,16 @@ inline unsigned int shape_key_from_values(long index_value, long sub_index_value
 
 	unsigned int shape_key = index_value | (sub_index_value << k_shape_key_index_bits) | (identifier_value << (k_shape_key_index_bits + k_shape_key_sub_index_bits));
 
-	long index_value_test;
-	long sub_index_value_test;
-	long identifier_value_test;
-	values_from_shape_key(&index_value_test, &sub_index_value_test, &identifier_value_test, shape_key);
-	match_assert(HAVOK_SHAPES_H, 233, index_value_test==index_value);
-	match_assert(HAVOK_SHAPES_H, 234, sub_index_value_test==sub_index_value);
-	match_assert(HAVOK_SHAPES_H, 235, identifier_value_test==identifier_value);
+	{
+		long index_value_test;
+		long sub_index_value_test;
+		long identifier_value_test;
+
+		values_from_shape_key(&index_value_test, &sub_index_value_test, &identifier_value_test, shape_key);
+		match_assert(HAVOK_SHAPES_H, 233, index_value_test==index_value);
+		match_assert(HAVOK_SHAPES_H, 234, sub_index_value_test==sub_index_value);
+		match_assert(HAVOK_SHAPES_H, 235, identifier_value_test==identifier_value);
+	}
 
 	return shape_key;
 }

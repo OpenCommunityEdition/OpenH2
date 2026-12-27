@@ -215,6 +215,9 @@ void game_engine_update(void);
 void game_engine_update_after_game(void);
 void game_engine_game_starting(void);
 bool game_engine_team_is_enemy(short our_team, short other_team);
+#ifdef TAG_BUILD
+void game_engine_handle_tag_changes(void);
+#endif
 void game_engine_build_valid_team_mapping(void);
 void game_engine_handle_new_team_mapping(void);
 word game_engine_get_available_teams(void);

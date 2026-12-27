@@ -128,6 +128,9 @@ private:
 
 /* ---------- prototypes */
 
+#ifdef TAG_BUILD
+void mopp_code_data_byte_swap(void *block_element, void *address, long size);
+#endif
 void calculate_model_region_and_permutation_from_physics_model_region_and_permutation(long object_index, long model_definition_index, long physics_model_region_index, long physics_model_permutation_index, long *model_region_index, long *model_perumtation_index);
 bool calculate_conveyor_surface_velocity(long material_index, real_vector3d *surface_velocity);
 bool havok_masses_out_of_range(real mass_a, real mass_b);
@@ -164,6 +167,11 @@ long havok_object_compute_rigid_body_index_of_node(long object_index, long node_
 bool havok_ray_cast_in_aabb_phantom(long havok_component_index, s_havok_ray_test *ray_test);
 bool havok_ray_cast_in_aabb_phantom(hkAabbPhantom *aabb_phantom, s_havok_ray_test *ray_test, long havok_component_to_ignore);
 hkMoppCode *mopp_code_data_get_mopp_code(tag_data *data, long offset);
+#ifdef TAG_BUILD
+void mopp_code_data_release_references(tag_data *data, long offset);
+long mopp_code_data_add_mopp_code(tag_data *data, hkMoppCode const *mopp_code);
+void mopp_code_data_byte_swap(void *block_element, void *address, long size);
+#endif
 void havok_calculate_features_in_simple_shape_phantom(long havok_component_index, real minimum_k, s_havok_sphere_test *havok_sphere_tests, long sphere_test_count);
 
 /* ---------- inline code */

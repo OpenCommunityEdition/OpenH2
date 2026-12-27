@@ -1,5 +1,7 @@
 /* ---------- headers */
 
+#ifdef _XBOX
+
 #include "cseries/cseries.h"
 #include "cache/cache_files.h"
 #include "cache/physical_memory_map.h"
@@ -133,7 +135,7 @@ enum
 		debug_end_tracking_nonheap_allocation(information, resource, THIS_FILE, line, type, subtype, NULL); \
 	} while (0)
 
-#define GAIN_DB_CHANGED(new_gain_db, old_gain_db) !realcmp_epsilon((new_gain_db).to_real(), (old_gain_db).to_real(), 0.1f)
+#define GAIN_DB_CHANGED(new_gain_db, old_gain_db) !_realcmp((new_gain_db).to_real(), (old_gain_db).to_real(), 0.1f)
 
 /* DirectSound's y axis points up. */
 #define DSOUND_POINT(point) ((point).x), ((point).z), ((point).y)
@@ -987,7 +989,7 @@ void platform_sound_end_scene(void)
 
 			if (sound_index != NONE)
 			{
-				s_cache_file_sound_definition const *sound = sound_definition_get(sound_index);
+				sound_definition const *sound = sound_definition_get(sound_index);
 
 				source->set_can_show_in_debug(!sound_class_debug_get(sound->class_index)->suppress_channel_debug);
 			}
@@ -1793,12 +1795,12 @@ void platform_sound_listener_set_properties(platform_sound_listener_properties c
 		g_dsound_globals->listener.position = properties->position;
 	}
 
-	if (!realcmp_epsilon(properties->forward.i, g_dsound_globals->listener.forward.i, 0.05f)
-		|| !realcmp_epsilon(properties->forward.j, g_dsound_globals->listener.forward.j, 0.05f)
-		|| !realcmp_epsilon(properties->forward.k, g_dsound_globals->listener.forward.k, 0.05f)
-		|| !realcmp_epsilon(properties->up.i, g_dsound_globals->listener.up.i, 0.05f)
-		|| !realcmp_epsilon(properties->up.j, g_dsound_globals->listener.up.j, 0.05f)
-		|| !realcmp_epsilon(properties->up.k, g_dsound_globals->listener.up.k, 0.05f)
+	if (!_realcmp(properties->forward.i, g_dsound_globals->listener.forward.i, 0.05f)
+		|| !_realcmp(properties->forward.j, g_dsound_globals->listener.forward.j, 0.05f)
+		|| !_realcmp(properties->forward.k, g_dsound_globals->listener.forward.k, 0.05f)
+		|| !_realcmp(properties->up.i, g_dsound_globals->listener.up.i, 0.05f)
+		|| !_realcmp(properties->up.j, g_dsound_globals->listener.up.j, 0.05f)
+		|| !_realcmp(properties->up.k, g_dsound_globals->listener.up.k, 0.05f)
 		|| !g_dsound_globals->initialized)
 	{
 		result = g_dsound_globals->direct_sound->SetOrientation(DSOUND_VECTOR(properties->forward), DSOUND_VECTOR(properties->up), DS3D_DEFERRED);
@@ -2071,9 +2073,9 @@ void platform_sound_voice_update_properties(long voice_index, s_platform_sound_v
 	real obstruction = update_properties->obstruction;
 
 	if (initialize
-		|| !realcmp_epsilon(update_properties->position.x, voice->position.x, 0.05f)
-		|| !realcmp_epsilon(update_properties->position.y, voice->position.y, 0.05f)
-		|| !realcmp_epsilon(update_properties->position.z, voice->position.z, 0.05f))
+		|| !_realcmp(update_properties->position.x, voice->position.x, 0.05f)
+		|| !_realcmp(update_properties->position.y, voice->position.y, 0.05f)
+		|| !_realcmp(update_properties->position.z, voice->position.z, 0.05f))
 	{
 		hr = voice->mixin_buffer->SetPosition(
 			DSOUND_POINT(update_properties->position),
@@ -2088,8 +2090,8 @@ void platform_sound_voice_update_properties(long voice_index, s_platform_sound_v
 	}
 
 	if (initialize
-		|| !realcmp_epsilon(occlusion, voice->occlusion, 0.001f)
-		|| !realcmp_epsilon(obstruction, voice->obstruction, 0.001f)
+		|| !_realcmp(occlusion, voice->occlusion, 0.001f)
+		|| !_realcmp(obstruction, voice->obstruction, 0.001f)
 		|| voice->underwater != underwater
 		|| force_update)
 	{
@@ -2427,7 +2429,7 @@ void platform_sound_debug_render(void)
 
 					if (sound_definition_index != NONE)
 					{
-						s_cache_file_sound_definition *sound = sound_definition_get(sound_definition_index);
+						sound_definition *sound = sound_definition_get(sound_definition_index);
 
 						class_counts[sound->class_index]++;
 					}
@@ -2736,3 +2738,5 @@ void platform_sound_debug_render(void)
 		}
 	}
 }
+
+#endif // _XBOX

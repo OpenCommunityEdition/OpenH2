@@ -178,7 +178,7 @@ bool c_game_engine::allow_weapon_pickup(long player_index, long weapon_index) co
 	return true;
 }
 
-void c_game_engine::player_damaged_player(long killing_player_index, long dead_player_index, bool friendly_fire) const
+void c_game_engine::player_damaged_player(long attacking_player_index, long damaged_player_index, bool friendly_fire) const
 {
 }
 

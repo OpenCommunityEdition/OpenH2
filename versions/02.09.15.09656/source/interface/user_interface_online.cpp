@@ -838,9 +838,9 @@ void user_interface_initiate_join_to_online_friend_game_session(
 				}
 				else
 				{
-					bool notify = true;
+					bool leave_immediately = true;
 					user_interface_networking_set_xbox_voluntarily_left_session(true);
-					user_interface_leave_squad(notify);
+					user_interface_leave_squad(leave_immediately);
 				}
 			}
 			else

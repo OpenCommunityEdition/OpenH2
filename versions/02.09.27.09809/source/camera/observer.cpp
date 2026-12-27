@@ -338,7 +338,7 @@ static void observer_apply_camera_effect(long user_index)
 			}
 		}
 
-		match_assert_valid_real_vector3d_axes2(THIS_FILE, 285, &forward, &up);
+		match_assert_valid_real_vector3d_axes2(THIS_FILE, 286, &forward, &up);
 
 		if (!TEST_BIT(observer->last_command.flags, _observer_command_ignore_obstructions_bit))
 		{
@@ -419,7 +419,7 @@ void observer_update(real dt)
 		if (players_user_is_active(user_index))
 		{
 			s_observer *observer = observer_get(user_index);
-			location observer_location;
+			location new_location;
 
 			match_assert(THIS_FILE, 522, observer->header_signature==OBSERVER_SIGNATURE && observer->trailer_signature==OBSERVER_SIGNATURE);
 			match_assert(THIS_FILE, 523, !observer->updated_for_frame);
@@ -436,20 +436,20 @@ void observer_update(real dt)
 			observer_postcheck(user_index);
 			observer_apply_camera_effect(user_index);
 
-			scenario_location_from_point(&observer_location, &observer->result.position);
+			scenario_location_from_point(&new_location, &observer->result.position);
 
 			if (!cinematic_in_progress())
 			{
 				if (observer_globals.first_call)
 				{
-					if (observer_location.cluster_index != NONE)
+					if (new_location.cluster_index != NONE)
 					{
-						render_visibility_predict_resources_for_pvs(observer_location.cluster_index);
+						render_visibility_predict_resources_for_pvs(new_location.cluster_index);
 					}
 				}
 				else
 				{
-					render_visibility_predict_resources_for_cluster(observer_location.cluster_index);
+					render_visibility_predict_resources_for_cluster(new_location.cluster_index);
 				}
 			}
 

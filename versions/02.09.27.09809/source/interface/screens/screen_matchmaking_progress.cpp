@@ -153,14 +153,14 @@ c_matchmaking_list::c_matchmaking_list(short controller_mask) :
 
 void c_matchmaking_list::initialize()
 {
-	match_assert(THIS_FILE, 115, m_list_data==NULL);
+	match_assert(THIS_FILE, 113, m_list_data==NULL);
 
 	m_list_data = user_interface_data_new_tracked(
 		"matchmaking list",
 		k_maximum_matchmaking_list_items,
 		sizeof(s_matchmaking_list_datum),
 		THIS_FILE,
-		119);
+		117);
 
 	if (m_list_data != NULL)
 	{
@@ -204,12 +204,12 @@ void c_matchmaking_list::update()
 			long max_player_count = 0;
 			bool valid_info = user_interface_matchmaking_get_player_info(NULL, &max_player_count, NULL);
 			total_entry_count = MAX(current_player_count, valid_info ? max_player_count : 0);
-			match_assert(THIS_FILE, 167, group_count==current_player_count);
+			match_assert(THIS_FILE, 165, group_count==current_player_count);
 		}
 		else
 		{
 			total_entry_count = current_player_count;
-			match_assert(THIS_FILE, 172, group_count==total_entry_count);
+			match_assert(THIS_FILE, 170, group_count==total_entry_count);
 
 			if (stage == _matchmaking_stage_pane_countdown)
 			{
@@ -248,7 +248,7 @@ void c_matchmaking_list::update()
 			network_player_indices[i] = NONE;
 		}
 
-		match_assert(THIS_FILE, 215, group_count==squad_count);
+		match_assert(THIS_FILE, 213, group_count==squad_count);
 	}
 
 	data_delete_all(m_list_data);
@@ -261,7 +261,7 @@ void c_matchmaking_list::update()
 		{
 			if (entry < group_count)
 			{
-				match_assert(THIS_FILE, 228, network_player_indices[entry]!=NONE);
+				match_assert(THIS_FILE, 226, network_player_indices[entry]!=NONE);
 				(DATUM_GET(m_list_data, datum_index, s_matchmaking_list_datum))->network_player_index = (short)network_player_indices[entry];
 			}
 			else if (entry >= current_player_count)
@@ -352,7 +352,7 @@ static int __cdecl sort_group_player_indices_by_rank(void const *a, void const *
 
 void c_matchmaking_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
 {
-	match_assert(THIS_FILE, 257, item!=NULL);
+	match_assert(THIS_FILE, 255, item!=NULL);
 
 	long data_index = item->get_data_index();
 
@@ -387,6 +387,7 @@ void c_matchmaking_list::format_anonymous_entry(c_list_item_widget *item)
 	text_widget->set_string_from_string_id(_string_id_matched_player);
 	hide_voice_icon(item);
 
+#ifdef _XBOX
 	{
 		long skill_level = NONE;
 		c_player_widget_representation player_representation;
@@ -394,6 +395,7 @@ void c_matchmaking_list::format_anonymous_entry(c_list_item_widget *item)
 		player_representation.set_skill_level(skill_level);
 		item->update_player_widgets(&player_representation, 1);
 	}
+#endif
 }
 
 void c_matchmaking_list::format_empty_entry(c_list_item_widget *item)
@@ -407,6 +409,7 @@ void c_matchmaking_list::format_empty_entry(c_list_item_widget *item)
 	text_widget->set_visible(false);
 	hide_voice_icon(item);
 
+#ifdef _XBOX
 	{
 		long skill_level = NONE;
 		c_player_widget_representation player_representation;
@@ -414,6 +417,7 @@ void c_matchmaking_list::format_empty_entry(c_list_item_widget *item)
 		player_representation.set_skill_level(skill_level);
 		item->update_player_widgets(&player_representation, 1);
 	}
+#endif
 }
 
 void c_matchmaking_list::format_entry(c_list_item_widget *item, long player_index)
@@ -423,13 +427,16 @@ void c_matchmaking_list::format_entry(c_list_item_widget *item, long player_inde
 	c_bitmap_widget *slot_bitmap = player_widget->try_and_get_nth_bitmap_widget(_player_slot_bitmap);
 	c_bitmap_widget *foreground_bitmap = player_widget->try_and_get_nth_bitmap_widget(_player_foreground_bitmap);
 	c_bitmap_widget *background_bitmap = player_widget->try_and_get_nth_bitmap_widget(_player_background_bitmap);
+#ifdef _XBOX
 	e_matchmaking_stage_pane stage = get_matchmaking_stage();
+#endif
 
 	text_widget->set_visible(false);
 	slot_bitmap->set_visible(false);
 	background_bitmap->set_visible(false);
 	foreground_bitmap->set_visible(true);
 
+#ifdef _XBOX
 	s_player_configuration const *player_config = NULL;
 
 	if (stage == _matchmaking_stage_pane_countdown ||
@@ -484,6 +491,7 @@ void c_matchmaking_list::format_entry(c_list_item_widget *item, long player_inde
 	{
 		format_empty_entry(item);
 	}
+#endif
 }
 
 void c_matchmaking_list::hide_voice_icon(c_list_item_widget *item)
@@ -502,12 +510,15 @@ void c_matchmaking_list::format_voice_icon(c_list_item_widget *item, long player
 
 	if (mic_widget != NULL)
 	{
+#ifdef _XBOX
 		bool has_voice_cap = false;
 		bool talking = false;
+#endif
 		long voice_player_index = player_index;
 
 		if (voice_player_index != NONE)
 		{
+#ifdef _XBOX
 			has_voice_cap = voice_player_has_voice_device(voice_player_index);
 			talking = has_voice_cap && voice_player_is_talking(voice_player_index);
 
@@ -525,6 +536,9 @@ void c_matchmaking_list::format_voice_icon(c_list_item_widget *item, long player
 			{
 				frame = _voice_icon_frame_no_voice_device;
 			}
+#else
+			short frame = _voice_icon_frame_no_voice_device;
+#endif
 
 			mic_widget->set_current_sprite_frame(frame);
 			mic_widget->set_visible(true);
@@ -536,7 +550,7 @@ c_screen_widget *c_screen_matchmaking_progress::load(c_screen_widget_setup_param
 {
 	c_screen_matchmaking_progress *screen = UI_NEW(THIS_FILE, 467)
 		c_screen_matchmaking_progress(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 484, screen!=NULL);
+	match_assert(THIS_FILE, 468, screen!=NULL);
 	screen->set_allocated(true);
 	user_interface_advance_to_screen(screen, parameters);
 	return screen;
@@ -567,7 +581,7 @@ void c_screen_matchmaking_progress::initialize(c_screen_widget_setup_parameters 
 bool c_screen_matchmaking_progress::handle_event(s_event_record *event)
 {
 	bool handled = false;
-	match_assert(THIS_FILE, 538, event!=NULL);
+	match_assert(THIS_FILE, 522, event!=NULL);
 
 	switch (event->type)
 	{
@@ -921,8 +935,8 @@ void c_screen_matchmaking_progress::update_map_bitmap()
 bool c_screen_matchmaking_progress::handle_automation_event(s_event_record *event)
 {
 	bool handled = false;
-	match_assert(THIS_FILE, 957, event!=NULL);
-	match_assert(THIS_FILE, 958, event->type==_event_type_automation);
+	match_assert(THIS_FILE, 934, event!=NULL);
+	match_assert(THIS_FILE, 935, event->type==_event_type_automation);
 
 	switch (event->event_value)
 	{

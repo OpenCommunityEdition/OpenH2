@@ -84,14 +84,14 @@ bool rasterizer_transparent_geometry_initialize(void)
 
 void rasterizer_transparent_geometry_initialize_for_new_structure_bsp(void)
 {
-	structure_bsp *structure_bsp = global_structure_bsp_get();
+	structure_bsp *structure = global_structure_bsp_get();
 	long plane_index;
 
 	if (transparent_plane_hash_table.created())
 	{
-		for (plane_index = 0; plane_index < structure_bsp->transparent_planes.count; plane_index++)
+		for (plane_index = 0; plane_index < structure->transparent_planes.count; plane_index++)
 		{
-			s_transparent_plane const *transparent_plane = TAG_BLOCK_GET_ELEMENT(&structure_bsp->transparent_planes, plane_index, s_transparent_plane);
+			s_transparent_plane const *transparent_plane = TAG_BLOCK_GET_ELEMENT(&structure->transparent_planes, plane_index, s_transparent_plane);
 
 			transparent_plane_hash_table.add(transparent_plane, &transparent_plane->plane);
 		}
@@ -157,7 +157,7 @@ s_rasterizer_transparent_node *rasterizer_transparent_geometry_new_node(void)
 	}
 	else if (rasterizer_transparent_globals.report_overflow)
 	{
-#ifdef DEBUG
+#if defined(DEBUG) && defined(_XBOX)
 		static bool overflow_reported = false;
 
 		if (!overflow_reported)
@@ -233,16 +233,16 @@ void rasterizer_transparent_geometry_draw(void)
 
 		if (rasterizer_debug_options.karma_events_detailed)
 		{
-			char section_name[276];
+			char buffer[276];
 
-			csnzprintf(section_name, sizeof(section_name), "%s: %f", node->name, node->z_sort);
-			rasterizer_profile_insert_section_begin(section_name, NULL);
+			csnzprintf(buffer, sizeof(buffer), "%s: %f", node->name, node->z_sort);
+			rasterizer_profile_insert_section_begin(buffer, NULL);
 		}
 
 		if (rasterizer_debug_options.debug_transparents)
 		{
 			real_argb_color const *color = global_real_argb_white;
-			char z_sort_string[64];
+			char z_sort_str[64];
 
 			if (node->has_sort_plane)
 			{
@@ -253,8 +253,8 @@ void rasterizer_transparent_geometry_draw(void)
 				color = global_real_argb_grey;
 				render_debug_point(true, &node->centroid, 0.2f, color);
 			}
-			sprintf(z_sort_string, "%f", node->z_sort);
-			render_debug_string_at_point(&node->centroid, z_sort_string, color);
+			sprintf(z_sort_str, "%f", node->z_sort);
+			render_debug_string_at_point(&node->centroid, z_sort_str, color);
 		}
 
 		if (node->render_func)
@@ -311,9 +311,9 @@ bool rasterizer_submit_transparent_geometry(rasterizer_transparent_render_func r
 
 	if (node)
 	{
-		real_vector3d camera_to_centroid;
+		real_vector3d forward;
 
-		vector_from_points3d(&global_window_parameters.camera.position, centroid, &camera_to_centroid);
+		vector_from_points3d(&global_window_parameters.camera.position, centroid, &forward);
 
 		match_assert(THIS_FILE, 361, render_func_data_size<=k_rasterizer_transparent_node_data_size);
 		if (render_func_data_size)
@@ -325,7 +325,7 @@ bool rasterizer_submit_transparent_geometry(rasterizer_transparent_render_func r
 		node->sort_layer = _transparent_sort_layer_default;
 		node->sort_order = 0;
 		node->render_func = render_func;
-		node->z_sort = -dot_product3d(&global_window_parameters.camera.forward, &camera_to_centroid);
+		node->z_sort = -dot_product3d(&global_window_parameters.camera.forward, &forward);
 		node->centroid = *centroid;
 
 		if (name)
@@ -416,7 +416,7 @@ static bool compare_transparent_nodes(short node_index_a, short node_index_b, vo
 		}
 		else
 		{
-			result = node_a->z_sort > node_b->z_sort ? 1 : node_b->z_sort > node_a->z_sort ? -1 : 0;
+			result = node_a->z_sort > node_b->z_sort ? 1 : node_a->z_sort < node_b->z_sort ? -1 : 0;
 			if (result == 0)
 			{
 				result = node_a->sort_order - node_b->sort_order;

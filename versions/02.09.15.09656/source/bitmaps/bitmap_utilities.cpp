@@ -1492,7 +1492,7 @@ static void bitmap_2d_height_map(bitmap_data *bitmap, bool use_sharp_filter, boo
 			for (x = 0; x < bitmap->width; x++)
 			{
 				long filter_index = use_sharp_filter ? _height_map_filter_central_difference : _height_map_filter_sobel;
-				long sample_x[3] =
+				long cols[3] =
 				{
 					x == 0 ? (clamp ? 0 : bitmap->width - 1) : x - 1,
 					x,
@@ -1504,7 +1504,7 @@ static void bitmap_2d_height_map(bitmap_data *bitmap, bool use_sharp_filter, boo
 					y,
 					y == bitmap->height - 1 ? (clamp ? bitmap->height - 1 : 0) : y + 1
 				};
-				real nearby_heights[3][3];
+				real z[3][3];
 				real_vector3d normal;
 				long row;
 
@@ -1514,9 +1514,9 @@ static void bitmap_2d_height_map(bitmap_data *bitmap, bool use_sharp_filter, boo
 
 					for (column = 0; column <= 2; column++)
 					{
-						pixel32 pixel = *(pixel32 *)bitmap_2d_address(bitmap, (short)sample_x[column], (short)sample_y[row], 0);
+						pixel32 pixel = *(pixel32 *)bitmap_2d_address(bitmap, (short)cols[column], (short)sample_y[row], 0);
 
-						nearby_heights[row][column] = PIXEL32_RED(pixel) * scale;
+						z[row][column] = PIXEL32_RED(pixel) * scale;
 					}
 				}
 
@@ -1524,8 +1524,8 @@ static void bitmap_2d_height_map(bitmap_data *bitmap, bool use_sharp_filter, boo
 				{
 				case _height_map_filter_central_difference:
 				{
-					real dx = -1.0f * nearby_heights[1][0] + 1.0f * nearby_heights[1][2];
-					real dy = -1.0f * nearby_heights[0][1] + 1.0f * nearby_heights[2][1];
+					real dx = -1.0f * z[1][0] + 1.0f * z[1][2];
+					real dy = -1.0f * z[0][1] + 1.0f * z[2][1];
 
 					normal.i = -dx / 2.0f;
 					normal.j = -dy / 2.0f;
@@ -1534,12 +1534,12 @@ static void bitmap_2d_height_map(bitmap_data *bitmap, bool use_sharp_filter, boo
 				}
 				case _height_map_filter_sobel:
 				{
-					real dx = -1.0f * nearby_heights[0][0] + 1.0f * nearby_heights[0][2]
-						+ -2.0f * nearby_heights[1][0] + 2.0f * nearby_heights[1][2]
-						+ -1.0f * nearby_heights[2][0] + 1.0f * nearby_heights[2][2];
-					real dy = -1.0f * nearby_heights[0][0] + 1.0f * nearby_heights[2][0]
-						+ -2.0f * nearby_heights[0][1] + 2.0f * nearby_heights[2][1]
-						+ -1.0f * nearby_heights[0][2] + 1.0f * nearby_heights[2][2];
+					real dx = -1.0f * z[0][0] + 1.0f * z[0][2]
+						+ -2.0f * z[1][0] + 2.0f * z[1][2]
+						+ -1.0f * z[2][0] + 1.0f * z[2][2];
+					real dy = -1.0f * z[0][0] + 1.0f * z[2][0]
+						+ -2.0f * z[0][1] + 2.0f * z[2][1]
+						+ -1.0f * z[0][2] + 1.0f * z[2][2];
 
 					normal.i = -dx / 8.0f;
 					normal.j = -dy / 8.0f;

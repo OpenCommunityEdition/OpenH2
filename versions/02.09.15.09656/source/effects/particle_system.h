@@ -232,7 +232,7 @@ private:
 	long m_previous_sibling_index;
 	long m_first_attached_system_index;
 	long m_last_attached_system_index;
-	c_particle_system const *m_parent_system;
+	c_particle_system const *m_parent_particle_system;
 	long m_parent_particle_index;
 	pixel32 m_tint_color;
 

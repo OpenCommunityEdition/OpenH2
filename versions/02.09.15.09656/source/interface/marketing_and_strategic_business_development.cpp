@@ -183,9 +183,9 @@ void xbox_dashboard_launch(e_dashboard_launch reason)
 
 void xbox_dashboard_launch_with_parameters(
 	e_dashboard_launch reason,
+	dword context,
 	dword parameter1,
-	dword parameter2,
-	dword parameter3)
+	dword parameter2)
 {
 	match_assert(THIS_FILE, 184, reason<k_dashboard_launch_count);
 
@@ -202,9 +202,9 @@ void xbox_dashboard_launch_with_parameters(
 	clean_up_for_image_launch(reason);
 
 	launch_data.dwReason = reason_table[reason];
-	launch_data.dwContext = parameter1;
-	launch_data.dwParameter1 = parameter2;
-	launch_data.dwParameter2 = parameter3;
+	launch_data.dwContext = context;
+	launch_data.dwParameter1 = parameter1;
+	launch_data.dwParameter2 = parameter2;
 
 	DEBUG_XBOX_MEMORY_CONSUMER("XLaunchNewImage", 213);
 	XLaunchNewImage(NULL, (LAUNCH_DATA *)&launch_data);

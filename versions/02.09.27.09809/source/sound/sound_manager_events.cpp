@@ -45,7 +45,7 @@ static bool g_debug_sound_events = false;
 
 /* ---------- public code */
 
-void sound_manager_event_fire(long sound_definition_index, s_cache_file_sound_permutation const *permutation, short chunk_index, long event_type, long event_reason)
+void sound_manager_event_fire(long sound_definition_index, s_sound_permutation const *permutation, short chunk_index, long event_type, long event_reason)
 {
 	match_warn(THIS_FILE, 45, IN_RANGE(event_type, 0, k_number_of_sound_events-1));
 

@@ -102,6 +102,8 @@ void c_voice_mask_list::setting_selected(s_event_record *const &event, long cons
 		user_interface_save_edit_player_profile_nonblocking();
 	}
 
+#ifdef _XBOX
 	voice_set_voice_mask(event->controller, profile->voice_mask);
+#endif
 	user_interface_go_back(get_channel(), get_render_window());
 }

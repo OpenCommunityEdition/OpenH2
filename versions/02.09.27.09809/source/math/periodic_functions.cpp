@@ -3,6 +3,9 @@
 #include "cseries/cseries.h"
 #include "math/periodic_functions.h"
 #include "math/real_math.h"
+#ifdef TAG_BUILD
+#include "tag_files/tag_groups.h"
+#endif
 
 #include <stdio.h>
 
@@ -17,6 +20,50 @@ enum
 };
 
 /* ---------- globals */
+
+#ifdef TAG_BUILD
+
+GLOBAL_TAG_ENUM(global_periodic_functions_enum, k_periodic_functions_count)
+{
+	"one",
+	"zero",
+	"cosine",
+	"cosine (variable period)",
+	"diagonal wave",
+	"diagonal wave (variable period)",
+	"slide",
+	"slide (variable period)",
+	"noise",
+	"jitter",
+	"wander",
+	"spark"
+};
+
+GLOBAL_TAG_ENUM(global_transition_functions_enum, k_transition_functions_count)
+{
+	"linear",
+	"early",
+	"very early",
+	"late",
+	"very late",
+	"cosine",
+	"one",
+	"zero"
+};
+
+GLOBAL_TAG_ENUM(global_reverse_transition_functions_enum, k_transition_functions_count)
+{
+	"linear",
+	"late",
+	"very late",
+	"early",
+	"very early",
+	"cosine",
+	"zero",
+	"one"
+};
+
+#endif // TAG_BUILD
 
 unsigned char periodic_function_tables[k_periodic_functions_count][FUNCTION_TABLE_SIZE] =
 {

@@ -437,10 +437,10 @@ static void render_view(
 	parameters.camera = *rasterizer_camera;
 	if (parameters.camera.enlarge_view)
 	{
-		real_rectangle2d enlarged_frustum_bounds;
+		real_rectangle2d fake_frustum_bounds;
 
-		render_camera_build_viewport_frustum_bounds(&parameters.camera, &enlarged_frustum_bounds);
-		render_camera_build_projection(&parameters.camera, &enlarged_frustum_bounds, &parameters.projection);
+		render_camera_build_viewport_frustum_bounds(&parameters.camera, &fake_frustum_bounds);
+		render_camera_build_projection(&parameters.camera, &fake_frustum_bounds, &parameters.projection);
 	}
 	else
 	{
@@ -905,12 +905,12 @@ void render_ui_view(short x0, short y0, short x1, short y1, real_vector3d *camer
 {
 	rasterizer_window_begin_parameters parameters;
 	real_rectangle2d frustum_bounds;
-	location location;
+	location camera_location;
 
 	match_assert(THIS_FILE, 1342, camera_field_of_view < _pi - _real_epsilon);
 	match_assert(THIS_FILE, 1343, camera_field_of_view > _real_epsilon);
 
-	scenario_location_from_point(&location, camera_position);
+	scenario_location_from_point(&camera_location, camera_position);
 
 	parameters.camera.up = *camera_up;
 	parameters.camera.forward = *camera_forward;
@@ -961,27 +961,27 @@ void render_ui_view(short x0, short y0, short x1, short y1, real_vector3d *camer
 
 static void render_nonplayer_window(render_window *window)
 {
-	rasterizer_window_begin_parameters parameters;
+	rasterizer_window_begin_parameters rasterizer_parameters;
 
 	render.player_window_index = NONE;
 	render.camera = window->render_camera;
 	render_camera_build_projection(&render.camera, NULL, &render.projection);
 
-	csmemset(&parameters, 0, sizeof(parameters));
-	parameters.camera = window->rasterizer_camera;
-	render_camera_build_projection(&parameters.camera, NULL, &parameters.projection);
-	parameters.rasterizer_target = _rasterizer_target_render_primary;
+	csmemset(&rasterizer_parameters, 0, sizeof(rasterizer_parameters));
+	rasterizer_parameters.camera = window->rasterizer_camera;
+	render_camera_build_projection(&rasterizer_parameters.camera, NULL, &rasterizer_parameters.projection);
+	rasterizer_parameters.rasterizer_target = _rasterizer_target_render_primary;
 	if (window->window_type == _render_window_type_console)
 	{
-		parameters.clear_mode = _rasterizer_window_clear_none;
+		rasterizer_parameters.clear_mode = _rasterizer_window_clear_none;
 	}
 	else
 	{
-		parameters.clear_mode = _rasterizer_window_clear_color;
-		parameters.clear_color = *global_real_rgb_black;
+		rasterizer_parameters.clear_mode = _rasterizer_window_clear_color;
+		rasterizer_parameters.clear_color = *global_real_rgb_black;
 	}
-	parameters.window_index = NONE;
-	rasterizer_window_begin(&parameters);
+	rasterizer_parameters.window_index = NONE;
+	rasterizer_window_begin(&rasterizer_parameters);
 
 	switch (window->window_type)
 	{
@@ -1019,7 +1019,7 @@ static void render_fullscreen_text(char const *text, real_rgb_color const *text_
 	rectangle2d bounds;
 	point2d cursor;
 	real_argb_color argb_color;
-	real_argb_color shadow_argb;
+	real_argb_color shadow_argb_color_storage;
 	short height_adjust = -4;
 	short line_feed = -1;
 	real_argb_color const *shadow_reference = NULL;
@@ -1031,9 +1031,9 @@ static void render_fullscreen_text(char const *text, real_rgb_color const *text_
 	argb_color.alpha = 1.0f;
 	if (shadow_color)
 	{
-		shadow_argb.rgb = *shadow_color;
-		shadow_argb.alpha = 1.0f;
-		shadow_reference = &shadow_argb;
+		shadow_argb_color_storage.rgb = *shadow_color;
+		shadow_argb_color_storage.alpha = 1.0f;
+		shadow_reference = &shadow_argb_color_storage;
 	}
 
 	draw_string_set_draw_mode(_terminal_font, _text_style_plain, _text_justification_left, 0, &argb_color, shadow_reference);
@@ -1111,7 +1111,7 @@ void render_frame_pregame(render_window const *window)
 void render_blank_frame(void (*render_proc)(void *context), void *context, real_rgb_color const *background_color)
 {
 	rasterizer_frame_begin_parameters parameters;
-	rasterizer_window_begin_parameters rasterizer_parameters;
+	rasterizer_window_begin_parameters window_parameters;
 
 	render_globals.frame_index++;
 
@@ -1119,15 +1119,15 @@ void render_blank_frame(void (*render_proc)(void *context), void *context, real_
 	parameters.frame_type = _render_frame_blank;
 	rasterizer_frame_begin(&parameters);
 
-	csmemset(&rasterizer_parameters, 0, sizeof(rasterizer_parameters));
-	rasterizer_parameters.rasterizer_target = _rasterizer_target_render_primary;
-	rasterizer_parameters.clear_mode = _rasterizer_window_clear_color;
-	rasterizer_parameters.clear_color = !background_color ? *global_real_rgb_black : *background_color;
-	render_camera_build(&rasterizer_parameters.camera, NULL, NULL, NULL);
-	render_view_compute_fullscreen_bounds(&rasterizer_parameters.camera.viewport_bounds, &rasterizer_parameters.camera.window_bounds);
-	render_camera_build_projection(&rasterizer_parameters.camera, NULL, &rasterizer_parameters.projection);
-	render.camera = rasterizer_parameters.camera;
-	rasterizer_window_begin(&rasterizer_parameters);
+	csmemset(&window_parameters, 0, sizeof(window_parameters));
+	window_parameters.rasterizer_target = _rasterizer_target_render_primary;
+	window_parameters.clear_mode = _rasterizer_window_clear_color;
+	window_parameters.clear_color = !background_color ? *global_real_rgb_black : *background_color;
+	render_camera_build(&window_parameters.camera, NULL, NULL, NULL);
+	render_view_compute_fullscreen_bounds(&window_parameters.camera.viewport_bounds, &window_parameters.camera.window_bounds);
+	render_camera_build_projection(&window_parameters.camera, NULL, &window_parameters.projection);
+	render.camera = window_parameters.camera;
+	rasterizer_window_begin(&window_parameters);
 
 	if (render_proc)
 	{

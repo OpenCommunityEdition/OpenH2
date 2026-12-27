@@ -130,13 +130,13 @@ long liquid_new(long liquid_definition_index, long object_index)
 
 							if (false)
 							{
-								real_point3d origin;
-								real_vector3d direction;
+								real_point3d projectile_owner_origin;
+								real_vector3d v;
 								real distance;
 
-								object_get_origin(owner_object_index, &origin);
-								vector_from_points3d(&origin, &weapon_liquid->target, &direction);
-								distance = normalize3d(&direction);
+								object_get_origin(owner_object_index, &projectile_owner_origin);
+								vector_from_points3d(&projectile_owner_origin, &weapon_liquid->target, &v);
+								distance = normalize3d(&v);
 								distance += 1000.0f;
 							}
 
@@ -214,16 +214,16 @@ void liquid_render_submit(short collection_type, long liquid_index)
 			liquid_definition *definition = liquid_definition_get(liquid->definition_index);
 			long marker_count = 0;
 			bool first_person = false;
-			object_marker marker;
+			object_marker markers;
 
 			if (render_object_is_first_person(liquid->object_index))
 			{
-				marker_count = first_person_weapon_get_markers_by_string_id_render(liquid->object_index, definition->attachment_marker_name, &marker, 1);
+				marker_count = first_person_weapon_get_markers_by_string_id_render(liquid->object_index, definition->attachment_marker_name, &markers, 1);
 				first_person = true;
 			}
 			else
 			{
-				marker_count = object_get_markers_by_string_id(liquid->object_index, definition->attachment_marker_name, &marker, 1);
+				marker_count = object_get_markers_by_string_id(liquid->object_index, definition->attachment_marker_name, &markers, 1);
 			}
 
 			if (marker_count > 0)
@@ -241,7 +241,7 @@ void liquid_render_submit(short collection_type, long liquid_index)
 
 				if (scale > 0.0f)
 				{
-					render_submit_liquid(first_person, liquid->object_index, liquid->definition_index, liquid_index, &marker.matrix.position, &liquid->target, &marker.matrix.forward, &marker.matrix.up, scale);
+					render_submit_liquid(first_person, liquid->object_index, liquid->definition_index, liquid_index, &markers.matrix.position, &liquid->target, &markers.matrix.forward, &markers.matrix.up, scale);
 				}
 			}
 		}

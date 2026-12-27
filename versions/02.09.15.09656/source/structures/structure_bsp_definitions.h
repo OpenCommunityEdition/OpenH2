@@ -304,7 +304,7 @@ struct structure_cluster
 	geometry_block_info block_info;
 	tag_block cluster_data;
 	real_rectangle3d bounds;
-	char scenario_sky_index;
+	char scenario_sky_palette_index;
 	char media_index;
 	char scenario_visible_sky_index;
 	char scenario_atmospheric_fog_index;
@@ -342,7 +342,7 @@ struct structure_instanced_geometry_definition
 	long geometry_checksum;
 	real_point3d bounding_sphere_center;
 	real bounding_sphere_radius;
-	struct collision_bsp collision_bsp;
+	struct collision_bsp bsp;
 	tag_block bsp_physics;
 	tag_block render_leaves;
 	tag_block surface_references;

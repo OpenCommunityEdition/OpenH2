@@ -815,7 +815,7 @@ void main_game_launch_set_multiplayer_variant(char const *variant_name)
 	{
 		char const *name;
 		e_game_variant_type type;
-	} variants[] =
+	} variant_pairs[] =
 	{
 		{ "slayer", _game_variant_type_slayer },
 		{ "oddball", _game_variant_type_oddball },
@@ -825,12 +825,12 @@ void main_game_launch_set_multiplayer_variant(char const *variant_name)
 		{ "invasion", _game_variant_type_assault },
 		{ "territories", _game_variant_type_territories }
 	};
-	long variant_count = NUMBEROF(variants);
+	long variant_count = NUMBEROF(variant_pairs);
 	long variant_index;
 
 	for (variant_index = 0; variant_index < variant_count; variant_index++)
 	{
-		if (strcmp(variant_name, variants[variant_index].name) == 0)
+		if (strcmp(variant_name, variant_pairs[variant_index].name) == 0)
 		{
 			break;
 		}
@@ -843,7 +843,7 @@ void main_game_launch_set_multiplayer_variant(char const *variant_name)
 	}
 	else
 	{
-		build_default_game_variant(&main_game_globals.launch_game_options.game_variant, variants[variant_index].type);
+		build_default_game_variant(&main_game_globals.launch_game_options.game_variant, variant_pairs[variant_index].type);
 	}
 
 	main_game_globals.launch_game_options.game_variant.round_time_limit = 0;

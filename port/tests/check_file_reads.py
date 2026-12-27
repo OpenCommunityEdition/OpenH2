@@ -48,7 +48,8 @@ def callers():
         section(maps, "bool cache_files_copy_map_start_only(", "\n\treturn halting;\n}"),
         "#undef THIS_FILE",
         section("main/loading.cpp", "struct s_main_loading_action\n{", "\n};"),
-        *functions("main/loading.cpp", "main_loading_get_action main_loading_idle main_loading_is_idle"),
+        section("main/loading.cpp", "static bool main_loading_get_action(s_main_loading_action *out_action)\n{", "\n}"),
+        *functions("main/loading.cpp", "main_loading_idle main_loading_is_idle"),
     ])
 
 
@@ -188,7 +189,7 @@ def check(directory, image):
     # sep27 writes a default-constructed header after resizing a slot.
     # Keep uninitialised stack bytes out of persistent files.
     subprocess.run([*compiler(), "-ftrivial-auto-var-init=zero", "-std=c++17", "-O2", "-msse2", "-fms-extensions", "-fasm-blocks",
-                    "-DOPENH2_TEST_ASYNC", "-DOPENH2_NATIVE", "-fshort-wchar", *sep27_cpp_flags(),
+                    "-DOPENH2_TEST_ASYNC", "-DOPENH2_NATIVE", "-D_XBOX", "-fshort-wchar", *sep27_cpp_flags(),
                     "-fuse-ld=lld", *flags, "-I", directory, "-I", BUILD / "source/SDL/include", "-I", "src", "-I", "include",
                     "-I", SOURCE, *MANIFEST["files"], ASYNC, SOURCE / "cseries/async_task_buffer.cpp",
                     "src/files/file_references.cpp", "src/files/player_storage.cpp", "src/text/unicode.cpp",

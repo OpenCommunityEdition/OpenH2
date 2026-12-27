@@ -32,8 +32,8 @@ enum
 struct s_particle_render_context
 {
 	c_particle_definition const *definition;
-	bitmap_group const *group;
-	bitmap_group_sequence const *sequence;
+	bitmap_group const *bitmap_group;
+	bitmap_group_sequence const *bitmap_sequence;
 	real aspect_ratio;
 };
 
@@ -188,8 +188,8 @@ void c_particle_definition::render_particles(
 
 			callback_data.definition = this;
 			callback_data.aspect_ratio = 1.0f;
-			callback_data.group = NULL;
-			callback_data.sequence = NULL;
+			callback_data.bitmap_group = NULL;
+			callback_data.bitmap_sequence = NULL;
 
 			bitmap_group_index = postprocess_definition->get_bitmap_property(_shader_bitmap_property_diffuse_map)->bitmap_index;
 
@@ -199,16 +199,16 @@ void c_particle_definition::render_particles(
 
 				if (bitmap_group_index != NONE)
 				{
-					callback_data.group = bitmap_group_get(bitmap_group_index);
+					callback_data.bitmap_group = bitmap_group_get(bitmap_group_index);
 
-					if (callback_data.group->sequences.count > 0)
+					if (callback_data.bitmap_group->sequences.count > 0)
 					{
-						callback_data.sequence = TAG_BLOCK_GET_ELEMENT(&callback_data.group->sequences, callback_data.definition->m_first_sequence_index % callback_data.group->sequences.count, bitmap_group_sequence);
+						callback_data.bitmap_sequence = TAG_BLOCK_GET_ELEMENT(&callback_data.bitmap_group->sequences, callback_data.definition->m_first_sequence_index % callback_data.bitmap_group->sequences.count, bitmap_group_sequence);
 					}
 
-					if (callback_data.group->bitmaps.count > 0)
+					if (callback_data.bitmap_group->bitmaps.count > 0)
 					{
-						bitmap_data const *bitmap = TAG_BLOCK_GET_ELEMENT(&callback_data.group->bitmaps, 0, bitmap_data);
+						bitmap_data const *bitmap = TAG_BLOCK_GET_ELEMENT(&callback_data.bitmap_group->bitmaps, 0, bitmap_data);
 
 						if (bitmap->width != bitmap->height)
 						{
@@ -244,101 +244,101 @@ void c_particle_definition::render_callback(
 	real_argb_color const &tint_color,
 	void *user_data)
 {
-	s_particle_render_context *context = (s_particle_render_context *)user_data;
-	c_particle_definition const *definition = context->definition;
+	s_particle_render_context *render_data = (s_particle_render_context *)user_data;
+	c_particle_definition const *definition = render_data->definition;
 	unsigned long particle_pixel;
 	real next_frame_blend = 0.0f;
 	real rotation = 0.0f;
-	real_argb_color argb_color;
-	real_rectangle2d current_sprite_bounds;
-	real_rectangle2d next_bounds;
+	real_argb_color local_color;
+	real_rectangle2d texture0_bounds;
+	real_rectangle2d texture1_bounds;
 	real_point2d registration_point;
 
 	/* The corner of each frame in the bitmap and its size, then the same of the sprite around the position. */
-	real_vector4d current_corner;
-	real_vector4d next_corner;
-	real_vector4d sprite_corners;
+	real_vector4d texcoord0_expand;
+	real_vector4d texcoord1_expand;
+	real_vector4d corner_expand;
 
 	particle_states->update_states(definition->m_used_particle_states & c_particle_state::k_particle_states);
 	rotation = definition->m_rotation.evaluate(particle_states) * (2.0f * _pi);
-	definition->m_color.evaluate_color(particle_states, &argb_color.rgb);
-	argb_color.alpha = definition->m_alpha.evaluate(particle_states) * tint_color.alpha;
+	definition->m_color.evaluate_color(particle_states, &local_color.rgb);
+	local_color.alpha = definition->m_alpha.evaluate(particle_states) * tint_color.alpha;
 
 	if (definition->m_flags & (FLAG(_particle_lightmap_lit_bit) | FLAG(_particle_tint_from_diffuse_texture_bit)))
 	{
-		real_rgb_color particle_tint;
+		real_rgb_color emitter_tint;
 
-		pixel32_to_real_rgb_color(particle->m_tint_color, &particle_tint);
-		argb_color.red = particle_tint.red * 2.0f * argb_color.red;
-		argb_color.green = particle_tint.green * 2.0f * argb_color.green;
-		argb_color.blue = particle_tint.blue * 2.0f * argb_color.blue;
+		pixel32_to_real_rgb_color(particle->m_tint_color, &emitter_tint);
+		local_color.red = emitter_tint.red * 2.0f * local_color.red;
+		local_color.green = emitter_tint.green * 2.0f * local_color.green;
+		local_color.blue = emitter_tint.blue * 2.0f * local_color.blue;
 	}
 
-	argb_color.red *= tint_color.red;
-	argb_color.green *= tint_color.green;
-	argb_color.blue *= tint_color.blue;
-	argb_color.alpha = PIN(argb_color.alpha, 0.0f, 1.0f);
-	argb_color.red = PIN(argb_color.red, 0.0f, 1.0f);
-	argb_color.green = PIN(argb_color.green, 0.0f, 1.0f);
-	argb_color.blue = PIN(argb_color.blue, 0.0f, 1.0f);
-	particle_pixel = real_argb_color_to_pixel32(&argb_color);
+	local_color.red *= tint_color.red;
+	local_color.green *= tint_color.green;
+	local_color.blue *= tint_color.blue;
+	local_color.alpha = PIN(local_color.alpha, 0.0f, 1.0f);
+	local_color.red = PIN(local_color.red, 0.0f, 1.0f);
+	local_color.green = PIN(local_color.green, 0.0f, 1.0f);
+	local_color.blue = PIN(local_color.blue, 0.0f, 1.0f);
+	particle_pixel = real_argb_color_to_pixel32(&local_color);
 
 	if (TEST_BIT(definition->m_flags, _particle_runtime_single_sprite_bit))
 	{
 		unsigned long flags = 0;
 
-		current_sprite_bounds = definition->m_sprite_bounds;
-		next_bounds = current_sprite_bounds;
-		sprite_corners = definition->m_sprite_corner;
+		texture0_bounds = definition->m_sprite_bounds;
+		texture1_bounds = texture0_bounds;
+		corner_expand = definition->m_sprite_corner;
 		SET_BIT(flags, _particle_flip_u_bit, TEST_BIT(definition->m_flags, _particle_randomly_flip_u_bit) && TEST_BIT(particle->m_random_seed[0], 0));
 		SET_BIT(flags, _particle_flip_v_bit, TEST_BIT(definition->m_flags, _particle_randomly_flip_v_bit) && TEST_BIT(particle->m_random_seed[1], 0));
-		set_real_vector4d(&current_corner,
-			TEST_BIT(flags, _particle_flip_u_bit) ? current_sprite_bounds.x1 : current_sprite_bounds.x0,
-			TEST_BIT(flags, _particle_flip_v_bit) ? current_sprite_bounds.y1 : current_sprite_bounds.y0,
-			TEST_BIT(flags, _particle_flip_u_bit) ? current_sprite_bounds.x0 - current_sprite_bounds.x1 : current_sprite_bounds.x1 - current_sprite_bounds.x0,
-			TEST_BIT(flags, _particle_flip_v_bit) ? current_sprite_bounds.y0 - current_sprite_bounds.y1 : current_sprite_bounds.y1 - current_sprite_bounds.y0);
-		next_corner = current_corner;
+		set_real_vector4d(&texcoord0_expand,
+			TEST_BIT(flags, _particle_flip_u_bit) ? texture0_bounds.x1 : texture0_bounds.x0,
+			TEST_BIT(flags, _particle_flip_v_bit) ? texture0_bounds.y1 : texture0_bounds.y0,
+			TEST_BIT(flags, _particle_flip_u_bit) ? texture0_bounds.x0 - texture0_bounds.x1 : texture0_bounds.x1 - texture0_bounds.x0,
+			TEST_BIT(flags, _particle_flip_v_bit) ? texture0_bounds.y0 - texture0_bounds.y1 : texture0_bounds.y1 - texture0_bounds.y0);
+		texcoord1_expand = texcoord0_expand;
 	}
 	else
 	{
-		set_real_rectangle2d(&current_sprite_bounds, 0.0f, 1.0f, 0.0f, 1.0f);
-		set_real_rectangle2d(&next_bounds, 0.0f, 1.0f, 0.0f, 1.0f);
+		set_real_rectangle2d(&texture0_bounds, 0.0f, 1.0f, 0.0f, 1.0f);
+		set_real_rectangle2d(&texture1_bounds, 0.0f, 1.0f, 0.0f, 1.0f);
 		set_real_point2d(&registration_point, 0.5f, 0.5f);
 
-		if (context->group && context->group->type == _bitmap_group_type_sprites)
+		if (render_data->bitmap_group && render_data->bitmap_group->type == _bitmap_group_type_sprites)
 		{
 			if (TEST_BIT(definition->m_flags, _particle_select_random_sequence_bit))
 			{
 				long sequence_index = definition->m_first_sequence_index + particle->m_random_seed[1] % FLOOR(definition->m_sequence_count, 1);
 
-				sequence_index = PIN(sequence_index, 0, context->group->sequences.count - 1);
-				context->sequence = TAG_BLOCK_GET_ELEMENT(&context->group->sequences, sequence_index, bitmap_group_sequence);
+				sequence_index = PIN(sequence_index, 0, render_data->bitmap_group->sequences.count - 1);
+				render_data->bitmap_sequence = TAG_BLOCK_GET_ELEMENT(&render_data->bitmap_group->sequences, sequence_index, bitmap_group_sequence);
 			}
 
-			if (context->sequence)
+			if (render_data->bitmap_sequence)
 			{
-				long sprite_count = context->sequence->sprites.count;
+				long sprite_count = render_data->bitmap_sequence->sprites.count;
 
 				if (TEST_BIT(definition->m_flags, _particle_frame_animation_one_shot_bit))
 				{
 					sprite_count--;
 				}
 
-				if (context->sequence->sprites.count > 0)
+				if (render_data->bitmap_sequence->sprites.count > 0)
 				{
 					real real_frame_index = sprite_count * definition->m_frame_index.evaluate(particle_states);
 					long frame_index = real_to_long_floor(real_frame_index);
 					long next_frame_index = frame_index + 1;
-					bitmap_group_sprite const *this_sprite = TAG_BLOCK_GET_ELEMENT(&context->sequence->sprites, frame_index % context->sequence->sprites.count, bitmap_group_sprite);
-					bitmap_group_sprite const *next_sprite = TAG_BLOCK_GET_ELEMENT(&context->sequence->sprites, next_frame_index % context->sequence->sprites.count, bitmap_group_sprite);
+					bitmap_group_sprite const *this_sprite = TAG_BLOCK_GET_ELEMENT(&render_data->bitmap_sequence->sprites, frame_index % render_data->bitmap_sequence->sprites.count, bitmap_group_sprite);
+					bitmap_group_sprite const *next_sprite = TAG_BLOCK_GET_ELEMENT(&render_data->bitmap_sequence->sprites, next_frame_index % render_data->bitmap_sequence->sprites.count, bitmap_group_sprite);
 
 					if (!TEST_BIT(definition->m_flags, _particle_disable_frame_blending_bit))
 					{
 						next_frame_blend = real_frame_index - (real)frame_index;
 					}
 
-					current_sprite_bounds = this_sprite->bounds;
-					next_bounds = next_sprite->bounds;
+					texture0_bounds = this_sprite->bounds;
+					texture1_bounds = next_sprite->bounds;
 					registration_point.x = (1.0f - next_frame_blend) * this_sprite->registration_point.x + next_frame_blend * next_sprite->registration_point.x;
 					registration_point.y = (1.0f - next_frame_blend) * this_sprite->registration_point.y + next_frame_blend * next_sprite->registration_point.y;
 				}
@@ -347,48 +347,48 @@ void c_particle_definition::render_callback(
 
 		{
 			unsigned long flags = 0;
-			real inverse_bounds_u = 1.0f / (current_sprite_bounds.x1 - current_sprite_bounds.x0);
-			real inverse_bounds_v = 1.0f / (current_sprite_bounds.y1 - current_sprite_bounds.y0);
-			real inverse_next_bounds_u = 1.0f / (next_bounds.x1 - next_bounds.x0);
-			real inverse_next_bounds_v = 1.0f / (next_bounds.y1 - next_bounds.y0);
+			real inverse_bounds_u = 1.0f / (texture0_bounds.x1 - texture0_bounds.x0);
+			real inverse_bounds_v = 1.0f / (texture0_bounds.y1 - texture0_bounds.y0);
+			real inverse_next_bounds_u = 1.0f / (texture1_bounds.x1 - texture1_bounds.x0);
+			real inverse_next_bounds_v = 1.0f / (texture1_bounds.y1 - texture1_bounds.y0);
 			real x_scale = 1.0f;
 			real y_scale = 1.0f;
 
 			SET_BIT(flags, _particle_flip_u_bit, TEST_BIT(definition->m_flags, _particle_randomly_flip_u_bit) && TEST_BIT(particle->m_random_seed[0], 0));
 			SET_BIT(flags, _particle_flip_v_bit, TEST_BIT(definition->m_flags, _particle_randomly_flip_v_bit) && TEST_BIT(particle->m_random_seed[1], 0));
 
-			if (current_sprite_bounds.x1 - current_sprite_bounds.x0 > current_sprite_bounds.y1 - current_sprite_bounds.y0)
+			if (texture0_bounds.x1 - texture0_bounds.x0 > texture0_bounds.y1 - texture0_bounds.y0)
 			{
-				y_scale = (current_sprite_bounds.y1 - current_sprite_bounds.y0) * inverse_bounds_u;
+				y_scale = (texture0_bounds.y1 - texture0_bounds.y0) * inverse_bounds_u;
 			}
 			else
 			{
-				x_scale = (current_sprite_bounds.x1 - current_sprite_bounds.x0) * inverse_bounds_v;
+				x_scale = (texture0_bounds.x1 - texture0_bounds.x0) * inverse_bounds_v;
 			}
 
-			if (next_bounds.x1 - next_bounds.x0 > next_bounds.y1 - next_bounds.y0)
+			if (texture1_bounds.x1 - texture1_bounds.x0 > texture1_bounds.y1 - texture1_bounds.y0)
 			{
-				y_scale = (1.0f - next_frame_blend) * y_scale + (next_bounds.y1 - next_bounds.y0) * next_frame_blend * inverse_next_bounds_u;
+				y_scale = (1.0f - next_frame_blend) * y_scale + (texture1_bounds.y1 - texture1_bounds.y0) * next_frame_blend * inverse_next_bounds_u;
 			}
 			else
 			{
-				x_scale = (1.0f - next_frame_blend) * x_scale + (next_bounds.x1 - next_bounds.x0) * next_frame_blend * inverse_next_bounds_v;
+				x_scale = (1.0f - next_frame_blend) * x_scale + (texture1_bounds.x1 - texture1_bounds.x0) * next_frame_blend * inverse_next_bounds_v;
 			}
 
 			inverse_bounds_u = (1.0f - next_frame_blend) * inverse_bounds_u + next_frame_blend * inverse_next_bounds_u;
 			inverse_bounds_v = (1.0f - next_frame_blend) * inverse_bounds_v + next_frame_blend * inverse_next_bounds_v;
-			x_scale *= context->aspect_ratio;
+			x_scale *= render_data->aspect_ratio;
 
-			set_real_vector4d(&current_corner,
-				TEST_BIT(flags, _particle_flip_u_bit) ? current_sprite_bounds.x1 : current_sprite_bounds.x0,
-				TEST_BIT(flags, _particle_flip_v_bit) ? current_sprite_bounds.y1 : current_sprite_bounds.y0,
-				TEST_BIT(flags, _particle_flip_u_bit) ? current_sprite_bounds.x0 - current_sprite_bounds.x1 : current_sprite_bounds.x1 - current_sprite_bounds.x0,
-				TEST_BIT(flags, _particle_flip_v_bit) ? current_sprite_bounds.y0 - current_sprite_bounds.y1 : current_sprite_bounds.y1 - current_sprite_bounds.y0);
-			set_real_vector4d(&next_corner,
-				TEST_BIT(flags, _particle_flip_u_bit) ? next_bounds.x1 : next_bounds.x0,
-				TEST_BIT(flags, _particle_flip_v_bit) ? next_bounds.y1 : next_bounds.y0,
-				TEST_BIT(flags, _particle_flip_u_bit) ? next_bounds.x0 - next_bounds.x1 : next_bounds.x1 - next_bounds.x0,
-				TEST_BIT(flags, _particle_flip_v_bit) ? next_bounds.y0 - next_bounds.y1 : next_bounds.y1 - next_bounds.y0);
+			set_real_vector4d(&texcoord0_expand,
+				TEST_BIT(flags, _particle_flip_u_bit) ? texture0_bounds.x1 : texture0_bounds.x0,
+				TEST_BIT(flags, _particle_flip_v_bit) ? texture0_bounds.y1 : texture0_bounds.y0,
+				TEST_BIT(flags, _particle_flip_u_bit) ? texture0_bounds.x0 - texture0_bounds.x1 : texture0_bounds.x1 - texture0_bounds.x0,
+				TEST_BIT(flags, _particle_flip_v_bit) ? texture0_bounds.y0 - texture0_bounds.y1 : texture0_bounds.y1 - texture0_bounds.y0);
+			set_real_vector4d(&texcoord1_expand,
+				TEST_BIT(flags, _particle_flip_u_bit) ? texture1_bounds.x1 : texture1_bounds.x0,
+				TEST_BIT(flags, _particle_flip_v_bit) ? texture1_bounds.y1 : texture1_bounds.y0,
+				TEST_BIT(flags, _particle_flip_u_bit) ? texture1_bounds.x0 - texture1_bounds.x1 : texture1_bounds.x1 - texture1_bounds.x0,
+				TEST_BIT(flags, _particle_flip_v_bit) ? texture1_bounds.y0 - texture1_bounds.y1 : texture1_bounds.y1 - texture1_bounds.y0);
 
 			{
 				/* The registration point and the edges of the sprite, from -1 to 1. */
@@ -399,7 +399,7 @@ void c_particle_definition::render_callback(
 				real y_min = (-1.0f - local_y) * y_scale;
 				real y_max = (1.0f - local_y) * y_scale;
 
-				set_real_vector4d(&sprite_corners, x_min, y_min, x_max - x_min, y_max - y_min);
+				set_real_vector4d(&corner_expand, x_min, y_min, x_max - x_min, y_max - y_min);
 			}
 		}
 	}
@@ -410,7 +410,7 @@ void c_particle_definition::render_callback(
 	}
 
 	rasterizer_particle_group_add_directed(&position, &direction, definition->m_scale.evaluate(particle_states) * scale, rotation, particle_pixel,
-		next_frame_blend, 0, &current_corner, &next_corner, &sprite_corners);
+		next_frame_blend, 0, &texcoord0_expand, &texcoord1_expand, &corner_expand);
 }
 
 tag_block *c_particle_definition::get_shader_parameters(void)

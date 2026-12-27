@@ -19,7 +19,7 @@
 class c_uncompressed_static_data_codec
 {
 public:
-	static void decompress_rotation()
+	__forceinline static void decompress_rotation()
 	{
 		c_quantized_quaternion_8byte const *rotation = get_node_rotation_list(g_settings.data_header, g_workspace.rotation_node_index);
 
@@ -33,7 +33,7 @@ public:
 		rotation->decompress(&g_workspace.output->rotation);
 	}
 
-	static void decompress_translation()
+	__forceinline static void decompress_translation()
 	{
 		g_workspace.output->translation = *get_node_translation_list(g_settings.data_header, g_workspace.translation_node_index);
 	}
@@ -43,7 +43,7 @@ public:
 		g_workspace.output->translation = *get_node_translation_list(g_settings.data_header, g_workspace.translation_node_index);
 	}
 
-	static void decompress_scale()
+	__forceinline static void decompress_scale()
 	{
 		g_workspace.output->scale = *get_node_scale_list(g_settings.data_header, g_workspace.scale_node_index);
 	}
@@ -54,21 +54,21 @@ public:
 	}
 
 private:
-	static c_quantized_quaternion_8byte const *get_node_rotation_list(s_animation_codec_header const *header, long node)
+	__forceinline static c_quantized_quaternion_8byte const *get_node_rotation_list(s_animation_codec_header const *header, long node)
 	{
 		match_assert(UNCOMPRESSED_STATIC_DATA_CODEC_H, 42, node<header->total_rotated_nodes);
 
 		return (c_quantized_quaternion_8byte const *)((s_fullframe_codec_header const *)header + 1) + node;
 	}
 
-	static real_point3d const *get_node_translation_list(s_animation_codec_header const *header, long node)
+	__forceinline static real_point3d const *get_node_translation_list(s_animation_codec_header const *header, long node)
 	{
 		match_assert(UNCOMPRESSED_STATIC_DATA_CODEC_H, 50, node<header->total_translated_nodes);
 
 		return (real_point3d const *)((byte const *)header + header->translation_offset) + node;
 	}
 
-	static real const *get_node_scale_list(s_animation_codec_header const *header, long node)
+	__forceinline static real const *get_node_scale_list(s_animation_codec_header const *header, long node)
 	{
 		match_assert(UNCOMPRESSED_STATIC_DATA_CODEC_H, 58, node<header->total_scaled_nodes);
 

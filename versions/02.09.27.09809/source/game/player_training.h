@@ -10,6 +10,9 @@
 
 enum string_id;
 struct player_action;
+#ifdef TAG_BUILD
+struct tag_block;
+#endif
 
 /* ---------- types */
 
@@ -42,6 +45,9 @@ void player_training_activate_stealth(void);
 void player_training_set_scripted_training_text(string_id string_id_text);
 void player_training_show_scripted_training_text(bool show);
 void player_training_enable_scripted(bool enable);
+#ifdef TAG_BUILD
+char *player_training_entry_data_format_proc(long tag_index, tag_block *block, long element_index, char *string, long string_size);
+#endif
 
 /* ---------- globals */
 

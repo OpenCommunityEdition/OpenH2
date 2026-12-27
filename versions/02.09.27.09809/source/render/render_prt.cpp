@@ -21,7 +21,11 @@
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
 
-#include <xtl.h>
+#include "cseries/system_headers.h"
+
+#ifndef _XBOX
+#include "rasterizer/dx8/rasterizer_dx8.h"
+#endif
 
 /* ---------- constants */
 
@@ -43,7 +47,11 @@ enum
 {
 	_prt_bump_direction_register = -28,
 	_prt_constants_register = -27,
+#ifdef _XBOX
 	_prt_transforms_register = -26
+#else
+	_prt_transforms_register = 40
+#endif
 };
 
 /* ---------- globals */
@@ -429,7 +437,7 @@ bool c_prt_manager::precompute_pca_new(real_point3d const &object_position, prt_
 			direction.i = 0.0f;
 			direction.j = 0.0f;
 			direction.k = -1.0f;
-			sh_eval_directional_light(info->sh_order, &direction, 1.0f, 1.0f, 1.0f, red_sh, green_sh, blue_sh);
+			sh_eval_directional_light(info->m_sh_order, &direction, 1.0f, 1.0f, 1.0f, red_sh, green_sh, blue_sh);
 		}
 
 		real *basis_data = TAG_BLOCK_GET_ELEMENT(&info->cluster_basis, 0, real);
@@ -477,7 +485,7 @@ bool c_prt_manager::precompute_pca_new(real_point3d const &object_position, prt_
 
 							if (position)
 							{
-								calculate_incident_lighting_new(*position, &group->lighting_environments, red_sh, green_sh, blue_sh, (byte)info->sh_order, &m_model_info_new[m_num_of_rendered_models].bump_direction);
+								calculate_incident_lighting_new(*position, &group->lighting_environments, red_sh, green_sh, blue_sh, (byte)info->m_sh_order, &m_model_info_new[m_num_of_rendered_models].bump_direction);
 							}
 						}
 
@@ -501,7 +509,7 @@ bool c_prt_manager::precompute_pca_new(real_point3d const &object_position, prt_
 
 								if (position)
 								{
-									calculate_incident_lighting_new(*position, &group->lighting_environments, red_sh, green_sh, blue_sh, (byte)info->sh_order, &m_model_info_new[m_num_of_rendered_models].bump_direction);
+									calculate_incident_lighting_new(*position, &group->lighting_environments, red_sh, green_sh, blue_sh, (byte)info->m_sh_order, &m_model_info_new[m_num_of_rendered_models].bump_direction);
 								}
 							}
 
@@ -531,13 +539,15 @@ void c_prt_manager::compute_pca_new(real const *red, real const *green, real con
 	real *region_transforms = transforms;
 	bool uses_color = true;
 	long num_channels = uses_color ? k_prt_color_channel_count : 1;
-	long number_of_coefficients = info->sh_order * info->sh_order;
+	long number_of_coefficients = info->m_sh_order * info->m_sh_order;
 	long basis_size = number_of_coefficients * num_channels;
 	long cluster_size = (info->pca_vectors_per_cluster + 1) * basis_size;
 	long channel_size = (uses_color ? 1 : 0) * number_of_coefficients;
 
 	for (long cluster_index = 0; cluster_index < info->number_of_clusters; cluster_index++)
 	{
+		match_vassert(THIS_FILE, 566, info->m_sh_order==3, "info->m_sh_order== 3");
+
 		real mean_red = sh_dot_order3(&cluster_basis[cluster_index * cluster_size], red);
 		real mean_green = sh_dot_order3(&cluster_basis[cluster_index * cluster_size + channel_size], green);
 		real mean_blue = sh_dot_order3(&cluster_basis[cluster_index * cluster_size + 2 * channel_size], blue);
@@ -578,6 +588,8 @@ void c_prt_manager::set_constant_registers_new(prt_info const *info, long object
 		{
 			long register_count = transform_size * region_transform_count / k_reals_per_vertex_register;
 			long transforms_register = _prt_transforms_register;
+
+#ifdef _XBOX
 			real_vector4d prt_constants;
 
 			prt_constants.i = 1.0f;
@@ -589,6 +601,9 @@ void c_prt_manager::set_constant_registers_new(prt_info const *info, long object
 			D3DDevice::SetVertexShaderConstant(_prt_bump_direction_register, &m_model_info_new[model_index].bump_direction, 1);
 			D3DDevice::SetVertexShaderConstant(_prt_constants_register, &prt_constants, 1);
 			D3DDevice::SetVertexShaderConstant(transforms_register, transforms, register_count);
+#else
+			IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, transforms_register, transforms, register_count);
+#endif
 		}
 	}
 }
@@ -625,20 +640,20 @@ bool c_prt_manager::sample_prt_lighting(long object_index, long region_index, s_
 
 		data += region_size * node_index;
 
-		s_pca_vertex const *vertices[3];
+		s_pca_vertex const *pca_vectors[3];
 		real_rgb_color colors[3];
 
-		vertices[0] = vertex0;
-		vertices[1] = vertex1;
-		vertices[2] = vertex2;
+		pca_vectors[0] = vertex0;
+		pca_vectors[1] = vertex1;
+		pca_vectors[2] = vertex2;
 
 		for (long vertex_index = 0; vertex_index < 3; vertex_index++)
 		{
-			real_vector4d const *cluster = (real_vector4d const *)data + (long)vertices[vertex_index]->cluster_index * k_prt_registers_per_cluster;
+			real_vector4d const *cluster = (real_vector4d const *)data + (long)pca_vectors[vertex_index]->cluster_index * k_prt_registers_per_cluster;
 
-			colors[vertex_index].red = vertices[vertex_index]->weights[0] * cluster[1].i + vertices[vertex_index]->weights[1] * cluster[1].j + vertices[vertex_index]->weights[2] * cluster[1].k + vertices[vertex_index]->weights[3] * cluster[1].l + cluster[0].i;
-			colors[vertex_index].green = vertices[vertex_index]->weights[0] * cluster[2].i + vertices[vertex_index]->weights[1] * cluster[2].j + vertices[vertex_index]->weights[2] * cluster[2].k + vertices[vertex_index]->weights[3] * cluster[2].l + cluster[0].j;
-			colors[vertex_index].blue = vertices[vertex_index]->weights[0] * cluster[3].i + vertices[vertex_index]->weights[1] * cluster[3].j + vertices[vertex_index]->weights[2] * cluster[3].k + vertices[vertex_index]->weights[3] * cluster[3].l + cluster[0].k;
+			colors[vertex_index].red = pca_vectors[vertex_index]->weights[0] * cluster[1].i + pca_vectors[vertex_index]->weights[1] * cluster[1].j + pca_vectors[vertex_index]->weights[2] * cluster[1].k + pca_vectors[vertex_index]->weights[3] * cluster[1].l + cluster[0].i;
+			colors[vertex_index].green = pca_vectors[vertex_index]->weights[0] * cluster[2].i + pca_vectors[vertex_index]->weights[1] * cluster[2].j + pca_vectors[vertex_index]->weights[2] * cluster[2].k + pca_vectors[vertex_index]->weights[3] * cluster[2].l + cluster[0].j;
+			colors[vertex_index].blue = pca_vectors[vertex_index]->weights[0] * cluster[3].i + pca_vectors[vertex_index]->weights[1] * cluster[3].j + pca_vectors[vertex_index]->weights[2] * cluster[3].k + pca_vectors[vertex_index]->weights[3] * cluster[3].l + cluster[0].k;
 		}
 
 		color->red = clamp(shade_scalar(colors[0].red, colors[1].red, colors[2].red, s, t), 0.0f, 1.0f);
@@ -684,10 +699,10 @@ rasterizer_vertex_buffer *c_prt_manager::get_pca_weights_vb_new(prt_info *info, 
 		{
 			rasterizer_vertex_buffer *vertex_buffer = TAG_BLOCK_GET_ELEMENT(&info->vertex_buffers, 0, rasterizer_vertex_buffer);
 			bool compressed = vertex_buffer->type == _rasterizer_vertex_declaration_pca_weights_compressed;
-			long offset_bytes = compressed ? vertex_offset * sizeof(s_compressed_pca_vertex) : vertex_offset * sizeof(s_pca_vertex);
+			long byte_offset = compressed ? vertex_offset * sizeof(s_compressed_pca_vertex) : vertex_offset * sizeof(s_pca_vertex);
 
-			vertex_buffer->actual_vertex_offset_bytes = offset_bytes;
-			vertex_buffer->default_vertex_offset_bytes = offset_bytes;
+			vertex_buffer->actual_vertex_offset_bytes = byte_offset;
+			vertex_buffer->default_vertex_offset_bytes = byte_offset;
 
 			return vertex_buffer;
 		}

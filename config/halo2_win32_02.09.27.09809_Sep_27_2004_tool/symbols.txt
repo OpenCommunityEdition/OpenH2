@@ -1,0 +1,684 @@
+# Names that map.txt lacks or that need more than a name, such as the sizes of variables: see docs/matching.md.
+# Names of functions belong into map.txt.
+
+_k_damaged_media_bitmap_english = 0x00B1D048 damaged_media.obj size:0x53D raw
+_k_damaged_media_bitmap_japanese = 0x00B1D588 damaged_media.obj size:0xA94 raw
+_k_damaged_media_bitmap_german = 0x00B1E020 damaged_media.obj size:0x4EE raw
+_k_damaged_media_bitmap_french = 0x00B1E510 damaged_media.obj size:0x59F raw
+_k_damaged_media_bitmap_spanish = 0x00B1EAB0 damaged_media.obj size:0x4A5 raw
+_k_damaged_media_bitmap_italian = 0x00B1EF58 damaged_media.obj size:0x455 raw
+_k_damaged_media_bitmap_korean = 0x00B1F3B0 damaged_media.obj size:0x787 raw
+_k_damaged_media_bitmap_traditional_chinese = 0x00B1FB38 damaged_media.obj size:0x951 raw
+?k_fallback_font_data@@3QBEB = 0x00C6CBC8 font_fallback.obj size:0x4393A raw
+_k_game_variant_metadata_image = 0x00C47B38 saved_game_files.obj size:0x1000 raw
+
+# dump_tag_table.obj
+_tag_procs = 0x00D21540 dump_tag_table.obj size:0x18
+
+# Sizes of variables that the map names, for the references into them. From the definitions in our source.
+?map@?2??HKeyFromString@CRegParser@ATL@@KAPAUHKEY__@@PAD@Z@4QBUkeymap@23@B = 0x00AC6E20 - size:0x70
+?render_triangle_vertex_table@@3QAY02$$CBJA = 0x00ADF860 - size:0x18
+_k_compatible_builds = 0x00AF5924 - size:0x8
+_k_emoticon_table = 0x00B08368 - size:0x90
+??_7c_physical_memory_allocation@@6B@ = 0x00B1B34C - size:0x8
+_k_shader_extern_definitions = 0x00B2FD90 - size:0x468
+_stipple_bit_order = 0x00B41100 - size:0x40
+_object_memory_release_functions = 0x00B9AD88 - size:0x60
+_k_melee_player_strikes = 0x00BA08CC - size:0x30
+?k_test_vectors@?DB@??projectile_detonate@@YAXJ_NM@Z@4QBTreal_vector3d@@B = 0x00BA4E0C - size:0xC
+_k_unknown_last_modification_date = 0x00BA8DC8 - size:0x8
+_g_default_directories = 0x00BAD1A0 - size:0x70
+_k_category_constants = 0x00BB63E8 - size:0x1E0
+_bitmap_cache_usage_definitions = 0x00BBCB70 - size:0xA0
+_k_mip_level_test_colors = 0x00BBCD80 - size:0xB0
+?global_projection3d_mappings@@3QAY112$$CBFA = 0x00BC4598 - size:0x24
+?global_projection3d_inverse_mappings@@3QAY112$$CBFA = 0x00BC45BC - size:0x24
+?sound_sample_rate_samples_per_second@@3QBJB = 0x00BC8B30 - size:0xC
+_scenario_ai_master_blocks = 0x00BD1260 - size:0x78
+??_7c_list_shape@@6B@ = 0x00BF5D20 - size:0x44
+_g_game_systems = 0x00BFACB0 - size:0xAA0
+_map_memory_configuration_procs = 0x00BFC570 - size:0x40
+_k_default_map_names = 0x00C472F0 - size:0x2F0
+_built_in_game_variant_table = 0x00C4B590 - size:0x150
+_decal_wrap_parameters = 0x00C51628 - size:0x40
+_pregame_frame_colors = 0x00C53A28 - size:0xD8
+_k_dive_possibilities = 0x00C57B38 - size:0x54
+?g_involuntary_vocalization_names@@3QBW4string_id@@B = 0x00C5C850 - size:0x58
+_k_expected_row_block_counts = 0x00CBE8C0 - size:0x44
+_translate_funcs = 0x00CE3A1C - size:0x10
+_k_speaker_positions = 0x00CE4060 - size:0x3C
+_global_pre_evaluator_table = 0x00CE5C18 - size:0x60
+_global_post_evaluator_table = 0x00CE5C78 - size:0x38
+_sense_ray_offsets = 0x00CE841C - size:0x24
+_sense_ray_divergences = 0x00CE8440 - size:0x24
+_configuration_table = 0x00D023F8 - size:0x78
+__dist_code = 0x00D02AC0 - size:0x200
+_k_variant_enum_values = 0x00D24460 - size:0x4A8
+_lightmap_quality_settings = 0x00D262A0 - size:0x160
+_k_private_use_character_table = 0x00D277B0 - size:0x624
+?defualt_new_hud_human_color@@3Treal_argb_color@@A = 0x00D32574 - size:0x10
+?defualt_new_hud_elite_color@@3Treal_argb_color@@A = 0x00D32584 - size:0x10
+_g_online_player_data_globals = 0x00D32600 - size:0x700
+_magic_number = 0x00D3CAF4 - size:0x8
+?rasterizer_clip_defaults@@3Urasterizer_clip_planes@@A = 0x00D441A0 - size:0x8
+?throttle@?CI@??rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z@4Us_rasterizer_occlusion_warning_throttle@@A = 0x00D4793C - size:0x8
+?throttle@?CD@??rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z@4Us_rasterizer_occlusion_warning_throttle@@A = 0x00D47944 - size:0x8
+?throttle@?BO@??rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z@4Us_rasterizer_occlusion_warning_throttle@@A = 0x00D4794C - size:0x8
+?throttle@?EM@??rasterizer_occlusion_update_visibility_test_results@@YAXXZ@4Us_rasterizer_occlusion_warning_throttle@@A = 0x00D47954 - size:0x8
+?network_event_globals@@3Us_network_event_globals@@A = 0x00D4C624 - size:0x1C
+_g_logic_matchmaking_advertisement_globals = 0x00D4C730 - size:0x140
+?g_network_leaderboard_statistic_definitions@@3PAUs_network_leaderboard_statistic_definition@@A = 0x00D4C8D8 - size:0x30
+?default_projectile_material_response@@3Us_projectile_material_response_definition@@A = 0x00D55A48 - size:0x70
+_widget_type_definitions = 0x00D679C0 - size:0xA8
+_debug_memory_globals = 0x00D77EAC - size:0x38
+?initial_time@?1??system_debug_memory_internal@@YAXPBD0J@Z@4_JA = 0x00D77EF8 - size:0x8
+_tag_field_type_definitions = 0x00D78288 - size:0x1E0
+?bitmap_type_string_table@?1??bitmap_type_get_string@@YAPBDF@Z@4PAPBDA = 0x00D7F548 - size:0x10
+?bitmap_format_string_table@?1??bitmap_format_get_string@@YAPBDF@Z@4PAPBDA = 0x00D7F560 - size:0x64
+_animation_index_struct = 0x00D813E4 - size:0x10
+?global_vector_palette@@3PAKA = 0x00D83E40 - size:0x400
+_console_color = 0x00D842EC - size:0x10
+_g_changed_tags = 0x00D84314 - size:0x500
+?sound_output_effect_enum@@3Uenum_definition@@A = 0x00D880FC - size:0xC
+_sound_class_block = 0x00D8C88C - size:0x38
+_default_sound_class_definitions = 0x00D8CB00 - size:0x1368
+?scenario_ai_resource_group@@3Utag_group@@A = 0x00D90268 - size:0x70
+_scenario_game_type_enum = 0x00D9A980 - size:0xC
+_static_spawn_zone_data_relevant_games_flags = 0x00D9CD84 - size:0x8
+?scenario_group@@3Utag_group@@A = 0x00D9DF38 - size:0x70
+_physics_shape_type_enum = 0x00DA93C8 - size:0xC
+?event_description_table@@3PAUs_data_mine_event@@A = 0x00DB09C8 - size:0x1CFC
+_g_havok_memory_globals = 0x00DB4698 - size:0x28
+_g_havok_globals = 0x00DB471C - size:0x18
+?g_havok_constants@@3Us_havok_constants@@A = 0x00DB4734 - size:0x24
+_g_profile_attribution_definitions = 0x00DB6FD8 - size:0xF20
+?g_codec_descriptions@@3PAVc_codec_description@@A = 0x00DB8960 - size:0x168
+?hs_type_names@@3PAPBDA = 0x00DBC8B8 - size:0xF8
+?global_invalid_dead_point@@3Treal_point3d@@A = 0x00DBE9E4 - size:0xC
+?g_time_code_stopwatch@@3V?$c_stop_watch_template@Vc_game_time_stop_watch_traits@@@@A = 0x00DBEA00 - size:0x18
+_variables = 0x00DBFEF8 - size:0x80
+?g_game_results_statistic_definitions@@3PAUs_integer_statistic_definition@@A = 0x00DC5018 - size:0x2D0
+?g_game_results_damage_statistic_definitions@@3PAUs_integer_statistic_definition@@A = 0x00DC52E8 - size:0x70
+?g_game_results_player_vs_player_statistic_definitions@@3PAUs_integer_statistic_definition@@A = 0x00DC5358 - size:0x20
+?g_game_results_medal_statistic_definitions@@3PAUs_integer_statistic_definition@@A = 0x00DC5378 - size:0x200
+_matched_blending_states = 0x00DC803C - size:0x20
+_g_camera_script_placement = 0x00DC9634 - size:0x8
+?global_ai_meter_definitions@@3PAUai_meter_definition@@A = 0x00DCCDC8 - size:0xD0
+_error_report_render_globals = 0x00DCE248 - size:0x4278
+?global_behavior_list@@3PAPAVBehavior_header@@A = 0x00DD52E8 - size:0x210
+?global_debug_key_list@@3PAUdebug_key@@A = 0x00DEC158 - size:0x410
+_xbox_root_directory = 0x00DECFD8 - size:0x100
+?global_prop_types@@3PAUprop_type@@A = 0x00DFC8F8 - size:0x90
+?g_icosahedron_faces@@3PAUreal_plane3d@@A = 0x00E109A0 - size:0x140
+_z_errmsg = 0x00E15308 - size:0x28
+?x_decal_shizzit@?1??fix_decal@@YA_NPBDJJ@Z@4PAUs_decal_kind@@A = 0x00E164A0 - size:0x1F40
+_write_debug_plate = 0x00E19E30 - size:0x8
+?map@?2??VTFromRegType@CRegParser@ATL@@KAHPBDAAG@Z@4QBUtypemap@23@B = 0x00E3A97C - size:0x20
+_tool_progress_globals = 0x00E3AAE0 - size:0x4
+?global_lightmap_statistics@@3Us_lightmap_statistics@@A = 0x00E3E040 - size:0x60
+?global_lightmap_control@@3Us_lightmap_control@@A = 0x00E3E0A0 - size:0x1A4
+_saved_light_probes = 0x00E3E264 - size:0xC
+?find_lights_globals@@3U__unnamed@@A = 0x00E3E2E4 - size:0x10
+?stack@?1??find_lights_non_recursive@c_photon_map@@AAEXJPAJ@Z@4V?$c_simple_stack@J@@A = 0x00E3E36C - size:0x18
+_network = 0x00E3F028 - size:0x1000
+_stack_walk_globals = 0x00E40040 - size:0x118
+_section_reference_table = 0x00E40158 - size:0x10
+?window_globals@@3Uwindow_data@@A = 0x00E44180 - size:0x94
+?g_last_known_session_state@@3Us_last_known_session_state@@A = 0x00E462D8 - size:0x80C
+_terminal_globals = 0x00E46AE4 - size:0x1C
+?new_hud_last_known_good_user_states@@3PAUs_new_hud_temporary_user_state@@A = 0x00E46B90 - size:0x9C0
+_g_user_interface_globals = 0x00E47580 - size:0x11B8
+_g_user_interface_controller_globals = 0x00E48760 - size:0x2EE8
+?g_shader_extern_info@@3Ushader_extern_info@@A = 0x00E4B660 - size:0x78
+_g_postgame_players = 0x00E4BCE8 - size:0x1140
+_g_postgame_teams = 0x00E4CE28 - size:0x840
+?g_first_person_weapon_status@@3PAUs_status_line@@A = 0x00E4D688 - size:0xD80
+?loading_progress_globals@@3Us_loading_progress_globals@@A = 0x00E4E420 - size:0xC
+?sample_offsets@?1??update_placement_lighting@c_decorator_placement_definition@@QBE_NAAUs_decorator_placement@@JJJ@Z@4QBTreal_vector2d@@B = 0x00E4E4D8 - size:0x48
+_hardware_character_cache_globals = 0x00E90630 - size:0x1810
+?render_globals@@3Us_render_globals@@A = 0x00E920D0 - size:0x108
+?global_d3d_caps@@3U_D3DCAPS8@@A = 0x00E92278 - size:0xD4
+_g_window_parameters_stack = 0x00E92368 - size:0x530
+?global_frame_parameters@@3Urasterizer_frame_begin_parameters@@A = 0x00E92B30 - size:0x18
+?g_render_visible_globals@@3Us_render_visible_globals@@A = 0x00E92DF0 - size:0x7878
+?m_visible_cells@c_decorator_placement_definition@@0PAUs_visible_cell@@A = 0x00E9A698 - size:0x1000
+?g_render_primitives_by_primitive_list_type@c_render_primitive_list@@0PAV1@A = 0x00F203B0 - size:0x48
+?render_object_globals@@3Us_render_object_globals@@A = 0x00F203F8 - size:0x3444
+_render_sky_globals = 0x00F23848 - size:0x6A8
+?render_texture_camera_globals@@3Us_render_texture_camera_globals@@A = 0x00F23EF0 - size:0x30
+?g_rasterizer_lens_flare_globals@@3Us_rasterizer_lens_flare_globals@@A = 0x00F23F68 - size:0x48
+_rasterizer_memory_globals = 0x00F23FB8 - size:0x2D044
+_render_debug_structure_globals = 0x00F51150 - size:0x30
+_k_render_debug_structure_color_cyan_blue = 0x00F511A8 - size:0x8
+_k_render_debug_structure_color_red_orange = 0x00F511B0 - size:0x8
+_k_render_debug_structure_color_orange_yellow = 0x00F511B8 - size:0x8
+_k_render_debug_structure_color_white_grey = 0x00F511D8 - size:0x8
+?detail_level_colors@?4??rasterizer_error_report_model_end@@YAXJJJPAEJJJJPBUs_model_skinning@@J@Z@4PAPBTreal_argb_color@@A = 0x00F5326C - size:0x18
+?skinning_storage@?4??rasterizer_error_report_model_begin@@YAXJF@Z@4Us_model_skinning@@A = 0x00F53288 - size:0xA814
+_rasterizer_transparent_globals = 0x00F66B40 - size:0x14
+_dynamic_geometry_globals = 0x00F69810 - size:0x101FC
+_dynamic_reflect_camera_position = 0x00F79A14 - size:0xC
+?m_overide_lightprobe@c_prt_manager@@0PAY08MA = 0x00F79A28 - size:0x6C
+?m_model_info_new@c_prt_manager@@0PAUs_per_model_info_new@@A = 0x00F79A98 - size:0x9C0
+_g_decorator_brush = 0x00F7A67C - size:0x28
+?block_area_fractions@?1??rasterizer_decorator_decal_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x00F7A6B8 - size:0xC
+?block_areas@?1??rasterizer_decorator_decal_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x00F7A6C4 - size:0xC
+?block_area_fractions@?1??rasterizer_decorator_screen_sprite_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x00F7A6D4 - size:0xC
+?block_areas@?1??rasterizer_decorator_screen_sprite_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x00F7A6E0 - size:0xC
+?block_area_fractions@?1??rasterizer_decorator_axis_sprite_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x00F7A6F0 - size:0xC
+?block_areas@?1??rasterizer_decorator_axis_sprite_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x00F7A6FC - size:0xC
+?block_area_fractions@?1??rasterizer_decorator_cross_sprite_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x00F7A70C - size:0xC
+?block_areas@?1??rasterizer_decorator_cross_sprite_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x00F7A718 - size:0xC
+_g_player_configuration_cache = 0x00F7A838 - size:0x8E4C
+?g_network_configuration@@3Us_network_configuration@@A = 0x00F83820 - size:0x1730
+_g_bungie_user_payload = 0x00F84F88 - size:0x314
+?g_bandwidth_profiler_globals@@3Us_bandwidth_profiler_globals@@A = 0x00F86080 - size:0x1018
+_transport_security_globals = 0x00F870D0 - size:0x144
+_g_network_search_globals = 0x00F87364 - size:0x18
+_session_interface_globals = 0x00F87380 - size:0x7D8
+?network_globals@@3Us_network_globals@@A = 0x00F87DC0 - size:0x4C
+?g_network_memory_status_line@@3Us_status_line@@A = 0x00F87E38 - size:0x120
+?g_network_link_status_line@@3Us_status_line@@A = 0x00F87F58 - size:0x120
+?g_network_simulation_status_lines@@3PAUs_status_line@@A = 0x00F88078 - size:0x240
+?g_network_connection_status_lines@@3PAUs_status_line@@A = 0x00F89398 - size:0x21C0
+?g_network_observer_status_lines@@3PAUs_status_line@@A = 0x00F8C638 - size:0x22E0
+?g_network_session_status_lines@@3PAUs_status_line@@A = 0x00F8E918 - size:0x6C0
+_simulation_globals = 0x00F93868 - size:0x1C
+_network_bandwidth_globals = 0x00F96E40 - size:0x90
+_network_time_globals = 0x00F96F5C - size:0xC
+_transport_globals = 0x00F96F68 - size:0x88
+?event@?BB@??network_event_initialize@@YAXXZ@4Vc_network_event@@A = 0x00F9702C - size:0xC
+?g_clan_data_cache@@3Vc_clan_data_cache@@A = 0x00F97040 - size:0x2588
+_g_network_storage_queue = 0x00F99690 - size:0x80
+_g_network_storage_queue_members = 0x00F99710 - size:0x280
+?network_leaderboard_globals@@3Us_network_leaderboard_globals@@A = 0x00F9A3B8 - size:0x7110
+_k_debug_server_ip_list = 0x00FA1780 - size:0x30
+?g_netdebug_globals@@3Us_netdebug_globals@@A = 0x00FA17B0 - size:0x2484
+_g_matchmaking_globals = 0x00FA3D38 - size:0x38
+_g_broadcast_search_globals = 0x00FA3E10 - size:0x24
+?g_network_connectivity_model_globals@@3Us_network_connectivity_globals@@A = 0x00FA3E54 - size:0xC
+?network_shared_memory_globals@@3Us_network_shared_memory_globals@@A = 0x00FCC8F8 - size:0x10E0
+_k_raw_upload_servers = 0x00FCE6B8 - size:0x10
+?g_webstats_globals@@3Us_webstats_globals@@A = 0x00FCE6C8 - size:0xBA0
+?x_wind@?1??cloth_update_wind@@YAXJPATreal_vector3d@@@Z@4T2@A = 0x00FE0E64 - size:0xC
+_object_override_globals = 0x00FE1228 - size:0xC0
+_object_dump_globals = 0x00FE12E8 - size:0x111C
+_g_object_render_debug_data = 0x00FE2410 - size:0x6000
+_object_marker_globals = 0x00FED7E8 - size:0x2008
+?lights_globals@@3U__unnamed@@A = 0x00FEF968 - size:0x8
+_global_debug_damage_radius_data = 0x00FEF9D4 - size:0x14
+_g_object_definition_profile_queue = 0x00FF2B18 - size:0x9C40
+_tag_group_globals = 0x01136DA4 - size:0xC
+?g_error_report_globals@@3Us_error_report_globals@@A = 0x01136DC8 - size:0x1580
+?error_globals@@3Us_error_global_data@@A = 0x01138348 - size:0x940
+?g_error_file_cache@@3Us_error_file_cache@@A = 0x01138C88 - size:0xB010
+_file_timers = 0x0114DE38 - size:0x88
+_tag_file_globals = 0x0114E2E8 - size:0x260
+?palette_vectors@?1??bitmap_palette_find_closest_match@@YAE_NPBKPBTreal_argb_color@@@Z@4PATreal_vector3d@@A = 0x0114E6A8 - size:0xC00
+_console_globals = 0x0114F4B0 - size:0xA0C
+?g_status_strings@@3PAUs_status_string@@A = 0x0114FEC8 - size:0x2AD0
+_progress_globals = 0x011529A8 - size:0x12C
+_g_font_indices = 0x01152AD8 - size:0x2C
+_font_header_globals = 0x01152B08 - size:0x1220
+?filter_coefficients@?1??bitmap_smooth@@YAXPAUbitmap_data@@M@Z@4PAFA = 0x01153D2C - size:0x14
+?negative_table@?1??bitmap_sharpen@@YAXPAUbitmap_data@@M@Z@4PAFA = 0x01153D40 - size:0x200
+_breakable_surface_group_entity_indices = 0x01156570 - size:0x20
+_breakable_surface_list = 0x01156590 - size:0x800
+_main_game_globals = 0x01157B58 - size:0x2450
+?g_crash_text@@3Us_crash_text@@A = 0x0115DDDC - size:0x608
+?data_mine_globals@@3U_data_mine_globals@@A = 0x0115E498 - size:0x40ACC
+_tag_memory_groups = 0x0121E1A4 - size:0xC
+_main_globals = 0x01224200 - size:0x52
+?g_exception_information@@3Us_exception_information@@A = 0x01224280 - size:0x2E8
+?g_havok_memory@@3Vc_havok_memory@@A = 0x01224580 - size:0x4020
+_profile_globals = 0x01228820 - size:0x26B0
+?p2@?1??decompress_translation@?$c_fullframe_codec_template@Vc_quantized_quaternion_8byte@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SAXXZ@4Treal_point3d@@A = 0x0122F4A8 - size:0xC
+?p1@?1??decompress_translation@?$c_fullframe_codec_template@Vc_quantized_quaternion_8byte@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SAXXZ@4Treal_point3d@@A = 0x0122F4B4 - size:0xC
+?p2@?1??decompress_translation@?$c_fullframe_codec_template@V?$c_raw_data_wrapper@Ureal_quaternion@@@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SAXXZ@4Treal_point3d@@A = 0x0122F4C0 - size:0xC
+?p1@?1??decompress_translation@?$c_fullframe_codec_template@V?$c_raw_data_wrapper@Ureal_quaternion@@@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SAXXZ@4Treal_point3d@@A = 0x0122F4CC - size:0xC
+?collision_start_time@?7??collision_bsp_test_vector@@YA_NKPBUcollision_bsp@@FPBEPBTreal_point3d@@PBTreal_vector3d@@MPAUcollision_bsp_test_vector_result@@@Z@4_JA = 0x0122F4D8 - size:0x8
+_structure_globals = 0x0122F4E8 - size:0x1810
+_game_state_globals = 0x01230D00 - size:0x2540
+_g_hopper_configurations = 0x01233288 - size:0x6140
+_g_global_preferences = 0x012393E8 - size:0x408
+_g_async_statistics = 0x01239828 - size:0x38
+?task_ms_time_history@@3PAY0CA@JA = 0x012398D0 - size:0x480
+?async_history_globals@@3Us_async_history_globals@@A = 0x0123C338 - size:0x2204
+?task_timings@@3PAUasync_task_times@@A = 0x0123E568 - size:0x800
+?g_runtime_state_globals@@3Us_runtime_state_globals@@A = 0x01240CF0 - size:0x10
+_main_time_globals = 0x01240D08 - size:0x20
+_game_time_statistics = 0x01240D44 - size:0xC
+?background_sound_meters@@3PAUs_status_line@@A = 0x01240DC8 - size:0x5A0
+?reverb_meters@@3PAUs_status_line@@A = 0x01241368 - size:0x5A0
+?input_abstraction_globals@@3U_input_abstraction_globals@@A = 0x01241908 - size:0x1BC
+?local_game_engine_globals@@3Us_local_game_engine_globals@@A = 0x01241B58 - size:0xC8
+_text_bounds_globals = 0x01241D78 - size:0x10
+_input_globals = 0x01241EB9 - size:0x478
+_screenshot_globals = 0x01242338 - size:0x114
+_movie_globals = 0x0124244C - size:0x20
+_director_globals = 0x01242990 - size:0x50C
+?cheat@@3Ucheat_globals@@A = 0x01242F20 - size:0xC
+_observer_globals = 0x01243BB0 - size:0xD68
+?observer_meters@@3PAUs_status_line@@A = 0x01244920 - size:0x480
+_loading_globals = 0x01244DA8 - size:0x220
+?g_saved_game_files_globals@@3Us_saved_game_files_globals@@A = 0x01244FE8 - size:0x254
+?collision_start_time@?MC@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA = 0x01245340 - size:0x8
+?collision_start_time@?KJ@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA = 0x01245348 - size:0x8
+?collision_start_time@?IK@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA = 0x01245350 - size:0x8
+?collision_start_time@?HL@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA = 0x01245358 - size:0x8
+?collision_start_time@?DE@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA = 0x01245360 - size:0x8
+?collision_start_time@?BP@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA = 0x01245368 - size:0x8
+?collision_usage_last_frame_buffer@@3PAUcollision_period@@A = 0x01245370 - size:0xAE40
+?collision_usage_this_frame_buffer@@3PAUcollision_period@@A = 0x012501B0 - size:0xAE40
+?collision_usage_current@@3Ucollision_period@@A = 0x0125AFF0 - size:0x15C8
+?global_collision_periods@@3PAFA = 0x0125C5B8 - size:0x10
+_game_variant_globals = 0x0125C618 - size:0x8
+?game_results_globals@@3Us_game_results_globals@@A = 0x0125C620 - size:0xDCE8
+?m_stats@c_prediction_stats@@2PAUprediction_statistic@@A = 0x01270AE0 - size:0xD8
+?g_material_string_editor@@3Vc_material_string_editor@@A = 0x01271614 - size:0x24
+?font_cache_globals@@3Us_font_cache_globals@@A = 0x01271640 - size:0x37C
+?g_debug_menu_globals@@3Us_debug_menu_globals@@A = 0x012719C0 - size:0x4A0
+_profile_render_globals = 0x01271E60 - size:0x74100
+_global_decal_geometry = 0x012E67F0 - size:0x7804
+_global_decal_origin = 0x012EDFF8 - size:0xC
+_screen_fade_color = 0x012EE0CC - size:0xC
+_scenario_fog_globals = 0x012EE0E0 - size:0x288
+_pregame_window = 0x012EE3A0 - size:0x118
+?ai_profile@@3Uai_profile_state@@A = 0x012EFE10 - size:0xDDC
+?ai_debug@@3Uai_debug_state@@A = 0x012F0C20 - size:0x9A5FC
+?debug_obstacle_path_goal_point@@3Treal_point3d@@A = 0x0138C5F0 - size:0xC
+?debug_obstacle_path_start_point@@3Treal_point3d@@A = 0x0138C600 - size:0xC
+?g_typecasting_procedures@@3PAY0DO@P6AJJ@ZA = 0x0138C648 - size:0x3C10
+_hs_runtime_globals = 0x01390260 - size:0x8
+_xbox_sound_cache_globals = 0x0139027C - size:0xC
+?collision_start_time@?7??collision_model_test_vector@@YA_NPBUcollision_model_instance@@KPBTreal_point3d@@PBTreal_vector3d@@PAUcollision_model_test_vector_result@@@Z@4_JA = 0x01390718 - size:0x8
+?behavior_log@@3PAUbehavior_log_entry@@A = 0x01390838 - size:0x1040
+?global_stimulus_behavior_children@@3PAY0ID@Ucustom_child_entry@@A = 0x01391880 - size:0x24D8
+?g_precomputed_child_list_indices@@3PAY0BE@Uprecomputed_child_list@@A = 0x01396050 - size:0x28F0
+?global_style_vector@@3V?$c_static_flags@$0KA@@@A = 0x01398940 - size:0x14
+_g_ai_scratch_buffers = 0x0139B4F0 - size:0x18
+?g_sector_array@@3Udynamic_array@@A = 0x0139B54C - size:0xC
+?style_all@@3V?$c_static_flags@$0KA@@@A = 0x0139BE94 - size:0x14
+_g_tag_dependent_link_set = 0x0139C528 - size:0x18
+_g_tag_parent_link_set = 0x0139C540 - size:0x18
+_g_correction_orientations = 0x0139C578 - size:0x1FE0
+_g_dual_orientation = 0x0139E558 - size:0x20
+_g_orientation = 0x0139E578 - size:0x20
+?g_settings@@3Us_compute_node_orientation_settings@@A = 0x0139E598 - size:0x64
+?g_workspace@@3Us_compute_node_orientations_workspace@@A = 0x0139E5FC - size:0x14
+_remote_command_globals = 0x0139E6B0 - size:0x10514
+_build_cache_file_globals = 0x013AEC50 - size:0x110
+?global_script_context@@3Uai_script_context@@A = 0x013AED6C - size:0x8
+?cs_globals@@3Ucommand_script_globals@@A = 0x013AED84 - size:0x8
+?collision_start_time@?L@??addRayHit@c_instanced_geometry_ray_hit_collector@@MAEXABVhkCdBody@@ABUhkShapeRayCastOutput@@@Z@4_JA = 0x013AEDA8 - size:0x8
+?wind_globals@@3U__unnamed@@A = 0x013AEDE8 - size:0xD0C
+?game_grief_globals@@3Us_game_grief_globals@@A = 0x013AFC34 - size:0x10
+?g_impact_globals@@3Us_impact_globls@@A = 0x013AFC58 - size:0x98
+_g_simple_sound_globals = 0x013AFD00 - size:0x3614
+?game_engines@@3PAPAVc_game_engine@@A = 0x013B3314 - size:0x2C
+_multiplayer_sound_globals = 0x013B3340 - size:0xA0
+?g_havok_simulation_island_cleanup_globals@@3Us_havok_simulation_island_cleanup_globals@@A = 0x013B33E0 - size:0x14
+?zero_velocity@?BJ@??contactPointAddedCallback@c_world_entity_listener@@UAEXAAUhkContactPointAddedEvent@@@Z@4VhkVector4@@A = 0x013B3400 - size:0x10
+_g_havok_dump_globals = 0x013B3418 - size:0xC
+_pc_game_state_globals = 0x013B3424 - size:0x10
+_g_async_task_buffer_state = 0x013B3440 - size:0x8010
+_hs_compile_globals = 0x013BB458 - size:0x430
+?spawn_zone_globals@@3Us_spawn_zone_globals@@A = 0x013BB898 - size:0x9C
+_editor_camera_result = 0x013BB988 - size:0x54
+_editor_camera_focus = 0x013BB9E0 - size:0x14
+_unit_offset = 0x013BB9FC - size:0xC
+_persisted_cameras = 0x013BBA10 - size:0x40
+_g_parser_state = 0x013BBA68 - size:0x330
+?turns@@3PAUturn_info@@A = 0x013BBDC8 - size:0x140
+?round_turn_collision_point@@3Treal_point3d@@A = 0x013BBF24 - size:0xC
+?ideal_round_aim_point@@3Treal_point3d@@A = 0x013BBF34 - size:0xC
+?round_aim_point@@3Treal_point3d@@A = 0x013BBF40 - size:0xC
+?round_turn_center@@3Treal_point3d@@A = 0x013BBF50 - size:0xC
+?g_debug_nondirectional_flying_ray_distances@@3PAMA = 0x013BBFC4 - size:0x10
+?g_debug_nondirectional_flying_ray_points@@3PATreal_point3d@@A = 0x013BC004 - size:0x30
+?avoidance_rays@@3PAY01Uvector_avoidance_ray@@A = 0x013BC038 - size:0x1C0
+?avoidance_directions@@3PATreal_vector3d@@A = 0x013BC1F8 - size:0x60
+?sense_rays@@3PAUvector_avoidance_ray@@A = 0x013BC258 - size:0xFC
+_k_sprite_corners = 0x00B2ACE0 decorators.obj size:0x60
+_k_shader_texture_extern_definitions = 0x00B301F8 shader_postprocess_definitions.obj size:0x230
+_g_layer_settings = 0x00B38130 render_layers.obj size:0x384
+_data_type_description_table = 0x00BFDCB0 data_mining.obj size:0x30888
+_cache_file_block_sizes = 0x00CBD3B0 cache_file_builder.obj size:0xEF8
+_k_variant_field_size_table = 0x00D24070 variant_creation.obj size:0x34
+_import_sound_globals = 0x00D270D0 import_sounds.obj size:0x128
+?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A = 0x00D441A8 rasterizer_globals.obj size:0x2E8
+?stencilshadow_control@@3Us_stencilshadow_control_info@@A = 0x00D44490 rasterizer_globals.obj size:0x100
+_g_render_layer_globals = 0x00D445FC render_layers.obj size:0xC
+?throttle@?MO@??rasterizer_occlusion_submit@@YAJPBUs_rasterizer_occlusion_attachment_info@@PAXJ@Z@4Us_rasterizer_occlusion_warning_throttle@@A = 0x00D4795C rasterizer_occlusion.obj size:0x8
+?throttle@?OG@??rasterizer_occlusion_submit@@YAJPBUs_rasterizer_occlusion_attachment_info@@PAXJ@Z@4Us_rasterizer_occlusion_warning_throttle@@A = 0x00D47964 rasterizer_occlusion.obj size:0x8
+_vertex_declaration_effect = 0x00D4AEC8 rasterizer_dx8_vertex_shaders_initialize.obj size:0x14
+_unit_vehicle_enter_animation_names = 0x00D631DC units.obj size:0x18
+_unit_action_definitions = 0x00D65960 unit_action_system.obj size:0xF0
+_g_tag_files_sync_globals = 0x00D84310 tag_files_sync_pc.obj size:0x504
+_particle_controller_order = 0x00DA741C particle_movement_definitions.obj size:0x10
+_g_vocalization_defaults = 0x00DB0768 ai_dialogue_importer.obj size:0x180
+?global_clump_states@@3PAUclump_state@@A = 0x00E03780 clump.obj size:0x34
+?command_line@@3PADA = 0x00E3A9A0 tool.obj size:0x100
+_separation_diagnostics = 0x00E3AE1C connected_geometry.obj size:0x8
+_prt_lods = 0x00E3AE30 prt_simulation.obj size:0x3048
+_actor_node_to_graph_node = 0x00E3DFC0 model_animation_importer.obj size:0xC
+_graph_node_to_actor_node = 0x00E3DFCC model_animation_importer.obj size:0xC
+_total_nodes = 0x00E3DFD8 model_animation_production_status.obj size:0xC
+_total_frames = 0x00E3DFE4 model_animation_production_status.obj size:0xC
+_total_animations = 0x00E3DFF0 model_animation_production_status.obj size:0xC
+_total_single_component_animations = 0x00E3DFFC model_animation_production_status.obj size:0xC
+_total_full_node_animations = 0x00E3E008 model_animation_production_status.obj size:0xC
+_total_root_animations = 0x00E3E014 model_animation_production_status.obj size:0xC
+?new_hud_global_shader_data@@3Us_new_hud_global_shader_data@@A = 0x00E46B10 new_hud.obj size:0x80
+_g_user_interface_networking_globals = 0x00E47558 user_interface_networking.obj size:0x20
+?g_user_interface_automation_globals@@3Us_automation_settings@@A = 0x00E4B818 user_interface_automation.obj size:0x4BC
+_render_debug_globals = 0x00E4E598 render_debug.obj size:0x42028
+?render@@3Urender_parameters@@A = 0x00E91E40 render.obj size:0x290
+?global_scene_parameters@@3Urasterizer_scene_begin_parameters@@A = 0x00E92358 rasterizer_globals.obj size:0x10
+?global_window_parameters@@3Urasterizer_window_begin_parameters@@A = 0x00E92898 rasterizer_globals.obj size:0x298
+?global_rasterizer_state@@3Urasterizer_state@@A = 0x00E92B48 rasterizer_globals.obj size:0x1D8
+?rasterizer_globals@@3Us_rasterizer_globals@@A = 0x00E92D20 rasterizer_globals.obj size:0xA0
+_rasterizer_dx8_globals = 0x00E92DC4 rasterizer_dx8_debug.obj size:0x14
+_rasterizer_profile_globals = 0x00EABB80 rasterizer_profile.obj size:0x71128
+_parse_globals = 0x00F1CCC8 pixel_shader_parser.obj size:0x36E8
+?g_rasterizer_occlusion_globals@@3Us_rasterizer_occlusion_globals@@A = 0x00F5DAA0 rasterizer_occlusion.obj size:0x90A0
+_stipple_patterns = 0x00F68F90 rasterizer_stipple.obj size:0x880
+?block_area_fractions@?1??rasterizer_decorator_model_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x00F7A730 rasterizer_dx8_visible_section.obj size:0xC
+?block_areas@?1??rasterizer_decorator_model_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x00F7A73C rasterizer_dx8_visible_section.obj size:0xC
+_life_cycle_globals = 0x00F853A0 network_life_cycle.obj size:0xCD8
+?network_base_memory_globals@@3Us_network_base_memory_globals@@A = 0x00FA3E90 network_memory.obj size:0x28A68
+_string_id_globals = 0x01136DB4 tag_groups.obj size:0x14
+_temporary_bitmap_list = 0x0114E668 bitmap_extract.obj size:0x8
+_extract_data = 0x0114E670 bitmap_extract.obj size:0x24
+_g_crash_related_files = 0x01159FD8 cseries_windows_debug_pc.obj size:0x4004
+?m_language_packs@c_language_packer@@0PAPAVc_language_pack@@A = 0x0121E180 cache_file_builder.obj size:0x24
+_sharing_globals = 0x0121E1B0 cache_file_builder.obj size:0x18
+_g_codec_statistics = 0x0122AEE0 animation_compression_stats.obj size:0x57C
+_g_total_statistics = 0x0122B460 animation_compression_stats.obj size:0x78
+?async_globals@@3Us_async_globals@@A = 0x01239D50 async.obj size:0x25A0
+?font_drawing_globals@@3Us_font_drawing_globals@@A = 0x01241D88 draw_string.obj size:0x64
+_input_globals = 0x01241EB8 input_windows.obj size:0x478
+?geometry_cache_debug_options@@3Ugeometry_cache_debug_options_definition@@A = 0x01271600 pc_geometry_cache.obj size:0x8
+_player_windows = 0x012EE4B8 main_render.obj size:0x578
+?reversed_bits_per_channel@?1??bitmap_quantitize@@YAXPAUbitmap_data@@PBF@Z@4PAFA = 0x0139C570 bitmaps_quantitize.obj size:0x8
+?old_sound_definition_field_set@@3Utag_field_set@@A = 0x00DEED08 - size:0x4C
+?large_sound_definition_field_sets@@3PAUtag_field_set@@A = 0x00DEE6F0 - size:0xE4
+_sound_definition_field_sets = 0x01154148 - size:0x1C8
+outside 0x00AC0588 import_video_windows.obj ?rgszNeverDelete@CRegParser@ATL@@1QBQBDB +0x30 in ?RegisterSubkeys@CRegParser@ATL@@IAEJPADPAUHKEY__@@HH@Z at 0x51D
+outside 0x00AC0588 import_video_windows.obj ?rgszNeverDelete@CRegParser@ATL@@1QBQBDB +0x30 in ?RegisterSubkeys@CRegParser@ATL@@IAEJPADPAUHKEY__@@HH@Z at 0xF7
+outside 0x00AC6918 import_video_windows.obj _FORMAT_VideoInfo +0x4 in ?initialize@c_tiff_capture_filter@@QAEXPBDJJJJ@Z at 0xB3
+outside 0x00AC691C import_video_windows.obj _FORMAT_VideoInfo +0x8 in ?initialize@c_tiff_capture_filter@@QAEXPBDJJJJ@Z at 0xBC
+outside 0x00AC6920 import_video_windows.obj _FORMAT_VideoInfo +0xC in ?initialize@c_tiff_capture_filter@@QAEXPBDJJJJ@Z at 0xC4
+outside 0x00AC6958 import_video_windows.obj _MEDIASUBTYPE_ARGB32 +0x4 in ?initialize@c_tiff_capture_filter@@QAEXPBDJJJJ@Z at 0x80
+outside 0x00AC695C import_video_windows.obj _MEDIASUBTYPE_ARGB32 +0x8 in ?initialize@c_tiff_capture_filter@@QAEXPBDJJJJ@Z at 0x89
+outside 0x00AC6960 import_video_windows.obj _MEDIASUBTYPE_ARGB32 +0xC in ?initialize@c_tiff_capture_filter@@QAEXPBDJJJJ@Z at 0x91
+outside 0x00AC6968 import_video_windows.obj _MEDIATYPE_Video +0x4 in ?initialize@c_tiff_capture_filter@@QAEXPBDJJJJ@Z at 0x5C
+outside 0x00AC696C import_video_windows.obj _MEDIATYPE_Video +0x8 in ?initialize@c_tiff_capture_filter@@QAEXPBDJJJJ@Z at 0x65
+outside 0x00AC6970 import_video_windows.obj _MEDIATYPE_Video +0xC in ?initialize@c_tiff_capture_filter@@QAEXPBDJJJJ@Z at 0x6D
+outside 0x00AC6F2C import_windows_font.obj _character_sets +0x4C in ?enumerate_character_set@c_windows_font_exporter@@CGHPBUtagLOGFONTW@@PBUtagTEXTMETRICW@@KJ@Z at 0x18
+outside 0x00AF401C import_sounds.obj _looping_sound_track_components +0x54 in ?import_looping_sound_track_from_directory@@YAXJPBUs_file_reference@@J@Z at 0x1AC
+outside 0x00B2AD70 decorators.obj _k_decal_corners +0x30 in ?build_decal_vertices@@YA_NPAUrasterizer_vertex_decorator_decal@@PBTreal_point3d@@PBTreal_vector3d@@PAGFMMMKPBTreal_rectangle2d@@PBTreal_point2d@@_N@Z at 0x2B9
+outside 0x00BB65CC cseries_errors.obj _k_category_constants +0x1E4 in ?error_category_from_string@@YA?AW4e_error_category@@PBD@Z at 0x26
+outside 0x00BB65CC cseries_errors.obj _k_category_constants +0x1E4 in ?errors_initialize@@YAXXZ at 0xFF
+outside 0x00BBE0E4 bitmaps.obj ?texture_size_write_order@?1??bitmap_write_to_cache@@YA?AW4e_add_resource_result@@PAUbitmap_data@@PAX1JP6A?AW42@1PBXJPAJ@Z@Z@4QBW4e_texture_size@@B +0xC in ?bitmap_write_to_cache@@YA?AW4e_add_resource_result@@PAUbitmap_data@@PAX1JP6A?AW41@1PBXJPAJ@Z@Z at 0x124
+outside 0x00C2E538 data_mining.obj _data_type_description_table +0x30888 in ?read_xml_record_header@@YA?AW4e_xml_record_parse_result@@PAUs_file_reference@@PAKPAUs_data_mine_record@@K@Z at 0x5AC
+outside 0x00C2E538 data_mining.obj _data_type_description_table +0x30888 in ?verify_data_type_description_table@@YAXXZ at 0x86
+outside 0x00C2E57C data_mining.obj _data_type_description_table +0x308CC in ?data_mine_write_data_file_header@@YA_NPAUs_file_reference@@@Z at 0x155
+outside 0x00C30880 data_mining.obj _data_type_description_table +0x32BD0 in ?verify_data_type_description_table@@YAXXZ at 0x1C2
+outside 0x00C400B8 hs_compile.obj ?hs_tag_reference_type_group_tags@@3QBJB -0x80 in ?hs_parse_tag_reference@@YA_NJ@Z at 0xC3
+outside 0x00C400BC hs_compile.obj ?hs_object_type_masks@@3QBFB -0x70 in ?hs_parse_object_name@@YA_NJ@Z at 0xB9
+outside 0x00C40150 hs_compile.obj ?hs_enum_table@@3QBUhs_enum_definition@@B -0x160 in ?hs_parse_enum@@YA_NJ@Z at 0x4D
+outside 0x00C40150 hs_compile.obj ?hs_enum_table@@3QBUhs_enum_definition@@B -0x160 in ?hs_parse_enum@@YA_NJ@Z at 0x55
+outside 0x00C40150 hs_runtime.obj ?hs_enum_table@@3QBUhs_enum_definition@@B -0x160 in ?hs_inspect_enum@@YAXFJPADJ@Z at 0x13
+outside 0x00C4699C observer.obj _observer_maximum_accelerations +0x18 in ?observer_update_accelerations@@YAXJ@Z at 0x199
+outside 0x00C50C78 function_editor_definitions.obj _function_parameter_field_ids +0x10 in ?initialize@c_function_default_editor_base@@UAEXXZ at 0x139
+outside 0x00C5C8AC dialogue_definitions.obj ?g_involuntary_vocalization_names@@3QBW4string_id@@B +0x5C in ?vocalization_sound_postprocess@@YA_NJPAX_N@Z at 0x51
+outside 0x00CBE904 havok_runtime_pool.obj _k_expected_row_block_counts +0x44 in ?havok_compute_runtime_pool_memory_in_use@@YAXPAUs_runtime_pool_memory_usage@@PAVhkMemory@@@Z at 0x1DF
+outside 0x00CE8418 actor_moving_flying_vehicle_obstacle_avoidance.obj _sense_ray_offsets -0x4 in ?actor_move_initialize@@YAXXZ at 0x57
+outside 0x00CE8418 actor_moving_flying_vehicle_obstacle_avoidance.obj _sense_ray_offsets -0x4 in ?actor_move_initialize@@YAXXZ at 0x68
+outside 0x00CE843C actor_moving_flying_vehicle_obstacle_avoidance.obj _sense_ray_divergences -0x4 in ?actor_move_initialize@@YAXXZ at 0x48
+outside 0x00CE8460 actor_moving_flying_vehicle_obstacle_avoidance.obj _sense_ray_angles -0x4 in ?actor_move_initialize@@YAXXZ at 0x3A
+outside 0x00D22214 fix_tag_group.obj _tag_fixes +0x6E4 in ?fix_tags@@YAXPAPAD@Z at 0x2E
+outside 0x00D22214 fix_tag_group.obj _tag_fixes +0x6E4 in ?fix_tags@@YAXPAPAD@Z at 0x6C
+outside 0x00D36C7C decorators.obj ?triangle_vertex_order@?DN@??build_cache_block@c_decorator_placement_definition@@AAEXJJJJ@Z@4QBJB +0xC in ?build_cache_block@c_decorator_placement_definition@@AAEXJJJJ@Z at 0x9B2
+outside 0x00D4AEE4 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x4 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0xB8
+outside 0x00D4AEE8 rasterizer_dx8_main.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x8 in ?rasterizer_set_vertex_shader@@YAXF@Z at 0x8C
+outside 0x00D4AEE8 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x8 in ?rasterizer_vertex_shaders_dispose@@YAXXZ at 0x6
+outside 0x00D4AEF4 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x14 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x62
+outside 0x00D4AF08 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x28 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x4E
+outside 0x00D4AF1C rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x3C in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x58
+outside 0x00D4AF30 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x50 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x44
+outside 0x00D4AF44 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x64 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x6C
+outside 0x00D4AF58 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x78 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x24
+outside 0x00D4AF6C rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x8C in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x76
+outside 0x00D4AF80 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0xA0 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x29
+outside 0x00D4AF94 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0xB4 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x2E
+outside 0x00D4AFA8 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0xC8 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x80
+outside 0x00D4AFBC rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0xDC in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x8A
+outside 0x00D4AFD0 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0xF0 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x94
+outside 0x00D4AFE4 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x104 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x9D
+outside 0x00D4AFF8 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x118 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0xA2
+outside 0x00D4B00C rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x12C in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0xA7
+outside 0x00D4B020 rasterizer_dx8_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x140 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0xAD
+outside 0x00D4BFFC tif_compress.obj _CompressionSchemes +0x30 in _TIFFNoRowDecode at 0x19
+outside 0x00D4BFFC tif_compress.obj _CompressionSchemes +0x30 in _TIFFNoRowEncode at 0x19
+outside 0x00D4BFFC tif_compress.obj _CompressionSchemes +0x30 in _TIFFNoStripDecode at 0x19
+outside 0x00D4BFFC tif_compress.obj _CompressionSchemes +0x30 in _TIFFNoStripEncode at 0x19
+outside 0x00D4BFFC tif_compress.obj _CompressionSchemes +0x30 in _TIFFNoTileDecode at 0x19
+outside 0x00D4BFFC tif_compress.obj _CompressionSchemes +0x30 in _TIFFNoTileEncode at 0x19
+outside 0x00D4BFFC tif_compress.obj _CompressionSchemes +0x30 in _TIFFSetCompressionScheme at 0x1A
+outside 0x00D567F4 game_globals.obj ?global_grenade_type_enum@@3Uenum_definition@@A +0x4 in ?format_grenade_block@@YAPADJPAUtag_block@@JPADI@Z at 0x53
+outside 0x00D8CB00 process_sounds.obj ?sound_class_names@@3PAPBDA +0xD8 in ?set_sound_class@@YAXPAPAD@Z at 0xDC
+outside 0x00DB26C4 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1CFC in ?data_mine_list_events@@YAXXZ at 0x20
+outside 0x00DB26C4 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1CFC in ?get_event_index_by_command@@YA_NPBDPAJ@Z at 0xA9
+outside 0x00DB26C4 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1CFC in ?print_matching_event_commands@@YAXPBD@Z at 0x7A
+outside 0x00DB2704 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1D3C in ?data_mine_show_displayed_events@@YAXXZ at 0x4E
+outside 0x00DB2704 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1D3C in ?data_mine_show_tracked_events@@YAXXZ at 0x4E
+outside 0x00DB2704 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1D3C in ?verify_event_description_table@@YAXXZ at 0xBC
+outside 0x00DB2748 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1D80 in ?data_mine_write_data_file_header@@YA_NPAUs_file_reference@@@Z at 0xF5
+outside 0x00DB2748 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1D80 in ?get_event_index_by_description@@YA_NPBDPAJ@Z at 0xA9
+outside 0x00DB2748 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1D80 in ?read_xml_record_header@@YA?AW4e_xml_record_parse_result@@PAUs_file_reference@@PAKPAUs_data_mine_record@@K@Z at 0x56F
+outside 0x00DB2760 cache_file_builder.obj ?k_tag_memory_names@@3PAPBDA +0x34 in ?dump_tag_memory@@YAXPAUtag_memory_instance@@@Z at 0x1F1
+outside 0x00DB2760 cache_file_builder.obj ?k_tag_memory_names@@3PAPBDA +0x34 in ?dump_tag_memory@@YAXPAUtag_memory_instance@@@Z at 0x3CE
+outside 0x00DB6F9C profile.obj ?k_profile_mode_names@@3PAPBDA +0x44 in ?profile_set_mode_by_name@@YAXPBD@Z at 0x5A
+outside 0x00DBD098 game_sound.obj ?k_background_sound_type_names@@3PAPBDA +0xC in ?game_sound_update_background_sound@@YAXPAUstructure_bsp@@JPBTreal_point3d@@JJM@Z at 0xAA0
+outside 0x00DCE124 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_play_internal@@YA_NJFG@Z at 0xD5
+outside 0x00DECFD7 tool_files_windows.obj _xbox_root_directory -0x1 in ?xbox_set_root_directory@@YAXPBD@Z at 0x4F
+outside 0x00E13164 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x4 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x42
+outside 0x00E13164 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x4 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x4B
+outside 0x00E13164 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x4 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0xAE
+outside 0x00E13164 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x4 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x37
+outside 0x00E13164 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x4 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x40
+outside 0x00E13164 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x4 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0xA4
+outside 0x00E13168 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x8 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x55
+outside 0x00E13168 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x8 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x5E
+outside 0x00E13168 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x8 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x4A
+outside 0x00E13168 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x8 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x53
+outside 0x00E1316C havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0xC in ?printMemoryClassTree@c_runtime_pool@@IAEXPAVhkOstream@@HH@Z at 0x22
+outside 0x00E1316C havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0xC in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x68
+outside 0x00E1316C havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0xC in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x5D
+outside 0x00E13170 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?printMemoryClassTree@c_runtime_pool@@IAEXPAVhkOstream@@HH@Z at 0x14
+outside 0x00E13170 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x114
+outside 0x00E13170 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x1C
+outside 0x00E13170 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x25
+outside 0x00E13170 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x88
+outside 0x00E13170 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x91
+outside 0x00E13170 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0xDB
+outside 0x00E13170 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x10A
+outside 0x00E13170 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x11
+outside 0x00E13170 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x1A
+outside 0x00E13170 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x7E
+outside 0x00E13170 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x87
+outside 0x00E13170 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x10 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0xD1
+outside 0x00E13174 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x14 in ?printMemoryClassTree@c_runtime_pool@@IAEXPAVhkOstream@@HH@Z at 0x1B
+outside 0x00E13174 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x14 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x2F
+outside 0x00E13174 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x14 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x38
+outside 0x00E13174 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x14 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x9B
+outside 0x00E13174 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x14 in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0xA4
+outside 0x00E13174 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x14 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x24
+outside 0x00E13174 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x14 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x2D
+outside 0x00E13174 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x14 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x91
+outside 0x00E13174 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x14 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x9A
+outside 0x00E13194 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x34 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x1
+outside 0x00E1389C havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x73C in ?propogateStatsUp@c_runtime_pool@@IAEXXZ at 0x2
+outside 0x00E138C0 havok_runtime_pool.obj ?hkMemoryClassesTable@@3PAUhkMemoryClassInfo@@A +0x760 in ?undoPropogate@c_runtime_pool@@IAEXXZ at 0x13F
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0x265
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0x325
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0x378
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0x3C4
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0x4A4
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0x506
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0x552
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0x59E
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0x5EC
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0x642
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0x698
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0x6EE
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0x744
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0x79A
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0x7F0
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0x844
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0x892
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0x8E8
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0x9F5
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0xA4F
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0xAB7
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0xB14
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0xB6A
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0xBC7
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0xC1D
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0xC82
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0xCE5
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0xD49
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0xDA8
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0xE0B
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0xE68
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0xED1
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0xF2D
+outside 0x00E13C40 cache_file_builder.obj __iob +0x20 in ?build_cache_file@@YA_NPBDJ@Z at 0xF89
+outside 0x00E13C40 fix_tag_group.obj __iob +0x20 in ?fix_structure_new_visibility@@YA_NPBDJJ@Z at 0x17C
+outside 0x00E13C40 terminal.obj __iob +0x20 in ?terminal_printf@@YAXPBTreal_argb_color@@PBDZZ at 0xF4
+outside 0x00E13C40 tool.obj __iob +0x20 in _main at 0x2C
+outside 0x00E13C60 cseries_errors.obj __iob +0x40 in ?error_va@@YAXW4e_error_category@@W4e_error_priority@@PBDPAD@Z at 0x2EB
+outside 0x00E13C60 tif_error.obj __iob +0x40 in _defaultHandler at 0x11
+outside 0x00E13C60 tif_error.obj __iob +0x40 in _defaultHandler at 0x26
+outside 0x00E13C60 tif_error.obj __iob +0x40 in _defaultHandler at 0x35
+outside 0x00E13C60 tif_warning.obj __iob +0x40 in _defaultHandler at 0x11
+outside 0x00E13C60 tif_warning.obj __iob +0x40 in _defaultHandler at 0x23
+outside 0x00E13C60 tif_warning.obj __iob +0x40 in _defaultHandler at 0x35
+outside 0x00E13C60 tif_warning.obj __iob +0x40 in _defaultHandler at 0x44
+outside 0x00E13C60 tool.obj __iob +0x40 in _main at 0x38
+outside 0x00E3AAA0 tool.obj ?command_line@@3PADA +0x100 in ?get_command_line@@YAFPAPAPAD@Z at 0x2F
+outside 0x00E3DE80 prt_simulation.obj _prt_lods +0x3050 in ?collect_prt_lods@@YA_NPBUrender_model_definition@@@Z at 0xB7
+outside 0x00E4002C neuquant.obj _network +0x1004 in ?initnet@@YAXPAEHH@Z at 0x62
+outside 0x00E4002C neuquant.obj _network +0x1004 in ?inxbuild@@YAXXZ at 0x49
+outside 0x00E4002C neuquant.obj _network +0x1004 in ?unbiasnet@@YAXXZ at 0x63
+outside 0x00E4003C neuquant.obj _network +0x1014 in ?inxbuild@@YAXXZ at 0xE3
+outside 0x00F1C8FC pixel_shader_parser.obj _parse_globals -0x3CC in ?parse_pixel_shader@@YA_NPBD0PBUs_parse_register_ptr@@JJPAUs_parse_combiner@@PAJ_N@Z at 0x31B
+outside 0x00F79A0C rasterizer_dx8_dynamic_geometry.obj _dynamic_geometry_globals +0x101FC in ?rasterizer_dynamic_geometry_initialize@@YAXXZ at 0x1C
+outside 0x00F7A45C render_prt.obj ?m_model_info_new@c_prt_manager@@0PAUs_per_model_info_new@@A +0x9C4 in ?init_frame@c_prt_manager@@SAXXZ at 0x3B
+outside 0x00F836E0 player_configuration_cache.obj _g_player_configuration_cache +0x8EA8 in ?clear_player_configuration_cache@@YAXXZ at 0x85
+outside 0x00F836E2 player_configuration_cache.obj _g_player_configuration_cache +0x8EAA in ?internal_insert_cache_member_at_index@@YAJPBUs_player_identifier@@JPBUs_player_configuration@@@Z at 0x588
+outside 0x00F87214 transport_security.obj _transport_security_globals +0x144 in ?transport_security_shutdown@@YAXXZ at 0x10
+outside 0x00F87214 transport_security.obj _transport_security_globals +0x144 in ?transport_security_shutdown@@YAXXZ at 0x5B
+outside 0x00F8B788 network_globals.obj ?g_network_connection_status_lines@@3PAUs_status_line@@A +0x23F0 in ?network_status_lines_update@@YAXXZ at 0x6EE
+outside 0x00F8EB48 network_globals.obj ?g_network_observer_status_lines@@3PAUs_status_line@@A +0x2510 in ?network_status_lines_update@@YAXXZ at 0xF11
+outside 0x00F8F208 network_globals.obj ?g_network_session_status_lines@@3PAUs_status_line@@A +0x8F0 in ?network_status_lines_update@@YAXXZ at 0x11C8
+outside 0x00F99710 network_storage_queue.obj _g_network_storage_queue +0x80 in ?network_storage_queue_dispose_member@@YAXJW4e_network_storage_queue_task_result@@@Z at 0x9C
+outside 0x00F99990 network_storage_queue.obj _g_network_storage_queue_members +0x280 in ?network_storage_queue_download_item@@YAJPAVc_network_storage_item_interface@@PAUs_network_storage_file_header@@J@Z at 0x11
+outside 0x00F99990 network_storage_queue.obj _g_network_storage_queue_members +0x280 in ?network_storage_queue_upload_item@@YAJPAVc_network_storage_item_interface@@PAUs_network_storage_file_header@@J@Z at 0x14
+outside 0x00FA3C34 network_debug_dump.obj ?g_netdebug_globals@@3Us_netdebug_globals@@A +0x2484 in ?netdebug_get_next_task@@YAXXZ at 0x1E
+outside 0x00FA3C34 network_debug_dump.obj ?g_netdebug_globals@@3Us_netdebug_globals@@A +0x2484 in ?netdebug_queue_task@@YA_NPAUs_netdebug_upload_task@@@Z at 0x54
+outside 0x00FCD9D8 network_memory.obj ?network_shared_memory_globals@@3Us_network_shared_memory_globals@@A +0x10E0 in ?network_heap_describe@@YAPADPADJ@Z at 0x93
+outside 0x00FCD9D8 network_memory.obj ?network_shared_memory_globals@@3Us_network_shared_memory_globals@@A +0x10E0 in ?network_memory_shared_dispose@@YAXXZ at 0x2EC
+outside 0x00FCD9E0 network_memory.obj ?network_shared_memory_globals@@3Us_network_shared_memory_globals@@A +0x10E8 in ?network_memory_shared_initialize@@YAXW4e_map_memory_configuration@@@Z at 0x716
+outside 0x00FE12E8 objects.obj _object_override_globals +0xC0 in ?object_override_create@@YAJJ@Z at 0x7A
+outside 0x00FE12E8 objects.obj _object_override_globals +0xC0 in ?object_override_create@@YAJJ@Z at 0xC3
+outside 0x00FE12E8 objects.obj _object_override_globals +0xC0 in ?object_override_find@@YAJJ@Z at 0x3A
+outside 0x00FE12E8 objects.obj _object_override_globals +0xC0 in ?object_override_find@@YAJJ@Z at 0x8B
+outside 0x01152998 console.obj ?g_status_strings@@3PAUs_status_string@@A +0x2AD0 in ?status_string_internal@@YAXPBD0@Z at 0x30
+outside 0x01152A9C console.obj ?g_status_strings@@3PAUs_status_string@@A +0x2BD4 in ?status_line_draw@@YAXXZ at 0x74
+outside 0x01152A9C console.obj ?g_status_strings@@3PAUs_status_string@@A +0x2BD4 in ?status_string_internal@@YAXPBD0@Z at 0x53
+outside 0x01153D3E bitmap_utilities.obj ?negative_table@?1??bitmap_sharpen@@YAXPAUbitmap_data@@M@Z@4PAFA -0x2 in ?bitmap_sharpen@@YAXPAUbitmap_data@@M@Z at 0xD3
+outside 0x01153F3E bitmap_utilities.obj ?positive_table@?1??bitmap_sharpen@@YAXPAUbitmap_data@@M@Z@4PAFA -0x2 in ?bitmap_sharpen@@YAXPAUbitmap_data@@M@Z at 0xBE
+outside 0x01156D90 breakable_surfaces.obj _breakable_surface_list +0x800 in ?breakable_surfaces_dispose_from_old_structure_bsp@@YAXXZ at 0x1A
+outside 0x0121E1A4 cache_file_builder.obj ?m_language_packs@c_language_packer@@0PAPAVc_language_pack@@A +0x24 in ?pack_languages@c_language_packer@@SA_NXZ at 0x25E
+outside 0x0121E1A4 cache_file_builder.obj ?m_language_packs@c_language_packer@@0PAPAVc_language_pack@@A +0x24 in ?pack_languages@c_language_packer@@SA_NXZ at 0x8F
+outside 0x0123C31C async.obj ?async_globals@@3Us_async_globals@@A +0x25CC in ?async_initialize@@YAXXZ at 0x120
+outside 0x01242EA0 director.obj _director_globals +0x510 in ?director_update@@YAXM@Z at 0x264
+outside 0x01242EA0 director.obj _director_globals +0x510 in ?director_update@@YAXM@Z at 0x5B
+outside 0x01242EA8 director.obj _director_globals +0x518 in ?director_restore_camera@@YAXXZ at 0x2A
+outside 0x01242EA8 director.obj _director_globals +0x518 in ?director_restore_camera@@YAXXZ at 0x85
+outside 0x01242EA8 director.obj _director_globals +0x518 in ?director_restore_camera@@YAXXZ at 0xDD
+outside 0x01242EEC director.obj _director_globals +0x55C in ?director_initialize_for_new_map@@YAXXZ at 0x119
+outside 0x01242EEC director.obj _director_globals +0x55C in ?director_initialize_for_new_map@@YAXXZ at 0x19D
+outside 0x01242EEC director.obj _director_globals +0x55C in ?director_initialize_for_new_map@@YAXXZ at 0x5A
+outside 0x01242FA8 director.obj _director_globals +0x618 in ?director_script_camera@@YAX_N@Z at 0x156
+outside 0x01242FA8 director.obj _director_globals +0x618 in ?director_script_camera@@YAX_N@Z at 0x29
+outside 0x01242FA8 director.obj _director_globals +0x618 in ?director_script_camera@@YAX_N@Z at 0x8A
+outside 0x012449C8 observer.obj _observer_globals +0xE18 in ?observer_update@@YAXM@Z at 0x1D5
+outside 0x012449C8 observer.obj _observer_globals +0xE18 in ?observer_update@@YAXM@Z at 0x4B
+outside 0x012449D8 observer.obj _observer_globals +0xE28 in ?observer_initialize_for_new_structure_bsp@@YAXXZ at 0x27
+outside 0x012449D8 observer.obj _observer_globals +0xE28 in ?observer_initialize_for_new_structure_bsp@@YAXXZ at 0x7B
+outside 0x012501B0 collision_usage.obj ?collision_usage_last_frame_buffer@@3PAUcollision_period@@A +0xAE40 in ?collision_log_query_functions@@YA_NPAPAPBDPAMPAJ@Z at 0x108
+outside 0x0125C5B6 collision_usage.obj ?global_collision_periods@@3PAFA -0x2 in ?collision_log_begin_period@@YAXF@Z at 0x19
+outside 0x0125C5B6 collision_usage.obj ?global_collision_periods@@3PAFA -0x2 in ?collision_log_end_period@@YAXXZ at 0x16
+outside 0x0125C5B6 collision_usage.obj ?global_collision_periods@@3PAFA -0x2 in ?collision_log_get_current_user@@YAFF@Z at 0xEE
+outside 0x0125C5C6 collision_usage.obj ?global_current_collision_users@@3PAFA -0x2 in ?collision_log_get_current_user@@YAFF@Z at 0x4F
+outside 0x0126A30C game_results.obj ?game_results_globals@@3Us_game_results_globals@@A +0xDCEC in ?game_results_set_game_finished@@YAXXZ at 0xD4
+outside 0x0126A30C game_results.obj ?game_results_globals@@3Us_game_results_globals@@A +0xDCEC in ?game_results_update@@YAXXZ at 0x65F
+outside 0x0139B508 ai.obj _g_ai_scratch_buffers +0x18 in ?ai_scratch_allocate@@YAPAXI@Z at 0x7E
+outside 0x0139B508 ai.obj _g_ai_scratch_buffers +0x18 in ?ai_scratch_free@@YAXPAX@Z at 0x26
+outside 0x0139B510 ai.obj _g_ai_scratch_buffers +0x20 in ?ai_scratch_allocate@@YAPAXI@Z at 0x60
+outside 0x0139BE80 havok_collision_damage.obj ?g_debug_collision_damage_cache_entries@@3PAVc_debug_collision_damage_cache_entry@@A +0x900 in ?havok_collision_damage_initialize_for_new_map@@YAXXZ at 0x1A
+outside 0x0139BE80 havok_collision_damage.obj ?g_debug_collision_damage_cache_entries@@3PAVc_debug_collision_damage_cache_entry@@A +0x900 in ?havok_component_applied_damage_in_cache_entry@c_debug_collision_damage_cache_entry@@SA_NJ@Z at 0x7C
+outside 0x0139BE80 havok_collision_damage.obj ?g_debug_collision_damage_cache_entries@@3PAVc_debug_collision_damage_cache_entry@@A +0x900 in ?havok_component_recieved_damage_in_cache_entry@c_debug_collision_damage_cache_entry@@SA_NJ@Z at 0x7C
+outside 0x0139E574 animation_compute_orientations.obj _g_correction_orientations +0x1FFC in ??$compute_node_orientations_template@$03$0A@$00$00@@YAXXZ at 0xA5C
+outside 0x0139E574 animation_compute_orientations.obj _g_correction_orientations +0x1FFC in ??$compute_node_orientations_template@$03$0A@$00$00@@YAXXZ at 0xB35
+outside 0x0139E574 animation_compute_orientations.obj _g_correction_orientations +0x1FFC in ??$compute_node_orientations_template@$03$0A@$00$0A@@@YAXXZ at 0x6DC
+outside 0x0139E574 animation_compute_orientations.obj _g_correction_orientations +0x1FFC in ??$compute_node_orientations_template@$03$0A@$00$0A@@@YAXXZ at 0x747
+outside 0x0139E574 animation_compute_orientations.obj _g_correction_orientations +0x1FFC in ??$compute_node_orientations_template@$03$0A@$0A@$00@@YAXXZ at 0xA30
+outside 0x0139E574 animation_compute_orientations.obj _g_correction_orientations +0x1FFC in ??$compute_node_orientations_template@$03$0A@$0A@$0A@@@YAXXZ at 0x65C
+outside 0x013B33F0 game_engine_multiplayer_sounds.obj _multiplayer_sound_globals +0xB0 in ?get_sound_event@@YAPAUs_recent_sound_event@@PBUs_game_engine_event_data@@@Z at 0x88
+outside 0x013BB934 game_engine_spawning.obj ?spawn_zone_globals@@3Us_spawn_zone_globals@@A +0x9C in ?game_engine_build_spawn_zone_globals@@YAXXZ at 0x104
+outside 0x013BB934 game_engine_spawning.obj ?spawn_zone_globals@@3Us_spawn_zone_globals@@A +0x9C in ?game_engine_build_spawn_zone_globals@@YAXXZ at 0x14D
+outside 0x013BB934 game_engine_spawning.obj ?spawn_zone_globals@@3Us_spawn_zone_globals@@A +0x9C in ?game_engine_build_spawn_zone_globals@@YAXXZ at 0x70
+outside 0x013BB934 game_engine_spawning.obj ?spawn_zone_globals@@3Us_spawn_zone_globals@@A +0x9C in ?game_engine_build_spawn_zone_globals@@YAXXZ at 0xBB
+outside 0x013BDD30 import_video_windows.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ?UpdateRegistryFromResourceS@CAtlModule@ATL@@QAGJIHPAU_ATL_REGMAP_ENTRY@2@@Z at 0x63
+outside 0x013BDD30 import_video_windows.obj ?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A +0x4 in ?UpdateRegistryFromResourceS@CAtlModule@ATL@@QAGJPBDHPAU_ATL_REGMAP_ENTRY@2@@Z at 0x5D
+constant 0x00808040 texture_atlas.obj
+constant 0x00B400B4 network_configuration.obj
+constant 0x00BFFDEE render_layers.obj
+constant 0x00C0C0C0 lightmaps_util.obj
+constant 0x00C20418 leaf_map.obj
+constant 0x00CC0020 upload_debug.obj
+constant 0x00F00000 bitmap_drawing.obj
+constant 0x00FC0000 rasterizer_occlusion.obj
+constant 0x00FF4060 rasterizer_dx8_main.obj
+constant 0x00FFFFFF bitmap_utilities.obj
+constant 0x01000134 tag_file_cache_builder.obj
+constant 0x01000138 tag_file_cache_builder.obj
+constant 0x0100013C tag_file_cache_builder.obj
+constant 0x0100030C tag_files.obj
+constant 0x0100030C user_interface.obj
+constant 0x0100030C user_interface_text.obj
+constant 0x01000310 tag_files.obj
+constant 0x01000310 user_interface.obj
+constant 0x01000310 user_interface_text.obj
+?photon_map_globals@@3U__unnamed@@A = 0x00E3E324 - size:0x2C
+
+# The last variable of an object that has only data, before what the map does not name: sizes from the definitions in our source.
+?color_table_group@@3Utag_group@@A = 0x00DA9318 color_table_group.obj size:0x70
+?global_camera_track_reference@@3Utag_reference_definition@@A = 0x00DA44E0 camera_track_definitions.obj size:0xC
+?global_error_report_categories_block@@3Utag_block_definition@@A = 0x00DECD8C error_report_definitions.obj size:0x38
+?hs_unit_seat_block@@3Utag_block_definition@@A = 0x00DF2444 hs_scenario_definitions.obj size:0x38
+?hud_message_text_group@@3Utag_group@@A = 0x00D2C648 hud_messaging_definitions.obj size:0x70
+?global_equipment_reference@@3Utag_reference_definition@@A = 0x00D56980 equipment_definitions.obj size:0xC
+?global_garbage_reference@@3Utag_reference_definition@@A = 0x00D51DC8 garbage_definitions.obj size:0xC
+?physics_group@@3Utag_group@@A = 0x00DA8D88 physics_definitions.obj size:0x70
+?multiplayer_scenario_description_group@@3Utag_group@@A = 0x00D98AC8 multiplayer_scenario_description.obj size:0x70
+?wind_group@@3Utag_group@@A = 0x00D99AB0 wind_definitions.obj size:0x70
+?shader_effect_map_flags@@3Uflags_definition@@A = 0x00D44010 old_shader_definitions.obj size:0xC
+?shader_texture_state_constant_block@@3Utag_block_definition@@A = 0x00D46274 shader_state_definitions.obj size:0x38
+?global_structure_physics_struct@@3Utag_struct_definition@@A = 0x00DF4C14 structure_physics_definitions.obj size:0x10
+?crate_export_functions@@3Uenum_definition@@A = 0x00D5A4B4 crate_definitions.obj size:0xC

@@ -30,6 +30,27 @@ enum e_global_material_bit
 	k_number_of_global_material_bits
 };
 
+#ifdef TAG_BUILD
+enum e_sweetener_inheritance_bit
+{
+	_sweetener_inheritance_sound_small_bit = 0,
+	_sweetener_inheritance_sound_medium_bit,
+	_sweetener_inheritance_sound_large_bit,
+	_sweetener_inheritance_sound_rolling_bit,
+	_sweetener_inheritance_sound_grinding_bit,
+	_sweetener_inheritance_sound_melee_bit,
+	_sweetener_inheritance_sound_unused_bit,
+	_sweetener_inheritance_effect_small_bit,
+	_sweetener_inheritance_effect_medium_bit,
+	_sweetener_inheritance_effect_large_bit,
+	_sweetener_inheritance_effect_rolling_bit,
+	_sweetener_inheritance_effect_grinding_bit,
+	_sweetener_inheritance_effect_melee_bit,
+	_sweetener_inheritance_effect_unused_bit,
+	k_number_of_sweetener_inheritance_bits
+};
+#endif
+
 /* ---------- forward declarations */
 
 enum string_id;
@@ -92,6 +113,18 @@ public:
 		return m_index != NONE;
 	}
 
+#ifdef TAG_BUILD
+	long get_index() const
+	{
+		return m_index;
+	}
+
+	void next()
+	{
+		m_index++;
+	}
+#endif
+
 	c_global_material_type(string_id global_material_name);
 	c_global_material_type(s_game_globals const *game_globals, string_id global_material_name);
 	s_global_material_definition *get_material(s_game_globals const *game_globals);
@@ -110,12 +143,21 @@ struct s_global_material_sweeteners_definition
 	tag_reference rolling_sound;
 	tag_reference grinding_sound;
 	tag_reference melee_sound;
+#ifdef TAG_BUILD
+	tag_reference unused_sound;
+#else
 	byte unknown30[0x8];
+#endif
 	tag_reference effect[k_sweetener_size_count];
 	tag_reference rolling_effect;
 	tag_reference grinding_effect;
 	tag_reference melee_effect;
+#ifdef TAG_BUILD
+	tag_reference unused_effect;
+	c_flags<e_sweetener_inheritance_bit, unsigned long, k_number_of_sweetener_inheritance_bits> inheritance_flags;
+#else
 	byte unknown68[0xC];
+#endif
 };
 
 struct s_material_physics_properties
@@ -124,7 +166,10 @@ struct s_material_physics_properties
 	real friction;
 	real restitution;
 	real density;
+#ifdef TAG_BUILD
+#else
 	tag_block drag_block;
+#endif
 };
 
 struct s_global_material_definition
@@ -133,10 +178,18 @@ struct s_global_material_definition
 	string_id parent_name;
 	c_global_material_type parent_type;
 	c_flags_no_init<e_global_material_bit, word, k_number_of_global_material_bits> flags;
+#ifdef TAG_BUILD
+	short old_material_type;
+	short inheritance_depth;
+#else
 	byte unknown0C[0x4];
+#endif
 	string_id general_armor;
 	string_id specific_armor;
 	s_material_physics_properties physics_properties;
+#ifdef TAG_BUILD
+	tag_reference old_material_physics;
+#endif
 	tag_reference breakable_surface;
 	s_global_material_sweeteners_definition sweeteners;
 	tag_reference material_effects;

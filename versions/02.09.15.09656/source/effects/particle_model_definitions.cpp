@@ -211,7 +211,7 @@ void c_particle_model_definition::render_callback(
 	c_particle_model_definition const *definition = context->definition;
 	c_particle_model const &model = definition->get_model(particle->m_random_seed[3] % definition->m_models.count);
 	real rotation = 0.0f;
-	real_matrix3x3 local_matrix;
+	real_matrix3x3 rotate;
 	real_matrix3x3 orientation;
 	real scale_x;
 	real scale_y;
@@ -233,20 +233,20 @@ void c_particle_model_definition::render_callback(
 	case _orientation_screen_facing:
 	case _orientation_parallel_to_direction:
 	case _orientation_vertical:
-		matrix3x3_from_axis_and_angle(&local_matrix, global_left3d, sine_theta, cos_theta);
+		matrix3x3_from_axis_and_angle(&rotate, global_left3d, sine_theta, cos_theta);
 		break;
 	case _orientation_perpendicular_to_direction:
 	case _orientation_horizontal:
-		matrix3x3_from_axis_and_angle(&local_matrix, global_up3d, sine_theta, cos_theta);
+		matrix3x3_from_axis_and_angle(&rotate, global_up3d, sine_theta, cos_theta);
 		break;
 	default:
 		match_unreachable(THIS_FILE, 309);
 		break;
 	}
 
-	scale_vector3d(&local_matrix.forward, scale_x, &local_matrix.forward);
-	scale_vector3d(&local_matrix.left, scale_y, &local_matrix.left);
-	scale_vector3d(&local_matrix.up, scale_z, &local_matrix.up);
+	scale_vector3d(&rotate.forward, scale_x, &rotate.forward);
+	scale_vector3d(&rotate.left, scale_y, &rotate.left);
+	scale_vector3d(&rotate.up, scale_z, &rotate.up);
 
 	switch (definition->m_orientation)
 	{
@@ -270,12 +270,12 @@ void c_particle_model_definition::render_callback(
 		break;
 	}
 
-	matrix3x3_multiply(&orientation, &local_matrix, &local_matrix);
+	matrix3x3_multiply(&orientation, &rotate, &rotate);
 
 	indices = definition->get_indices();
-	D3DDevice::SetVertexData4f(k_particle_model_transform_register, local_matrix.forward.i, local_matrix.left.i, local_matrix.up.i, position.x);
-	D3DDevice::SetVertexData4f(k_particle_model_transform_register + 1, local_matrix.forward.j, local_matrix.left.j, local_matrix.up.j, position.y);
-	D3DDevice::SetVertexData4f(k_particle_model_transform_register + 2, local_matrix.forward.k, local_matrix.left.k, local_matrix.up.k, position.z);
+	D3DDevice::SetVertexData4f(k_particle_model_transform_register, rotate.forward.i, rotate.left.i, rotate.up.i, position.x);
+	D3DDevice::SetVertexData4f(k_particle_model_transform_register + 1, rotate.forward.j, rotate.left.j, rotate.up.j, position.y);
+	D3DDevice::SetVertexData4f(k_particle_model_transform_register + 2, rotate.forward.k, rotate.left.k, rotate.up.k, position.z);
 
 	if (context->color_register_index != NONE)
 	{

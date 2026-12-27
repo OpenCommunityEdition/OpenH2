@@ -51,9 +51,9 @@ struct style_definition
 {
 	char name[32];
 	short status_decay_option;
-	byte unknown22[0x2];
+	byte pad22[0x2];
 	short attitude;
-	byte unknown26[0x2];
+	byte pad26[0x2];
 	char engage_attitude;
 	char evasion_attitude;
 	char cover_attitude;

@@ -659,16 +659,16 @@ void hs_objects_predict_low(long object_list_index)
 
 void hs_position_predict(real x, real y, real z)
 {
-	structure_bsp *structure_bsp = global_structure_bsp_get();
-	real_point3d point;
+	structure_bsp *structure = global_structure_bsp_get();
+	real_point3d position;
 	location location;
 
-	set_real_point3d(&point, x, y, z);
-	scenario_location_from_point(&location, &point);
+	set_real_point3d(&position, x, y, z);
+	scenario_location_from_point(&location, &position);
 
-	if (location.cluster_index >= 0 && location.cluster_index < structure_bsp->clusters.count)
+	if (location.cluster_index >= 0 && location.cluster_index < structure->clusters.count)
 	{
-		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&structure_bsp->clusters, location.cluster_index, structure_cluster);
+		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, location.cluster_index, structure_cluster);
 
 		if (geometry_cache_debug_options.block_warning)
 		{
@@ -842,9 +842,9 @@ void hs_map_info(void)
 
 		if (structure_bsp_index != NONE)
 		{
-			scenario_structure_bsp_reference *reference = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->structure_bsp_references, structure_bsp_index, scenario_structure_bsp_reference);
+			scenario_structure_bsp_reference *structure_bsp_reference = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->structure_bsp_references, structure_bsp_index, scenario_structure_bsp_reference);
 
-			console_printf("bsp: #%d ('%s')", structure_bsp_index, tag_get_name(reference->structure_bsp.index));
+			console_printf("bsp: #%d ('%s')", structure_bsp_index, tag_get_name(structure_bsp_reference->structure_bsp.index));
 		}
 		else
 		{

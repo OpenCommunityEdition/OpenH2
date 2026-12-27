@@ -78,7 +78,7 @@ struct test_pill_data
 /* ---------- prototypes */
 
 static void bsp3d_test_sphere_recursive(test_sphere_data *data, long child_index);
-inline void prefetch_node(collision_bsp const *bsp, long child_index);
+inline void prefetch_node(collision_bsp const *bsp, long index);
 static void bsp2d_test_sphere_recursive(test_sphere_data *data, long child_index);
 static void collision_surface_test_sphere(test_sphere_data *data, long surface_index);
 static void add_feature(long *count, long *indices, long index);
@@ -602,6 +602,15 @@ static void bsp3d_test_sphere_recursive(
 	}
 }
 
+/* Only the Xbox has something to prefetch with. */
+#ifdef _XBOX
+#define sse_prefetch_L1(address) _mm_prefetch((char const *)(address), _MM_HINT_NTA)
+#else
+inline void sse_prefetch_L1(void *address)
+{
+}
+#endif
+
 inline void prefetch_node(
 	collision_bsp const *bsp,
 	long index)
@@ -610,14 +619,14 @@ inline void prefetch_node(
 	{
 		bsp3d_node const *node = TAG_BLOCK_GET_ELEMENT(&bsp->bsp3d.nodes, index, bsp3d_node);
 
-		_mm_prefetch((char const *)node, _MM_HINT_NTA);
+		sse_prefetch_L1((void *)node);
 	}
 	else if (index != NONE)
 	{
 		long leaf_index = index & k_bsp3d_child_index_mask;
 		collision_leaf const *leaf = TAG_BLOCK_GET_ELEMENT(&bsp->leaves, leaf_index, collision_leaf);
 
-		_mm_prefetch((char const *)leaf, _MM_HINT_NTA);
+		sse_prefetch_L1((void *)leaf);
 	}
 }
 
@@ -661,10 +670,14 @@ static void collision_surface_test_sphere(
 		bool vertex_or_edge_added = false;
 
 		{
+#ifdef _XBOX
 			real distance_squared;
 			long edge_index = surface->first_edge_index;
 			real squared_radius = SQR(data->radius);
 			real *distance_squared_pointer = &distance_squared;
+#else
+			long edge_index = surface->first_edge_index;
+#endif
 
 			do
 			{
@@ -672,6 +685,7 @@ static void collision_surface_test_sphere(
 				bool edge_reversed = edge->surface_indices[1] == surface_index;
 				long vertex_index = edge->vertex_indices[edge_reversed];
 				real_point3d const *point = &TAG_BLOCK_GET_ELEMENT(&data->bsp->vertices, vertex_index, collision_vertex)->point;
+#ifdef _XBOX
 				real_point3d const *a_point = point;
 				real_point3d const *b_point = data->center;
 
@@ -695,6 +709,9 @@ static void collision_surface_test_sphere(
 				}
 
 				if (distance_squared <= squared_radius)
+#else
+				if (point_in_sphere(point, data->center, data->radius))
+#endif
 				{
 					add_feature(&data->result->vertex_count, data->result->vertex_indices, vertex_index);
 					vertex_or_edge_added = true;
@@ -1183,14 +1200,14 @@ static bool bsp3d_test_pill_recursive(
 							{
 								real_point3d p3d;
 
-								point_from_line3d(data->point, &plane->n, -pn_d, &p3d);
+								point_from_line3d(data->point, &plane->n, (-pn_d), &p3d);
 								project_point3d(&p3d, data->projection_axis, data->projection_sign, &data->p2d);
 							}
 
 							{
 								real_vector3d v3d;
 
-								point_from_line3d((real_point3d const *)data->vector, &plane->n, -vn, (real_point3d *)&v3d);
+								point_from_line3d((real_point3d const *)data->vector, &plane->n, (-vn), (real_point3d *)&v3d);
 								project_point3d((real_point3d const *)&v3d, data->projection_axis, data->projection_sign, (real_point2d *)&data->v2d);
 							}
 

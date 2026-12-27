@@ -159,7 +159,7 @@ struct s_first_person_orientations
 
 void first_person_weapons_reset(void);
 static first_person_weapon *first_person_weapon_get(long user_index);
-static first_person_weapon_data *first_person_weapon_get_weapon_data(first_person_weapon *fp_weapon, long weapon_slot);
+static first_person_weapon_data *first_person_weapon_get_weapon_data(first_person_weapon *first_person_weapon, long weapon_slot);
 static long first_person_weapon_get_weapon_slot(long user_index, long weapon_index);
 static s_weapon_orientations *first_person_get_weapon_orientations(long user_index, long weapon_slot);
 static string_id first_person_weapon_get_weapon_class_name(long user_index);

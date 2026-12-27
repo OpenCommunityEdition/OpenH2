@@ -400,10 +400,10 @@ bool rasterizer_debug_get_cluster_vertex_position(structure_cluster_data const *
 {
 	/* an original bug: not initialized; without vertices, or with a bad index, the function returns garbage */
 	bool success;
-	rasterizer_vertex_buffer const *vb = TAG_BLOCK_GET_ELEMENT(&cluster_data->section.vertex_buffers, _cluster_vertex_buffer_position, rasterizer_vertex_buffer const);
+	rasterizer_vertex_buffer const *buffer = TAG_BLOCK_GET_ELEMENT(&cluster_data->section.vertex_buffers, _cluster_vertex_buffer_position, rasterizer_vertex_buffer const);
 	real_point3d const *vertices;
 
-	if ((vertices = (real_point3d const *)((char *)vb->base_address + vb->default_vertex_offset_bytes)) != NULL && vertex_index >= 0 && vertex_index < vb->count)
+	if ((vertices = (real_point3d const *)((char *)buffer->base_address + buffer->default_vertex_offset_bytes)) != NULL && vertex_index >= 0 && vertex_index < buffer->count)
 	{
 		*position = vertices[vertex_index];
 		match_assert_valid_real_point3d(THIS_FILE, 449, position);

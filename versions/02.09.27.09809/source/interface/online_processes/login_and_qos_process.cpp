@@ -21,7 +21,9 @@
 
 /* ---------- prototypes */
 
+#ifdef _XBOX
 static void prepare_for_disposal(long task_index);
+#endif
 
 /* ---------- globals */
 
@@ -37,6 +39,7 @@ void login_and_qos_process_reset()
 
 bool login_and_qos_process_update_function(long task_index, bool *completed_successfully)
 {
+#ifdef _XBOX
 	bool done = false;
 
 	match_assert(THIS_FILE, 57, completed_successfully);
@@ -102,10 +105,14 @@ bool login_and_qos_process_update_function(long task_index, bool *completed_succ
 	}
 
 	return done;
+#else
+	return false;
+#endif
 }
 
 /* ---------- private code */
 
+#ifdef _XBOX
 static void prepare_for_disposal(long task_index)
 {
 	if (g_qos_index != NONE)
@@ -137,3 +144,4 @@ static void prepare_for_disposal(long task_index)
 		g_qos_index = NONE;
 	}
 }
+#endif

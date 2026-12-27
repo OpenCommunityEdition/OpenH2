@@ -1023,7 +1023,7 @@ void c_matchmaking_seeker::unsuitable_session_array_add(s_transport_secure_ident
 bool c_matchmaking_seeker::unsuitable_session_array_find(s_transport_secure_identifier const *session_id)
 {
 	bool found = false;
-	match_assert(THIS_FILE, 1252, m_unsuitable_session_storage!=NULL);
+	match_assert(THIS_FILE, 1253, m_unsuitable_session_storage!=NULL);
 
 	for (long i = 0; i < m_unsuitable_session_count && !found; i++)
 	{
@@ -1038,10 +1038,10 @@ bool c_matchmaking_seeker::unsuitable_session_array_find(s_transport_secure_iden
 
 void c_matchmaking_seeker::mark_available_session_unsuitable(s_available_matchmaking_session *available_session)
 {
-	match_assert(THIS_FILE, 1268, m_search_active);
-	match_assert(THIS_FILE, 1269, m_unsuitable_session_storage!=NULL);
-	match_assert(THIS_FILE, 1271, available_session);
-	match_assert(THIS_FILE, 1272, available_session->valid);
+	match_assert(THIS_FILE, 1269, m_search_active);
+	match_assert(THIS_FILE, 1270, m_unsuitable_session_storage!=NULL);
+	match_assert(THIS_FILE, 1272, available_session);
+	match_assert(THIS_FILE, 1273, available_session->valid);
 
 	if (!available_session->unsuitable)
 	{
@@ -1057,7 +1057,7 @@ void c_matchmaking_seeker::mark_session_unsuitable(s_suitable_matchmaking_sessio
 	{
 		s_available_matchmaking_session *available_session = m_session_storage;
 		s_available_matchmaking_session *end = available_session + k_maximum_available_sessions;
-		match_assert(THIS_FILE, 1291, m_session_storage!=NULL);
+		match_assert(THIS_FILE, 1292, m_session_storage!=NULL);
 
 		while (available_session < end)
 		{
@@ -1129,7 +1129,7 @@ bool c_matchmaking_seeker::get_suitable_session(s_suitable_matchmaking_session *
 	{
 		s_available_matchmaking_session *available_session = m_session_storage;
 		s_available_matchmaking_session *end = available_session + k_maximum_available_sessions;
-		match_assert(THIS_FILE, 1372, m_session_storage!=NULL);
+		match_assert(THIS_FILE, 1373, m_session_storage!=NULL);
 
 		while (available_session < end)
 		{
@@ -1148,7 +1148,7 @@ bool c_matchmaking_seeker::get_suitable_session(s_suitable_matchmaking_session *
 						}
 						else
 						{
-							match_assert(THIS_FILE, 1395, suitable_session->desirability >= available_session->desirability);
+							match_assert(THIS_FILE, 1396, suitable_session->desirability >= available_session->desirability);
 						}
 					}
 				}
@@ -1172,7 +1172,7 @@ bool c_matchmaking_seeker::get_suitable_session(s_suitable_matchmaking_session *
 
 		if (ready_to_return)
 		{
-			match_assert(THIS_FILE, 1426, can_join_session(suitable_session));
+			match_assert(THIS_FILE, 1427, can_join_session(suitable_session));
 			if (suitable_session_out != NULL)
 			{
 				NETWORK_EVENT(_network_event_level_message, (

@@ -62,7 +62,9 @@ void c_hud_widget::update(void)
 	if (m_tag_block->shader.index != NONE)
 	{
 		s_shader_definition *shader = (s_shader_definition *)tag_get(SHADER_DEFINITION_TAG, m_tag_block->shader.index);
+#ifdef _XBOX
 		predicted_resources_precache_all(&shader->predicted_resources);
+#endif
 	}
 }
 
@@ -78,7 +80,9 @@ void c_hud_widget::render(rectangle2d const *window_bounds)
 		real_rectangle2d real_bounds;
 		get_real_projected_bounds(window_bounds, &real_bounds);
 
+#ifdef _XBOX
 		rasterizer_shader_submit_initialize();
+#endif
 		set_global_hud_emblem_player_index(NONE);
 		set_global_hud_player_appearance(&m_player_appearance);
 		set_global_hud_player_rank_index(m_player_rank_index);

@@ -42,6 +42,10 @@ struct object_placement_data;
 struct real_matrix4x3;
 struct real_orientation;
 struct s_scenario_object;
+#ifdef TAG_BUILD
+struct enum_definition;
+struct tag_block_definition;
+#endif
 union real_point3d;
 union real_vector3d;
 
@@ -89,6 +93,12 @@ struct object_type_definition
 	void (*notify_impulse_sound)(long object_index, long sound_definition_index, long impulse_sound_index);
 	void (*render_debug)(long object_index);
 
+#ifdef TAG_BUILD
+	tag_block_definition *placement_tag_block_definition;
+	tag_block_definition *palette_tag_block_definition;
+	enum_definition const *export_functions;
+#endif
+
 	object_type_definition *part_definitions[MAXIMUM_OBJECT_TYPE_PART_DEFINITIONS];
 	object_type_definition *next;
 };
@@ -100,6 +110,17 @@ extern object_type_definition *first_object_type_definition;
 extern long debug_object_index;
 extern long debug_objects_type_mask;
 extern bool debug_objects_player_only;
+
+#ifdef TAG_BUILD
+extern enum_definition object_export_functions;
+extern enum_definition unit_export_functions;
+extern enum_definition biped_export_functions;
+extern enum_definition vehicle_export_functions;
+extern enum_definition weapon_export_functions;
+extern enum_definition projectile_export_functions;
+extern enum_definition device_export_functions;
+extern enum_definition crate_export_functions;
+#endif
 
 /* ---------- prototypes */
 

@@ -38,7 +38,7 @@ struct s_decorator_group
 	byte permutation_index;
 	byte compressed_radius;
 	short cluster_index;
-	short cache_block_index;
+	short m_decorator_cache_block_index;
 	short first_placement_index;
 	short placement_count;
 	word first_vertex_index;
@@ -159,7 +159,7 @@ public:
 private:
 	enum
 	{
-		k_maximum_visible_cells = 256
+		k_max_number_of_visible_cells = 256
 	};
 
 	void clip_aabb_to_cell(real_rectangle3d *result, real_rectangle3d const *bounds, real_point3d const *center, real size) const
@@ -197,7 +197,7 @@ private:
 	void debug_draw_octree_helper(short cell_index, real_point3d const *center, real size) const;
 
 	static c_decorator_placement_definition g_placement;
-	static s_visible_cell m_visible_cells[k_maximum_visible_cells];
+	static s_visible_cell m_visible_cells[k_max_number_of_visible_cells];
 	static long m_number_of_visible_cells;
 
 	real_point3d m_grid_origin;

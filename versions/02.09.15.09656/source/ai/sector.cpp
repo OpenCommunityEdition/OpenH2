@@ -336,8 +336,8 @@ bool sector_broken(pathfinding_data const *pf_data, sector *sector)
 			collision_surface *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, hint->breakable.surface_index, collision_surface);
 			if (TEST_BIT(surface->flags, _collision_surface_breakable_bit))
 			{
-				byte const *flags = breakable_surface_flags_get(hint->breakable.instanced_geometry_index);
-				result = !BIT_VECTOR_TEST_FLAG((dword const *)flags, surface->breakable_surface_index);
+				byte const *breakable_surface_flags = breakable_surface_flags_get(hint->breakable.instanced_geometry_index);
+				result = !BIT_VECTOR_TEST_FLAG((dword const *)breakable_surface_flags, surface->breakable_surface_index);
 			}
 			break;
 		}
@@ -489,7 +489,7 @@ void sector_bsps_debug(void)
 	if (collision_test_vector(_collision_test_pathfinding_flags, &render.camera.position, &v, NONE, NONE, &collision))
 	{
 		long sector_index;
-		char orientation_string[20];
+		char charstring2[20];
 		char textstring[100];
 
 		if (collision.type == _collision_result_structure)
@@ -507,56 +507,56 @@ void sector_bsps_debug(void)
 			sector *sect = TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, sector_index, sector);
 			if (TEST_BIT(sect->flags, _sector_floor))
 			{
-				csnzprintf(orientation_string, sizeof(orientation_string), "Floor\n");
+				csnzprintf(charstring2, sizeof(charstring2), "Floor\n");
 			}
 			else if (TEST_BIT(sect->flags, _sector_ceiling))
 			{
-				csnzprintf(orientation_string, sizeof(orientation_string), "Ceiling\n");
+				csnzprintf(charstring2, sizeof(charstring2), "Ceiling\n");
 			}
 			else if (TEST_BIT(sect->flags, _sector_wall_north))
 			{
-				csnzprintf(orientation_string, sizeof(orientation_string), "North wall\n");
+				csnzprintf(charstring2, sizeof(charstring2), "North wall\n");
 			}
 			else if (TEST_BIT(sect->flags, _sector_wall_south))
 			{
-				csnzprintf(orientation_string, sizeof(orientation_string), "South wall\n");
+				csnzprintf(charstring2, sizeof(charstring2), "South wall\n");
 			}
 			else if (TEST_BIT(sect->flags, _sector_wall_east))
 			{
-				csnzprintf(orientation_string, sizeof(orientation_string), "East wall\n");
+				csnzprintf(charstring2, sizeof(charstring2), "East wall\n");
 			}
 			else if (TEST_BIT(sect->flags, _sector_wall_west))
 			{
-				csnzprintf(orientation_string, sizeof(orientation_string), "West wall\n");
+				csnzprintf(charstring2, sizeof(charstring2), "West wall\n");
 			}
 		}
 		else
 		{
-			csnzprintf(orientation_string, sizeof(orientation_string), "");
+			csnzprintf(charstring2, sizeof(charstring2), "");
 		}
 		if (sector_index >= 0 && sector_index < pf_data->sectors.count)
 		{
 			sector *sect = TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, sector_index, sector);
 			if (TEST_BIT(sect->flags, _sector_walkable))
 			{
-				csnzprintf(textstring, sizeof(textstring), "Sector: %i %s WALKABLE", sector_index, orientation_string);
+				csnzprintf(textstring, sizeof(textstring), "Sector: %i %s WALKABLE", sector_index, charstring2);
 			}
 			else if ((sect->flags & _sector_wall_mask) != 0 && TEST_BIT(sect->flags, _sector_aligned))
 			{
-				csnzprintf(textstring, sizeof(textstring), "Sector: %i %s NONWALKABLE (vertical)", sector_index, orientation_string);
+				csnzprintf(textstring, sizeof(textstring), "Sector: %i %s NONWALKABLE (vertical)", sector_index, charstring2);
 			}
 			else if (TEST_BIT(sect->flags, _sector_ceiling) && TEST_BIT(sect->flags, _sector_aligned))
 			{
-				csnzprintf(textstring, sizeof(textstring), "Sector: %i %s NONWALKABLE (aligned)", sector_index, orientation_string);
+				csnzprintf(textstring, sizeof(textstring), "Sector: %i %s NONWALKABLE (aligned)", sector_index, charstring2);
 			}
 			else
 			{
-				csnzprintf(textstring, sizeof(textstring), "Sector: %i %s NONWALKABLE", sector_index, orientation_string);
+				csnzprintf(textstring, sizeof(textstring), "Sector: %i %s NONWALKABLE", sector_index, charstring2);
 			}
 		}
 		else
 		{
-			csnzprintf(textstring, sizeof(textstring), "Sector: NONE\n%s", orientation_string);
+			csnzprintf(textstring, sizeof(textstring), "Sector: NONE\n%s", charstring2);
 		}
 		render_debug_sphere(true, &collision.point, 0.1f, color_table[(sector_index + 1) % 8]);
 		if (sector_index != NONE)

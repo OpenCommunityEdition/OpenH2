@@ -58,6 +58,10 @@ enum
 	k_network_connection_window_size = 128,
 	k_network_simulation_queue_size = 1024,
 	k_network_heap_statistics_period = 1000,
+#ifndef _XBOX
+	k_network_heap_large_size = 0x100000,
+	k_network_heap_small_size = 0x10000,
+#endif
 };
 
 /* ---------- macros */
@@ -156,7 +160,7 @@ inline void operator delete(void *pointer, char const *file, long line, long fla
 template<typename t_type>
 void track_delete_internal(char const *file, long line, t_type *ptr)
 {
-	match_assert("..\\..\\source\\cseries\\cseries.h", 1440, ptr);
+	match_assert("..\\..\\source\\cseries\\cseries.h", 1448, ptr);
 	ptr->~t_type();
 	debug_free(ptr, file, line);
 }
@@ -228,14 +232,22 @@ void network_memory_shared_initialize(
 	{
 		network_shared_memory_globals.maximum_channel_count = k_network_maximum_channels;
 		network_shared_memory_globals.maximum_simulation_view_count = k_network_maximum_simulation_views;
+#ifdef _XBOX
 		network_shared_memory_globals.heap_size = g_network_configuration.memory.network_heap_large_size;
+#else
+		network_shared_memory_globals.heap_size = k_network_heap_large_size;
+#endif
 		network_shared_memory_globals.distributed_simulation_available = true;
 	}
 	else
 	{
 		network_shared_memory_globals.maximum_channel_count = 1;
 		network_shared_memory_globals.maximum_simulation_view_count = 1;
+#ifdef _XBOX
 		network_shared_memory_globals.heap_size = g_network_configuration.memory.network_heap_small_size;
+#else
+		network_shared_memory_globals.heap_size = k_network_heap_small_size;
+#endif
 		network_shared_memory_globals.distributed_simulation_available = false;
 	}
 
@@ -317,7 +329,7 @@ void network_memory_shared_initialize(
 	match_vassert(THIS_FILE, 371, network_shared_memory_globals.heap_buffer!=NULL, "unable to allocate network heap buffer");
 	network_memory_track_physical_allocation(network_shared_memory_globals.heap_size, network_shared_memory_globals.heap_buffer);
 
-	network_shared_memory_globals.heap = TRACK_NEW(377) c_fixed_memory_rockall_heap(network_shared_memory_globals.heap_buffer, network_shared_memory_globals.heap_size, true);
+	network_shared_memory_globals.heap = TRACK_NEW(374) c_fixed_memory_rockall_heap(network_shared_memory_globals.heap_buffer, network_shared_memory_globals.heap_size, true);
 	match_vassert(THIS_FILE, 375, network_shared_memory_globals.heap!=NULL, "unable to allocate network rockall heap");
 
 	csmemset(&network_shared_memory_globals.total_status, 0, sizeof(s_network_memory_status));
@@ -340,7 +352,7 @@ void network_memory_shared_dispose(
 	if (network_shared_memory_globals.simulation_distributed_world != NULL)
 	{
 		network_shared_memory_globals.simulation_distributed_world->~c_simulation_distributed_world();
-		physical_memory_free(network_shared_memory_globals.simulation_distributed_world);
+		match_physical_memory_free(THIS_FILE, 429, network_shared_memory_globals.simulation_distributed_world);
 		network_shared_memory_globals.simulation_distributed_world = NULL;
 	}
 
@@ -348,7 +360,7 @@ void network_memory_shared_dispose(
 	{
 		match_assert(THIS_FILE, 436, network_shared_memory_globals.simulation_distributed_view_data_array->actual_count==0);
 		data_make_invalid(network_shared_memory_globals.simulation_distributed_view_data_array);
-		physical_memory_free(network_shared_memory_globals.simulation_distributed_view_data_array);
+		match_physical_memory_free(THIS_FILE, 439, network_shared_memory_globals.simulation_distributed_view_data_array);
 		network_shared_memory_globals.simulation_distributed_view_data_array = NULL;
 	}
 
@@ -356,7 +368,7 @@ void network_memory_shared_dispose(
 	{
 		match_assert(THIS_FILE, 446, network_shared_memory_globals.simulation_view_data_array->actual_count==0);
 		data_make_invalid(network_shared_memory_globals.simulation_view_data_array);
-		physical_memory_free(network_shared_memory_globals.simulation_view_data_array);
+		match_physical_memory_free(THIS_FILE, 449, network_shared_memory_globals.simulation_view_data_array);
 		network_shared_memory_globals.simulation_view_data_array = NULL;
 	}
 
@@ -367,7 +379,7 @@ void network_memory_shared_dispose(
 			match_assert(THIS_FILE, 460, !network_shared_memory_globals.channels[channel_index].allocated());
 		}
 
-		physical_memory_free(network_shared_memory_globals.channels);
+		match_physical_memory_free(THIS_FILE, 464, network_shared_memory_globals.channels);
 		network_shared_memory_globals.channels = NULL;
 	}
 
@@ -378,7 +390,7 @@ void network_memory_shared_dispose(
 			match_assert(THIS_FILE, 475, !network_shared_memory_globals.connections[connection_index].allocated());
 		}
 
-		physical_memory_free(network_shared_memory_globals.connections);
+		match_physical_memory_free(THIS_FILE, 479, network_shared_memory_globals.connections);
 		network_shared_memory_globals.connections = NULL;
 	}
 
@@ -389,7 +401,7 @@ void network_memory_shared_dispose(
 			match_assert(THIS_FILE, 490, !network_shared_memory_globals.message_queues[message_queue_index].allocated());
 		}
 
-		physical_memory_free(network_shared_memory_globals.message_queues);
+		match_physical_memory_free(THIS_FILE, 494, network_shared_memory_globals.message_queues);
 		network_shared_memory_globals.message_queues = NULL;
 	}
 
@@ -412,13 +424,13 @@ void network_memory_shared_dispose(
 
 	if (network_shared_memory_globals.heap != NULL)
 	{
-		TRACK_DELETE(528, network_shared_memory_globals.heap);
+		TRACK_DELETE(525, network_shared_memory_globals.heap);
 		network_shared_memory_globals.heap = NULL;
 	}
 
 	if (network_shared_memory_globals.heap_buffer != NULL)
 	{
-		physical_memory_free(network_shared_memory_globals.heap_buffer);
+		match_physical_memory_free(THIS_FILE, 532, network_shared_memory_globals.heap_buffer);
 		network_shared_memory_globals.heap_buffer = NULL;
 	}
 

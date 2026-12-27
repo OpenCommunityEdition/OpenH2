@@ -127,18 +127,18 @@ public:
 	virtual ~c_runtime_pool();
 
 	virtual void *allocate(int nbytes, HK_MEMORY_CLASS cl);
-	virtual void deallocate(void *ptr);
+	virtual void deallocate(void *p);
 	virtual void *alignedAllocate(int alignment, int nbytes, HK_MEMORY_CLASS cl);
-	virtual void alignedDeallocate(void *ptr);
+	virtual void alignedDeallocate(void *p);
 	virtual void *allocateChunk(int nbytes, HK_MEMORY_CLASS cl);
 	virtual void deallocateChunk(void *p, int nbytes, HK_MEMORY_CLASS cl);
 	virtual void printStatistics(hkOstream *c);
 	virtual void getStatSynopsis(hkMemoryStatistics *in);
 
-	HK_FORCE_INLINE void memory_is_on_pool_page(void *memory, long size);
-	HK_FORCE_INLINE void *record_chopped_allocation(void *allocation, long row, bool in_use);
-	HK_FORCE_INLINE void *record_chopped_allocation_state_change(void *allocation, long row, bool new_in_use_state);
-	HK_FORCE_INLINE e_chopped_allocation_state get_current_chopped_allocation_state(long row, void *allocation);
+	void memory_is_on_pool_page(void *memory, long size);
+	void *record_chopped_allocation(void *allocation, long row, bool in_use);
+	void *record_chopped_allocation_state_change(void *allocation, long row, bool new_in_use_state);
+	e_chopped_allocation_state get_current_chopped_allocation_state(long row, void *allocation);
 
 protected:
 	char *m_current_page_start;
@@ -154,8 +154,8 @@ protected:
 	HK_FORCE_INLINE int size_to_row(int size);
 	HK_FORCE_INLINE void *allocate_and_chop_page(int nbytes, int srcrow);
 	HK_FORCE_INLINE void putOnFreeList(void *p, int row);
-	HK_FORCE_INLINE void updateStatsAllocate(int nbytes, HK_MEMORY_CLASS cl);
-	HK_FORCE_INLINE void updateStatsDeallocate(int nbytes, HK_MEMORY_CLASS cl);
+	void updateStatsAllocate(int nbytes, HK_MEMORY_CLASS cl);
+	void updateStatsDeallocate(int nbytes, HK_MEMORY_CLASS cl);
 	HK_FORCE_INLINE hkMemoryClassInfo *getInfo(int classID);
 	void propogateStatsUp();
 	void undoPropogate();
@@ -214,7 +214,7 @@ static long const k_expected_row_block_counts[HK_MEMORY_MAX_ALL_ROW] =
 
 /* ---------- public code */
 
-HK_FORCE_INLINE void c_runtime_pool::memory_is_on_pool_page(void *memory, long size)
+void c_runtime_pool::memory_is_on_pool_page(void *memory, long size)
 {
 #ifdef DEBUG
 	match_assert(THIS_FILE, 142, IN_RANGE(m_page_count, 0, HK_POOL_MEMORY_MAXIMUM_PAGES));
@@ -246,7 +246,7 @@ HK_FORCE_INLINE void c_runtime_pool::memory_is_on_pool_page(void *memory, long s
 #endif
 }
 
-HK_FORCE_INLINE void *c_runtime_pool::record_chopped_allocation(void *allocation, long row, bool in_use)
+void *c_runtime_pool::record_chopped_allocation(void *allocation, long row, bool in_use)
 {
 	match_assert(THIS_FILE, 258, get_current_chopped_allocation_state(row, allocation)==_chopped_allocation_state_does_not_exist);
 	match_assert(THIS_FILE, 259, IN_RANGE(row, 0, static_cast<long>(NUMBEROF(m_row_debug_allocations))-1));
@@ -271,7 +271,7 @@ HK_FORCE_INLINE void *c_runtime_pool::record_chopped_allocation(void *allocation
 	return allocation;
 }
 
-HK_FORCE_INLINE void *c_runtime_pool::record_chopped_allocation_state_change(void *allocation, long row, bool new_in_use_state)
+void *c_runtime_pool::record_chopped_allocation_state_change(void *allocation, long row, bool new_in_use_state)
 {
 #ifdef DEBUG
 	bool found = false;
@@ -299,7 +299,7 @@ HK_FORCE_INLINE void *c_runtime_pool::record_chopped_allocation_state_change(voi
 }
 
 #ifdef DEBUG
-HK_FORCE_INLINE c_runtime_pool::e_chopped_allocation_state c_runtime_pool::get_current_chopped_allocation_state(long row, void *allocation)
+c_runtime_pool::e_chopped_allocation_state c_runtime_pool::get_current_chopped_allocation_state(long row, void *allocation)
 {
 	match_assert(THIS_FILE, 315, IN_RANGE(row, 0, static_cast<long>(NUMBEROF(m_row_debug_allocations))-1));
 	match_assert(THIS_FILE, 316, IN_RANGE(m_row_debug_allocations[row].allocation_count, 0, static_cast<long>(NUMBEROF(m_row_debug_allocations[row].allocations))));
@@ -646,7 +646,7 @@ void c_runtime_pool::printStatistics(hkOstream *c)
 #endif
 }
 
-HK_FORCE_INLINE void c_runtime_pool::updateStatsAllocate(int nbytes, HK_MEMORY_CLASS cl)
+void c_runtime_pool::updateStatsAllocate(int nbytes, HK_MEMORY_CLASS cl)
 {
 #if HK_CONFIG_MEMORY_STATS == HK_CONFIG_MEMORY_STATS_ENABLED
 	hkMemoryClassInfo *info = NULL;
@@ -683,7 +683,7 @@ HK_FORCE_INLINE void c_runtime_pool::updateStatsAllocate(int nbytes, HK_MEMORY_C
 #endif
 }
 
-HK_FORCE_INLINE void c_runtime_pool::updateStatsDeallocate(int nbytes, HK_MEMORY_CLASS cl)
+void c_runtime_pool::updateStatsDeallocate(int nbytes, HK_MEMORY_CLASS cl)
 {
 #if HK_CONFIG_MEMORY_STATS == HK_CONFIG_MEMORY_STATS_ENABLED
 	hkMemoryClassInfo *info = getInfo(cl);

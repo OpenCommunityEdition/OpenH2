@@ -181,18 +181,18 @@ void global_preferences_set_last_used_custom_game_variant(wchar_t const *const v
 
 long global_preferences_get_last_used_custom_game_variant(s_game_variant *variant)
 {
-	long saved_game_file_index = NONE;
-	bool found = game_variant_get_by_name(g_global_preferences.current.data.last_used_custom_game_variant_name, variant, &saved_game_file_index);
+	long profile_index = NONE;
+	bool found = game_variant_get_by_name(g_global_preferences.current.data.last_used_custom_game_variant_name, variant, &profile_index);
 
 	if (!found)
 	{
 		build_default_game_variant(variant, _game_variant_type_slayer);
-		saved_game_file_index = NONE;
+		profile_index = NONE;
 	}
 
 	match_assert(THIS_FILE, 267, game_engine_variant_is_valid(variant));
 
-	return saved_game_file_index;
+	return profile_index;
 }
 
 void global_preferences_set_last_used_custom_game_map(e_map_id map_id)

@@ -18,7 +18,7 @@
 #include "tag_files/tag_group_tags.h"
 #include "visibility/visibility_collection.h"
 
-#include <xtl.h>
+#include "cseries/system_headers.h"
 
 /* ---------- constants */
 
@@ -45,8 +45,10 @@ struct s_background_plate_vertex
 
 /* ---------- prototypes */
 
+#ifdef _XBOX
 static bool point_in_polyhydron(structure_weather_polyhedron *polyhedron, real_point3d const *point);
 static unsigned long FtoDW(real value);
+#endif
 
 /* ---------- globals */
 
@@ -67,6 +69,8 @@ static real const k_particle_fade_distance_squared = 0.2f * 0.2f;
 static profile_section weather_particle_system_update = { "weather_particle_system_update", NONE, true };
 
 /* ---------- code */
+
+#ifdef _XBOX
 
 void c_weather_renderer::initialize()
 {
@@ -853,7 +857,7 @@ bool c_particle_system_lite::update(c_weather_system *weather_system, real dista
 
 	if (geometry_cache_block_load(&m_block_info))
 	{
-		s_weather_particle_system_data *data = TAG_BLOCK_GET_ELEMENT(&m_particle_system_data, 0, s_weather_particle_system_data);
+		particle_system_data *data = TAG_BLOCK_GET_ELEMENT(&m_particle_system_data, 0, particle_system_data);
 		long player_count = PIN(players_user_active_count(), 1, k_number_of_users);
 		long window_particle_count = data->particles.count / player_count;
 		long window_index = global_window_parameters.window_index;
@@ -878,8 +882,8 @@ bool c_particle_system_lite::update(c_weather_system *weather_system, real dista
 		long active_count = 0;
 		for (long particle_index = first_particle; particle_index < first_particle + window_particle_count; particle_index++)
 		{
-			s_weather_particle *particle = TAG_BLOCK_GET_ELEMENT(&data->particles, particle_index, s_weather_particle);
-			s_weather_particle_state *particle_state = TAG_BLOCK_GET_ELEMENT(&data->particle_states, particle_index, s_weather_particle_state);
+			c_particle_lite_render *particle = TAG_BLOCK_GET_ELEMENT(&data->particles, particle_index, c_particle_lite_render);
+			c_particle_lite_data *particle_state = TAG_BLOCK_GET_ELEMENT(&data->particle_states, particle_index, c_particle_lite_data);
 
 			if (particle_state->creation_time >= 0.0f)
 			{
@@ -1051,7 +1055,7 @@ bool c_particle_system_lite::render()
 
 	if (geometry_cache_block_load(&m_block_info))
 	{
-		s_weather_particle_system_data *data = TAG_BLOCK_GET_ELEMENT(&m_particle_system_data, 0, s_weather_particle_system_data);
+		particle_system_data *data = TAG_BLOCK_GET_ELEMENT(&m_particle_system_data, 0, particle_system_data);
 
 		rasterizer_shader_submit_initialize();
 		rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_weather_particles, 0, 0);
@@ -1103,8 +1107,8 @@ bool c_particle_system_lite::render()
 
 		for (long particle_index = first_particle; particle_index < first_particle + window_particle_count; particle_index++)
 		{
-			s_weather_particle *particle = TAG_BLOCK_GET_ELEMENT(&data->particles, particle_index, s_weather_particle);
-			s_weather_particle_state *particle_state = TAG_BLOCK_GET_ELEMENT(&data->particle_states, particle_index, s_weather_particle_state);
+			c_particle_lite_render *particle = TAG_BLOCK_GET_ELEMENT(&data->particles, particle_index, c_particle_lite_render);
+			c_particle_lite_data *particle_state = TAG_BLOCK_GET_ELEMENT(&data->particle_states, particle_index, c_particle_lite_data);
 
 			if (particle_state->creation_time > 0.0f)
 			{
@@ -1296,6 +1300,73 @@ void c_weather_scripting::initialize()
 	m_intensity_incr = 0.0f;
 }
 
+#else
+
+/* The other platforms do not draw the weather. */
+
+void c_animated_background_plate::reset()
+{
+}
+
+bool c_animated_background_plate::destroy()
+{
+	return true;
+}
+
+bool c_animated_background_plate::update(real elapsed_time, c_weather_system *weather_system)
+{
+	return true;
+}
+
+bool c_animated_background_plate::render()
+{
+	return true;
+}
+
+bool c_particle_system_lite::destroy()
+{
+	return true;
+}
+
+bool c_particle_system_lite::update(c_weather_system *weather_system, real distance)
+{
+	return true;
+}
+
+bool c_particle_system_lite::render()
+{
+	return true;
+}
+
+void c_weather_system::reset()
+{
+}
+
+bool c_weather_system::update(real elapsed_time, bool update_particles, bool update_background_plates, real distance)
+{
+	return true;
+}
+
+bool c_weather_system::render(bool render_particles, bool render_background_plates)
+{
+	return true;
+}
+
+bool c_weather_system::destroy()
+{
+	return true;
+}
+
+void c_weather_renderer::render_weather()
+{
+}
+
+void c_weather_renderer::initialize()
+{
+}
+
+#endif
+
 bool c_particle_system_lite::initialize()
 {
 	m_time = 0.0f;
@@ -1303,12 +1374,12 @@ bool c_particle_system_lite::initialize()
 
 	if (m_particle_system_data.count > 0)
 	{
-		s_weather_particle_system_data *data = TAG_BLOCK_GET_ELEMENT(&m_particle_system_data, 0, s_weather_particle_system_data);
+		particle_system_data *data = TAG_BLOCK_GET_ELEMENT(&m_particle_system_data, 0, particle_system_data);
 
 		for (long particle_index = 0; particle_index < data->particles.count; particle_index++)
 		{
-			s_weather_particle *particle = TAG_BLOCK_GET_ELEMENT(&data->particles, particle_index, s_weather_particle);
-			s_weather_particle_state *particle_state = TAG_BLOCK_GET_ELEMENT(&data->particle_states, particle_index, s_weather_particle_state);
+			c_particle_lite_render *particle = TAG_BLOCK_GET_ELEMENT(&data->particles, particle_index, c_particle_lite_render);
+			c_particle_lite_data *particle_state = TAG_BLOCK_GET_ELEMENT(&data->particle_states, particle_index, c_particle_lite_data);
 
 			particle->color = 0xFFFFFFFF;
 
@@ -1344,7 +1415,7 @@ bool c_particle_system_lite::initialize()
 			particle->position.z = f_random_minus1_to_1() * m_view_box_height;
 			particle_state->wander.i = f_random_minus1_to_1();
 			particle_state->wander.j = f_random_minus1_to_1();
-			particle_state->wander.k = f_random_minus1_to_1();
+			particle_state->wander.k = (f_random_minus1_to_1());
 		}
 
 		m_initialized = true;
@@ -1355,8 +1426,12 @@ bool c_particle_system_lite::initialize()
 	return true;
 }
 
+#ifdef _XBOX
+
 /* The render states take the bits of a real. */
 static unsigned long FtoDW(real value)
 {
 	return *(unsigned long *)&value;
 }
+
+#endif

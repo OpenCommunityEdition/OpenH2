@@ -691,7 +691,7 @@ static utf32 wchar_escape_character_to_utf32(wchar_t character, bool *out_found_
 
 	match_assert(THIS_FILE, 1317, out_found_escape_character!= NULL);
 
-	s_escape_character escape_table[] =
+	s_escape_character ascii_escape_table[] =
 	{
 		{ k_escape_character, (e_utf32)k_escape_character },
 		{ 'l', _unicode_private_use_justification_left },
@@ -705,12 +705,12 @@ static utf32 wchar_escape_character_to_utf32(wchar_t character, bool *out_found_
 
 	result.character = (e_utf32)k_escape_character;
 
-	for (long escape_code_index = 0; escape_table[escape_code_index].wchar_character != 0; escape_code_index++)
+	for (long escape_code_index = 0; ascii_escape_table[escape_code_index].wchar_character != 0; escape_code_index++)
 	{
-		if (character == escape_table[escape_code_index].wchar_character)
+		if (character == ascii_escape_table[escape_code_index].wchar_character)
 		{
 			found_escape_character = true;
-			result.character = escape_table[escape_code_index].unicode_character;
+			result.character = ascii_escape_table[escape_code_index].unicode_character;
 			break;
 		}
 	}

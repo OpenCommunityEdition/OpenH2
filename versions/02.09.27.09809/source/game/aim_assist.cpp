@@ -288,19 +288,19 @@ bool player_aim_projectile(long player_index, s_aim_assist_targeting_result cons
 
 		{
 			collision_result collision;
-			real_vector3d camera_offset;
+			real_vector3d camera_displacement;
 			real_point3d unit_position;
 			real camera_to_unit_distance;
-			real_vector3d ray_vector;
+			real_vector3d camera_vector;
 
 			object_get_origin(unit_index, &unit_position);
 			camera_to_unit_distance = distance3d(&camera_position, &unit_position);
-			camera_offset = camera_direction;
-			normalize3d(&camera_offset);
-			scale_vector3d(&camera_offset, camera_to_unit_distance, &camera_offset);
-			set_real_point3d(&camera_position, camera_position.x + camera_offset.i, camera_position.y + camera_offset.j, camera_position.z + camera_offset.k);
-			scale_vector3d(&camera_direction, k_maximum_untargeted_aim_assist_distance, &ray_vector);
-			collision_test_vector(_collision_test_for_projectiles_flags, &camera_position, &ray_vector, object_get_ultimate_parent(unit_index), NONE, &collision);
+			camera_displacement = camera_direction;
+			normalize3d(&camera_displacement);
+			scale_vector3d(&camera_displacement, camera_to_unit_distance, &camera_displacement);
+			set_real_point3d(&camera_position, camera_position.x + camera_displacement.i, camera_position.y + camera_displacement.j, camera_position.z + camera_displacement.k);
+			scale_vector3d(&camera_direction, k_maximum_untargeted_aim_assist_distance, &camera_vector);
+			collision_test_vector(_collision_test_for_projectiles_flags, &camera_position, &camera_vector, object_get_ultimate_parent(unit_index), NONE, &collision);
 			vector_from_points3d(position, &collision.point, &unmodified_direction);
 
 			if (normalize3d(&unmodified_direction) == 0.0f)
@@ -312,7 +312,7 @@ bool player_aim_projectile(long player_index, s_aim_assist_targeting_result cons
 			{
 				render_debug_point(true, &collision.point, 0.5f, global_real_argb_pink);
 				render_debug_point(true, &camera_position, 0.5f, global_real_argb_white);
-				render_debug_vector(true, &camera_position, &ray_vector, 1.5f, global_real_argb_white);
+				render_debug_vector(true, &camera_position, &camera_vector, 1.5f, global_real_argb_white);
 			}
 		}
 
@@ -371,25 +371,25 @@ static bool unit_get_aim_assist_parameters(long unit_index, short zoom_level, ai
 		if (weapon_index != NONE)
 		{
 			weapon_datum *weapon = weapon_get(weapon_index);
-			weapon_definition *definition = (weapon_definition *)tag_get(WEAPON_DEFINITION_TAG, weapon->definition_index);
+			weapon_definition *weapon_definition = (struct weapon_definition *)tag_get(WEAPON_DEFINITION_TAG, weapon->definition_index);
 
-			if (zoom_level != NONE || !definition->weapon.flags.test(_weapon_aim_assists_only_when_zoomed_bit))
+			if (zoom_level != NONE || !weapon_definition->weapon.flags.test(_weapon_aim_assists_only_when_zoomed_bit))
 			{
 				real magnification = weapon_get_zoom_magnification(weapon_index, zoom_level);
 				real oomagnification = 1.0f / magnification;
 				long secondary_weapon_index;
 
-				parameters->autoaim_angle = oomagnification * definition->weapon.aim_assist_parameters.autoaim_angle;
-				parameters->autoaim_distance = magnification * definition->weapon.aim_assist_parameters.autoaim_distance;
-				parameters->magnetism_angle = oomagnification * definition->weapon.aim_assist_parameters.magnetism_angle;
-				parameters->magnetism_distance = magnification * definition->weapon.aim_assist_parameters.magnetism_distance;
-				parameters->deviation_angle = oomagnification * MAX(definition->weapon.aim_assist_parameters.deviation_angle, definition->weapon.aim_assist_parameters.autoaim_angle);
+				parameters->autoaim_angle = oomagnification * weapon_definition->weapon.aim_assist_parameters.autoaim_angle;
+				parameters->autoaim_distance = magnification * weapon_definition->weapon.aim_assist_parameters.autoaim_distance;
+				parameters->magnetism_angle = oomagnification * weapon_definition->weapon.aim_assist_parameters.magnetism_angle;
+				parameters->magnetism_distance = magnification * weapon_definition->weapon.aim_assist_parameters.magnetism_distance;
+				parameters->deviation_angle = oomagnification * MAX(weapon_definition->weapon.aim_assist_parameters.deviation_angle, weapon_definition->weapon.aim_assist_parameters.autoaim_angle);
 				parameters->flags = 0;
 				parameters->lock_on_distance = 0.0f;
 
 				if (weapon_is_looking_for_tracking_target(weapon_index))
 				{
-					if (definition->weapon.weapon_tracking_type == _weapon_tracking_type_human)
+					if (weapon_definition->weapon.weapon_tracking_type == _weapon_tracking_type_human)
 					{
 						SET_BIT(parameters->flags, _aim_assist_parameters_prefers_human_tracking_bit, true);
 						parameters->lock_on_distance = parameters->autoaim_distance;
@@ -397,12 +397,12 @@ static bool unit_get_aim_assist_parameters(long unit_index, short zoom_level, ai
 				}
 				else if (weapon_is_tracking(weapon_index))
 				{
-					if (definition->weapon.weapon_tracking_type == _weapon_tracking_type_human)
+					if (weapon_definition->weapon.weapon_tracking_type == _weapon_tracking_type_human)
 					{
 						SET_BIT(parameters->flags, _aim_assist_parameters_human_tracking_bit, true);
 						parameters->lock_on_distance = parameters->autoaim_distance;
 					}
-					else if (definition->weapon.weapon_tracking_type == _weapon_tracking_type_plasma)
+					else if (weapon_definition->weapon.weapon_tracking_type == _weapon_tracking_type_plasma)
 					{
 						SET_BIT(parameters->flags, _aim_assist_parameters_plasma_tracking_bit, true);
 						parameters->lock_on_distance = parameters->autoaim_distance;
@@ -414,7 +414,7 @@ static bool unit_get_aim_assist_parameters(long unit_index, short zoom_level, ai
 				if (secondary_weapon_index != NONE)
 				{
 					weapon_datum *secondary_weapon = weapon_get(secondary_weapon_index);
-					weapon_definition *secondary_definition = (weapon_definition *)tag_get(WEAPON_DEFINITION_TAG, secondary_weapon->definition_index);
+					struct weapon_definition *secondary_definition = (struct weapon_definition *)tag_get(WEAPON_DEFINITION_TAG, secondary_weapon->definition_index);
 					real secondary_magnification = weapon_get_zoom_magnification(secondary_weapon_index, zoom_level);
 					real secondary_oomagnification = 1.0f / secondary_magnification;
 
@@ -833,7 +833,7 @@ static bool aim_assist_evaluate_target(aim_assist_parameters const *parameters, 
 		real_vector3d vector_from_target;
 
 		negate_vector3d(&target->direction, &vector_from_target);
-		match_assert_valid_real_normal3d(THIS_FILE, 1056, &target->cone_axis);
+		match_assert_valid_real_normal3d(THIS_FILE, 1060, &target->cone_axis);
 
 		real dot = dot_product3d(&vector_from_target, &target->cone_axis);
 		real angle_with_axis = arccosine(PIN(dot, -1.0f, 1.0f));
@@ -974,13 +974,13 @@ static void pill_compute_autoaim_target(real_point3d const *base, real_vector3d 
 	}
 
 	{
+		real_vector3d x;
 		real_vector3d r;
-		real_vector3d correction;
 
-		vector_from_points3d(position, target, &r);
-		point_from_line3d((real_point3d const *)&r, direction, -dot_product3d(&r, direction), (real_point3d *)&correction);
-		limit3d(&correction, width);
-		point_from_line3d(target, &correction, -1.0f, target);
+		vector_from_points3d(position, target, &x);
+		point_from_line3d((real_point3d const *)&x, direction, -dot_product3d(&x, direction), (real_point3d *)&r);
+		limit3d(&r, width);
+		point_from_line3d(target, &r, -1.0f, target);
 	}
 }
 
@@ -989,13 +989,13 @@ static void sphere_compute_autoaim_target(real_point3d const *center, real radiu
 	*target = *center;
 
 	{
+		real_vector3d x;
 		real_vector3d r;
-		real_vector3d correction;
 
-		vector_from_points3d(position, target, &r);
-		point_from_line3d((real_point3d const *)&r, direction, -dot_product3d(&r, direction), (real_point3d *)&correction);
-		limit3d(&correction, radius);
-		point_from_line3d(target, &correction, -1.0f, target);
+		vector_from_points3d(position, target, &x);
+		point_from_line3d((real_point3d const *)&x, direction, -dot_product3d(&x, direction), (real_point3d *)&r);
+		limit3d(&r, radius);
+		point_from_line3d(target, &r, -1.0f, target);
 	}
 }
 
@@ -1102,13 +1102,13 @@ static bool aim_assist_clear_line_of_sight(real_point3d const *p0, real_point3d 
 {
 	bool visible = false;
 
-	collision_log_begin_user(THIS_FILE, 1296, _collision_user_aim_assist);
+	collision_log_begin_user(THIS_FILE, 1300, _collision_user_aim_assist);
 
 	collision_result collision;
 
 	visible = !collision_test_line(_collision_test_for_line_of_sight_obstruction_flags, p0, p1, object_get_ultimate_parent(ignore_object_index), object_get_ultimate_parent(target_object_index), &collision);
 
-	collision_log_end_user(THIS_FILE, 1308);
+	collision_log_end_user(THIS_FILE, 1312);
 
 	return visible;
 }
@@ -1130,10 +1130,10 @@ static void aim_assist_object_get_translational_velocity(long object_index, real
 		{
 			real_vector3d const *ground_plane = biped->biped.physics.get_mode_ground()->get_ground_plane();
 			real_vector3d local_space_velocity = *global_zero_vector3d;
-			real_vector3d relative_velocity;
+			real_vector3d localized_velocity;
 			real_vector3d velocity_ground_plane_component;
 
-			if (object_get_early_mover_local_space_velcotiy(object_index, &relative_velocity, false))
+			if (object_get_early_mover_local_space_velcotiy(object_index, &localized_velocity, false))
 			{
 			}
 			else if (biped->biped.physics.get_mode_ground()->get_support_object_index() != NONE)
@@ -1150,15 +1150,15 @@ static void aim_assist_object_get_translational_velocity(long object_index, real
 						real_point3d origin;
 
 						object_get_origin(object_index, &origin);
-						supporting_havok_component->get_rigid_body_linear_velocity_at_point(supporting_rigid_body_index, &relative_velocity, &origin);
+						supporting_havok_component->get_rigid_body_linear_velocity_at_point(supporting_rigid_body_index, &localized_velocity, &origin);
 					}
 				}
 			}
 
 			object_get_velocities(object_index, translational_velocity, NULL);
 			/* local_space_velocity is still zero here: the velocity of the early mover or of the supporting object is lost */
-			subtract_vectors3d(translational_velocity, &local_space_velocity, &relative_velocity);
-			scale_vector3d(ground_plane, dot_product3d(ground_plane, &relative_velocity), &velocity_ground_plane_component);
+			subtract_vectors3d(translational_velocity, &local_space_velocity, &localized_velocity);
+			scale_vector3d(ground_plane, dot_product3d(ground_plane, &localized_velocity), &velocity_ground_plane_component);
 			subtract_vectors3d(translational_velocity, &velocity_ground_plane_component, translational_velocity);
 			found = true;
 		}

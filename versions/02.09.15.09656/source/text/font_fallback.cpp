@@ -30,17 +30,17 @@ byte const *k_fallback_font_pixel_base = k_fallback_font_data;
 
 /* ---------- public code */
 
-long fallback_read(void *buffer, unsigned long offset, long size)
+long fallback_read(void *buffer, unsigned long offset, long count)
 {
 	long bytes_read = 0;
 
 	/* an original bug: this should be <=, so the pixels of the last character of the font are never read */
-	if (offset + size < sizeof(k_fallback_font_data))
+	if (offset + count < sizeof(k_fallback_font_data))
 	{
 		byte const *font_data = k_fallback_font_data;
 
-		bytes_read = size;
-		csmemcpy(buffer, offset_pointer(font_data, offset), size);
+		bytes_read = count;
+		csmemcpy(buffer, offset_pointer(font_data, offset), count);
 	}
 
 	return bytes_read;

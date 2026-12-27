@@ -13,8 +13,8 @@
 
 enum
 {
-	k_data_compression_allocation_size = 300 * 1024,
-	k_data_decompression_allocation_size = 64 * 1024
+	k_data_compression_scratch_size = 300 * 1024,
+	k_data_decompression_scratch_size = 64 * 1024
 };
 
 /* ---------- types */
@@ -46,7 +46,7 @@ bool runtime_data_compress(void const *uncompressed_buffer, unsigned long uncomp
 
 	if (maximum_compressed_size >= sizeof(compressed_header))
 	{
-		long allocation_size = k_data_compression_allocation_size;
+		long allocation_size = k_data_compression_scratch_size;
 		void *allocation_buffer = texture_cache_malloc(allocation_size, _texture_cache_allocation_most_reliable, THIS_FILE, 101, NULL, NULL, NULL);
 
 		if (allocation_buffer)
@@ -85,7 +85,7 @@ bool runtime_data_compress(void const *uncompressed_buffer, unsigned long uncomp
 bool runtime_data_decompress(void const *compressed_buffer, unsigned long compressed_size, void *decompressed_buffer, unsigned long *decompressed_size, unsigned long maximum_decompressed_size)
 {
 	bool success = false;
-	long allocation_size = k_data_decompression_allocation_size;
+	long allocation_size = k_data_decompression_scratch_size;
 	void *allocation_buffer = texture_cache_malloc(allocation_size, _texture_cache_allocation_most_reliable, THIS_FILE, 148, NULL, NULL, NULL);
 
 	if (allocation_buffer)

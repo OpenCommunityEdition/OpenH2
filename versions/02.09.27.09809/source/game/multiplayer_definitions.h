@@ -168,10 +168,12 @@ struct s_multiplayer_runtime_globals_definition
 	tag_reference flag;
 	tag_reference ball;
 	tag_reference default_biped;
-	byte unknown18[0x18];
+	tag_reference flag_shader;
+	tag_reference hill_shader;
+	tag_reference head;
 	tag_reference juggernaut_powerup;
 	tag_reference bomb;
-	byte unknown40[0x28];
+	tag_reference unused_references[5];
 	tag_block weapons;                            /* tag_reference */
 	tag_block vehicles;                           /* tag_reference */
 	tag_block grenades;                           /* tag_reference */
@@ -189,12 +191,16 @@ struct s_multiplayer_runtime_globals_definition
 	tag_block juggernaut_events;                  /* s_multiplayer_event_response_definition */
 	tag_block territories_events;                 /* s_multiplayer_event_response_definition */
 	tag_block assault_events;                     /* s_multiplayer_event_response_definition */
-	byte unknownF0[0x60];
+	tag_block unused_events[4];
+	tag_reference default_item_collections[2];
+	long default_frag_grenade_count;
+	long default_plasma_grenade_count;
+	long unused1[10];
 	real dynamic_spawn_upper_height;
 	real dynamic_spawn_lower_height;
-	byte unknown158[0x28];
+	long unused2[10];
 	s_dynamic_spawn_zone_definition dynamic_spawn_zones[k_number_of_dynamic_spawn_zones];
-	byte unknown2D0[0x260];
+	long unused3[152];
 	tag_block multiplayer_constants;              /* s_multiplayer_constants */
 	tag_block status_responses;                   /* s_game_engine_status_response */
 	tag_reference hud_definition;

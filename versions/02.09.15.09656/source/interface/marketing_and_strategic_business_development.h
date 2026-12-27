@@ -25,6 +25,6 @@ void xbox_demos_launch(void);
 bool xbox_content_downloader_available(void);
 void xbox_content_download_launch(void);
 void xbox_dashboard_launch(e_dashboard_launch reason);
-void xbox_dashboard_launch_with_parameters(e_dashboard_launch reason, dword parameter1, dword parameter2, dword parameter3);
+void xbox_dashboard_launch_with_parameters(e_dashboard_launch reason, dword context, dword parameter1, dword parameter2);
 
 #endif // __MARKETING_AND_STRATEGIC_BUSINESS_DEVELOPMENT_H__

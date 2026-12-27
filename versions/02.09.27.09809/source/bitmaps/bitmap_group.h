@@ -26,6 +26,10 @@ enum e_bitmap_group_usage
 	_bitmap_group_usage_height_map_g8b8,
 	_bitmap_group_usage_height_map_g8b8_with_alpha,
 	k_bitmap_group_usage_count
+#ifdef TAG_BUILD
+	,
+	NUMBER_OF_BITMAP_GROUP_USAGES = k_bitmap_group_usage_count
+#endif
 };
 
 enum e_bitmap_group_type
@@ -36,7 +40,86 @@ enum e_bitmap_group_type
 	_bitmap_group_type_sprites,
 	_bitmap_group_type_interface_bitmaps,
 	k_bitmap_group_type_count
+#ifdef TAG_BUILD
+	,
+	NUMBER_OF_BITMAP_GROUP_TYPES = k_bitmap_group_type_count
+#endif
 };
+
+#ifdef TAG_BUILD
+
+enum
+{
+	_bitmap_group_format_compressed_color_key_transparency = 0,
+	_bitmap_group_format_compressed_explicit_alpha,
+	_bitmap_group_format_compressed_interpolated_alpha,
+	_bitmap_group_format_16bit_color,
+	_bitmap_group_format_32bit_color,
+	_bitmap_group_format_monochrome,
+	NUMBER_OF_BITMAP_GROUP_FORMATS
+};
+
+enum
+{
+	_bitmap_group_diffusion_dither_bit = 0,
+	_bitmap_group_disable_vector_compression_bit,
+	_bitmap_group_uniform_sprite_sequences_bit,
+	_bitmap_group_extract_sprites_filthy_bug_fix_bit,
+	_bitmap_group_use_sharp_bump_filter_bit,
+	_bitmap_group_unused_bit,
+	_bitmap_group_use_clamped_bump_filter_bit,
+	_bitmap_group_invert_detail_fade_bit,
+	_bitmap_group_swap_vector_axes_bit,
+	_bitmap_group_convert_from_signed_bit,
+	_bitmap_group_convert_to_signed_bit,
+	_bitmap_group_import_mipmap_chains_bit,
+	_bitmap_group_intentionally_true_color_bit,
+	k_bitmap_group_flag_count
+};
+
+enum
+{
+	_bitmap_group_sprite_budget_32 = 0,
+	_bitmap_group_sprite_budget_64,
+	_bitmap_group_sprite_budget_128,
+	_bitmap_group_sprite_budget_256,
+	_bitmap_group_sprite_budget_512,
+	_bitmap_group_sprite_budget_1024,
+	k_bitmap_group_sprite_budget_count
+};
+
+enum
+{
+	_bitmap_group_sprite_usage_blend_add_sub_max = 0,
+	_bitmap_group_sprite_usage_mul_min,
+	_bitmap_group_sprite_usage_double_multiply,
+	k_bitmap_group_sprite_usage_count
+};
+
+enum
+{
+	_bitmap_group_force_format_default = 0,
+	_bitmap_group_force_format_g8b8,
+	_bitmap_group_force_format_dxt1,
+	_bitmap_group_force_format_dxt3,
+	_bitmap_group_force_format_dxt5,
+	_bitmap_group_force_format_ay8,
+	_bitmap_group_force_format_a4r4g4b4,
+	k_bitmap_group_force_format_count
+};
+
+enum
+{
+	BITMAP_GROUP_VERSION = 7,
+	BITMAP_GROUP_SHOW_BITMAP_CUSTOM_ID = 'bshw',
+
+	MAXIMUM_BITMAPS_PER_BITMAP_GROUP = 65536,
+	MAXIMUM_SEQUENCES_PER_BITMAP_GROUP = 256,
+	MAXIMUM_SPRITES_PER_SEQUENCE = 64,
+	MAXIMUM_BITMAP_PIXELS_SIZE = 1024 * MEG
+};
+
+#endif // TAG_BUILD
 
 /* ---------- macros */
 
@@ -90,6 +173,9 @@ struct bitmap_group
 /* ---------- forward declarations */
 
 struct bitmap_data;
+#ifdef TAG_BUILD
+struct tag_reference_definition;
+#endif
 
 /* ---------- prototypes */
 
@@ -97,5 +183,19 @@ bitmap_data *bitmap_group_try_and_get_bitmap(long bitmap_group_index, short bitm
 real_rectangle2d const *bitmap_group_get_bounding_rect_from_sequence(long bitmap_group_index, short sequence_index, short frame_index);
 long bitmap_group_get_bitmap_index_from_sequence(long bitmap_group_index, short sequence_index, short frame_index);
 bitmap_data *bitmap_group_get_bitmap_from_sequence(long bitmap_group_index, short sequence_index, short frame_index);
+
+#ifdef TAG_BUILD
+short bitmap_group_add_bitmap(bitmap_group *group, short width, short height, short depth, long type, long format, short mipmap_count);
+short bitmap_group_add_bitmap_without_pixels(bitmap_group *group, short width, short height, short depth, long type, long format, short mipmap_count);
+bool bitmap_group_allocate_pixels(bitmap_group *group);
+void bitmap_group_remove_bitmap(bitmap_group *group, long removed_bitmap_index);
+void bitmap_group_insert_bitmap(bitmap_group *group, long inserted_bitmap_index, bitmap_data const *source_bitmap);
+
+/* ---------- globals */
+
+extern tag_reference_definition global_bitmap_reference;
+extern tag_reference_definition global_bitmap_reference_optional;
+extern bool bitmap_downsample;
+#endif
 
 #endif // __BITMAP_GROUP_H__

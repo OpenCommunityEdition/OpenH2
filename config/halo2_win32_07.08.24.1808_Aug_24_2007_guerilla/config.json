@@ -1,0 +1,72 @@
+{
+    // H2GuerillaSymbols.exe of Halo 2 Vista 07.08.24.1808 (Aug 24 2007): the tag editor, not optimized.
+    // Its source began as a copy of 02.09.27.09809, three years older. It came without a map: map.txt was rebuilt, see docs/vista_2007.md.
+    // Compiler: cl 14.00.50727.762 (Visual C++ 2005 with Service Pack 1).
+    // Paths are relative to build/cl, where tools/cl.py runs the compiler.
+    "name": "guerilla07",
+    "title": "07.08.24.1808, Aug 24 2007, H2GuerillaSymbols.exe (Halo 2 Vista, unoptimized, with asserts)",
+    "compiler": "14.00.50727.762",
+    // The headers are those of the compiler without the service pack: their line numbers are in the program. The DirectX 8 headers are those of the package of 7.0: this source does not use DirectX 9 yet. The Xbox SDK's come last.
+    "headers": ["14.00.50727.42", "13.00.9466", "xdk"],
+    // The folders of the original for ours: __FILE__ in the headers has their names. See original_folders in bootstrap.py.
+    "folders": {
+        "source": "e:/h2v/main/source",
+        "external_libraries/havok2": "e:/h2v/main/external_libraries/havok2",
+        "external_libraries/wtl/include": "e:/h2v/main/external_libraries/wtl",
+        "build/compilers/vc80-14.00.50727.42/include": "e:/h2v/main/external_libraries/vs2005/crt/inc",
+        "build/compilers/vc80-14.00.50727.42/atlmfc/include": "e:/h2v/main/external_libraries/vs2005/atlmfc/inc"
+    },
+    "executable": "H2GuerillaSymbols",
+    "sha256": {
+        "exe": "eaf482bc9e352095e0cd811d577930ded05c04a5b8b0ed685c2bdbe124442916"
+    },
+    // `executable` stands for the objects that are linked without a library. The names of the libraries are a guess after 2004.
+    "libraries": ["executable", "blamlibWin32H2Toolset_Symbols", "graphicslibWin32H2Toolset_Symbols", "objectslibWin32H2Toolset_Symbols", "zlibWin32H2Toolset_Symbols"],
+    "progress_categories": {"blamlib": "blamlib", "graphicslib": "graphicslib", "guerilla": "guerilla", "objectslib": "objectslib", "zlib": "zlib"},
+    "extracted_data": {
+        "fallback_font_data.inl": {"symbol": "?k_fallback_font_data@@3QBEB", "size": "0x4393A"},
+        "saved_game_image.inl": {"symbol": "_k_game_variant_metadata_image", "size": "0x1000"}
+    },
+    // Files with source that do not compile yet, because it is that of the Xbox game. Take a line out once one does.
+    "unported": [],
+    "source_cflags": {
+        "versions/07.08.24.1808/source/guerilla/": "precompiled",
+        "versions/07.08.24.1808/source/guerilla/string_conversion.cpp": "game",
+        "versions/07.08.24.1808/source/guerilla/tag_information.cpp": "game",
+        "versions/07.08.24.1808/source/guerilla/tag_description.cpp": "game",
+        "versions/07.08.24.1808/source/guerilla/InPlaceEditList.cpp": "game",
+        "versions/07.08.24.1808/source/guerilla/tag_block_path.cpp": "game",
+        "versions/07.08.24.1808/source/guerilla/stdafx.cpp": "makes_precompiled"
+    },
+    "cflags": {
+        // UNICODE: all three programs take the wide version of DirectInput and of Windows' functions, unless a call names the narrow one.
+        // /RTC1: the checks of the stack, which keep the names of locals in the program. The library's checks of iterators are on, too (/D_DEBUG).
+        "common": {
+            "flags": ["/nologo", "/Od", "/RTC1", "/GF", "/DWIN32", "/D_WIN32_WINNT=0x0501", "/DTAG_BUILD", "/DUNICODE", "/D_UNICODE", "/DDEBUG", "/D_DEBUG", "/DASSERTS_ENABLED", "/DHK_DEBUG", "/DCOMPILING_ROCKALL_LIBRARY", "/D_CRT_SECURE_NO_DEPRECATE", "/D_CRT_NONSTDC_NO_DEPRECATE", "/wd4996", "/Zc:wchar_t-", "/Zc:forScope-", "/I..\\..\\source"]
+        },
+        "game": {
+            "base": "common",
+            "flags": ["/Z7", "/TP", "/EHsc", "/DGUERILLA_BUILD", "/D_WINDOWS"]
+        },
+        // As in the original: std::string's functions and the order of the inline functions show it. A file that takes no stdafx.cpp gets the header alone.
+        "precompiled": {
+            "base": "game",
+            "flags": ["/Yustdafx.h"]
+        },
+        "makes_precompiled": {
+            "base": "game",
+            "flags": ["/Ycstdafx.h"]
+        },
+        "library": {
+            "flags": ["/nologo", "/TC", "/Od", "/RTC1", "/DWIN32", "/D_CRT_SECURE_NO_DEPRECATE", "/D_CRT_NONSTDC_NO_DEPRECATE", "/wd4996"]
+        },
+        "libtiff": {
+            "base": "library",
+            "flags": ["/DMSDOS", "/Dopen=_open", "/Dclose=_close", "/Dread=_read", "/Dwrite=_write", "/Dlseek=_lseek", "/Dfstat=_fstat"]
+        },
+        "zlib": {
+            "base": "library",
+            "flags": ["/GF"]
+        }
+    }
+}

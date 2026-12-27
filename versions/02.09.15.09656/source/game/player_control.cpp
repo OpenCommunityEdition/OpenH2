@@ -740,10 +740,10 @@ static void player_control_get_controller_input(long input_user_index, e_control
 
 						if (rigid_body_index != NONE)
 						{
-							real_matrix4x3 local_physics_transform;
+							real_matrix4x3 body_transform;
 
-							havok_component->get_rigid_body_transform(rigid_body_index, &local_physics_transform);
-							local_physics_forward = local_physics_transform.forward;
+							havok_component->get_rigid_body_transform(rigid_body_index, &body_transform);
+							local_physics_forward = body_transform.forward;
 
 							if (local_physics_object_index == player_control->last_local_physics_object_index)
 							{
@@ -1018,8 +1018,8 @@ void player_control_get_unit_camera_info(long output_user_index, s_unit_camera_i
 		if (unit->unit.parent_seat_index != NONE)
 		{
 			unit_datum const *parent_unit = unit_get(unit->object.parent_object_index);
-			unit_definition const *definition = unit_definition_get(parent_unit->definition_index);
-			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, unit->unit.parent_seat_index, unit_seat);
+			unit_definition const *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&parent_unit_definition->unit.seats, unit->unit.parent_seat_index, unit_seat);
 
 			camera_info->unit_index = unit->object.parent_object_index;
 			camera_info->unit_camera = &seat->camera;

@@ -853,7 +853,7 @@ long network_session_interface_add_local_user(
 	long check_user_index;
 
 	match_assert(THIS_FILE, 978, user_identifier);
-	match_vassert(THIS_FILE, 979, csmemcmp(user_identifier, g_zero_buffer, sizeof(*user_identifier))!=0, "memcmp(user_identifier, g_zero_buffer, sizeof(*user_identifier))!=0");
+	match_assert(THIS_FILE, 979, memcmp(user_identifier, g_zero_buffer, sizeof(*user_identifier))!=0);
 
 	for (check_user_index = 0; check_user_index < k_number_of_users; check_user_index++)
 	{
@@ -876,7 +876,7 @@ long network_session_interface_add_local_user(
 	{
 		s_player_identifier blank_identifier = { 0 };
 		match_assert(THIS_FILE, 1007, user_identifier);
-		match_vassert(THIS_FILE, 1008, csmemcmp(user_identifier, &blank_identifier, sizeof(*user_identifier))!=0, "memcmp(user_identifier, &blank_identifier, sizeof(*user_identifier))!=0");
+		match_assert(THIS_FILE, 1008, memcmp(user_identifier, &blank_identifier, sizeof(*user_identifier))!=0);
 	}
 
 	csmemset(&session_interface_globals.users[user_index], 0, sizeof(session_interface_globals.users[user_index]));
@@ -1493,10 +1493,10 @@ bool network_squad_session_build_status(
 						player_datum const *player = (player_datum const *)datum_try_and_get_absolute(player_data, player_index);
 						if (player != NULL && player->configuration.team_index != NONE)
 						{
-							long abs_player_index = player_index_from_absolute_player_index(player_index);
+							long datum_player_index = player_index_from_absolute_player_index(player_index);
 							match_assert(THIS_FILE, 1746, player->configuration.team_index>=0 && player->configuration.team_index<k_maximum_teams);
 
-							player_status[player_count].player_score = game_engine_get_player_score(abs_player_index);
+							player_status[player_count].player_score = game_engine_get_player_score(datum_player_index);
 							player_status[player_count].team_score = game_engine_get_team_score(player->configuration.team_index);
 							SET_BIT(occupied_team_mask, player->configuration.team_index, true);
 						}

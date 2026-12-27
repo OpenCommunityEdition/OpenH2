@@ -30,9 +30,11 @@ The survey removes its temporary directory and never runs a game binary.
 
 ## Reading the report
 
-1. **Check inputs.** [The driver](../port/tools/boot_symbols.py) compares
-   the [Profile objects](../config/halo2_xbox_02.09.27.09809_Sep_27_2004_profile/objects.json)
-   with the full sep27 C/C++ tree. Each `units` key is a relative path.
+1. **Check inputs.** [The driver](../port/tools/boot_symbols.py) checks
+   each [Profile object](../config/halo2_xbox_02.09.27.09809_Sep_27_2004_profile/objects.json)
+   against its sep27 source path. The tree also contains Windows tool
+   sources. Use the Xbox manifest and define `_XBOX` for the game units.
+   Each `units` key is a relative path.
    Check the executable's `shell/shell_xbox.cpp` separately from blamlib's
    `shell/xbox/shell_xbox.cpp`. The [host modules](../port/port.json)
    compile separately. No matching SDK, September 15 source, Step 8 patch,

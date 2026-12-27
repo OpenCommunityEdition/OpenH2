@@ -143,7 +143,7 @@ struct pathfinding_data
 	tag_block hints;                               /* pathfinding_hint_data */
 	tag_block instanced_geometry_refs;             /* instanced_geometry_reference */
 	long structure_checksum;
-	byte unknown4C[0x20];
+	byte pad4c[0x20];
 	tag_block user_hints;                          /* user_hint_data */
 };
 

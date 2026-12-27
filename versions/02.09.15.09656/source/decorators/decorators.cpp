@@ -125,25 +125,25 @@ bool c_decorator_placement_definition::update_placement_lighting(s_decorator_pla
 
 	for (long sample_index = 0; sample_index < NUMBEROF(sample_offsets); sample_index++)
 	{
-		real_point3d sample_point = position;
+		real_point3d offset_position = position;
 
-		sample_point.x += sample_offsets[sample_index].i;
-		sample_point.y += sample_offsets[sample_index].j;
+		offset_position.x += sample_offsets[sample_index].i;
+		offset_position.y += sample_offsets[sample_index].j;
 
-		lighting_valid = !lights_distant_lighting_at_point(2, NONE, true, &sample_point, &radiosity, NULL);
+		lighting_valid = !lights_distant_lighting_at_point(2, NONE, true, &offset_position, &radiosity, NULL);
 		if (lighting_valid)
 		{
-			real_rgb_color color;
+			real_rgb_color temp;
 
-			pixel32_to_real_rgb_color(radiosity.lightmap_color, &color);
-			lightmap_color.red += color.red;
-			lightmap_color.green += color.green;
-			lightmap_color.blue += color.blue;
+			pixel32_to_real_rgb_color(radiosity.lightmap_color, &temp);
+			lightmap_color.red += temp.red;
+			lightmap_color.green += temp.green;
+			lightmap_color.blue += temp.blue;
 
-			pixel32_to_real_rgb_color(radiosity.diffuse_color, &color);
-			diffuse_color.red += color.red;
-			diffuse_color.green += color.green;
-			diffuse_color.blue += color.blue;
+			pixel32_to_real_rgb_color(radiosity.diffuse_color, &temp);
+			diffuse_color.red += temp.red;
+			diffuse_color.green += temp.green;
+			diffuse_color.blue += temp.blue;
 
 			intensity += magnitude3d(&radiosity.incident_radiosity_vector);
 			sample_count++;

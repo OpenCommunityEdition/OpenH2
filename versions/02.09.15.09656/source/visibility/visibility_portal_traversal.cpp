@@ -148,7 +148,7 @@ struct transformed_portal_cache_s
 	c_static_array<transformed_portal_s, MAXIMUM_CLUSTER_PORTALS_PER_STRUCTURE> transformed_portals;
 	c_static_stack_allocator<real_point2d, MAXIMUM_WORKING_PORTAL_STACK_POINTS> point_stack;
 
-	transformed_portal_cache_s(structure_bsp const *structure, visibility_projection const *projection);
+	transformed_portal_cache_s(structure_bsp const *s, visibility_projection const *projection);
 	transformed_portal_s *transform_portal(long portal_index);
 	long compute_portal_facing(cluster_portal const *portal, long clipped_point_count, bool *projection_origin_in_portal_flag);
 	bool projection_origin_in_portal(cluster_portal const *portal);
@@ -870,11 +870,11 @@ void visibility_build_region_from_pvs(visibility_projection const *projection, l
 
 /* ---------- transformed_portal_cache_s */
 
-transformed_portal_cache_s::transformed_portal_cache_s(structure_bsp const *structure, visibility_projection const *projection) :
-	structure(structure),
-	collision_bsp(TAG_BLOCK_GET_ELEMENT(&structure->collision_bsp, 0, struct collision_bsp const)),
+transformed_portal_cache_s::transformed_portal_cache_s(structure_bsp const *s, visibility_projection const *projection) :
+	structure(s),
+	collision_bsp(TAG_BLOCK_GET_ELEMENT(&s->collision_bsp, 0, struct collision_bsp const)),
 	projection(projection),
-	transformed_portal_flags(structure->cluster_portals.count, 0)
+	transformed_portal_flags(s->cluster_portals.count, 0)
 {
 	set_real_vector3d(&clip_plane.n, 0.0f, 0.0f, -1.0f);
 	clip_plane.d = 0.0f;

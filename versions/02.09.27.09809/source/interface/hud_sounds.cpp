@@ -6,20 +6,11 @@ HUD_SOUNDS.CPP
 
 #include "cseries/cseries.h"
 #include "interface/hud_sounds.h"
+#include "interface/new_hud_definitions.h"
 #include "interface/new_hud_draw.h"
 #include "sound/game_sound.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
-
-/* ---------- types */
-
-struct sound_hud_element_definition
-{
-	tag_reference sound;
-	long type_flags;
-	real scale;
-	tag_reference elite_sound;
-};
 
 /* ---------- public code */
 
@@ -34,7 +25,7 @@ void hud_play_sound(
 
 	for (sound_index = 0; sound_index < sounds->count; sound_index++)
 	{
-		sound_hud_element_definition *sound = TAG_BLOCK_GET_ELEMENT(sounds, sound_index, sound_hud_element_definition);
+		new_hud_sound_element_definition *sound = TAG_BLOCK_GET_ELEMENT(sounds, sound_index, new_hud_sound_element_definition);
 		tag_reference *sound_reference = new_hud_use_elite_hud(user_index) ? &sound->elite_sound : &sound->sound;
 
 		if (type_flags & sound->type_flags)

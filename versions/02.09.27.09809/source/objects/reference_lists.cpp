@@ -17,6 +17,14 @@ enum
 	k_cache_line_alignment_size = FLAG(k_cache_line_alignment_bits)
 };
 
+/* ---------- macros */
+
+#ifdef _XBOX
+#define PREFETCH(address) _mm_prefetch((char const *)(address), _MM_HINT_T0)
+#else
+#define PREFETCH(address) ((void)(address))
+#endif
+
 /* ---------- public code */
 
 s_data_array *reference_list_new(char const *name, long payload_size, long maximum_count)
@@ -54,7 +62,7 @@ long reference_list_get_next_datum_index(s_data_array *array, long *reference_in
 
 		if (next_reference_index != NONE)
 		{
-			_mm_prefetch((char const *)datum_get(array, next_reference_index), _MM_HINT_T0);
+			PREFETCH(datum_get(array, next_reference_index));
 		}
 
 		*reference_index = next_reference_index;
@@ -79,7 +87,7 @@ long reference_list_get_next_datum_and_payload(s_data_array *array, long *refere
 		*out_payload = offset_pointer(reference, sizeof(data_reference));
 		if (next_reference_index != NONE)
 		{
-			_mm_prefetch((char const *)datum_get(array, next_reference_index), _MM_HINT_T0);
+			PREFETCH(datum_get(array, next_reference_index));
 		}
 
 		*reference_index = next_reference_index;

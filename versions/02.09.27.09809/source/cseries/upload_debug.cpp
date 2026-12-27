@@ -3,9 +3,14 @@
 #include "cseries/cseries.h"
 #include "camera/director.h"
 #include "cseries/cseries_errors.h"
+#include "cseries/cseries_windows.h"
 #include "cseries/cseries_windows_debug.h"
+#ifndef _XBOX
+#include "cseries/cseries_windows_debug_pc.h"
+#endif
 #include "cseries/debug_memory.h"
 #include "cseries/progress.h"
+#include "cseries/threads.h"
 #include "cseries/upload_debug.h"
 #include "cseries/xbox_minidump.h"
 #include "data_mining/data_mining.h"
@@ -19,12 +24,19 @@
 #include "memory/static_arrays.h"
 #include "networking/tools/network_debug_dump.h"
 #include "networking/tools/telnet_console.h"
+#ifdef _XBOX
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_targets.h"
+#endif
 #include "saved_games/game_state.h"
 #include "tag_files/files.h"
 #include "zlib/zip.h"
 
+#ifndef _XBOX
+#include "cseries/system_headers.h"
+#include <conio.h>
+#include <process.h>
+#endif
 #include <stdarg.h>
 #include <string.h>
 
@@ -37,7 +49,8 @@ enum
 	k_maximum_upload_files = 64,
 	k_maximum_bug_log_files = 20,
 	k_maximum_bug_name_length = 128,
-	k_crash_text_end_count = 2
+	k_crash_text_end_count = 2,
+	k_crash_upload_file_count = 3
 };
 
 /* ---------- macros */
@@ -80,8 +93,14 @@ struct _g_bug_creation_globals
 
 /* ---------- prototypes */
 
+#ifndef _XBOX
+/* the headers declare it only for Windows 2000 */
+extern "C" WINBASEAPI HWND WINAPI GetConsoleWindow(void);
+#endif
+
 static void upload_debug_update_callback(long current_count, long total_count);
 static void upload_debug_completion_callback(void *discard);
+#ifdef _XBOX
 static void create_and_upload_bug_files_internal(char const *bug_name, bool include_minidump);
 static void upload_bug_zip_file(char const *bug_name, c_static_string<128> *bug_folder_path);
 static void build_bug_zip_file_name(char const *bug_name, c_static_string<128> *bug_folder_path, c_static_string<128> *bug_zip_out);
@@ -96,32 +115,73 @@ static void create_bug_logs(c_static_string<128> *bug_folder_path);
 static void create_bug_camera_location(c_static_string<128> *bug_folder_path);
 static bool create_bug_folder(char const *bug_name, c_static_string<128> *bug_folder_path);
 static void build_bug_folder_path_by_bug_name(char const *bug_name, c_static_string<128> *bug_path_out);
+#else
+static void upload_crash_file_completion_callback(void *file_index);
+static HWND find_application_window(void);
+static HBITMAP create_window_bitmap(HWND window);
+static bool write_window_to_bitmap(HWND window, HBITMAP bitmap);
+static bool create_bitmap_info_header(HWND window, HBITMAP bitmap, BITMAPINFOHEADER *out_bitmap_info_header);
+static bool write_window_bitmap_to_file(HWND window, char const *file_name, HBITMAP bitmap, HDC window_device_context);
+#endif
 
 /* ---------- globals */
 
+#ifdef _XBOX
 char const *k_root_test_folder = "d:\\test\\bugs\\";
 char const *k_crash_text_prompt = "\r\n\r\nAvoid Big Brother! Type what you were doing!(ENTER twice to submit):\r\n";
 char const *k_crash_text_submitting = "uploading report to server...  ";
 char const *k_crash_text_done = "done!";
 char const *k_crash_text_out_file = "d:\\crash_user_input.txt";
 char const *k_crash_file_archive = "d:\\crash_file_archive.zip";
+#else
+char const *k_root_test_folder = "test\\bugs\\";
+char const *k_crash_text_prompt = "\r\n\r\nAvoid Big Brother! Type what you were doing!(ENTER twice to submit):\r\n";
+char const *k_crash_text_submitting = "uploading report to server...  ";
+char const *k_crash_text_done = "done!";
+char const *k_crash_file_archive = "crash_file_archive.zip";
+char const *k_crash_text_out_file = "crash_user_input.txt";
+char const *k_sapien_window_title = "Halo IDE";
+char const *k_guerilla_window_title = "Guerilla";
+#endif
 
 s_upload_debug_datum g_upload_debug_table[] =
 {
+#ifndef _XBOX
+	{ upload_crash_related_files_start, upload_crash_related_files_complete },
+#endif
 	{ upload_error_file_start, upload_error_file_complete },
 	{ upload_minidump_start, upload_minidump_complete },
 	{ upload_screenshot_start, upload_screenshot_complete },
+#ifdef _XBOX
 #ifdef DEBUG
 	{ upload_heap_dump_start, upload_heap_dump_complete },
 	{ game_state_upload_debug_init, game_state_upload_debug_cleanup },
 #endif
 	{ data_mine_upload_debug_init, data_mine_upload_debug_cleanup }
+#endif
 };
+
+#ifndef _XBOX
+extern char const *k_netdebug_session_description_file_location;
+
+char const *g_crash_upload_files[k_crash_upload_file_count] =
+{
+	k_netdebug_session_description_file_location,
+	k_crash_file_archive,
+	k_crash_text_out_file
+};
+#endif
 
 s_crash_text g_crash_text;
 _g_upload_debug_globals g_upload_debug_globals;
+#ifndef _XBOX
+bool g_crash_upload_files_complete[k_crash_upload_file_count];
+#endif
 bool suppress_upload_debug = false;
 _g_bug_creation_globals g_bug_creation_globals;
+#ifndef _XBOX
+s_event_handle g_crash_upload_event = k_invalid_event_handle;
+#endif
 
 /* ---------- code */
 
@@ -163,12 +223,16 @@ static void upload_debug_update_callback(long current_count, long total_count)
 
 static void upload_debug_completion_callback(void *discard)
 {
+#ifdef _XBOX
 	char *message = "### automation crash upload completed";
 
+#endif
 	g_upload_debug_globals.archive_upload_in_progress = false;
 	g_upload_debug_globals.archive_upload_complete = true;
 	progress_done();
+#ifdef _XBOX
 	telnet_console_print(message);
+#endif
 
 	for (long table_index = 0; table_index < NUMBEROF(g_upload_debug_table); table_index++)
 	{
@@ -518,6 +582,8 @@ void *c_minidump_stream::read_memory_from_stream(long *memory_block_size_out, __
 
 	return m_current_memory_block;
 }
+
+#ifdef _XBOX
 
 long crash_user_input_get_offset(long line_index, long *out_line_index, char const *buffer, long buffer_length)
 {
@@ -1014,3 +1080,475 @@ static void build_bug_folder_path_by_bug_name(char const *bug_name, c_static_str
 
 	bug_path_out->print("%s%s", k_root_test_folder, bug_name);
 }
+
+#else
+
+void create_and_upload_bug_files(char const *bug_name)
+{
+}
+
+void create_and_upload_bug_files_no_minidump(char const *bug_name)
+{
+}
+
+void create_and_upload_bug_files_auto_name(bool include_minidump)
+{
+}
+
+void bug_notify_core_creation(char const *core_name, bool success)
+{
+}
+
+bool upload_debug_create_crash_archive(void)
+{
+	errors_close_and_restrict_streaming();
+
+	return upload_debug_create_archive();
+}
+
+void crash_user_input_prompt(void)
+{
+	if (debugging_dialogs_enabled())
+	{
+		char line[128];
+		HWND console_window;
+		long line_length;
+
+		/* _cgets wants the size of the buffer in its first byte and returns the length of the line in the second */
+		line[0] = sizeof(line) - 1;
+
+		AllocConsole();
+		console_window = GetConsoleWindow();
+		if (console_window)
+		{
+			SetForegroundWindow(console_window);
+		}
+
+		_cputs(k_crash_text_prompt);
+		_cputs("\r\n");
+		g_crash_text.buffer[0] = '\0';
+
+		do
+		{
+			do
+			{
+				char *text = _cgets(line);
+
+				line_length = line[1];
+				csstrnzcat(g_crash_text.buffer, text, sizeof(g_crash_text.buffer));
+				csstrnzcat(g_crash_text.buffer, "\r\n", sizeof(g_crash_text.buffer));
+			} while (line_length != 0);
+		} while (strlen(g_crash_text.buffer) == 0);
+
+		write_crash_text_buffer_to_disk();
+		FreeConsole();
+	}
+}
+
+static void upload_crash_file_completion_callback(void *file_index)
+{
+	if ((long)file_index < k_crash_upload_file_count && !g_crash_upload_files_complete[(long)file_index])
+	{
+		long index;
+
+		g_crash_upload_files_complete[(long)file_index] = true;
+
+		for (index = 0; index < k_crash_upload_file_count; index++)
+		{
+			if (!g_crash_upload_files_complete[index])
+			{
+				return;
+			}
+		}
+	}
+
+	if (event_valid(g_crash_upload_event))
+	{
+		event_set(g_crash_upload_event);
+	}
+}
+
+/* the command "upload-crash-files" of tool */
+void upload_crash_files(char **arguments)
+{
+	g_crash_upload_event = event_create();
+	csmemset(g_crash_upload_files_complete, 0, sizeof(g_crash_upload_files_complete));
+
+	if (event_valid(g_crash_upload_event))
+	{
+		for (long file_index = 0; file_index < k_crash_upload_file_count; file_index++)
+		{
+			if (strcmp(g_crash_upload_files[file_index], k_crash_text_out_file) == 0 && !debugging_dialogs_enabled())
+			{
+				g_crash_upload_files_complete[file_index] = true;
+			}
+			else
+			{
+				netdebug_upload_file(NULL, g_crash_upload_files[file_index], NULL, upload_crash_file_completion_callback, (void *)file_index);
+			}
+		}
+	}
+	else
+	{
+		error(_error_silent, "could not create the synchronization event");
+	}
+
+	if (event_valid(g_crash_upload_event))
+	{
+		event_wait(g_crash_upload_event);
+		event_dispose(g_crash_upload_event);
+		g_crash_upload_event = k_invalid_event_handle;
+	}
+}
+
+void upload_debug_launch_tool(void)
+{
+	bool success = false;
+	char tool_path[512] = "";
+
+	create_session_description();
+	GetCurrentDirectory(sizeof(tool_path), tool_path);
+	csnzappendf(tool_path, sizeof(tool_path), "\\tool.exe");
+
+	if (tool_upload_spawning_enabled())
+	{
+		success = _spawnl(_P_DETACH, tool_path, tool_path, "upload-crash-files", NULL) == 0;
+	}
+
+	if (!success)
+	{
+		upload_crash_files(NULL);
+	}
+}
+
+static HWND find_application_window(void)
+{
+	unsigned long window_process_id = 0;
+	char window_title[1024] = "";
+	unsigned long process_id = GetCurrentProcessId();
+	HWND window = FindWindow(NULL, NULL);
+
+	while (window != NULL)
+	{
+		if (GetParent(window) == NULL)
+		{
+			GetWindowThreadProcessId(window, &window_process_id);
+			if (process_id == window_process_id)
+			{
+				GetWindowText(window, window_title, sizeof(window_title));
+				if (strcmp(window_title, k_sapien_window_title) == 0 || strcmp(window_title, k_guerilla_window_title) == 0)
+				{
+					break;
+				}
+			}
+		}
+
+		window = GetWindow(window, GW_HWNDNEXT);
+	}
+
+	return window;
+}
+
+static HBITMAP create_window_bitmap(HWND window)
+{
+	HBITMAP bitmap = NULL;
+	HDC window_device_context = NULL;
+	RECT window_rectangle = { 0 };
+	long width;
+	long height;
+
+	if (window == NULL)
+	{
+		error(_error_silent, "invalid parameter: window handle cannot be NULL");
+		goto done;
+	}
+
+	window_device_context = GetWindowDC(window);
+	if (window_device_context == NULL)
+	{
+		error(_error_silent, "could not get the window device context");
+		goto done;
+	}
+
+	if (!GetWindowRect(window, &window_rectangle))
+	{
+		error(_error_silent, "could not get the window rectangle");
+		goto done;
+	}
+
+	width = window_rectangle.right - window_rectangle.left;
+	height = window_rectangle.bottom - window_rectangle.top;
+	if (width <= 0 || height <= 0)
+	{
+		error(_error_silent, "invalid window width or height");
+		goto done;
+	}
+
+	bitmap = CreateCompatibleBitmap(window_device_context, width, height);
+
+done:
+	if (window_device_context != NULL)
+	{
+		ReleaseDC(window, window_device_context);
+	}
+
+	return bitmap;
+}
+
+static bool write_window_to_bitmap(HWND window, HBITMAP bitmap)
+{
+	bool success = false;
+	HDC window_device_context = NULL;
+	HDC memory_device_context = NULL;
+	RECT window_rectangle = { 0 };
+	long width;
+	long height;
+
+	if (window == NULL)
+	{
+		error(_error_silent, "invalid parameter, window handle cannot be NULL");
+		goto done;
+	}
+
+	if (bitmap == NULL)
+	{
+		error(_error_silent, "invalid parameter, handle to bitmap cannot be NULL");
+		goto done;
+	}
+
+	window_device_context = GetWindowDC(window);
+	if (window_device_context == NULL)
+	{
+		error(_error_silent, "could not get window device context for the window");
+		goto done;
+	}
+
+	memory_device_context = CreateCompatibleDC(window_device_context);
+	if (memory_device_context == NULL)
+	{
+		error(_error_silent, "could not create memory device context from window device context");
+		goto done;
+	}
+
+	if (!GetWindowRect(window, &window_rectangle))
+	{
+		error(_error_silent, "could not get the window rectangle");
+		goto done;
+	}
+
+	width = window_rectangle.right - window_rectangle.left;
+	height = window_rectangle.bottom - window_rectangle.top;
+	if (width <= 0 || height <= 0)
+	{
+		error(_error_silent, "invalid window width or height");
+		goto done;
+	}
+
+	SelectObject(memory_device_context, bitmap);
+	success = BitBlt(memory_device_context, 0, 0, width, height, window_device_context, 0, 0, SRCCOPY) == TRUE;
+
+done:
+	if (memory_device_context != NULL)
+	{
+		DeleteDC(memory_device_context);
+	}
+
+	if (window_device_context != NULL)
+	{
+		ReleaseDC(window, window_device_context);
+	}
+
+	return success;
+}
+
+static bool create_bitmap_info_header(HWND window, HBITMAP bitmap, BITMAPINFOHEADER *out_bitmap_info_header)
+{
+	bool success = false;
+	BITMAP bitmap_object = { 0 };
+
+	if (window == NULL)
+	{
+		error(_error_silent, "invalid parameter, window handle cannot be NULL");
+	}
+	else if (bitmap == NULL)
+	{
+		error(_error_silent, "invalid parameter, bitmap handle cannot be NULL");
+	}
+	else if (out_bitmap_info_header == NULL)
+	{
+		error(_error_silent, "invalid out parameter, out_bitmap_info_header cannot be NULL");
+	}
+	else if (!GetObject(bitmap, sizeof(bitmap_object), &bitmap_object))
+	{
+		error(_error_silent, "could not get the bitmap object from the bitmap handle");
+	}
+	else
+	{
+		word bit_count = bitmap_object.bmPlanes * bitmap_object.bmBitsPixel;
+
+		if (bit_count == 24 || bit_count == 32)
+		{
+			csmemset(out_bitmap_info_header, 0, sizeof(*out_bitmap_info_header));
+			out_bitmap_info_header->biSize = sizeof(*out_bitmap_info_header);
+			out_bitmap_info_header->biWidth = bitmap_object.bmWidth;
+			out_bitmap_info_header->biHeight = bitmap_object.bmHeight;
+			out_bitmap_info_header->biPlanes = bitmap_object.bmPlanes;
+			out_bitmap_info_header->biBitCount = bitmap_object.bmBitsPixel;
+			out_bitmap_info_header->biCompression = BI_RGB;
+			out_bitmap_info_header->biSizeImage = bit_count * bitmap_object.bmHeight * bitmap_object.bmWidth / 8;
+			success = true;
+		}
+		else
+		{
+			error(_error_silent, "invalid bit depth used");
+		}
+	}
+
+	return success;
+}
+
+static bool write_window_bitmap_to_file(HWND window, char const *file_name, HBITMAP bitmap, HDC window_device_context)
+{
+	bool success = false;
+	BITMAPINFO bitmap_info = { 0 };
+	BITMAPFILEHEADER bitmap_file_header = { 0 };
+	s_file_reference file = { 0 };
+	unsigned long file_open_error = 0;
+	void *pixels = NULL;
+
+	if (window == NULL)
+	{
+		error(_error_silent, "invalid parameter, window handle cannot be NULL");
+		goto done;
+	}
+
+	if (file_name == NULL)
+	{
+		error(_error_silent, "invalid parameter, file_name cannot be NULL");
+		goto done;
+	}
+
+	if (bitmap == NULL)
+	{
+		error(_error_silent, "invalid parameter, window bitmap handle cannot be NULL");
+		goto done;
+	}
+
+	if (window_device_context == NULL)
+	{
+		error(_error_silent, "invalid parameter, window device context cannot be NULL");
+		goto done;
+	}
+
+	if (!create_bitmap_info_header(window, bitmap, &bitmap_info.bmiHeader))
+	{
+		error(_error_silent, "could not create the bitmap info header");
+		goto done;
+	}
+
+	pixels = match_malloc(THIS_FILE, 1894, bitmap_info.bmiHeader.biSizeImage);
+	if (pixels == NULL)
+	{
+		error(_error_silent, "could not allocate memory for the bitmap");
+		goto done;
+	}
+
+	csmemset(pixels, 0, bitmap_info.bmiHeader.biSizeImage);
+	if (!GetDIBits(window_device_context, bitmap, 0, bitmap_info.bmiHeader.biHeight, pixels, &bitmap_info, DIB_RGB_COLORS))
+	{
+		error(_error_silent, "could not get the color array");
+		goto done;
+	}
+
+	file_reference_create_from_path(&file, file_name, false);
+	if (!file_create(&file))
+	{
+		error(_error_silent, "could not create bitmap file");
+		goto done;
+	}
+
+	if (!file_open(&file, FLAG(_permission_write_bit), &file_open_error))
+	{
+		error(_error_silent, "could not open bitmap file");
+		goto done;
+	}
+
+	bitmap_file_header.bfType = 'MB';
+	bitmap_file_header.bfSize = sizeof(bitmap_file_header) + bitmap_info.bmiHeader.biSize + bitmap_info.bmiHeader.biSizeImage;
+	bitmap_file_header.bfOffBits = sizeof(bitmap_file_header) + bitmap_info.bmiHeader.biSize;
+
+	file_write(&file, sizeof(bitmap_file_header), &bitmap_file_header);
+	file_write(&file, sizeof(bitmap_info), &bitmap_info);
+	file_write(&file, bitmap_info.bmiHeader.biSizeImage, pixels);
+	file_close(&file);
+	success = true;
+
+done:
+	if (pixels != NULL)
+	{
+		match_free(THIS_FILE, 1957, pixels);
+	}
+
+	return success;
+}
+
+/* a picture of the window of sapien or guerilla */
+bool write_application_window_to_file(char const *file_name)
+{
+	bool success = false;
+	HWND window = NULL;
+	HBITMAP bitmap = NULL;
+	HDC window_device_context = NULL;
+	s_file_reference file = { 0 };
+
+	if (file_name == NULL)
+	{
+		error(_error_silent, "invalid parameter, file_name cannot be NULL");
+		goto done;
+	}
+
+	file_reference_create_from_path(&file, file_name, false);
+	if (file_exists(&file))
+	{
+		file_delete(&file);
+	}
+
+	window = find_application_window();
+	if (window == NULL)
+	{
+		goto done;
+	}
+
+	bitmap = create_window_bitmap(window);
+	if (bitmap == NULL)
+	{
+		error(_error_silent, "could not create a bitmap handle for the window");
+		goto done;
+	}
+
+	if (!write_window_to_bitmap(window, bitmap))
+	{
+		error(_error_silent, "could not write window to bitmap");
+		goto done;
+	}
+
+	window_device_context = GetWindowDC(window);
+	if (window_device_context == NULL)
+	{
+		error(_error_silent, "could not get the device context for the window");
+		goto done;
+	}
+
+	success = write_window_bitmap_to_file(window, file_name, bitmap, window_device_context);
+	ReleaseDC(window, window_device_context);
+
+done:
+	if (bitmap != NULL)
+	{
+		DeleteObject(bitmap);
+	}
+
+	return success;
+}
+
+#endif

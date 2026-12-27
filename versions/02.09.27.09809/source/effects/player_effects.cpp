@@ -334,7 +334,7 @@ void player_telefrag_effect_start(long user_index, real scale)
 		csmemset(&camera_shake, 0, sizeof(camera_shake));
 
 		camera_shake.duration = 1.0f;
-		camera_shake.random_translation_magnitude = (real)(scale * 0.01);
+		camera_shake.random_translation_magnitude = scale * 0.01;
 		camera_shake.periodic_period = 1.0f;
 
 		screen_flash.type = _screen_flash_type_lighten;
@@ -386,41 +386,41 @@ void player_effect_start(long user_index, long damage_effect_definition_index, s
 				{
 					if (response->screen_flash.duration > 0.05f && response->screen_flash.max_intensity > 0.05f)
 					{
-						screen_flash_definition screen_flash = response->screen_flash;
+						screen_flash_definition adjusted_screen_flash = response->screen_flash;
 
 						if (shielded)
 						{
-							screen_flash.screen_flash_color.alpha = 1.0f;
-							screen_flash.screen_flash_color.red = 0.0f;
-							screen_flash.screen_flash_color.green = 0.6f;
-							screen_flash.screen_flash_color.blue = 0.8f;
+							adjusted_screen_flash.screen_flash_color.alpha = 1.0f;
+							adjusted_screen_flash.screen_flash_color.red = 0.0f;
+							adjusted_screen_flash.screen_flash_color.green = 0.6f;
+							adjusted_screen_flash.screen_flash_color.blue = 0.8f;
 						}
 						else
 						{
-							screen_flash.screen_flash_color.alpha = 1.0f;
-							screen_flash.screen_flash_color.red = 1.0f;
-							screen_flash.screen_flash_color.green = 0.0f;
-							screen_flash.screen_flash_color.blue = 0.0f;
+							adjusted_screen_flash.screen_flash_color.alpha = 1.0f;
+							adjusted_screen_flash.screen_flash_color.red = 1.0f;
+							adjusted_screen_flash.screen_flash_color.green = 0.0f;
+							adjusted_screen_flash.screen_flash_color.blue = 0.0f;
 						}
 
-						if (screen_flash.duration > 0.5f && unit->unit.parent_seat_index == NONE)
+						if (adjusted_screen_flash.duration > 0.5f && unit->unit.parent_seat_index == NONE)
 						{
-							screen_flash.duration = 0.8f;
-							screen_flash.max_intensity = 0.6f;
-							screen_flash.priority = _screen_flash_medium_priority;
-							screen_flash.type = _screen_flash_type_lighten;
-							screen_flash.fade_function = _transition_function_early;
+							adjusted_screen_flash.duration = 0.8f;
+							adjusted_screen_flash.max_intensity = 0.6f;
+							adjusted_screen_flash.priority = _screen_flash_medium_priority;
+							adjusted_screen_flash.type = _screen_flash_type_lighten;
+							adjusted_screen_flash.fade_function = _transition_function_early;
 						}
 						else
 						{
-							screen_flash.duration = shielded ? 0.2f : 0.3f;
-							screen_flash.max_intensity = 0.3f;
-							screen_flash.priority = _screen_flash_medium_priority;
-							screen_flash.type = _screen_flash_type_lighten;
-							screen_flash.fade_function = _transition_function_linear;
+							adjusted_screen_flash.duration = shielded ? 0.2f : 0.3f;
+							adjusted_screen_flash.max_intensity = 0.3f;
+							adjusted_screen_flash.priority = _screen_flash_medium_priority;
+							adjusted_screen_flash.type = _screen_flash_type_lighten;
+							adjusted_screen_flash.fade_function = _transition_function_linear;
 						}
 
-						player_effect_update_screen_flash(user_index, datum, &screen_flash, transition_function_evaluate(_transition_function_very_early, damage_scale));
+						player_effect_update_screen_flash(user_index, datum, &adjusted_screen_flash, transition_function_evaluate(_transition_function_very_early, damage_scale));
 					}
 
 					rumble_player_impulse(user_index, damage_effect_definition_index, response_class_index, shake_scale);
@@ -540,6 +540,13 @@ void scripted_player_effect_screen_fade_out(real red, real green, real blue, sho
 	player_effect_globals->screen_fade.start_time = game_time_get();
 }
 
+#ifdef TAG_BUILD
+void player_effect_clear_initial_screen_fade(void)
+{
+	screen_fade_is_initial = false;
+}
+#endif
+
 void player_effect_get_screen_flash(long user_index, render_screen_flash *screen_flash)
 {
 	match_assert(THIS_FILE, 673, screen_flash);
@@ -651,11 +658,11 @@ void player_effect_apply_camera_effect_matrix(long user_index, real_matrix4x3 *m
 			{
 				if (TEST_BIT(player_effect_globals->global_flags, _scripted_effect_ending_bit))
 				{
-					scale *= ((real)scripted_effect->timer / (real)scripted_effect->total_time);
+					scale *= (real)scripted_effect->timer / (real)scripted_effect->total_time;
 				}
 				else
 				{
-					scale *= (1.0f - (real)scripted_effect->timer / (real)scripted_effect->total_time);
+					scale *= 1.0f - (real)scripted_effect->timer / (real)scripted_effect->total_time;
 				}
 			}
 
@@ -669,8 +676,8 @@ void player_effect_apply_camera_effect_matrix(long user_index, real_matrix4x3 *m
 				_real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 847, -1.0f, 1.0f) * scale * scripted_effect->max_rotation.roll);
 			set_real_point3d(
 				&effect_matrix.position,
-				(_real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 850, -1.0f, 1.0f) * scale * scripted_effect->max_translation.y),
-				(_real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 851, -1.0f, 1.0f) * scale * scripted_effect->max_translation.x),
+				_real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 850, -1.0f, 1.0f) * scale * scripted_effect->max_translation.y,
+				_real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 851, -1.0f, 1.0f) * scale * scripted_effect->max_translation.x,
 				_real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 852, -1.0f, 1.0f) * scale * scripted_effect->max_translation.z);
 			matrix4x3_multiply(matrix, &effect_matrix, matrix);
 		}
@@ -691,8 +698,8 @@ void player_effect_apply_camera_effect_matrix(long user_index, real_matrix4x3 *m
 					real_vector3d axis;
 
 					cross_product3d(global_up3d, &datum->direction, &axis);
-					matrix4x3_rotation_from_axis_and_angle(&impulse_matrix, &axis, sine(scale * impulse->temporary_rotation), cosine((scale * impulse->temporary_rotation)));
-					scale_vector3d(&datum->direction, (scale * impulse->temporary_translation), (real_vector3d *)&impulse_matrix.position);
+					matrix4x3_rotation_from_axis_and_angle(&impulse_matrix, &axis, sine(scale * impulse->temporary_rotation), cosine(scale * impulse->temporary_rotation));
+					scale_vector3d(&datum->direction, scale * impulse->temporary_translation, (real_vector3d *)&impulse_matrix.position);
 					point_from_line3d(&impulse_matrix.position, &datum->jitter, scale, &impulse_matrix.position);
 				}
 
@@ -705,7 +712,7 @@ void player_effect_apply_camera_effect_matrix(long user_index, real_matrix4x3 *m
 				real effect_scale = TEST_BIT(datum->flags, _camera_shake_just_started_bit)
 					? 1.0f
 					: effect_scale_value(shake->falloff_transition_function, datum->camera_shake_scale, shake->duration - game_ticks_to_seconds((real)datum->camera_shake_time_left), shake->duration);
-				real function_input = ((shake->duration - game_ticks_to_seconds((real)datum->camera_shake_time_left)) / shake->periodic_period);
+				real function_input = (shake->duration - game_ticks_to_seconds((real)datum->camera_shake_time_left)) / shake->periodic_period;
 				real wobble = periodic_function_evaluate(shake->periodic_function, function_input);
 				real scale = (1.0f - shake->periodic_weight) * effect_scale + effect_scale * wobble * shake->periodic_weight;
 				real translation_magnitude = MAX(shake->random_translation_magnitude * scale, 0.0f);

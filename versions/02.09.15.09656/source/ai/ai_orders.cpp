@@ -72,7 +72,7 @@ struct order_completion_condition_definition
 	short a;
 	real x;
 	short trigger_volume_index;
-	byte unknown0E[0x2];
+	byte pad0e[0x2];
 	char exit_condition_script[32];
 	short exit_condition_script_index;
 	dword flags;
@@ -660,13 +660,13 @@ bool group_condition_satisfied(order_completion_condition_definition *condition,
 
 bool players_in_trigger_volume(short trigger_volume_index, bool all)
 {
-	c_data_iterator<player_datum> iterator;
+	c_data_iterator<player_datum> player_iterator;
 	bool result = false;
 
-	iterator.begin(player_data);
-	while (iterator.next())
+	player_iterator.begin(player_data);
+	while (player_iterator.next())
 	{
-		player_datum *player = iterator.get_datum();
+		player_datum *player = player_iterator.get_datum();
 		bool inside = scenario_trigger_volume_test_object(trigger_volume_index, player->unit_index);
 
 		if (all)

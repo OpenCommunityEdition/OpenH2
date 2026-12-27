@@ -231,7 +231,7 @@ void rasterizer_fog_scene_begin(s_render_fog const *fog, real_point3d const *cam
 			-secondary_range_inverse * (camera_distance + fog->secondary_min_distance)
 		},
 		{
-			fog->secondary_max_density,
+			fog->atmospheric_secondary_max_density,
 			0.0f,
 			0.0f,
 			0.0f
@@ -325,7 +325,7 @@ static bool rasterizer_fog_apply_setup(void *data)
 	real secondary_alpha;
 	real_argb_color sky_fog_color;
 
-	if (fog->secondary_max_density == 0.0f &&
+	if (fog->atmospheric_secondary_max_density == 0.0f &&
 		rasterizer_fog_amazing_incredible_shit(fog, fog->atmospheric_min_distance, fog->atmospheric_max_distance, _rasterizer_fog_mode_atmospheric, false, false, false, false, &rasterizer_fog_distance))
 	{
 		return true;
@@ -375,16 +375,16 @@ static bool rasterizer_fog_apply_setup(void *data)
 	rasterizer_submit_renderstate(D3DRS_ZFUNC, fog->draw_sky_fog ? D3DCMP_ALWAYS : D3DCMP_GREATER);
 	rasterizer_submit_renderstate(D3DRS_ZBIAS, 0);
 
-	atmospheric.alpha= PIN((1.0f - fog->atmospheric_secondary_blend) * fog->secondary_max_density, 0.0f, 1.0f);
+	atmospheric.alpha= PIN((1.0f - fog->atmospheric_secondary_blend) * fog->atmospheric_secondary_max_density, 0.0f, 1.0f);
 	atmospheric.red= PIN(fog->atmospheric_max_density * fog->atmospheric_color.red, 0.0f, 1.0f);
 	atmospheric.green= PIN(fog->atmospheric_max_density * fog->atmospheric_color.green, 0.0f, 1.0f);
 	atmospheric.blue= PIN(fog->atmospheric_max_density * fog->atmospheric_color.blue, 0.0f, 1.0f);
 	secondary.alpha= PIN(fog->atmospheric_max_density * fog->atmospheric_secondary_blend, 0.0f, 1.0f);
-	secondary.red= PIN(fog->secondary_max_density * fog->secondary_color.red, 0.0f, 1.0f);
-	secondary.green= PIN(fog->secondary_max_density * fog->secondary_color.green, 0.0f, 1.0f);
-	secondary.blue= PIN(fog->secondary_max_density * fog->secondary_color.blue, 0.0f, 1.0f);
+	secondary.red= PIN(fog->atmospheric_secondary_max_density * fog->secondary_color.red, 0.0f, 1.0f);
+	secondary.green= PIN(fog->atmospheric_secondary_max_density * fog->secondary_color.green, 0.0f, 1.0f);
+	secondary.blue= PIN(fog->atmospheric_secondary_max_density * fog->secondary_color.blue, 0.0f, 1.0f);
 	atmospheric_alpha= PIN(fog->atmospheric_max_density, 0.0f, 1.0f);
-	secondary_alpha= PIN(fog->secondary_max_density, 0.0f, 1.0f);
+	secondary_alpha= PIN(fog->atmospheric_secondary_max_density, 0.0f, 1.0f);
 	sky_fog_color.alpha= PIN(fog->sky_fog_alpha, 0.0f, 1.0f);
 	sky_fog_color.red= PIN(fog->sky_fog_color_adjusted.red, 0.0f, 1.0f);
 	sky_fog_color.green= PIN(fog->sky_fog_color_adjusted.green, 0.0f, 1.0f);

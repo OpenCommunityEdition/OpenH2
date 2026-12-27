@@ -63,7 +63,11 @@ private:
 
 	bool m_find_online_friend_in_progress;
 	bool m_joining_via_invite;
+#ifdef _XBOX
 	_XONLINE_FRIEND m_online_friend;
+#else
+	__declspec(align(8)) _XONLINE_FRIEND m_online_friend;
+#endif
 	bool m_remote_join_data_valid;
 	s_network_session_remote_session_join_data m_remote_join_data;
 	long m_local_player_count;

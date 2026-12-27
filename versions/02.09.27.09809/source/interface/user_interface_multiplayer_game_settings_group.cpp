@@ -8,12 +8,25 @@
 #include "main/console.h"
 #include "math/real_math.h"
 #include "saved_games/game_variant.h"
+#include "tag_files/string_ids.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
+#include "text/text_group.h"
 
 /* ---------- constants */
 
 #define THIS_FILE "\\halo2\\source\\interface\\user_interface_multiplayer_game_settings_group.cpp"
+
+#ifdef TAG_BUILD
+enum
+{
+	k_maximum_text_value_pairs_new_per_block = 32,
+	k_maximum_text_value_pair_blocks = 32,
+	k_maximum_game_setting_blocks = 40,
+	k_number_of_editable_game_variant_parameters = k_number_of_game_variant_parameters,
+	k_maximum_default_variants = 100
+};
+#endif
 
 enum e_variant_parameter_type
 {
@@ -29,6 +42,11 @@ enum e_variant_parameter_type
 
 /* ---------- types */
 
+struct s_text_value_pair_tag_reference
+{
+	tag_reference definition;
+};
+
 union u_variant_conversion_factor
 {
 	long flag_bit;
@@ -40,7 +58,319 @@ typedef void (*variant_parameter_type_and_offset_function)(
 	long *offset,
 	u_variant_conversion_factor *conversion_factor);
 
+/* ---------- prototypes */
+
+#ifdef TAG_BUILD
+static char *text_value_pair_reference_block_format(long tag_index, tag_block *block, long element_index, char *string, long size);
+#endif
+
+/* ---------- tag definitions */
+
+#ifdef TAG_BUILD
+
+static TAG_REFERENCE_DEFINITION(text_value_pair_value_pairs_reference, TEXT_VALUE_PAIR_DEFINITION_TAG);
+extern tag_reference_definition global_multilingual_unicode_string_list_reference;
+extern tag_reference_definition global_user_interface_screen_widget_reference;
+
+TAG_ENUM(variant_setting_edit_reference_setting_category_enum, k_number_of_game_engine_settings)
+{
+	"match-ctf",
+	"match-slayer",
+	"match-oddball",
+	"match-king",
+	"match-race",
+	"match-headhunter",
+	"match-juggernaut",
+	"match-territories",
+	"match-assault",
+	"players",
+	"OBSOLETE",
+	"vehicles",
+	"equipment",
+	"game-ctf",
+	"game-slayer",
+	"game-oddball",
+	"game-king",
+	"game-race",
+	"game-headhunter",
+	"game-juggernaut",
+	"game-territories",
+	"game-assault",
+	"quick options-ctf",
+	"quick options-slayer",
+	"quick options-oddball",
+	"quick options-king",
+	"quick options-race",
+	"quick options-headhunter",
+	"quick options-juggernaut",
+	"quick options-territories",
+	"quick options-assault",
+	"team-ctf",
+	"team-slayer",
+	"team-oddball",
+	"team-king",
+	"team-race",
+	"team-headhunter",
+	"team-juggernaut",
+	"team-territories",
+	"team-assault"
+};
+
+TAG_ENUM(text_value_pair_definition_parameter_enum, k_number_of_game_variant_parameters)
+{
+	"match round setting",
+	"match ctf score to win",
+	"match slayer score to win round",
+	"match oddball score to win round",
+	"match king score to win round",
+	"match race score to win round",
+	"match headhunter score to win round",
+	"match juggernaut score to win round",
+	"match territories score to win round",
+	"match assault score to win round",
+	"match round time limit",
+	"match rounds reset map",
+	"match tie resolution",
+	"match observers",
+	"match join in progress",
+	"maximum players",
+	"lives per round",
+	"respawn time",
+	"suicide penalty",
+	"shields",
+	"motion sensor",
+	"invisibility",
+	"team changing",
+	"team scoring",
+	"friendly fire",
+	"team respawn setting",
+	"betrayal respawn penalty",
+	"team killer management",
+	"slayer bonus points",
+	"slayer suicide point loss",
+	"slayer death point loss",
+	"headhunter moving head bin",
+	"headhunter point multiplier",
+	"headhunter suicide point loss",
+	"headhunter death point loss",
+	"headhunter uncontested bin",
+	"headhunter speed with heads",
+	"headhunter max heads carried",
+	"king uncontested hill",
+	"king team time multiplier",
+	"king moving hill",
+	"king extra damage on hill",
+	"king dmg resistance on hill",
+	"oddball ball spawn count",
+	"oddball ball hit damage",
+	"oddball speed with ball",
+	"oddball driving gunning with ball",
+	"oddball waypoint to ball",
+	"race random track",
+	"race uncontested flag",
+	"ctf game type",
+	"ctf sudden death",
+	"ctf flag may be returned",
+	"ctf flag at home to score",
+	"ctf flag reset time",
+	"ctf speed with flag",
+	"ctf flag hit damage",
+	"ctf driving gunning with flag",
+	"ctf waypoint to own flag",
+	"assault game type",
+	"assault sudden death",
+	"assault detonation time",
+	"assault bomb at home to score",
+	"assault arming time",
+	"assault speed with bomb",
+	"assault bomb hit damage",
+	"assault driving gunning with bomb",
+	"assault waypoint to own bomb",
+	"juggernaut betrayal point loss",
+	"juggernaut juggy extra damage",
+	"juggernaut juggy infinite ammo",
+	"juggernaut juggy overshields",
+	"juggernaut juggy active camo",
+	"juggernaut juggy motion sensor",
+	"territories territory count",
+	"veh. respawn",
+	"veh. primary light land",
+	"veh. secondary light land",
+	"veh. primary heavy land",
+	"veh. primary flying",
+	"veh. secondary heavy land",
+	"veh. primary turret",
+	"veh. secondary turret",
+	"equip. weapons on map",
+	"equip. overshields on map",
+	"equip. active camo on map",
+	"equip. grenades on map",
+	"equip. weapon respawn times",
+	"equip. starting grenades",
+	"equip. primary starting equipment",
+	"UNS. max. living players",
+	"UNS. teams enabled",
+	"UNS. assault bomb may be returned",
+	"UNS. max. teams",
+	"UNS. equip. secondary starting equipment",
+	"UNS. assault fuse time",
+	"UNS. juggy movement",
+	"UNS. sticky fuse",
+	"UNS. terr. contest time",
+	"UNS. terr. control time",
+	"UNS. oddb. carr. invis",
+	"UNS. king invis in hill",
+	"UNS. ball carr. dmg. resis.",
+	"UNS. king dmg. res. in hill",
+	"UNS. players ex. dmg",
+	"UNS. players dmg. resis.",
+	"UNS. ctf carr. dmg. resis.",
+	"UNS. ctf carr. invis.",
+	"UNS. juggy dmg. resis.",
+	"UNS. bomb carr. dmg. resis.",
+	"UNS. bomb carr. invis.",
+	"UNS. force even teams"
+};
+
+TAG_FLAGS(text_value_pair_reference_flags, 1)
+{
+	"default setting"
+};
+
+TAG_BLOCK(text_value_pair_reference_block, k_maximum_text_value_pairs_new_per_block, sizeof(s_text_value_pair_reference_new), NULL, text_value_pair_reference_block_format, NULL)
+{
+	{ _field_long_flags, "flags", &text_value_pair_reference_flags },
+	{ _field_long_integer, "value" },
+	{ _field_string_id, "label string id" },
+	FIELD_TERMINATOR
+};
+
+TAG_GROUP(text_value_pair_definition, TEXT_VALUE_PAIR_DEFINITION_TAG, 1, sizeof(s_text_value_pair_definition), FLAG(_tag_group_can_be_reloaded_bit), NONE, NULL)
+{
+	{ _field_long_enum, "parameter", &text_value_pair_definition_parameter_enum },
+	FIELD_PAD(4),
+	{ _field_tag_reference, "string list", &global_multilingual_unicode_string_list_reference },
+	{ _field_string_id, "title text" },
+	{ _field_string_id, "header text" },
+	{ _field_string_id, "description text" },
+	{ _field_block, "text value pairs", &text_value_pair_reference_block },
+	FIELD_TERMINATOR
+};
+
+TAG_BLOCK(text_value_pair_block, k_maximum_text_value_pair_blocks, sizeof(s_text_value_pair_tag_reference), NULL, NULL, NULL)
+{
+	{ _field_tag_reference, "value pairs^", &text_value_pair_value_pairs_reference },
+	FIELD_TERMINATOR
+};
+
+TAG_BLOCK(null_block, 0, 0, NULL, NULL, NULL)
+{
+	FIELD_TERMINATOR
+};
+
+TAG_BLOCK(variant_setting_edit_reference_block, k_maximum_game_setting_blocks, sizeof(s_variant_setting_edit_reference), NULL, NULL, NULL)
+{
+	{ _field_long_enum, "setting category^", &variant_setting_edit_reference_setting_category_enum },
+	FIELD_PAD(4),
+	{ _field_block, "options", &text_value_pair_block },
+	{ _field_block, "", &null_block },
+	FIELD_TERMINATOR
+};
+
+TAG_BLOCK(default_variant_settings_block, k_number_of_editable_game_variant_parameters, sizeof(s_default_variant_setting), NULL, NULL, NULL)
+{
+	{ _field_long_enum, "setting category^", &text_value_pair_definition_parameter_enum },
+	{ _field_long_integer, "value" },
+	FIELD_TERMINATOR
+};
+
+TAG_ENUM(default_variants_variant_type_enum, k_game_variant_type_count)
+{
+	"slayer",
+	"oddball",
+	"juggernaut",
+	"king",
+	"ctf",
+	"invasion",
+	"territories"
+};
+
+TAG_BLOCK(default_variants_block, k_maximum_default_variants, sizeof(s_default_variant_definition), NULL, NULL, NULL)
+{
+	{ _field_string_id, "variant name^" },
+	{ _field_long_enum, "variant type", &default_variants_variant_type_enum },
+	{ _field_block, "settings", &default_variant_settings_block },
+	{ _field_char_integer, "description index" },
+	FIELD_PAD(3),
+	FIELD_TERMINATOR
+};
+
+TAG_STRUCT(create_new_variant_struct, 'cnvs', "", sizeof(s_default_variant_definition))
+{
+	{ _field_string_id, "" },
+	{ _field_long_enum, "", &default_variants_variant_type_enum },
+	{ _field_block, "settings", &default_variant_settings_block },
+	{ _field_char_integer, "" },
+	FIELD_PAD(3),
+	FIELD_TERMINATOR
+};
+
+TAG_GROUP(multiplayer_variant_settings_interface_definition, MULTIPLAYER_VARIANT_SETTINGS_INTERFACE_DEFINITION_TAG, 1, sizeof(s_multiplayer_variant_settings_interface_definition), FLAG(_tag_group_can_be_reloaded_bit), NONE, NULL)
+{
+	{ _field_tag_reference, "", &global_user_interface_screen_widget_reference },
+	{ _field_tag_reference, "", &global_user_interface_screen_widget_reference },
+	{ _field_tag_reference, "", &global_user_interface_screen_widget_reference },
+	{ _field_block, "game engine settings", &variant_setting_edit_reference_block },
+	{ _field_tag_reference, "default variant strings", &global_multilingual_unicode_string_list_reference },
+	{ _field_block, "default variants", &default_variants_block },
+	FIELD_EXPLANATION("create new slayer variant", ""),
+	{ _field_struct, "", &create_new_variant_struct },
+	FIELD_EXPLANATION("create new king of the hill variant", ""),
+	{ _field_struct, "", &create_new_variant_struct },
+	FIELD_CUSTOM('hide'),
+	{ _field_struct, "", &create_new_variant_struct },
+	FIELD_CUSTOM('edih'),
+	FIELD_EXPLANATION("create new oddball variant", ""),
+	{ _field_struct, "", &create_new_variant_struct },
+	FIELD_EXPLANATION("create new juggernaut variant", ""),
+	{ _field_struct, "", &create_new_variant_struct },
+	FIELD_CUSTOM('hide'),
+	{ _field_struct, "", &create_new_variant_struct },
+	FIELD_CUSTOM('edih'),
+	FIELD_EXPLANATION("create new capture the flag variant", ""),
+	{ _field_struct, "", &create_new_variant_struct },
+	FIELD_EXPLANATION("create new assault variant", ""),
+	{ _field_struct, "", &create_new_variant_struct },
+	FIELD_EXPLANATION("create new territories variant", ""),
+	{ _field_struct, "", &create_new_variant_struct },
+	FIELD_CUSTOM('hide'),
+	{ _field_array_start, "unused_create_new_variants", (void *)7 },
+	{ _field_struct, "", &create_new_variant_struct },
+	FIELD_ARRAY_END,
+	FIELD_CUSTOM('edih'),
+	FIELD_TERMINATOR
+};
+
+#endif // TAG_BUILD
+
 /* ---------- code */
+
+#ifdef TAG_BUILD
+static char *text_value_pair_reference_block_format(long tag_index, tag_block *block, long element_index, char *string, long size)
+{
+	s_text_value_pair_reference_new const *pair = TAG_BLOCK_GET_ELEMENT(block, element_index, s_text_value_pair_reference_new);
+
+	csnzprintf(
+		string,
+		size,
+		"%d: %s%s",
+		pair->value,
+		string_id_get_string_const(pair->text),
+		TEST_BIT(pair->flags, _default_setting_bit) ? " (default)" : "");
+
+	return string;
+}
+#endif
 
 s_text_value_pair_definition const *get_text_value_pair_definition(e_game_variant_parameter parameter)
 {

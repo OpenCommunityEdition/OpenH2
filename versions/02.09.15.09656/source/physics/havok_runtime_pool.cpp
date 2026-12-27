@@ -127,9 +127,9 @@ public:
 	virtual ~c_runtime_pool();
 
 	virtual void *allocate(int nbytes, HK_MEMORY_CLASS cl);
-	virtual void deallocate(void *ptr);
+	virtual void deallocate(void *p);
 	virtual void *alignedAllocate(int alignment, int nbytes, HK_MEMORY_CLASS cl);
-	virtual void alignedDeallocate(void *ptr);
+	virtual void alignedDeallocate(void *p);
 	virtual void *allocateChunk(int nbytes, HK_MEMORY_CLASS cl);
 	virtual void deallocateChunk(void *p, int nbytes, HK_MEMORY_CLASS cl);
 	virtual void printStatistics(hkOstream *c);

@@ -18,8 +18,8 @@
 
 /* ---------- prototypes */
 
-c_global_material_type global_material_name_resolve_internal(s_game_globals const *game_globals, string_id global_material_name);
-s_global_material_definition *global_get_material_internal(s_game_globals const *game_globals, c_global_material_type material_type);
+c_global_material_type global_material_name_resolve_internal(s_game_globals const *game_globals, string_id name);
+s_global_material_definition *global_get_material_internal(s_game_globals const *game_globals, c_global_material_type type);
 
 /* ---------- globals */
 
@@ -63,6 +63,13 @@ short c_global_material_type::resolve_material_name(s_game_globals const *game_g
 
 	short material_index = NONE;
 
+#ifdef DEBUG
+	if (global_scenario_type_try_and_get() == _scenario_type_main_menu)
+	{
+		material_index = k_global_material_type_default.m_index;
+	}
+	else
+#endif
 	for (long global_material_index = 0; global_material_index < game_globals->materials.count; global_material_index++)
 	{
 		s_global_material_definition const *material = TAG_BLOCK_GET_ELEMENT(&game_globals->materials, global_material_index, s_global_material_definition const);

@@ -836,7 +836,7 @@ void c_shader_submission_interface::submit(
 			submit_gpu_state(&m_shader_pass_implementation->gpu_state, &m_shader_pass_implementation->gpu_default_state);
 		}
 
-		s_shader_pass const *shader_pass = (s_shader_pass const *)tag_get(SHADER_PASS_DEFINITION_TAG, pass_definition_index);
+		s_shader_pass_definition const *shader_pass = (s_shader_pass_definition const *)tag_get(SHADER_PASS_DEFINITION_TAG, pass_definition_index);
 		s_shader_pass_postprocess_definition_new const *postprocess_definition = TAG_BLOCK_GET_ELEMENT(&shader_pass->postprocess_definition, 0, s_shader_pass_postprocess_definition_new);
 
 		m_shader_pass_implementation = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->old_implementations, implementation_index, s_shader_pass_postprocess_implementation);
@@ -1200,7 +1200,7 @@ void c_shader_submission_interface::submit_extern_texture(
 		rasterizer_set_texture_direct((short)stage, global_rasterizer_data->vector_normalization.index, 0, 0.0f);
 		break;
 
-	case _shader_texture_extern_unused2:
+	case _shader_texture_extern_bump_accumulation:
 		match_vwarn(THIS_FILE, 873, true, "tag illegally accessing bump accumulation");
 		rasterizer_set_target_as_texture((short)stage, _rasterizer_target_texture_accumulate, 0);
 		break;
@@ -1210,7 +1210,7 @@ void c_shader_submission_interface::submit_extern_texture(
 		rasterizer_target_get_resolution(_rasterizer_target_texture_accumulate, res_x, res_y);
 		break;
 
-	case _shader_texture_extern_unused4:
+	case _shader_texture_extern_utility_buffer:
 		match_vwarn(THIS_FILE, 882, false, "shader uses utility buffer but it no longer exists");
 		rasterizer_submit_texture(stage, NULL);
 		break;
@@ -2234,7 +2234,7 @@ static s_shader_postprocess_implementation const *shader_level_of_detail_get_imp
 
 void c_shader_submission_interface_new::submit(long shader_index, long level_of_detail, long layer_index, long pass_index, long implementation_index, real lod_screen_pixels)
 {
-	s_shader_pass const *shader_pass = (s_shader_pass const *)tag_get(SHADER_PASS_DEFINITION_TAG, shader_get_pass_definition_index(shader_index, level_of_detail, layer_index, pass_index));
+	s_shader_pass_definition const *shader_pass = (s_shader_pass_definition const *)tag_get(SHADER_PASS_DEFINITION_TAG, shader_get_pass_definition_index(shader_index, level_of_detail, layer_index, pass_index));
 	s_shader_pass_postprocess_definition_new const *pass_definition = TAG_BLOCK_GET_ELEMENT(&shader_pass->postprocess_definition, 0, s_shader_pass_postprocess_definition_new);
 	s_shader_pass_postprocess_implementation_new const *pass_implementation = pass_definition->get_implementation(implementation_index);
 	bool implementation_changed = pass_implementation != m_shader_pass_implementation || pass_definition != m_shader_pass_definition;
@@ -2275,7 +2275,7 @@ void c_shader_submission_interface_new::submit(long shader_index, long level_of_
 	{
 		m_shader_definition = shader_postprocess_definition_get(shader_index);
 
-		s_shader_template const *shader_template = (s_shader_template const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, m_shader_definition->shader_template_index);
+		s_shader_template_definition const *shader_template = (s_shader_template_definition const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, m_shader_definition->shader_template_index);
 
 		m_template_definition = TAG_BLOCK_GET_ELEMENT(&shader_template->postprocess_definition, 0, s_shader_template_postprocess_definition_new);
 		m_template_level_of_detail = m_template_definition->get_level_of_detail(level_of_detail);
@@ -2300,9 +2300,9 @@ void c_shader_submission_interface_new::submit(long shader_index, long level_of_
 
 		m_shader_pass_definition = pass_definition;
 		m_shader_pass_implementation = pass_implementation;
-		csmemcpy(m_active_value_externs, m_shader_pass_implementation->value_extern_flags, sizeof(m_active_value_externs));
-		csmemcpy(m_active_color_externs, m_shader_pass_implementation->color_extern_flags, sizeof(m_active_color_externs));
-		csmemcpy(m_active_switch_externs, m_shader_pass_implementation->switch_extern_flags, sizeof(m_active_switch_externs));
+		csmemcpy(m_active_value_externs, m_shader_pass_implementation->required_value_externs, sizeof(m_active_value_externs));
+		csmemcpy(m_active_color_externs, m_shader_pass_implementation->required_color_externs, sizeof(m_active_color_externs));
+		csmemcpy(m_active_switch_externs, m_shader_pass_implementation->required_switch_externs, sizeof(m_active_switch_externs));
 		submit_render_states(m_shader_pass_implementation->render_states);
 		submit_texture_states(m_shader_pass_implementation->texture_states);
 		rasterizer_profile_insert_marker("implementation changed", global_real_argb_red);
@@ -2415,10 +2415,10 @@ void c_shader_submission_interface_new::submit_vertex_constants(s_tag_block_inde
 
 	for (long i = 0; i < vertex_constants.count; i++)
 	{
-		real_vector4d *destination = &vertex_registers[remapping->vertex_constant.constant_bank][remapping->vertex_constant.constant_index];
+		real_vector4d *destination = &vertex_registers[remapping->vertex_constant.register_bank][remapping->vertex_constant.constant_index];
 		real_vector4d const *source = &shader_constants[remapping->vertex_constant.source_index];
 
-		SET_FLAG(*dirty_constants[remapping->vertex_constant.constant_bank], remapping->vertex_constant.constant_index, true);
+		SET_FLAG(*dirty_constants[remapping->vertex_constant.register_bank], remapping->vertex_constant.constant_index, true);
 
 		switch (remapping->vertex_constant.component_mask)
 		{
@@ -2731,7 +2731,7 @@ void c_shader_submission_interface_new::submit_volatile_vertex_constants(s_tag_b
 			s_shader_postprocess_animated_parameter const *parameter = m_shader_definition->get_parameter(reference->vertex_constant.parameter_index);
 			s_shader_postprocess_overlay_reference const *overlay_reference = m_shader_definition->get_overlay_reference(parameter->overlay_references.start_index);
 			s_shader_postprocess_overlay_new const *overlay = m_shader_definition->get_overlay(overlay_reference->overlay_index);
-			real_vector4d *constant = &vertex_registers[reference->vertex_constant.constant_bank][reference->vertex_constant.constant_index];
+			real_vector4d *constant = &vertex_registers[reference->vertex_constant.register_bank][reference->vertex_constant.constant_index];
 
 			if (reference->vertex_constant.component_mask < _shader_component_mask_x_uniform_scale)
 			{
@@ -2742,7 +2742,7 @@ void c_shader_submission_interface_new::submit_volatile_vertex_constants(s_tag_b
 				build_bitmap_constant(reference->vertex_constant.transform_index, reference->vertex_constant.component_mask, reference->vertex_constant.texture_stage_index, constant);
 			}
 
-			SET_FLAG(*dirty_constants[reference->vertex_constant.constant_bank], reference->vertex_constant.constant_index, true);
+			SET_FLAG(*dirty_constants[reference->vertex_constant.register_bank], reference->vertex_constant.constant_index, true);
 			reference++;
 		}
 	}
@@ -2889,7 +2889,7 @@ void c_shader_submission_interface_new::submit_texture_states(s_tag_block_index 
 		D3DDevice::SetTextureStageState(stage, D3DTSS_MAGFILTER, texture_state->magnification_filter);
 		D3DDevice::SetTextureStageState(stage, D3DTSS_MINFILTER, texture_state->minification_filter);
 		D3DDevice::SetTextureStageState(stage, D3DTSS_MIPFILTER, texture_state->mipmap_filter);
-		D3DDevice::SetTextureStageState(stage, D3DTSS_MIPMAPLODBIAS, texture_state->mipmap_lod_bias);
+		D3DDevice::SetTextureStageState(stage, D3DTSS_MIPMAPLODBIAS, *(DWORD *)&texture_state->mipmap_lod_bias);
 		D3DDevice::SetTextureStageState(stage, D3DTSS_MAXMIPLEVEL, texture_state->maximum_mipmap_level);
 		D3DDevice::SetTextureStageState(stage, D3DTSS_MAXANISOTROPY, texture_state->maximum_anisotropy);
 		D3DDevice::SetTextureStageState(stage, D3DTSS_COLORKEYOP, texture_state->color_key_operation);
@@ -3061,7 +3061,7 @@ void c_shader_submission_interface_new::submit_extern_texture(long stage, long t
 		rasterizer_set_texture_direct(stage, global_rasterizer_data->vector_normalization.index, 0, 0.0f);
 		break;
 
-	case _shader_texture_extern_unused2:
+	case _shader_texture_extern_bump_accumulation:
 		match_vwarn(THIS_FILE, 2973, true, "tag illegally accessing bump accumulation");
 		rasterizer_set_target_as_texture(stage, _rasterizer_target_texture_accumulate, 0);
 		break;
@@ -3071,7 +3071,7 @@ void c_shader_submission_interface_new::submit_extern_texture(long stage, long t
 		rasterizer_target_get_resolution(_rasterizer_target_texture_accumulate, res_x, res_y);
 		break;
 
-	case _shader_texture_extern_unused4:
+	case _shader_texture_extern_utility_buffer:
 		match_vwarn(THIS_FILE, 2982, false, "shader uses utility buffer but it no longer exists");
 		rasterizer_submit_texture(stage, NULL);
 		break;
@@ -3290,12 +3290,12 @@ void c_shader_submission_interface_new::submit_pass_vertex_constants(s_tag_block
 	for (long i = 0; i < externs.count; i++)
 	{
 		build_extern_constant(
-			&constant_banks[pass_extern->vertex_constant.constant_bank][pass_extern->vertex_constant.constant_index],
+			&constant_banks[pass_extern->vertex_constant.register_bank][pass_extern->vertex_constant.constant_index],
 			pass_extern->vertex_constant.extern_index,
 			pass_extern->vertex_constant.component_mask,
 			pass_extern->vertex_constant.texture_stage_index,
 			0);
-		SET_BIT(*dirty_constants[pass_extern->vertex_constant.constant_bank], pass_extern->vertex_constant.constant_index, true);
+		SET_BIT(*dirty_constants[pass_extern->vertex_constant.register_bank], pass_extern->vertex_constant.constant_index, true);
 		pass_extern++;
 	}
 }
@@ -4399,7 +4399,7 @@ void rasterizer_shader_submit_prepare_offscreen_textures(long shader_index, long
 
 		if (shader->shader_template.index != NONE)
 		{
-			s_shader_template const *shader_template = (s_shader_template const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, shader->shader_template.index);
+			s_shader_template_definition const *shader_template = (s_shader_template_definition const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, shader->shader_template.index);
 			bool target_changed = false;
 
 			if (TEST_FLAG(shader_template->flags, _shader_template_force_active_camo_bit) && layer_index == _render_layer_transparent)

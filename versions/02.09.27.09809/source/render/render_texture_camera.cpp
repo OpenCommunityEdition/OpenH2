@@ -227,6 +227,7 @@ long render_texture_camera_get_target(void)
 {
 	long rasterizer_target = NONE;
 
+#ifdef _XBOX
 	if (rasterizer_target_is_usable(_rasterizer_target_texture_camera))
 	{
 		rasterizer_target = _rasterizer_target_texture_camera;
@@ -235,6 +236,7 @@ long render_texture_camera_get_target(void)
 	{
 		rasterizer_target = _rasterizer_target_render_secondary;
 	}
+#endif
 
 	return rasterizer_target;
 }

@@ -64,12 +64,25 @@ struct s_game_globals_rasterizer_data
 	tag_reference glow;
 	tag_reference loading_screen_logos;
 	tag_reference loading_screen_ticker;
-	byte unknown48[0x10];
+	long unused1[4];
 	tag_block global_vertex_shaders;
 	tag_reference default_textures[3];
-	byte unknown78[0x54];
+	tag_reference unused_references[6];
+	long unused2[9];
 	tag_reference default_shader;
+#ifdef TAG_BUILD
+	word active_camouflage_flags;
+	word pad;
+	real active_camouflage_refraction_amount;
+	real active_camouflage_distance_falloff;
+	real active_camouflage_tint_color[3];         /* real_rgb_color */
+	real active_camouflage_hyper_stealth_refraction_amount;
+	real active_camouflage_hyper_stealth_distance_falloff;
+	real active_camouflage_hyper_stealth_tint_color[3]; /* real_rgb_color */
+	tag_reference unused_reference;
+#else
 	byte unknownD4[0x34];
+#endif
 };
 
 struct s_game_globals_camera
@@ -150,16 +163,32 @@ struct s_ai_globals_definition
 	real berserking_actor_scariness;
 };
 
+#ifdef TAG_BUILD
+struct s_game_globals_collision_damage
+{
+	tag_reference collision_damage;
+	real minimum_game_acceleration;
+	real maximum_game_acceleration;
+	real minimum_game_scale;
+	real maximum_game_scale;
+	real minimum_absolute_acceleration;
+	real maximum_absolute_acceleration;
+	real minimum_absolute_scale;
+	real maximum_absolute_scale;
+	long unused[8];
+};
+#endif
+
 struct s_game_globals
 {
 	long unused0[43];
 	e_language language;
 	tag_block havok_cleanup_resources;
-	tag_block collision_damage;
+	tag_block collision_damage;                   /* s_game_globals_collision_damage */
 	tag_block sound_globals;
 	tag_block ai_globals;                         /* s_ai_globals_definition */
 	tag_block damage_table;
-	byte unused1[0x8];
+	tag_block unused1;
 	tag_block sounds;
 	tag_block camera;                             /* s_game_globals_camera */
 	tag_block player_control;                     /* s_game_globals_player_control */
@@ -173,9 +202,13 @@ struct s_game_globals
 	tag_block player_information;                 /* s_game_globals_player_information */
 	tag_block player_representation;              /* s_game_globals_player_representation, by e_player_character_type */
 	tag_block falling_damage;                     /* s_game_globals_falling_damage */
-	byte unknown148[0x8];
+#ifdef TAG_BUILD
+	tag_block old_materials;                      /* material_definition */
+#else
+	tag_block old_materials;
+#endif
 	tag_block materials;
-	byte unknown158[0x8];
+	tag_block multiplayer_ui;
 	tag_block profile_colors;                     /* real_rgb_color */
 	tag_reference multiplayer_globals;
 	tag_block runtime_levels;
@@ -183,6 +216,21 @@ struct s_game_globals
 	tag_reference default_global_lighting;
 	c_language_pack language_packs[k_language_count];
 };
+
+#ifdef TAG_BUILD
+/* An element of the materials of old times, in the order of the old material types. */
+struct material_definition
+{
+	string_id material_name;
+	string_id general_material_name;
+	real ground_friction_scale;
+	real ground_friction_normal_k1_scale;
+	real ground_friction_normal_k0_scale;
+	real ground_depth_scale;
+	real ground_damp_fraction_scale;
+	tag_reference melee_hit_sound;
+};
+#endif
 
 struct s_game_globals_falling_damage
 {
@@ -278,7 +326,7 @@ struct s_game_globals_player_representation
 {
 	tag_reference first_person_hands;
 	tag_reference first_person_body;
-	byte unknown10[0xA0];
+	long unused[40];
 	tag_reference third_person_unit;
 	string_id third_person_variant;
 };
@@ -288,11 +336,24 @@ struct s_game_globals_havok_cleanup_resources
 	tag_reference object_culling_cleanup_effect;
 };
 
+/* ---------- forward declarations */
+
+enum e_scenario_type;
+
 /* ---------- prototypes */
 
 e_language get_map_language(void);
 real game_difficulty_get_value(short value_type);
 real game_difficulty_get_team_value(short value_type, short team_index);
 long game_globals_get_weapon(s_game_globals *globals, long weapon_index);
+#ifdef TAG_BUILD
+void game_globals_discard_unused_resources(e_scenario_type scenario_type, s_game_globals *game_globals);
+#endif
+
+#ifdef TAG_BUILD
+enum e_scenario_type;
+
+void game_globals_discard_unused_resources(e_scenario_type scenario_type, s_game_globals *game_globals);
+#endif
 
 #endif // __GAME_GLOBALS_H__

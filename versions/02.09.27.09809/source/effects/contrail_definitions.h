@@ -10,6 +10,13 @@
 
 /* ---------- constants */
 
+#ifdef TAG_BUILD
+enum
+{
+	MAXIMUM_CONTRAIL_POINT_STATES_PER_CONTRAIL = 16
+};
+#endif
+
 /* contrail_definition.scale_flags */
 enum
 {
@@ -60,6 +67,7 @@ enum
 	_contrail_render_type_media,
 	_contrail_render_type_ground,
 	_contrail_render_type_viewer,
+	_contrail_render_type_linked,
 	NUMBER_OF_CONTRAIL_DEFINITION_RENDER_TYPES
 };
 
@@ -75,6 +83,40 @@ enum
 /* ---------- macros */
 
 #define contrail_definition_get(index) ((::contrail_definition *)tag_get(CONTRAIL_DEFINITION_TAG, index))
+
+#ifdef TAG_BUILD
+/* the fields of a shader_effect */
+#define SHADER_EFFECT_FIELDS \
+	FIELD_PAD(40), \
+	{ _field_word_flags, "shader flags", &shader_effect_flags }, \
+	{ _field_enum, "framebuffer blend function", &shader_framebuffer_blend_functions_enum }, \
+	{ _field_enum, "framebuffer fade mode", &shader_framebuffer_fade_modes_enum }, \
+	{ _field_word_flags, "map flags", &shader_effect_map_flags }, \
+	FIELD_PAD(28), \
+	FIELD_EXPLANATION("Secondary Map", "Optional multitextured second map"), \
+	{ _field_tag_reference, "bitmap", &global_bitmap_reference }, \
+	{ _field_enum, "anchor", &shader_effect_secondary_map_anchors_enum }, \
+	{ _field_word_flags, "flags", &shader_effect_map_flags }, \
+	FIELD_PAD(2), \
+	{ _field_enum, "u-animation function", &global_periodic_functions_enum }, \
+	{ _field_real, "u-animation period:seconds#0 defaults to 1" }, \
+	{ _field_real, "u-animation phase" }, \
+	{ _field_real, "u-animation scale:repeats#0 defaults to 1" }, \
+	FIELD_PAD(2), \
+	{ _field_enum, "v-animation function", &global_periodic_functions_enum }, \
+	{ _field_real, "v-animation period:seconds#0 defaults to 1" }, \
+	{ _field_real, "v-animation phase" }, \
+	{ _field_real, "v-animation scale:repeats#0 defaults to 1" }, \
+	FIELD_PAD(2), \
+	{ _field_enum, "rotation-animation function", &global_periodic_functions_enum }, \
+	{ _field_real, "rotation-animation period:seconds#0 defaults to 1" }, \
+	{ _field_real, "rotation-animation phase" }, \
+	{ _field_real, "rotation-animation scale:degrees#0 defaults to 360" }, \
+	{ _field_real_point2d, "rotation-animation center" }, \
+	FIELD_PAD(4), \
+	{ _field_real, "zsprite radius scale" }, \
+	FIELD_PAD(20)
+#endif
 
 /* ---------- types */
 
@@ -139,5 +181,18 @@ struct contrail_definition
 	shader_effect shader;
 	tag_block states;                             /* contrail_point_state */
 };
+
+/* ---------- globals */
+
+#ifdef TAG_BUILD
+extern tag_reference_definition global_contrail_reference;
+
+/* of the old shaders */
+extern flags_definition shader_effect_flags;
+extern flags_definition shader_effect_map_flags;
+extern enum_definition shader_effect_secondary_map_anchors_enum;
+extern enum_definition shader_framebuffer_blend_functions_enum;
+extern enum_definition shader_framebuffer_fade_modes_enum;
+#endif
 
 #endif // __CONTRAIL_DEFINITIONS_H__

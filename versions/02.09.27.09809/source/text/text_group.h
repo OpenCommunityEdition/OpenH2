@@ -45,6 +45,14 @@ struct s_multilingual_unicode_string_list_group_header
 	s_language_pack_offsets language_pack_offsets[k_language_count];
 };
 
+#ifdef TAG_BUILD
+struct s_multilingual_unicode_string_reference
+{
+	string_id id;
+	long offsets[k_language_count]; // into the text data, NONE without a string
+};
+#endif
+
 struct s_string_reference
 {
 	string_id id;
@@ -61,6 +69,62 @@ public:
 	bool multilingual_unicode_string_list_test_string(string_id string, long start_index, long count);
 	void string_list_get_string(string_id string, wchar_t *buffer, long buffer_count, long start_index, long count);
 	void string_list_get_normal_string(string_id string, c_static_wchar_string<256> *buffer, long start_index, long count);
+
+#ifdef TAG_BUILD
+	/* used while a cache file is built */
+	s_string_reference *get_string_references() const
+	{
+		return m_string_references;
+	}
+
+	utf8 *get_string_data() const
+	{
+		return m_string_data;
+	}
+
+	long get_num_of_strings() const
+	{
+		return m_num_of_strings;
+	}
+
+	long get_string_data_size() const
+	{
+		return m_string_data_size;
+	}
+
+	s_string_reference **get_string_references_address()
+	{
+		return &m_string_references;
+	}
+
+	utf8 **get_string_data_address()
+	{
+		return &m_string_data;
+	}
+
+	void add_string(string_id string, utf8 const *text)
+	{
+		m_string_references[m_num_of_strings].id = string;
+		m_string_references[m_num_of_strings].offset = m_string_data_size;
+
+		char *destination = (char *)m_string_data + m_string_data_size;
+		long size = strlen_debug((char const *)text) + 1;
+
+		csstrnzcpy(destination, (char const *)text, size);
+		m_string_data_size += size;
+		m_num_of_strings++;
+	}
+
+	void set_string_reference_cache_offset(long offset)
+	{
+		m_string_reference_cache_offset = offset;
+	}
+
+	void set_string_data_cache_offset(long offset)
+	{
+		m_string_data_cache_offset = offset;
+	}
+#endif
 
 private:
 	utf8 const *get_string_utf8(string_id string, long start_index, long count);

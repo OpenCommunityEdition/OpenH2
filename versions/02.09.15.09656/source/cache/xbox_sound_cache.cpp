@@ -151,23 +151,23 @@ void sound_cache_flush(void)
 void sound_cache_close(void)
 {
 	unsigned long start_msec = system_milliseconds();
-	c_data_iterator<s_cache_sound_datum> iterator;
+	c_data_iterator<s_cache_sound_datum> sound_iterator;
 
-	iterator.begin(xbox_sound_cache_globals.cache_sounds);
-	while (iterator.next())
+	sound_iterator.begin(xbox_sound_cache_globals.cache_sounds);
+	while (sound_iterator.next())
 	{
-		s_cache_sound_datum *sound = iterator.get_datum();
+		s_cache_sound_datum *sound = sound_iterator.get_datum();
 
 		match_assert(THIS_FILE, 170, sound->software_reference_count==0);
 
-		while (sound_cache_locked_block_proc(iterator.get_index()))
+		while (sound_cache_locked_block_proc(sound_iterator.get_index()))
 		{
 			async_idle();
 
 			if (system_milliseconds() - start_msec >= k_sound_cache_close_timeout_milliseconds)
 			{
 #ifdef DEBUG
-				long datum_index = iterator.get_index();
+				long datum_index = sound_iterator.get_index();
 				char packet_name[256];
 
 				error(

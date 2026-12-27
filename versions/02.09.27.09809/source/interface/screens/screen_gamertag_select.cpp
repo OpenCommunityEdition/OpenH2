@@ -283,7 +283,9 @@ void c_gamertag_list::gamertag_selected(s_event_record * const &event, long cons
 bool c_gamertag_list::gamertag_creation_confirmation(e_controller_index controller_index)
 {
 	bool result = true;
+#ifndef TAG_BUILD
 	xbox_dashboard_launch(_dashboard_launch_new_account);
+#endif
 	return result;
 }
 

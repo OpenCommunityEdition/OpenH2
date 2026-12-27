@@ -33,7 +33,7 @@ enum
 #define SQUARE(x) ((x) * (x))
 
 #define vertex_on_plane(plane, vertex) \
-	realcmp_epsilon(plane3d_distance_to_point(plane, vertex), 0.0f, 0.01f)
+	_realcmp(plane3d_distance_to_point(plane, vertex), 0.0f, 0.01f)
 
 /* ---------- globals */
 
@@ -49,7 +49,7 @@ bool visibility_volume_build(visibility_projection const *projection, long proje
 	match_assert(THIS_FILE, 60, frustum_bounds);
 	match_assert(THIS_FILE, 61, volume);
 
-	if (frustum_bounds->x1 > frustum_bounds->x0 && frustum_bounds->y1 > frustum_bounds->y0)
+	if (frustum_bounds->x0 < frustum_bounds->x1 && frustum_bounds->y0 < frustum_bounds->y1)
 	{
 		static bool warn = true;
 		char const *error_reason;
@@ -354,7 +354,7 @@ bool visibility_project_sphere(visibility_projection const *projection, real_poi
 		{
 			real dist_2d = sqrt(SQUARE(basis_space_center.n[dimension_index]) + SQUARE(basis_space_center.z));
 
-			if (radius >= dist_2d)
+			if (dist_2d <= radius)
 			{
 				sphere_bound.m[dimension_index][0] = -k_max_bounds;
 				sphere_bound.m[dimension_index][1] = k_max_bounds;

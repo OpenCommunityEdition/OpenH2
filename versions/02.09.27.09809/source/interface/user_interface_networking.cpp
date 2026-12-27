@@ -691,7 +691,9 @@ bool user_interface_matchmaking_initiate()
 {
 	bool result = true;
 
+#ifdef _XBOX
 	cache_file_map_clear_all_failures();
+#endif
 	result = network_life_cycle_initiate_matchmaking();
 
 	return result;
@@ -1150,7 +1152,7 @@ void user_interface_squad_set_join_permission(e_squad_join_permission permission
 		privacy_mode = _network_game_privacy_closed;
 		break;
 	default:
-		match_unreachable(THIS_FILE, 1387);
+		match_unreachable(THIS_FILE, 1385);
 		break;
 	}
 
@@ -1179,7 +1181,7 @@ e_squad_join_permission user_interface_squad_get_join_permission()
 		permission = _permission_game_closed;
 		break;
 	default:
-		match_unreachable(THIS_FILE, 1423);
+		match_unreachable(THIS_FILE, 1421);
 		break;
 	}
 
@@ -1262,7 +1264,7 @@ bool user_interface_squad_is_booting_allowed()
 			break;
 
 		default:
-			match_unreachable(THIS_FILE, 1514);
+			match_unreachable(THIS_FILE, 1512);
 			break;
 		}
 	}
@@ -1295,7 +1297,7 @@ bool user_interface_squad_is_joining_allowed()
 			break;
 
 		default:
-			match_unreachable(THIS_FILE, 1548);
+			match_unreachable(THIS_FILE, 1546);
 			break;
 		}
 	}
@@ -1336,8 +1338,7 @@ e_session_game_mode user_interface_get_session_game_mode()
 			game_mode = _session_game_mode_postgame;
 			break;
 		default:
-			match_unreachable(THIS_FILE, 1596);
-			break;
+			match_unreachable(THIS_FILE, 1594);
 		}
 	}
 
@@ -1526,7 +1527,7 @@ string_id get_game_start_status_string_id(e_session_game_start_status status)
 	case _session_game_start_status_need_teams:
 	case _session_game_start_status_not_leader:
 	case _session_game_start_status_countdown:
-		match_display_assert(THIS_FILE, 1817, false, "this needs more info and must be handled higher up", true);
+		match_display_assert(THIS_FILE, 1823, false, "this needs more info and must be handled higher up", true);
 		break;
 
 	case _session_game_start_status_none:
@@ -1663,7 +1664,7 @@ bool user_interface_game_settings_set_game_variant(s_game_variant const *variant
 	if (variant != NULL)
 	{
 		variant_valid = (variant->game_engine_index == _game_engine_type_none || game_engine_variant_is_valid(variant));
-		match_assert(THIS_FILE, 1934, variant_valid);
+		match_assert(THIS_FILE, 1928, variant_valid);
 	}
 
 	if (variant == NULL || variant_valid)
@@ -1710,7 +1711,7 @@ bool user_interface_squad_start_countdown_timer(e_controller_index controller_in
 		{
 			if (network_life_cycle_squad_is_leader())
 			{
-				match_assert(THIS_FILE, 1994, countdown_timer>=0);
+				match_assert(THIS_FILE, 1988, countdown_timer>=0);
 
 				if (network_squad_session_set_countdown_timer(true, countdown_timer, _network_game_countdown_delayed_reason_none, user_index))
 				{
@@ -1760,7 +1761,7 @@ bool user_interface_squad_stop_countdown_timer(e_controller_index controller_ind
 	long user_index = user_interface_controller_get_user_index(controller_index);
 	bool success = false;
 
-	match_assert(THIS_FILE, 2046, countdown_timer>=0);
+	match_assert(THIS_FILE, 2040, countdown_timer>=0);
 
 	if (user_index != NONE)
 	{
@@ -1827,9 +1828,9 @@ void user_interface_game_settings_restore_preferred_map_and_game()
 	if (!map_loaded)
 	{
 		default_map = levels_get_default_multiplayer_map_id();
-		match_display_assert(THIS_FILE, 2141, default_map != _map_id_none, "map_id != _map_id_none", true);
+		match_display_assert(THIS_FILE, 2135, default_map != _map_id_none, "map_id != _map_id_none", true);
 		map_loaded = user_interface_game_settings_set_map(_campaign_id_none, default_map);
-		match_display_assert(THIS_FILE, 2144, map_loaded, "map_set", true);
+		match_display_assert(THIS_FILE, 2138, map_loaded, "map_set", true);
 	}
 
 	bool variant_set = false;
@@ -1844,7 +1845,7 @@ void user_interface_game_settings_restore_preferred_map_and_game()
 	{
 		build_default_game_variant(&game_variant, _game_variant_type_slayer);
 		variant_set = user_interface_game_settings_set_game_variant(&game_variant);
-		match_assert(THIS_FILE, 2166, variant_set);
+		match_assert(THIS_FILE, 2160, variant_set);
 	}
 }
 
@@ -1953,7 +1954,7 @@ s_transport_secure_identifier const *user_interface_game_settings_get_session_ga
 
 bool user_interface_networking_player_in_current_session(s_player_identifier const *player)
 {
-	match_assert(THIS_FILE, 2336, player!=NULL);
+	match_assert(THIS_FILE, 2330, player!=NULL);
 
 	return network_life_cycle_is_player_in_session(player);
 }
@@ -1985,7 +1986,7 @@ bool user_interface_squad_is_player_valid(long session_player_index)
 		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(session_player_index);
 		dword player_valid_flags;
 
-		match_assert(THIS_FILE, 2396, absolute_index>=0 && absolute_index<k_network_maximum_players_per_session);
+		match_assert(THIS_FILE, 2390, absolute_index>=0 && absolute_index<k_network_maximum_players_per_session);
 
 		if (network_squad_session_get_membership(NULL, NULL, NULL, NULL, NULL, NULL, NULL, &player_valid_flags, NULL))
 		{
@@ -2006,7 +2007,7 @@ bool user_interface_group_is_player_valid(long session_player_index)
 		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(session_player_index);
 		dword player_valid_flags;
 
-		match_assert(THIS_FILE, 2417, absolute_index>=0 && absolute_index<k_network_maximum_players_per_session);
+		match_assert(THIS_FILE, 2411, absolute_index>=0 && absolute_index<k_network_maximum_players_per_session);
 
 		if (network_group_session_get_membership(NULL, NULL, NULL, NULL, NULL, NULL, NULL, &player_valid_flags, NULL))
 		{
@@ -2027,7 +2028,7 @@ bool user_interface_squad_are_player_stats_available(long player_index)
 		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 		dword player_valid_flags;
 
-		match_assert(THIS_FILE, 2439, absolute_index>=0 && absolute_index<k_network_maximum_players_per_session);
+		match_assert(THIS_FILE, 2433, absolute_index>=0 && absolute_index<k_network_maximum_players_per_session);
 
 		if (network_squad_session_get_membership(NULL, NULL, NULL, NULL, NULL, NULL, NULL, &player_valid_flags, NULL))
 		{
@@ -2051,7 +2052,7 @@ long user_interface_squad_get_player_at_local_controller(e_controller_index cont
 
 	if (network_squad_session_get_membership(NULL, &local_peer_index, NULL, NULL, &peer_count, &peers, &player_count, &player_valid_flags, &players))
 	{
-		match_assert(THIS_FILE, 2467, local_peer_index>=0 && local_peer_index<peer_count);
+		match_assert(THIS_FILE, 2461, local_peer_index>=0 && local_peer_index<peer_count);
 
 		for (long user_index = 0; user_index < k_number_of_users; user_index++)
 		{
@@ -2059,8 +2060,8 @@ long user_interface_squad_get_player_at_local_controller(e_controller_index cont
 
 			if (test_player_index != NONE)
 			{
-				match_assert(THIS_FILE, 2474, test_player_index>=0 && test_player_index<k_network_maximum_players_per_session);
-				match_assert(THIS_FILE, 2475, TEST_BIT(player_valid_flags, test_player_index));
+				match_assert(THIS_FILE, 2468, test_player_index>=0 && test_player_index<k_network_maximum_players_per_session);
+				match_assert(THIS_FILE, 2469, TEST_BIT(player_valid_flags, test_player_index));
 
 				if (players[test_player_index].controller_index == controller_index)
 				{
@@ -2079,8 +2080,8 @@ s_player_configuration const *user_interface_squad_get_player_data(long player_i
 	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 	s_player_configuration const *player_data = NULL;
 
-	match_assert(THIS_FILE, 2499, absolute_index>=0 && absolute_index<k_network_maximum_players_per_session);
-	match_assert(THIS_FILE, 2500, user_interface_squad_is_player_valid(player_index));
+	match_assert(THIS_FILE, 2493, absolute_index>=0 && absolute_index<k_network_maximum_players_per_session);
+	match_assert(THIS_FILE, 2494, user_interface_squad_is_player_valid(player_index));
 
 	dword player_valid_flags;
 	s_network_session_player const *players;
@@ -2101,8 +2102,8 @@ s_player_configuration const *user_interface_group_get_player_data(long player_i
 	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 	s_player_configuration const *player_data = NULL;
 
-	match_assert(THIS_FILE, 2521, absolute_index>=0 && absolute_index<k_network_maximum_players_per_session);
-	match_assert(THIS_FILE, 2522, user_interface_group_is_player_valid(player_index));
+	match_assert(THIS_FILE, 2515, absolute_index>=0 && absolute_index<k_network_maximum_players_per_session);
+	match_assert(THIS_FILE, 2516, user_interface_group_is_player_valid(player_index));
 
 	dword player_valid_flags;
 	s_network_session_player const *players;
@@ -2123,8 +2124,8 @@ bool user_interface_squad_is_local_player(long player_index)
 	bool local_player = false;
 	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
-	match_assert(THIS_FILE, 2544, absolute_index>=0 && absolute_index<k_network_maximum_players_per_session);
-	match_assert(THIS_FILE, 2545, user_interface_squad_is_player_valid(player_index));
+	match_assert(THIS_FILE, 2538, absolute_index>=0 && absolute_index<k_network_maximum_players_per_session);
+	match_assert(THIS_FILE, 2539, user_interface_squad_is_player_valid(player_index));
 
 	long local_peer_index;
 	dword player_valid_flags;
@@ -2146,8 +2147,8 @@ bool user_interface_squad_is_player_leader(long player_index)
 	bool squad_leader = false;
 	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
-	match_assert(THIS_FILE, 2571, absolute_index>=0 && absolute_index<k_network_maximum_players_per_session);
-	match_assert(THIS_FILE, 2572, user_interface_squad_is_player_valid(player_index));
+	match_assert(THIS_FILE, 2565, absolute_index>=0 && absolute_index<k_network_maximum_players_per_session);
+	match_assert(THIS_FILE, 2566, user_interface_squad_is_player_valid(player_index));
 
 	long leader_peer_index;
 	dword player_valid_flags;
@@ -2190,7 +2191,7 @@ bool user_interface_network_player_is_in_squad(s_player_identifier const *identi
 {
 	bool player_in_squad = false;
 
-	match_assert(THIS_FILE, 2622, identifier!=NULL);
+	match_assert(THIS_FILE, 2616, identifier!=NULL);
 
 	dword squad_player_valid_flags;
 	s_network_session_player const *squad_players;
@@ -2215,8 +2216,8 @@ long user_interface_session_get_player_index(s_player_identifier const *identifi
 {
 	long result = NONE;
 
-	match_assert(THIS_FILE, 2649, identifier!=NULL);
-	match_assert(THIS_FILE, 2650, session!=NULL);
+	match_assert(THIS_FILE, 2643, identifier!=NULL);
+	match_assert(THIS_FILE, 2644, session!=NULL);
 
 	if (session != NULL && identifier != NULL && session->established())
 	{
@@ -2330,8 +2331,8 @@ long get_initial_countdown_timer()
 
 void user_interface_network_update_live_service_qos(s_transport_qos_result const *qos_result, e_online_nat_type nat_type)
 {
-	match_assert(THIS_FILE, 2729, qos_result);
-	match_assert(THIS_FILE, 2730, nat_type>=0 && nat_type<k_online_nat_type_count);
+	match_assert(THIS_FILE, 2723, qos_result);
+	match_assert(THIS_FILE, 2724, nat_type>=0 && nat_type<k_online_nat_type_count);
 
 	error(_error_silent,
 		"qos to live service: probes %d/%d ping min/med %d/%d bw dn/up %.1f/%.1f NAT type %d",
@@ -2413,7 +2414,7 @@ static void user_interface_recover_from_disconnection(e_session_game_mode curren
 					e_ui_error error_code = _ui_error_none;
 					bool display_ok_cancel = false;
 					bool (*ok_callback)(e_controller_index controller_index) = network_connection_lost_return_to_main_menu;
-					bool (*cancel_callback)(e_controller_index controller_index) = NULL;
+					bool (*cancel_button_callback)(e_controller_index controller_index) = NULL;
 
 					if (g_user_interface_networking_globals.xbox_booted_from_session)
 					{
@@ -2446,7 +2447,7 @@ static void user_interface_recover_from_disconnection(e_session_game_mode curren
 								error_code = _ui_error_xblive_connection_to_xbox_live_lost;
 								display_ok_cancel = true;
 								ok_callback = xbox_live_logon_failure_proceed_to_trouble_shooter;
-								cancel_callback = xbox_live_logon_failure_default_callback;
+								cancel_button_callback = xbox_live_logon_failure_default_callback;
 							}
 							break;
 						}
@@ -2456,10 +2457,11 @@ static void user_interface_recover_from_disconnection(e_session_game_mode curren
 					{
 						if (display_ok_cancel)
 						{
-							display_error_dialog_ok_cancel(_user_interface_channel_game_error, error_code, _console_window, user_interface_controller_get_signed_in_controllers_mask(), ok_callback, cancel_callback, NULL);
+							display_error_dialog_ok_cancel(_user_interface_channel_game_error, error_code, _console_window, user_interface_controller_get_signed_in_controllers_mask(), ok_callback, cancel_button_callback, NULL);
 						}
 						else
 						{
+							match_assert(THIS_FILE, 2882, cancel_button_callback==NULL);
 							display_error_dialog_ok(_user_interface_channel_game_error, error_code, _console_window, user_interface_controller_get_signed_in_controllers_mask(), ok_callback, NULL);
 						}
 					}
@@ -2878,7 +2880,7 @@ static void user_interface_recent_players_update()
 				{
 					s_network_session_player const *player = &players[player_index];
 
-					match_assert(THIS_FILE, 3489, player!=NULL);
+					match_assert(THIS_FILE, 3483, player!=NULL);
 
 					bool should_add = (player->peer_index != local_peer_index &&
 						!player_identifier_is_guest(&player->player_identifier) &&

@@ -1,0 +1,53 @@
+#ifndef __USER_INTERFACE_DIALOG_CALLBACKS_H__
+#define __USER_INTERFACE_DIALOG_CALLBACKS_H__
+#pragma once
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "input/controllers.h"
+
+/* ---------- prototypes */
+
+bool confirmed_live_sign_out_to_play_splitscreen_from_main_menu(e_controller_index controller_index);
+bool confirmed_live_sign_out_to_play_system_link_from_main_menu(e_controller_index controller_index);
+bool confirmed_campaign_without_achievements(e_controller_index controller_index);
+bool confirmed_exit_game(e_controller_index controller_index);
+bool signed_in_to_play_system_link(e_controller_index controller_index);
+bool signed_in_to_play_xbox_live(e_controller_index controller_index);
+bool start_screen_signin_callback(e_controller_index controller_index);
+bool confirmed_save_and_exit_game(e_controller_index controller_index);
+bool confirmed_start_solo_campaign(e_controller_index controller_index);
+bool confirmed_add_favorite(e_controller_index controller_index);
+bool confirmed_remove_favorite(e_controller_index controller_index);
+bool declined_favorite_change(e_controller_index controller_index);
+bool xbox_live_logon_failure_proceed_to_trouble_shooter(e_controller_index controller_index);
+bool launch_dashboard_need_more_space_for_all_saved_games(e_controller_index controller_index);
+bool launch_dashboard_need_profile_space(e_controller_index controller_index);
+bool launch_dashboard_need_variant_space(e_controller_index controller_index);
+bool allow_backout_cancel_callback(e_controller_index controller_index);
+bool load_advanced_keyboard_settings(e_controller_index controller_index); /* the name is ours */
+bool xbox_live_logon_failure_default_callback(e_controller_index controller_index);
+
+/* what the game asks when a checkpoint is not the one whose hash Live has, or when the connection to Live is lost; the names are ours */
+bool load_hash_mismatch_restart_level(e_controller_index controller_index);
+bool load_hash_mismatch_continue_without_achievements(e_controller_index controller_index);
+bool revert_hash_mismatch_restart_level(e_controller_index controller_index);
+bool revert_hash_mismatch_continue_without_achievements(e_controller_index controller_index);
+bool checkpoint_connection_dropped_retry(e_controller_index controller_index);
+bool checkpoint_connection_dropped_continue_without_achievements(e_controller_index controller_index);
+
+bool xbox_live_logon_success_account_has_message(e_controller_index controller_index);
+bool xbox_live_logon_failure_update_required(e_controller_index controller_index);
+bool xbox_live_logon_failure_account_requires_recovery(e_controller_index controller_index);
+bool xbox_live_logon_failure_save_campaign_game_callback(e_controller_index controller_index);
+bool xbox_live_logon_failure_account_requires_maintainance(e_controller_index controller_index);
+bool launch_dashboard_no_free_saved_game_slots(e_controller_index controller_index);
+bool confirmed_overwrite_custom_keyboard_mappings(e_controller_index controller_index);
+bool declined_overwrite_custom_keyboard_mappings(e_controller_index controller_index);
+bool backed_out_of_overwrite_custom_keyboard_mappings(e_controller_index controller_index);
+bool network_connection_lost_return_to_main_menu(e_controller_index controller_index);
+
+bool main_menu_signin_to_join_callback(e_controller_index controller_index);
+
+#endif // __USER_INTERFACE_DIALOG_CALLBACKS_H__

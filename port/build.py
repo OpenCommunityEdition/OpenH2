@@ -58,7 +58,7 @@ def check_memory():
     source = PORT.parent / "versions/02.09.27.09809/source"
     files = MANIFEST["memory"]
     flags = [*compiler(), "-std=c++17", "-O2", "-msse2", "-fms-extensions", "-fasm-blocks",
-             "-fno-operator-names", "-DOPENH2_NATIVE", "-I", "include", "-I", "src", "-I", source]
+             "-fno-operator-names", "-DOPENH2_NATIVE", "-D_XBOX", "-I", "include", "-I", "src", "-I", source]
     if windows:
         flags.append("-Wl,/largeaddressaware")
     with tempfile.TemporaryDirectory() as temp:

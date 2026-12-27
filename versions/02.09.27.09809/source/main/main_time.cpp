@@ -19,11 +19,12 @@
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "saved_games/game_state.h"
 #include "scenario/scenario.h"
+#include "shell/shell_xbox.h"
 #include "tag_files/tag_files.h"
 #include "text/draw_string.h"
 
 #include <stdio.h>
-#include <xtl.h>
+#include "cseries/system_headers.h"
 
 /* ---------- constants */
 
@@ -51,6 +52,7 @@ struct s_main_time_globals
 	__int64 last_milliseconds;
 	__int64 last_vblank_index;
 	__int64 last_initial_vblank_index;
+#ifdef _XBOX
 	__int64 last_achieved_vblank_index;
 	__int64 last_present_vblank_index;
 	short vblank_interval;
@@ -61,12 +63,15 @@ struct s_main_time_globals
 	short next_frame_delta_index;
 	short frame_deltas[k_main_time_frame_delta_history_count];
 	char profile_string[k_main_time_profile_string_length];
+#endif
 };
 
 /* ---------- prototypes */
 
 static __int64 main_time_get_absolute_milliseconds(void);
+#ifdef _XBOX
 static void __cdecl main_time_vertical_blank_interrupt_handler(void const *vblank_data);
+#endif
 
 /* ---------- globals */
 
@@ -88,21 +93,28 @@ void main_time_initialize(void)
 {
 	main_time_globals.last_milliseconds = system_milliseconds();
 	main_time_globals.last_vblank_index = 0;
+#ifdef _XBOX
 	rasterizer_set_vblank_callback(main_time_vertical_blank_interrupt_handler);
 	main_time_globals.next_frame_delta_index = 0;
 	csmemset(main_time_globals.frame_deltas, 0, sizeof(main_time_globals.frame_deltas));
+#endif
 }
 
 void main_time_reset(void)
 {
+#ifdef _XBOX
 	main_time_globals.last_vblank_index = rasterizer_globals.vblank_index;
+#endif
 }
 
 real main_time_update(void)
 {
 	__int64 current_milliseconds = main_time_get_absolute_milliseconds();
+#ifdef _XBOX
 	__int64 current_vblank_index = MAX(main_time_globals.last_vblank_index, main_time_globals.last_present_vblank_index);
+#endif
 	long current_game_time = game_in_progress() ? game_time_get() : 0;
+#ifdef _XBOX
 	__int64 target_vblank_index = current_vblank_index;
 	bool frame_rate_based_on_vblank = true;
 	real seconds_elapsed;
@@ -281,6 +293,19 @@ real main_time_update(void)
 	{
 		seconds_elapsed = (current_milliseconds - main_time_globals.last_milliseconds) / 1000.0f;
 	}
+#else
+	__int64 current_vblank_index;
+	real seconds_elapsed;
+
+	do
+	{
+		shell_idle();
+		current_milliseconds = main_time_get_absolute_milliseconds();
+		seconds_elapsed = (current_milliseconds - main_time_globals.last_milliseconds) * 0.001f;
+	} while (main_time_is_throttled() && game_tick_length() > seconds_elapsed);
+
+	current_vblank_index = rasterizer_globals.vblank_index;
+#endif
 
 	if (movie_recording())
 	{
@@ -300,12 +325,20 @@ real main_time_update(void)
 
 __int64 main_time_get_absolute(void)
 {
+#ifdef _XBOX
 	return main_time_globals.last_vblank_index;
+#else
+	return main_time_globals.last_milliseconds;
+#endif
 }
 
 long main_time_get_absolute_rate(void)
 {
+#ifdef _XBOX
 	return main_time_get_vblank_rate();
+#else
+	return 1000;
+#endif
 }
 
 long main_time_get_vblank_rate(void)
@@ -340,6 +373,7 @@ static __int64 main_time_get_absolute_milliseconds(void)
 	return milliseconds;
 }
 
+#ifdef _XBOX
 static void __cdecl main_time_vertical_blank_interrupt_handler(void const *vblank_data)
 {
 	long frame_delta = rasterizer_vblank_callback(vblank_data);
@@ -350,9 +384,11 @@ static void __cdecl main_time_vertical_blank_interrupt_handler(void const *vblan
 		main_time_globals.next_frame_delta_index = (main_time_globals.next_frame_delta_index + 1) % k_main_time_frame_delta_history_count;
 	}
 }
+#endif
 
 void main_time_throttle(void)
 {
+#ifdef _XBOX
 	__int64 initial_vblank_index = rasterizer_globals.vblank_index;
 	bool throttled = false;
 	bool frame_rate_based_on_vblank = true;
@@ -410,11 +446,16 @@ void main_time_throttle(void)
 	}
 
 	profile_attribute_exit_private(_profile_system_frame, _profile_frame_subsystem_throttle);
+#endif
 }
 
 bool main_time_is_throttled(void)
 {
+#ifdef _XBOX
 	bool throttle = true;
+#else
+	bool throttle = false;
+#endif
 
 	if (rasterizer_globals.device_parameters.vblank_interval == 0)
 	{
@@ -456,6 +497,7 @@ void main_time_frame_rate_display(void)
 		long frame_rate = real_to_long_round(1.0f / MAX(last_framerate_time, 0.01f));
 		real frame_rate_average = (real)frame_rate;
 
+#ifdef _XBOX
 		if (main_time_globals.frame_rate_locked)
 		{
 			frame_rate = main_time_get_vblank_rate() / main_time_globals.vblank_interval;
@@ -476,6 +518,7 @@ void main_time_frame_rate_display(void)
 			average_frame_delta /= count;
 			frame_rate_average = average_frame_delta > 0.0f ? main_time_get_vblank_rate() / average_frame_delta : 0.0f;
 		}
+#endif
 
 		csnzprintf(str, NUMBEROF(str), "[%2.1f] %d", frame_rate_average, frame_rate);
 
@@ -489,6 +532,7 @@ void main_time_frame_rate_display(void)
 		rasterizer_draw_string(&bounds, NULL, NULL, 0, str);
 	}
 
+#ifdef _XBOX
 	if (display_frame_deltas)
 	{
 		rectangle2d bounds;
@@ -515,10 +559,12 @@ void main_time_frame_rate_display(void)
 			index = (index + k_main_time_frame_delta_history_count - 1) % k_main_time_frame_delta_history_count;
 		}
 	}
+#endif
 }
 
 void main_time_frame_rate_debug(void)
 {
+#ifdef _XBOX
 	enum
 	{
 		NUMBER_OF_FRAME_SAMPLES = 8,
@@ -606,4 +652,5 @@ void main_time_frame_rate_debug(void)
 			wait_for_good_framerate = true;
 		}
 	}
+#endif
 }

@@ -100,12 +100,12 @@ bool verify_patch_file(s_scenario_patch_file *patch_file)
 	if (valid)
 	{
 		unsigned long saved_checksum = patch_file->checksum;
-		unsigned long checksum = 0;
+		unsigned long calculated_checksum = 0;
 
 		patch_file->checksum = 0;
-		crc_new(&checksum);
-		crc_checksum_buffer(&checksum, patch_file, sizeof(s_scenario_patch_file));
-		valid = saved_checksum == checksum;
+		crc_new(&calculated_checksum);
+		crc_checksum_buffer(&calculated_checksum, patch_file, sizeof(s_scenario_patch_file));
+		valid = saved_checksum == calculated_checksum;
 		patch_file->checksum = saved_checksum;
 	}
 
@@ -192,7 +192,7 @@ static bool apply_patch(s_downloaded_content const *content, s_scenario_patch_fi
 {
 	bool success = false;
 
-	if (patch_file->type == _scenario_patch_file_type_multiplayer)
+	if (patch_file->scenario_type == _scenario_type_multiplayer)
 	{
 		s_multiplayer_ui_level_definition *level = NULL;
 
@@ -410,17 +410,17 @@ e_map_id levels_get_campaign_next_map_id(e_campaign_id campaign_id, e_map_id map
 	{
 		for (long map_index = 0; map_index < runtime_level_definitions->campaign_levels.count; map_index++)
 		{
-			s_campaign_runtime_level_definition const *level_data = runtime_global_get_campaign_level(map_index);
+			s_campaign_runtime_level_definition const *campaign_level = runtime_global_get_campaign_level(map_index);
 
-			if (level_data->campaign_id == campaign_id && level_data->map_id > map_id)
+			if (campaign_level->campaign_id == campaign_id && campaign_level->map_id > map_id)
 			{
 				if (next_map_id == _map_id_none)
 				{
-					next_map_id = level_data->map_id;
+					next_map_id = campaign_level->map_id;
 				}
-				else if (level_data->map_id < next_map_id)
+				else if (campaign_level->map_id < next_map_id)
 				{
-					next_map_id = level_data->map_id;
+					next_map_id = campaign_level->map_id;
 				}
 			}
 		}
@@ -438,11 +438,11 @@ e_map_id levels_get_campaign_highest_map_id(e_campaign_id campaign_id)
 	{
 		for (long i = 0; i < runtime_level_definitions->campaign_levels.count; i++)
 		{
-			s_campaign_runtime_level_definition const *level = runtime_global_get_campaign_level(i);
+			s_campaign_runtime_level_definition const *campaign_level = runtime_global_get_campaign_level(i);
 
-			if (level->campaign_id == campaign_id && level->map_id != _map_id_none)
+			if (campaign_level->campaign_id == campaign_id && campaign_level->map_id != _map_id_none)
 			{
-				result = MAX(result, level->map_id);
+				result = MAX(result, campaign_level->map_id);
 			}
 		}
 	}
@@ -605,24 +605,24 @@ s_data_array *levels_get_multiplayer_map_handles(void)
 static void build_campaign_map_handles(s_data_array *map_handles, e_campaign_id campaign_id)
 {
 	s_runtime_levels_definition const *runtime_level_definitions = runtime_get_level_definitions();
-	e_map_id map_ids[k_maximum_campaign_levels];
+	e_map_id levels[k_maximum_campaign_levels];
 	long count = 0;
 
 	if (runtime_level_definitions != NULL)
 	{
 		for (long i = 0; i < runtime_level_definitions->campaign_levels.count; i++)
 		{
-			s_campaign_runtime_level_definition const *level = runtime_global_get_campaign_level(i);
+			s_campaign_runtime_level_definition const *campaign_level = runtime_global_get_campaign_level(i);
 
-			if (level->campaign_id == campaign_id && level->map_id != _map_id_none)
+			if (campaign_level->campaign_id == campaign_id && campaign_level->map_id != _map_id_none)
 			{
-				map_ids[count] = level->map_id;
+				levels[count] = campaign_level->map_id;
 				count++;
 			}
 		}
 	}
 
-	sort_and_build_level_handles(map_handles, map_ids, count, false);
+	sort_and_build_level_handles(map_handles, levels, count, false);
 }
 
 static void build_multiplayer_map_handles(s_data_array *map_handles)
@@ -630,39 +630,39 @@ static void build_multiplayer_map_handles(s_data_array *map_handles)
 	s_ui_levels_definition *ui_level_definitions = ui_get_level_definitions();
 	e_map_id map_ids[k_maximum_multiplayer_levels];
 	long count = 0;
-	c_static_stack<long, k_maximum_multiplayer_levels> locked_levels;
+	c_static_stack<long, k_maximum_multiplayer_levels> unlockable_levels;
 
 	if (ui_level_definitions != NULL)
 	{
 		for (long i = 0; i < ui_level_definitions->multiplayer_levels.count; i++)
 		{
-			s_multiplayer_ui_level_definition const *level = ui_global_get_multiplayer_level(i);
+			s_multiplayer_ui_level_definition const *multiplayer_level = ui_global_get_multiplayer_level(i);
 
-			if (level->map_id != _map_id_none)
+			if (multiplayer_level->map_id != _map_id_none)
 			{
-				map_ids[count] = level->map_id;
+				map_ids[count] = multiplayer_level->map_id;
 				count++;
 
-				if (level->flags.test(_multiplayer_ui_level_requires_unlock_bit))
+				if (multiplayer_level->flags.test(_multiplayer_ui_level_requires_unlock_bit))
 				{
-					locked_levels.push_back(level->map_id);
+					unlockable_levels.push_back(multiplayer_level->map_id);
 				}
 			}
 		}
 	}
 
 	sort_and_build_level_handles(map_handles, map_ids, count, true);
-	qsort_4byte(locked_levels.get_elements(), locked_levels.count(), sort_level_indices, NULL);
+	qsort_4byte(unlockable_levels.get_elements(), unlockable_levels.count(), sort_level_indices, NULL);
 
 	{
-		c_data_iterator<s_level_handle_datum> iterator;
+		c_data_iterator<s_level_handle_datum> map_iterator;
 
-		iterator.begin(map_handles);
-		while (iterator.next())
+		map_iterator.begin(map_handles);
+		while (map_iterator.next())
 		{
-			s_level_handle_datum *level_handle = iterator.get_datum();
+			s_level_handle_datum *level_handle = map_iterator.get_datum();
 
-			if (bsearch_4byte(level_handle->map_id, locked_levels.get_elements(), locked_levels.count(), compare_level_indices, NULL) != NONE)
+			if (bsearch_4byte(level_handle->map_id, unlockable_levels.get_elements(), unlockable_levels.count(), compare_level_indices, NULL) != NONE)
 			{
 				level_handle->requires_unlock = true;
 			}
@@ -740,15 +740,15 @@ static int __cdecl sort_multiplayer_map(void const *a, void const *b)
 {
 	e_map_id id_a = *(e_map_id const *)a;
 	e_map_id id_b = *(e_map_id const *)b;
-	s_multiplayer_ui_level_definition const *ui_level_a = levels_get_multiplayer_ui_level(id_a);
-	s_multiplayer_ui_level_definition const *ui_level_b = levels_get_multiplayer_ui_level(id_b);
+	s_multiplayer_ui_level_definition const *level_data_a = levels_get_multiplayer_ui_level(id_a);
+	s_multiplayer_ui_level_definition const *level_data_b = levels_get_multiplayer_ui_level(id_b);
 	int result;
 
-	if (ui_level_a->sort_order > ui_level_b->sort_order)
+	if (level_data_a->sort_order > level_data_b->sort_order)
 	{
 		result = 1;
 	}
-	else if (ui_level_a->sort_order < ui_level_b->sort_order)
+	else if (level_data_a->sort_order < level_data_b->sort_order)
 	{
 		result = -1;
 	}

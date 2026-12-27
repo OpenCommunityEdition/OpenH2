@@ -47,6 +47,10 @@ struct s_shader_pass_postprocess_implementation_new;
 
 /* ---------- prototypes */
 
+#ifdef TAG_BUILD
+bool shader_postprocess(long shader_index, tag_block const *shader_parameters, long shader_template_index, tag_block const *postprocess_properties, tag_block *postprocess_definition);
+#endif
+
 void shader_initialize_for_game(void);
 s_shader_postprocess_definition_new const *shader_postprocess_definition_get(long definition_index);
 __forceinline long shader_get_pass_count(long shader_index, long level_of_detail, long render_layer);
@@ -79,7 +83,7 @@ extern unsigned long k_shader_switch_externs[BIT_VECTOR_SIZE_IN_LONGS(k_shader_s
 __forceinline s_shader_template_postprocess_definition_new const *shader_template_postprocess_definition_from_shader(long shader_index)
 {
 	s_shader_postprocess_definition_new const *postprocess_definition = shader_postprocess_definition_get(shader_index);
-	s_shader_template const *shader_template = (s_shader_template const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, postprocess_definition->shader_template_index);
+	s_shader_template_definition const *shader_template = (s_shader_template_definition const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, postprocess_definition->shader_template_index);
 
 	return TAG_BLOCK_GET_ELEMENT(&shader_template->postprocess_definition, 0, s_shader_template_postprocess_definition_new);
 }
@@ -104,7 +108,7 @@ __forceinline s_shader_pass_postprocess_implementation_new const *shader_get_pas
 	match_assert(SHADER_POSTPROCESS_DEFINITIONS_H, 958, pass>=0 && pass<template_layer->count);
 
 	s_shader_template_postprocess_pass_new const *template_pass = shader_template_definition->get_pass(template_layer->start_index + pass);
-	s_shader_pass const *shader_pass = (s_shader_pass const *)tag_get(SHADER_PASS_DEFINITION_TAG, template_pass->pass.index);
+	s_shader_pass_definition const *shader_pass = (s_shader_pass_definition const *)tag_get(SHADER_PASS_DEFINITION_TAG, template_pass->pass.index);
 	s_shader_pass_postprocess_definition_new const *pass_definition = TAG_BLOCK_GET_ELEMENT(&shader_pass->postprocess_definition, 0, s_shader_pass_postprocess_definition_new);
 
 	return pass_definition->get_implementation(implementation_index);
@@ -147,7 +151,7 @@ __forceinline long shader_get_pass_count(long shader_index, long level_of_detail
 	s_shader_template_postprocess_definition_new const *template_postprocess= shader_template_postprocess_definition_from_shader(shader_index);
 	s_shader_template_postprocess_level_of_detail_new const *template_lod= template_postprocess->get_level_of_detail(level_of_detail);
 
-	match_assert(SHADER_POSTPROCESS_DEFINITIONS_H, 998, render_layer>=0 && render_layer<template_lod->layers.count);
+	match_assert(SHADER_POSTPROCESS_DEFINITIONS_H, 1015, render_layer>=0 && render_layer<template_lod->layers.count);
 
 	return template_postprocess->get_layer(template_lod->layers.start_index + render_layer)->count;
 }

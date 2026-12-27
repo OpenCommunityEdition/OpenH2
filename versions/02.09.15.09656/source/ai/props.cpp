@@ -436,7 +436,7 @@ short prop_get_visibility(long actor_index, long pref_index, bool player, short 
 	prop_ref_datum *pref = PROP_REF_GET(pref_index);
 	unit_datum *prop_unit = UNIT_TRY_AND_GET(pref->object_index);
 	bool enemy = pref->type == _prop_type_enemy;
-	short visibility_limit = _actor_perception_full;
+	short lighting = _prop_lighting_bright;
 	bool invisible = (squad != NULL && TEST_BIT(squad->flags, _squad_runtime_blind_bit)) || actor->state.mode == _actor_mode_asleep || actor->state.blind;
 
 	if ((ai_behavior_modification_allowed() && AI_DEBUG_ENABLED(blind))
@@ -490,7 +490,7 @@ short prop_get_visibility(long actor_index, long pref_index, bool player, short 
 			sense_position,
 			&target_data->head_position,
 			&target_data->body_position,
-			visibility_limit,
+			lighting,
 			line_of_sight,
 			use_frustum,
 			player,

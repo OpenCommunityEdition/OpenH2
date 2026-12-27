@@ -72,8 +72,10 @@ void async_set_buffer(void *new_buffer, long new_buffer_size)
 		"attempting to set a new async task buffer while the old non-default one is in use");
 	match_assert(THIS_FILE, 73, new_buffer);
 	match_assert(THIS_FILE, 74, new_buffer_size>0);
+#ifdef _XBOX
 	match_vassert(THIS_FILE, 77, new_buffer_size % k_dvd_sector_size == 0,
 		"async task buffer size must be aligned to DVD sector size");
+#endif
 
 	if (new_buffer)
 	{

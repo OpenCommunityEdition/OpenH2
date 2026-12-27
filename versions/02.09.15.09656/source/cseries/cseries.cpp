@@ -741,7 +741,7 @@ char const *get_language_suffix(e_language language)
 	{
 		e_language language;
 		char const *suffix;
-	} suffixes[] =
+	} language_table[] =
 	{
 		{ _language_english, "" },
 		{ _language_japanese, "jpn" },
@@ -755,11 +755,11 @@ char const *get_language_suffix(e_language language)
 	};
 	char const *result = "";
 
-	for (long i = 0; i < NUMBEROF(suffixes); i++)
+	for (long i = 0; i < NUMBEROF(language_table); i++)
 	{
-		if (suffixes[i].language == language)
+		if (language_table[i].language == language)
 		{
-			result = suffixes[i].suffix;
+			result = language_table[i].suffix;
 			break;
 		}
 	}
@@ -782,7 +782,7 @@ char const *get_language_display_name(e_language language)
 	{
 		e_language language;
 		char const *name;
-	} names[] =
+	} language_table[] =
 	{
 		{ _language_english, "english" },
 		{ _language_japanese, "japanese" },
@@ -795,11 +795,11 @@ char const *get_language_display_name(e_language language)
 		{ _language_portuguese, "portuguese" }
 	};
 
-	for (long i = 0; i < NUMBEROF(names); i++)
+	for (long i = 0; i < NUMBEROF(language_table); i++)
 	{
-		if (names[i].language == language)
+		if (language_table[i].language == language)
 		{
-			result = names[i].name;
+			result = language_table[i].name;
 		}
 	}
 

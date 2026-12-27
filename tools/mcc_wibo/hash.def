@@ -1,0 +1,5 @@
+EXPORTS
+CryptCreateHash=hash_create@20
+CryptDestroyHash=hash_destroy@4
+CryptHashData=hash_data@16
+CryptGetHashParam=hash_param@20

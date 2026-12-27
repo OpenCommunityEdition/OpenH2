@@ -1220,15 +1220,15 @@ void voice_interface_update_local_player_voice(long local_player_index)
 
 void voice_interface_update_remote_player_voice(long remote_player_index)
 {
-	s_network_session_player const *session_players = voice_get_session_players();
+	s_network_session_player const *players = voice_get_session_players();
 
 	match_assert(THIS_FILE, 1559, g_voice_interface_globals.initialized);
 	match_assert(THIS_FILE, 1560, g_voice_engine.initialized());
-	match_vassert(THIS_FILE, 1561, session_players, "players");
+	match_assert(THIS_FILE, 1561, players);
 	match_assert(THIS_FILE, 1562, voice_player_index_valid(remote_player_index));
 
-	g_voice_interface_globals.player_mute_masks[remote_player_index] = session_players[remote_player_index].player_mute_mask;
-	g_voice_interface_globals.player_flags[remote_player_index] = session_players[remote_player_index].player_voice_flags;
+	g_voice_interface_globals.player_mute_masks[remote_player_index] = players[remote_player_index].player_mute_mask;
+	g_voice_interface_globals.player_flags[remote_player_index] = players[remote_player_index].player_voice_flags;
 
 	bool has_device = voice_player_has_voice_device(remote_player_index);
 	bool remote_player_has_voice = voice_remote_player_has_voice(remote_player_index);
@@ -2013,8 +2013,8 @@ player_datum const *voice_get_player_datum(long player_index)
 	{
 		if (voice_player_is_valid_in_game(player_index))
 		{
-			long absolute_player_index = player_index_from_absolute_player_index(player_index);
-			result = DATUM_GET(player_data, absolute_player_index, player_datum const);
+			long datum_index = player_index_from_absolute_player_index(player_index);
+			result = DATUM_GET(player_data, datum_index, player_datum const);
 		}
 	}
 
@@ -2166,7 +2166,7 @@ void voice_interface_update_controller_network_properties(e_controller_index con
 			&network_voice_settings))
 		{
 			unsigned long controller_voice_settings = voice_get_controller_settings(controller_index);
-			match_vassert(THIS_FILE, 2719, csmemcmp(&controller_user_identifier, &network_user_identifier, sizeof(s_player_identifier)) == 0, "memcmp(&controller_user_identifier, &network_user_identifier, sizeof(s_player_identifier))==0");
+			match_assert(THIS_FILE, 2719, memcmp(&controller_user_identifier, &network_user_identifier, sizeof(s_player_identifier))==0);
 			match_assert(THIS_FILE, 2720, user_properties_controller_index == controller_index);
 			network_session_interface_set_local_user_properties(user_index, controller_index, &user_properties, controller_voice_settings);
 		}

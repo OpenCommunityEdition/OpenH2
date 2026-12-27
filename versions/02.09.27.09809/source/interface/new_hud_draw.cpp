@@ -38,7 +38,7 @@ NEW_HUD_DRAW.CPP
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
-#include <xtl.h>
+#include "cseries/system_headers.h"
 
 /* ---------- constants */
 
@@ -137,6 +137,7 @@ void new_hud_draw_bitmap_quad(
 		new_hud_global_shader_data.bitmap_group_index = bitmap_group_index;
 		new_hud_global_shader_data.bitmap_index = bitmap_index;
 
+#ifdef _XBOX
 		rasterizer_shader_signal_new_light();
 		rasterizer_shader_signal_new_extern_info(NULL);
 		rasterizer_shader_signal_new_extern_info(&g_shader_extern_info);
@@ -157,6 +158,7 @@ void new_hud_draw_bitmap_quad(
 			D3DDevice::SetVertexData4f(NONE, vertices[vertex_index].position.i, vertices[vertex_index].position.j, vertices[vertex_index].z, vertices[vertex_index].w);
 		}
 		D3DDevice::End();
+#endif
 	}
 }
 
@@ -303,6 +305,7 @@ void new_hud_draw_text_widget(
 	s_hud_text_widget_definition *definition,
 	real *input_values)
 {
+#ifdef _XBOX
 	if (definition->string != 0 && definition->shader.index != NONE)
 	{
 		c_static_wchar_string<256> text;
@@ -385,6 +388,7 @@ void new_hud_draw_text_widget(
 			rasterizer_draw_wchar_string_shader(&draw_bounds, text, 1.0f);
 		}
 	}
+#endif
 }
 
 bool new_hud_use_elite_hud(long user_index)

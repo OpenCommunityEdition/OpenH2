@@ -21,6 +21,13 @@ enum
 	k_maximum_variants_per_model = 64
 };
 
+#ifdef TAG_BUILD
+enum
+{
+	MAXIMUM_MATERIALS_PER_MODEL = 32
+};
+#endif
+
 enum e_model_state
 {
 	_model_state_default = 0,

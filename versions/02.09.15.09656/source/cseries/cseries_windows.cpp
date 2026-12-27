@@ -70,11 +70,11 @@ void system_unique_identifier_get(system_unique_identifier *identifier)
 
 bool system_unique_identifiers_equal(system_unique_identifier const *identifier1, system_unique_identifier const *identifier2)
 {
-	system_unique_identifier zero;
+	system_unique_identifier default_identifier;
 
-	csmemset(&zero, 0, sizeof(zero));
+	csmemset(&default_identifier, 0, sizeof(default_identifier));
 
-	return csmemcmp(identifier1, &zero, sizeof(zero)) != 0
+	return csmemcmp(identifier1, &default_identifier, sizeof(default_identifier)) != 0
 		&& csmemcmp(identifier1, identifier2, sizeof(*identifier1)) == 0;
 }
 

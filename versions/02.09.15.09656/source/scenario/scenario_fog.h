@@ -50,7 +50,7 @@ struct s_render_fog
 	real atmospheric_max_distance;
 
 	real_rgb_color secondary_color;
-	real secondary_max_density;
+	real atmospheric_secondary_max_density;
 	real secondary_min_distance;
 	real secondary_max_distance;
 

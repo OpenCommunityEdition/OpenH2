@@ -11,7 +11,7 @@
 
 struct s_decorator_projected_decal
 {
-	byte decorator_set_index;
+	char decorator_set_index;
 	byte class_index;
 	byte permutation_index;
 	byte sprite_index;

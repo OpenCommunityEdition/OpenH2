@@ -27,14 +27,14 @@ enum
 
 /* ---------- public code */
 
-void collision_bsp_physics_fixup(s_collision_bsp_physics_definition *definition, collision_bsp const *bsp)
+void collision_bsp_physics_fixup(s_collision_bsp_physics_definition *collision_bsp_physics_definition, collision_bsp const *bsp)
 {
 	if (bsp->surfaces.count > 0)
 	{
-		hkMoppCode *mopp_code = mopp_code_data_get_mopp_code(&definition->mopp_code_data, 0);
-		new(&definition->collision_geometry_shape) c_collision_geometry_shape(true, bsp);
-		new(&definition->mopp_bv_tree_shape) c_mopp_bv_tree_shape(true, NULL, &definition->collision_geometry_shape, mopp_code);
-		new(&definition->convex_welder_shape) c_convex_welder_shape(true, &definition->mopp_bv_tree_shape);
+		hkMoppCode *mopp_code = mopp_code_data_get_mopp_code(&collision_bsp_physics_definition->mopp_code_data, 0);
+		new(&collision_bsp_physics_definition->collision_geometry_shape) c_collision_geometry_shape(true, bsp);
+		new(&collision_bsp_physics_definition->mopp_bv_tree_shape) c_mopp_bv_tree_shape(true, NULL, &collision_bsp_physics_definition->collision_geometry_shape, mopp_code);
+		new(&collision_bsp_physics_definition->convex_welder_shape) c_convex_welder_shape(true, &collision_bsp_physics_definition->mopp_bv_tree_shape);
 
 		match_assert(THIS_FILE, 125, mopp_code->getReferenceCount()==1+k_mopp_code_post_shape_construction_additional_references);
 	}

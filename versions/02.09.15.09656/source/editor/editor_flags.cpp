@@ -316,22 +316,22 @@ void editor_flags_dump_named_filtered(char const *filter, char const *name)
 
 			if (!filter || strstr(comment_flag->name, filter))
 			{
-				real_point3d points[4];
+				real_point3d comment_quad[4];
 
-				points[0].x = comment_flag->position.x - 0.05f;
-				points[0].y = comment_flag->position.y - 0.05f;
-				points[0].z = comment_flag->position.z;
-				points[1].x = comment_flag->position.x - 0.05f;
-				points[1].y = comment_flag->position.y + 0.05f;
-				points[1].z = comment_flag->position.z;
-				points[2].x = comment_flag->position.x + 0.05f;
-				points[2].y = comment_flag->position.y + 0.05f;
-				points[2].z = comment_flag->position.z;
-				points[3].x = comment_flag->position.x + 0.05f;
-				points[3].y = comment_flag->position.y - 0.05f;
-				points[3].z = comment_flag->position.z;
+				comment_quad[0].x = comment_flag->position.x - 0.05f;
+				comment_quad[0].y = comment_flag->position.y - 0.05f;
+				comment_quad[0].z = comment_flag->position.z;
+				comment_quad[1].x = comment_flag->position.x - 0.05f;
+				comment_quad[1].y = comment_flag->position.y + 0.05f;
+				comment_quad[1].z = comment_flag->position.z;
+				comment_quad[2].x = comment_flag->position.x + 0.05f;
+				comment_quad[2].y = comment_flag->position.y + 0.05f;
+				comment_quad[2].z = comment_flag->position.z;
+				comment_quad[3].x = comment_flag->position.x + 0.05f;
+				comment_quad[3].y = comment_flag->position.y - 0.05f;
+				comment_quad[3].z = comment_flag->position.z;
 
-				error_geometry_named_polygon(comment_flag->name, NUMBEROF(points), points, global_real_argb_red);
+				error_geometry_named_polygon(comment_flag->name, NUMBEROF(comment_quad), comment_quad, global_real_argb_red);
 			}
 		}
 
@@ -361,20 +361,20 @@ void editor_flags_export_named_filtered(char const *filter, char const *name)
 
 	if (global_scenario)
 	{
-		c_static_string<256> file_name;
+		c_static_string<256> output_name;
 
-		file_name.set("d:\\");
-		file_name.append(scenario_get_name());
+		output_name.set("d:\\");
+		output_name.append(scenario_get_name());
 		if (name && name[0])
 		{
-			file_name.append("_");
-			file_name.append(name);
+			output_name.append("_");
+			output_name.append(name);
 		}
-		file_name.append("_comments.txt");
+		output_name.append("_comments.txt");
 
-		FILE *file = fopen(file_name.get_string(), "w");
+		FILE *output_file = fopen(output_name.get_string(), "w");
 
-		if (file)
+		if (output_file)
 		{
 			long comment_count;
 			editor_comment_definition const *all_comment_flags = editor_flags_get(&comment_count);
@@ -385,13 +385,13 @@ void editor_flags_export_named_filtered(char const *filter, char const *name)
 
 				if (!filter || strstr(comment_flag->name, filter))
 				{
-					fprintf(file, "%f %f %f\n%s\n%s\n", comment_flag->position.x, comment_flag->position.y, comment_flag->position.z,
+					fprintf(output_file, "%f %f %f\n%s\n%s\n", comment_flag->position.x, comment_flag->position.y, comment_flag->position.z,
 						comment_flag->name, comment_flag->comment);
 				}
 			}
 
-			fclose(file);
-			console_printf("exported '%s'", file_name.get_string());
+			fclose(output_file);
+			console_printf("exported '%s'", output_name.get_string());
 		}
 	}
 }

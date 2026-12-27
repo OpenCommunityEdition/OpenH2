@@ -77,7 +77,14 @@ enum e_sound_class_internal_flag
 	_sound_class_valid_bit = 0,
 	_sound_class_speech_bit,
 	_sound_class_scripted_bit,
-	_sound_class_stops_with_object_bit
+	_sound_class_stops_with_object_bit,
+	_sound_class_unused_bit,
+	_sound_class_valid_doppler_factor_bit,
+	_sound_class_valid_transmission_multiplier_bit,
+	_sound_class_multilingual_bit,
+#ifdef TAG_BUILD
+	k_number_of_internal_sound_class_flags
+#endif
 };
 
 enum e_sound_class_external_flag
@@ -148,6 +155,11 @@ struct sound_class_definition
 		return TEST_BIT(internal_flags, _sound_class_scripted_bit);
 	}
 
+	bool is_multilingual() const
+	{
+		return TEST_BIT(internal_flags, _sound_class_multilingual_bit);
+	}
+
 	bool stops_with_object() const
 	{
 		return TEST_BIT(internal_flags, _sound_class_stops_with_object_bit);
@@ -186,6 +198,11 @@ struct sound_class_definition
 	bool always_use_speakers() const
 	{
 		return TEST_BIT(external_flags, _sound_class_always_have_speaker_output_bit);
+	}
+
+	bool keep_in_main_menu() const
+	{
+		return TEST_BIT(external_flags, _sound_class_keep_in_main_menu_bit);
 	}
 
 	bool ignore_stereo_headroom() const
@@ -268,6 +285,10 @@ void sound_class_set_gain_db(char const *substring, real_decibel gain_db, real t
 void scripting_sound_class_set_gain(char const *substring, real gain, short hs_ticks);
 void scripting_sound_class_set_gain_db(char const *substring, real gain_in_decibels, short hs_ticks);
 void scripting_sound_class_enable_ducker(char const *substring, bool enable_ducker);
+#ifdef TAG_BUILD
+bool sound_classes_tag_fixup(long sound_classes_index);
+sound_class_definition const *sound_class_get_default(short class_index);
+#endif
 s_sound_class_debug_definition *sound_class_debug_get(short class_index);
 void sound_classes_show_in_channel_debug(char const *substring, bool show);
 void sound_classes_debug_sound_start(char const *substring, bool debug);
@@ -277,5 +298,8 @@ void sound_classes_definition_handle_parameter_update(long tag_index, long param
 /* ---------- globals */
 
 extern char const *sound_class_names[NUMBER_OF_SOUND_CLASSES];
+#ifdef TAG_BUILD
+extern tag_group sound_classes_group;
+#endif
 
 #endif // __SOUND_CLASSES_H__

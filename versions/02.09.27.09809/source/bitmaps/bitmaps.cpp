@@ -5,6 +5,7 @@
 #include "bitmaps/bitmap_palettes.h"
 #include "bitmaps/bitmap_utilities.h"
 #include "bitmaps/bitmaps.h"
+#include "bitmaps/half_to_real.h"
 #include "bitmaps/s3tc/s3tc.h"
 #include "cache/cache_file_dynamic.h"
 #include "cseries/cseries_errors.h"
@@ -52,7 +53,6 @@ enum
 
 /* ---------- prototypes */
 
-inline real half_to_real(unsigned short y);
 static bool bitmap_format_type_valid_width(short format, short type, short width);
 static bool bitmap_format_type_valid_height(short format, short type, short height);
 static bool bitmap_format_type_valid_depth(short format, short type, short depth);
@@ -228,7 +228,7 @@ bitmap_data *bitmap_2d_new(short width, short height, short mipmap_count_excludi
 	if (bitmap)
 	{
 		csmemset(bitmap, 0, sizeof(bitmap_data));
-		bitmap->signature = BITMAP_SIGNATURE;
+		bitmap->signature = k_bitmap_signature;
 		bitmap->width = width;
 		bitmap->height = height;
 		bitmap->depth = 1;
@@ -287,7 +287,7 @@ bitmap_data *bitmap_3d_new(short width, short height, short depth, short mipmap_
 	if (bitmap)
 	{
 		csmemset(bitmap, 0, sizeof(bitmap_data));
-		bitmap->signature = BITMAP_SIGNATURE;
+		bitmap->signature = k_bitmap_signature;
 		bitmap->width = width;
 		bitmap->height = height;
 		bitmap->depth = (char)depth;
@@ -340,7 +340,7 @@ bitmap_data *bitmap_cube_map_new(short width, short mipmap_count_excluding_highe
 	if (bitmap)
 	{
 		csmemset(bitmap, 0, sizeof(bitmap_data));
-		bitmap->signature = BITMAP_SIGNATURE;
+		bitmap->signature = k_bitmap_signature;
 		bitmap->width = width;
 		bitmap->height = width;
 		bitmap->depth = 1;
@@ -612,14 +612,14 @@ unsigned long bitmap_format_to_a8r8g8b8(short format, void const *mipmap_address
 	}
 	case _bitmap_format_rgbfp16:
 	{
-		rgb_color half_color = ((rgb_color const *)mipmap_address)[pixel_index];
-		real_argb_color color;
+		rgb_color color = ((rgb_color const *)mipmap_address)[pixel_index];
+		real_argb_color fp_color;
 
-		color.alpha = 1.0f;
-		color.red = PIN(half_to_real(half_color.red) * FLOATING_POINT_PIXEL_SCALE, 0.0f, 1.0f);
-		color.green = PIN(half_to_real(half_color.green) * FLOATING_POINT_PIXEL_SCALE, 0.0f, 1.0f);
-		color.blue = PIN(half_to_real(half_color.blue) * FLOATING_POINT_PIXEL_SCALE, 0.0f, 1.0f);
-		result = real_argb_color_to_pixel32(&color);
+		fp_color.alpha = 1.0f;
+		fp_color.red = PIN(half_to_real(color.red) * FLOATING_POINT_PIXEL_SCALE, 0.0f, 1.0f);
+		fp_color.green = PIN(half_to_real(color.green) * FLOATING_POINT_PIXEL_SCALE, 0.0f, 1.0f);
+		fp_color.blue = PIN(half_to_real(color.blue) * FLOATING_POINT_PIXEL_SCALE, 0.0f, 1.0f);
+		result = real_argb_color_to_pixel32(&fp_color);
 		break;
 	}
 	case _bitmap_format_v8u8:
@@ -642,26 +642,6 @@ unsigned long bitmap_format_to_a8r8g8b8(short format, void const *mipmap_address
 	}
 
 	return result;
-}
-
-/* The exponent is in the low bits, below the mantissa: this is not the usual layout. */
-inline real half_to_real(unsigned short y)
-{
-	long const k_mantissa_mask = 0x7fe0;
-	long const k_exponent_mask = 0x1f;
-	long const k_exponent_offset = 15;
-
-	long in_sign = (y & 0x8000) >> 15;
-	long in_mantissa = (y & k_mantissa_mask) >> 5;
-	long in_exponent = (y & k_exponent_mask) - k_exponent_offset;
-
-	long out_sign = in_sign;
-	long out_mantissa = in_mantissa << 13;
-	long out_exponent = in_exponent + 127;
-
-	long result = (out_sign << 31) | (out_exponent << 23) | out_mantissa;
-
-	return *(real *)&result;
 }
 
 unsigned long bitmap_2d_get_pixel(bitmap_data const *bitmap, real_point2d const *point, real lod)
@@ -781,15 +761,19 @@ static unsigned long bitmap_get_pixel_internal(void const *base_address, long pi
 	{
 		long pixel_index;
 
+#ifdef TAG_BUILD
+		if (TEST_BIT(flags, _bitmap_swizzled_by_tool_bit))
+#else
 		if (TEST_BIT(flags, _bitmap_swizzled_bit))
+#endif
 		{
-			long offsets[2];
+			long result[2];
 
 			match_assert(THIS_FILE, 781, x>=0 && x<4096);
 			match_assert(THIS_FILE, 782, y>=0 && y<4096);
 
-			bitmap_swizzle_vector2d(mipmap_width, mipmap_height, x, y, offsets);
-			pixel_index = offsets[0] | offsets[1];
+			bitmap_swizzle_vector2d(mipmap_width, mipmap_height, x, y, result);
+			pixel_index = result[0] | result[1];
 		}
 		else
 		{
@@ -895,16 +879,16 @@ unsigned long bitmap_cube_map_get_pixel(bitmap_data const *bitmap, real_vector3d
 		set_real_vector2d(&sample, vector->i / (vector->j), (vector->k) / vector->j);
 		break;
 	case _cube_map_positive_y:
-		set_real_vector2d(&sample, (vector->k) / -vector->i, (vector->j) / vector->i);
+		set_real_vector2d(&sample, vector->k / (-vector->i), vector->j / vector->i);
 		break;
 	case _cube_map_negative_y:
-		set_real_vector2d(&sample, vector->i / -vector->j, -vector->k / -vector->j);
+		set_real_vector2d(&sample, vector->i / (-vector->j), (-vector->k) / (-vector->j));
 		break;
 	case _cube_map_positive_z:
 		set_real_vector2d(&sample, vector->i / (vector->k), -(vector->j) / vector->k);
 		break;
 	case _cube_map_negative_z:
-		set_real_vector2d(&sample, -vector->i / -vector->k, (vector->j) / -vector->k);
+		set_real_vector2d(&sample, (-vector->i) / (-vector->k), vector->j / (-vector->k));
 		break;
 	default:
 		match_unreachable(THIS_FILE, 1012);
@@ -1235,7 +1219,7 @@ bool bitmap_verify(bitmap_data const *bitmap, bool import)
 
 	match_assert(THIS_FILE, 1425, bitmap);
 
-	if (bitmap->signature != BITMAP_SIGNATURE
+	if (bitmap->signature != k_bitmap_signature
 		|| !VALID_BITS(bitmap->flags, k_bitmap_flag_count)
 		|| !(bitmap->type >= 0 && bitmap->type < k_bitmap_type_count)
 		|| !(bitmap->format >= 0 && bitmap->format < k_bitmap_format_count)
@@ -1315,7 +1299,7 @@ e_add_resource_result bitmap_write_to_cache(bitmap_data *bitmap, void *context, 
 
 		if (success)
 		{
-			bitmap->pixels_offset[texture_size] = pixels_offset;
+			bitmap->cache_pixels_offset[texture_size] = pixels_offset;
 			bitmap->pixels_size[texture_size] = postprocessed_size;
 			bitmap->cache_block_index[texture_size] = NONE;
 			bitmap->cache_base_address[texture_size] = NULL;
@@ -1366,6 +1350,9 @@ bool bitmap_write_pixels_to_buffer(bitmap_data *bitmap, long mipmap_index, long 
 			if (swizzled)
 			{
 				SET_BIT(bitmap->flags, _bitmap_swizzled_bit, true);
+#ifdef TAG_BUILD
+				SET_BIT(bitmap->flags, _bitmap_swizzled_by_tool_bit, true);
+#endif
 			}
 		}
 	}

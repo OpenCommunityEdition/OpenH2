@@ -594,10 +594,10 @@ real render_projection_cube_fraction(render_projection const *projection, real_r
 		match_assert(THIS_FILE, 882, projection->projection_matrix[1][3]==0.0f);
 		match_assert(THIS_FILE, 883, projection->projection_matrix[3][3]==0.0f);
 
-		bounds2d.x0 = MAX(MIN((m00 * bounds->x0 + m20 * bounds->z0) * -ooz0, (m00 * bounds->x0 + m20 * bounds->z1) * -ooz1), -1.0f);
-		bounds2d.y0 = MAX(MIN((m11 * bounds->y0 + m21 * bounds->z0) * -ooz0, (m11 * bounds->y0 + m21 * bounds->z1) * -ooz1), -1.0f);
-		bounds2d.x1 = MIN(MAX((m00 * bounds->x1 + m20 * bounds->z0) * -ooz0, (m00 * bounds->x1 + m20 * bounds->z1) * -ooz1), 1.0f);
-		bounds2d.y1 = MIN(MAX((m11 * bounds->y1 + m21 * bounds->z0) * -ooz0, (m11 * bounds->y1 + m21 * bounds->z1) * -ooz1), 1.0f);
+		bounds2d.x0 = MAX(MIN((m00 * bounds->x0 + m20 * bounds->z0) * (-ooz0), (m00 * bounds->x0 + m20 * bounds->z1) * (-ooz1)), -1.0f);
+		bounds2d.y0 = MAX(MIN((m11 * bounds->y0 + m21 * bounds->z0) * (-ooz0), (m11 * bounds->y0 + m21 * bounds->z1) * (-ooz1)), -1.0f);
+		bounds2d.x1 = MIN(MAX((m00 * bounds->x1 + m20 * bounds->z0) * (-ooz0), (m00 * bounds->x1 + m20 * bounds->z1) * (-ooz1)), 1.0f);
+		bounds2d.y1 = MIN(MAX((m11 * bounds->y1 + m21 * bounds->z0) * (-ooz0), (m11 * bounds->y1 + m21 * bounds->z1) * (-ooz1)), 1.0f);
 		result = MAX((bounds2d.x1 - bounds2d.x0) * (bounds2d.y1 - bounds2d.y0) / 4.0f, 0.0f);
 	}
 

@@ -38,7 +38,6 @@
  * NB: This file is a mess.
  */
 // halo decomp add
-#ifdef _XBOX
 /* halo builds libtiff as MSDOS (binary open, fstat file size) with prototypes but no const
    and with the SVID bit string routines (memset/memcpy) */
 #ifndef MSDOS
@@ -48,7 +47,6 @@
 #define	bzero(dst,len)		memset((char *)dst, 0, len)
 #define	bcopy(src,dst,len)	memcpy((char *)dst, (char *)src, len)
 #define	bcmp(src, dst, len)	memcmp((char *)dst, (char *)src, len)
-#endif
 // halo decomp end
 #if (defined(_MSC_VER) || defined(__STDC__) || defined(__EXTENDED__)) && !defined(USE_PROTOTYPES)
 #define	USE_PROTOTYPES	1
@@ -75,9 +73,7 @@
 #else
 #include <fcntl.h>
 // halo decomp add
-#ifdef _XBOX
 #include <io.h>
-#endif
 // halo decomp end
 #endif
 #if defined(THINK_C) || defined(applec)
@@ -172,8 +168,6 @@ extern	void TIFFUnmapFileContents();
 #define	lseek	mpw_lseek
 extern long mpw_lseek(int, long, int);
 // halo decomp change: <io.h> declares it
-#elif !defined(_XBOX)
-extern	long lseek();
 #endif
 
 /*
@@ -233,7 +227,5 @@ typedef double dblparam_t;
 #endif
 #endif /* defined(USE_VARARGS) */
 
-#ifdef _XBOX
 #define HAVE_IEEEFP 1
-#endif
 #endif /* _COMPAT_ */

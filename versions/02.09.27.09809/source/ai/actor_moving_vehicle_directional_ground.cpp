@@ -374,7 +374,7 @@ bool test_turn(
 				}
 				else
 				{
-					intersects = alpha > turn->angle + 2.0f * _pi;
+					intersects = turn->angle + 2.0f * _pi < alpha;
 				}
 
 				overlap = 0.0f;
@@ -413,7 +413,7 @@ bool test_turn(
 				if (intersects)
 				{
 					real overlap_ratio = overlap / vehicle_radius;
-					if (worst_index == NONE || overlap_ratio > maximum_overlap)
+					if (worst_index == NONE || maximum_overlap < overlap_ratio)
 					{
 						worst_index = i;
 						maximum_overlap = overlap_ratio;
@@ -763,7 +763,7 @@ void actor_move_calculate_directional_ground_movement(
 							new_throttle = actor->control.turn.last_throttle + throttle_delta;
 						}
 
-						actor->control.turn.current_throttle = 0.0f > new_throttle ? 0.0f : new_throttle;
+						actor->control.turn.current_throttle = FLOOR(new_throttle, 0.0f);
 						desired_throttle->i = new_throttle;
 					}
 					desired_throttle->i = desired_throttle->i > vehicle_properties->ai_max_throttle ? vehicle_properties->ai_max_throttle : (desired_throttle->i < -vehicle_properties->ai_max_throttle ? -vehicle_properties->ai_max_throttle : desired_throttle->i);

@@ -132,6 +132,122 @@ public:
 		return m_default_data + m_compressed_data + m_static_node_flags + m_animated_node_flags + m_movement_data;
 	}
 
+#ifdef TAG_BUILD
+	c_animation_data_sizes()
+	{
+		clear();
+	}
+
+	~c_animation_data_sizes()
+	{
+	}
+
+	void clear()
+	{
+		m_static_node_flags = 0;
+		m_animated_node_flags = 0;
+		m_movement_data = 0;
+		m_pill_offset_data = 0;
+		m_default_data = 0;
+		m_uncompressed_data = 0;
+		m_compressed_data = 0;
+	}
+
+	bool contains_uncompressed_data() const
+	{
+		return m_uncompressed_data != 0;
+	}
+
+	void set_static_node_flags_data_size(long value)
+	{
+		match_assert(ANIMATION_DATA_H, 83, value>=0 && value<=CHAR_MAX);
+		m_static_node_flags = (char)value;
+	}
+
+	void set_animated_node_flags_data_size(long value)
+	{
+		match_assert(ANIMATION_DATA_H, 84, value>=0 && value<=CHAR_MAX);
+		m_animated_node_flags = (char)value;
+	}
+
+	void set_movement_data_size(long value)
+	{
+		match_assert(ANIMATION_DATA_H, 85, value>=0 && value<=SHORT_MAX);
+		m_movement_data = (short)value;
+	}
+
+	void set_pill_offset_data_size(long value)
+	{
+		match_assert(ANIMATION_DATA_H, 86, value>=0 && value<=SHORT_MAX);
+		m_pill_offset_data = (short)value;
+	}
+
+	void set_default_data_size(long value)
+	{
+		match_assert(ANIMATION_DATA_H, 87, value>=0 && value<=SHORT_MAX);
+		m_default_data = (short)value;
+	}
+
+	void set_uncompressed_data_size(long value)
+	{
+		match_assert(ANIMATION_DATA_H, 88, value>=0);
+		m_uncompressed_data = value;
+	}
+
+	void set_compressed_data_size(long value)
+	{
+		match_assert(ANIMATION_DATA_H, 89, value>=0);
+		m_compressed_data = value;
+	}
+
+	long get_uncompressed_data_offset() const
+	{
+		return m_default_data + m_compressed_data + m_static_node_flags + m_animated_node_flags + m_movement_data + m_pill_offset_data;
+	}
+
+	/* Until codec pack 5 the parts followed each other in this order: static node flags, animated node flags, movement data,
+	pill offsets, default data, uncompressed data and compressed data. */
+	long get_old_static_node_flags_data_offset() const
+	{
+		return 0;
+	}
+
+	long get_old_animated_node_flags_data_offset() const
+	{
+		return m_static_node_flags;
+	}
+
+	long get_old_movement_data_offset() const
+	{
+		return m_static_node_flags + m_animated_node_flags;
+	}
+
+	long get_old_pill_offset_data_offset() const
+	{
+		return m_static_node_flags + m_animated_node_flags + m_movement_data;
+	}
+
+	long get_old_default_data_offset() const
+	{
+		return m_static_node_flags + m_animated_node_flags + m_movement_data + m_pill_offset_data;
+	}
+
+	long get_old_uncompressed_data_offset() const
+	{
+		return m_static_node_flags + m_animated_node_flags + m_movement_data + m_pill_offset_data + m_default_data;
+	}
+
+	long get_old_compressed_data_offset() const
+	{
+		return m_static_node_flags + m_animated_node_flags + m_movement_data + m_pill_offset_data + m_default_data + m_uncompressed_data;
+	}
+
+	long get_old_total_size() const
+	{
+		return m_static_node_flags + m_animated_node_flags + m_movement_data + m_pill_offset_data + m_default_data + m_uncompressed_data + m_compressed_data;
+	}
+#endif
+
 	long total_size() const
 	{
 		return m_default_data + m_compressed_data + m_static_node_flags + m_animated_node_flags + m_movement_data + m_pill_offset_data + m_uncompressed_data;
@@ -184,6 +300,13 @@ public:
 		return m_data_sizes->contains_compressed_data();
 	}
 
+#ifdef TAG_BUILD
+	bool contains_uncompressed_data() const
+	{
+		return m_data_sizes->contains_uncompressed_data();
+	}
+#endif
+
 	bool contains_default_data() const
 	{
 		return m_data_sizes->contains_default_data();
@@ -218,6 +341,33 @@ public:
 	{
 		return m_data_sizes->get_animated_node_flags_data_size();
 	}
+
+#ifdef TAG_BUILD
+	long get_movement_data_size() const
+	{
+		return m_data_sizes->get_movement_data_size();
+	}
+
+	long get_pill_offset_data_size() const
+	{
+		return m_data_sizes->get_pill_offset_data_size();
+	}
+
+	long get_default_data_size() const
+	{
+		return m_data_sizes->get_default_data_size();
+	}
+
+	long get_uncompressed_data_size() const
+	{
+		return m_data_sizes->get_uncompressed_data_size();
+	}
+
+	long get_compressed_data_size() const
+	{
+		return m_data_sizes->get_compressed_data_size();
+	}
+#endif
 
 	byte const *get_data(long offset, long size) const
 	{
@@ -255,6 +405,13 @@ public:
 	{
 		return get_data(m_data_sizes->get_movement_data_offset(), m_data_sizes->get_movement_data_size());
 	}
+
+#ifdef TAG_BUILD
+	byte const *get_uncompressed_data() const
+	{
+		return get_data(m_data_sizes->get_uncompressed_data_offset(), m_data_sizes->get_uncompressed_data_size());
+	}
+#endif
 
 	byte const *get_pill_offset_data() const
 	{
@@ -300,6 +457,33 @@ public:
 	{
 		return (unsigned long const *)get_flag_data(m_data_sizes->get_static_node_flags_data_offset(), m_data_sizes->get_static_node_flags_data_size(), _orientation_component_scale);
 	}
+
+#ifdef TAG_BUILD
+	bool node_contains_animated_rotation_data(short node_index) const
+	{
+		return BIT_VECTOR_TEST_FLAG(get_animated_rotation_flags(), node_index);
+	}
+
+	bool node_contains_animated_scale_data(short node_index) const
+	{
+		return BIT_VECTOR_TEST_FLAG(get_animated_scale_flags(), node_index);
+	}
+
+	bool node_contains_static_rotation_data(short node_index) const
+	{
+		return BIT_VECTOR_TEST_FLAG(get_static_rotation_flags(), node_index);
+	}
+
+	bool node_contains_static_translation_data(short node_index) const
+	{
+		return BIT_VECTOR_TEST_FLAG(get_static_translation_flags(), node_index);
+	}
+
+	bool node_contains_static_scale_data(short node_index) const
+	{
+		return BIT_VECTOR_TEST_FLAG(get_static_scale_flags(), node_index);
+	}
+#endif
 
 	bool node_contains_animated_translation_data(short node_index) const
 	{

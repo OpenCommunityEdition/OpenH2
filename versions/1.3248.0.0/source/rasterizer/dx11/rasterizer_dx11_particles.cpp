@@ -1,0 +1,37 @@
+#include "mcc/vista.h"
+
+#include "cseries/cseries.h"
+#include "rasterizer/rasterizer_vertex_definitions.h"
+
+enum
+{
+	_particle_vertex_attribute_direction = _rasterizer_vertex_attribute_node_indices,
+	_particle_vertex_attribute_frame_fade = _rasterizer_vertex_attribute_node_weights,
+	_particle_vertex_attribute_primary_texcoord = _rasterizer_vertex_attribute_texcoord,
+	_particle_vertex_attribute_center = _rasterizer_vertex_attribute_binormal,
+	_particle_vertex_attribute_scale_and_rotation = _rasterizer_vertex_attribute_tangent,
+	_particle_vertex_attribute_corner_expand = _rasterizer_vertex_attribute_anisotropic_binormal,
+	_particle_vertex_attribute_secondary_texcoord = _rasterizer_vertex_attribute_secondary_texcoord,
+	_particle_vertex_attribute_color = _rasterizer_vertex_attribute_color
+};
+
+long k_direction_register= NONE;
+long k_frame_fade_register= NONE;
+long k_primary_texcoord_register= NONE;
+long k_center_register= NONE;
+long k_scale_and_rotation_register= NONE;
+long k_corner_expand_register= NONE;
+long k_secondary_texcoord_register= NONE;
+long k_color_register= NONE;
+
+void rasterizer_particle_group_setup(void)
+{
+	k_direction_register= rasterizer_vertex_get_register_from_attribute(_particle_vertex_attribute_direction);
+	k_frame_fade_register= rasterizer_vertex_get_register_from_attribute(_particle_vertex_attribute_frame_fade);
+	k_primary_texcoord_register= rasterizer_vertex_get_register_from_attribute(_particle_vertex_attribute_primary_texcoord);
+	k_center_register= rasterizer_vertex_get_register_from_attribute(_particle_vertex_attribute_center) - 1;
+	k_scale_and_rotation_register= rasterizer_vertex_get_register_from_attribute(_particle_vertex_attribute_scale_and_rotation) - 1;
+	k_corner_expand_register= rasterizer_vertex_get_register_from_attribute(_particle_vertex_attribute_corner_expand) - 1;
+	k_secondary_texcoord_register= rasterizer_vertex_get_register_from_attribute(_particle_vertex_attribute_secondary_texcoord) - 1;
+	k_color_register= rasterizer_vertex_get_register_from_attribute(_particle_vertex_attribute_color) - 1;
+}

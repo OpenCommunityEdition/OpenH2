@@ -8,19 +8,29 @@
 
 /* ---------- constants */
 
+/* Of the targets of the Windows programs only the first five are known. */
 enum e_rasterizer_target
 {
 	_rasterizer_target_render_primary = 0,
 	_rasterizer_target_texture_accumulate,
+#ifdef _XBOX
 	_rasterizer_target_dynamic_environment_map,
 	_rasterizer_target_z,
+#else
+	_rasterizer_target_dynamic_environment_map,
+	_rasterizer_target_shadow_buffer= _rasterizer_target_dynamic_environment_map,
+	_rasterizer_target_shadow_primary,
+	_rasterizer_target_z,
+#endif
 	_rasterizer_target_display,
 	_rasterizer_target_depth_of_field_primary,
 	_rasterizer_target_depth_of_field_secondary,
 	_rasterizer_target_bloom_primary,
 	_rasterizer_target_bloom_secondary,
+#ifdef _XBOX
 	_rasterizer_target_shadow_buffer,
 	_rasterizer_target_shadow_primary,
+#endif
 	_rasterizer_target_shadow_secondary,
 	_rasterizer_target_shadow_tertiary,
 	_rasterizer_target_auxiliary1,

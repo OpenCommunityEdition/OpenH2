@@ -52,6 +52,11 @@ public:
 	static inline hkMemory &getInstance();
 
 	inline void addReference();
+	inline void removeReference();
+
+#ifndef _XBOX
+	friend void havok_memory_dispose();
+#endif
 
 protected:
 	virtual ~hkMemory()
@@ -136,6 +141,15 @@ hkMemory &hkMemory::getInstance()
 void hkMemory::addReference()
 {
 	++m_referenceCount;
+}
+
+void hkMemory::removeReference()
+{
+	--m_referenceCount;
+	if (m_referenceCount == 0)
+	{
+		delete this;
+	}
 }
 
 /* The stack is kept aligned to 16 bytes. */

@@ -187,9 +187,11 @@ unsigned long c_simulation_projectile_entity_definition::handle_object_update(
 	{
 		object_datum *object = object_get(projectile_index);
 
-		if (object->object.physics_flags.test(_object_at_rest_bit) != projectile_state_data->at_rest)
+		bool at_rest = object->object.physics_flags.test(_object_at_rest_bit);
+
+		if (at_rest != projectile_state_data->at_rest)
 		{
-			projectile_state_data->at_rest = object->object.physics_flags.test(_object_at_rest_bit);
+			projectile_state_data->at_rest = at_rest;
 			SET_FLAG(valid_update_mask, _simulation_projectile_update_at_rest_bit, true);
 		}
 	}
@@ -876,7 +878,7 @@ void c_simulation_projectile_effect_event_definition::minimum_required_bits(
 	match_assert(THIS_FILE, 1139, out_minimum_required_bits);
 
 	*out_minimum_required_bits = 53;
-	*out_minimum_required_bits += simulation_definition_table_index_bits();
+	*out_minimum_required_bits += simulation_definition_index_bits();
 	if (TEST_BIT(projectile_effect_data->projectile_effect_flags, _simulation_projectile_effect_material_response_bit))
 	{
 		*out_minimum_required_bits += 29;
@@ -923,7 +925,7 @@ void c_simulation_projectile_effect_event_definition::event_payload_encode(
 	match_assert(THIS_FILE, 1233, packet);
 
 	packet->write_integer("projectile-effect-flag", projectile_effect_data->projectile_effect_flags, k_simulation_projectile_effect_flag_bits);
-	simulation_write_definition_index("projectile-definition-index", packet, projectile_effect_data->projectile_definition_index);
+	simulation_definition_index_encode_raw("projectile-definition-index", packet, &projectile_effect_data->projectile_definition_index);
 	simulation_write_quantized_position(packet, &projectile_effect_data->position, 12, true);
 	packet->write_unit_vector("forward", &projectile_effect_data->forward);
 	if (TEST_BIT(projectile_effect_data->projectile_effect_flags, _simulation_projectile_effect_material_response_bit))
@@ -945,7 +947,7 @@ bool c_simulation_projectile_effect_event_definition::event_payload_decode(
 	match_assert(THIS_FILE, 1269, packet);
 
 	projectile_effect_data->projectile_effect_flags = packet->read_integer("projectile-effect-flag", k_simulation_projectile_effect_flag_bits);
-	projectile_effect_data->projectile_definition_index = simulation_read_definition_index("projectile-definition-index", packet);
+	simulation_definition_index_decode_raw("projectile-definition-index", packet, &projectile_effect_data->projectile_definition_index);
 	simulation_read_quantized_position(packet, &projectile_effect_data->position, 12);
 	packet->read_unit_vector("forward", &projectile_effect_data->forward);
 	if (TEST_BIT(projectile_effect_data->projectile_effect_flags, _simulation_projectile_effect_material_response_bit))
@@ -1047,7 +1049,7 @@ void c_simulation_projectile_impact_effect_event_definition::minimum_required_bi
 	match_assert(THIS_FILE, 1413, out_minimum_required_bits);
 
 	*out_minimum_required_bits = 68;
-	*out_minimum_required_bits += simulation_definition_table_index_bits();
+	*out_minimum_required_bits += simulation_definition_index_bits();
 }
 
 real c_simulation_projectile_impact_effect_event_definition::calculate_relevance(
@@ -1089,7 +1091,7 @@ void c_simulation_projectile_impact_effect_event_definition::event_payload_encod
 	match_assert(THIS_FILE, 1500, payload);
 	match_assert(THIS_FILE, 1501, packet);
 
-	simulation_write_definition_index("projectile-definition-index", packet, projectile_impact_effect_data->projectile_definition_index);
+	simulation_definition_index_encode_raw("projectile-definition-index", packet, &projectile_impact_effect_data->projectile_definition_index);
 	packet->write_quantized_real("material-effect-scale", projectile_impact_effect_data->material_effect_scale, k_projectile_impact_effect_material_effect_min, k_projectile_impact_effect_material_effect_max, 7, true);
 	packet->write_quantized_real("material-effect-error", projectile_impact_effect_data->material_effect_error, k_projectile_impact_effect_material_effect_min, k_projectile_impact_effect_material_effect_max, 7, true);
 	packet->write_unit_vector("impact-direction-normal", &projectile_impact_effect_data->impact_direction_normal);
@@ -1109,7 +1111,7 @@ bool c_simulation_projectile_impact_effect_event_definition::event_payload_decod
 	match_assert(THIS_FILE, 1533, payload);
 	match_assert(THIS_FILE, 1534, packet);
 
-	projectile_impact_effect_data->projectile_definition_index = simulation_read_definition_index("projectile-definition-index", packet);
+	simulation_definition_index_decode_raw("projectile-definition-index", packet, &projectile_impact_effect_data->projectile_definition_index);
 	projectile_impact_effect_data->material_effect_scale = packet->read_quantized_real("material-effect-scale", k_projectile_impact_effect_material_effect_min, k_projectile_impact_effect_material_effect_max, 7, true);
 	projectile_impact_effect_data->material_effect_error = packet->read_quantized_real("material-effect-error", k_projectile_impact_effect_material_effect_min, k_projectile_impact_effect_material_effect_max, 7, true);
 	packet->read_unit_vector("impact-direction-normal", &projectile_impact_effect_data->impact_direction_normal);
@@ -1207,7 +1209,7 @@ void c_simulation_projectile_object_impact_effect_event_definition::minimum_requ
 	match_assert(THIS_FILE, 1654, out_minimum_required_bits);
 
 	*out_minimum_required_bits = 76;
-	*out_minimum_required_bits += simulation_definition_table_index_bits();
+	*out_minimum_required_bits += simulation_definition_index_bits();
 }
 
 real c_simulation_projectile_object_impact_effect_event_definition::calculate_relevance(
@@ -1249,7 +1251,7 @@ void c_simulation_projectile_object_impact_effect_event_definition::event_payloa
 	match_assert(THIS_FILE, 1743, payload);
 	match_assert(THIS_FILE, 1744, packet);
 
-	simulation_write_definition_index("projectile-definition-index", packet, projectile_object_impact_effect_data->impact_effect_event_data.projectile_definition_index);
+	simulation_definition_index_encode_raw("projectile-definition-index", packet, &projectile_object_impact_effect_data->impact_effect_event_data.projectile_definition_index);
 	packet->write_quantized_real("material-effect-scale", projectile_object_impact_effect_data->impact_effect_event_data.material_effect_scale, k_projectile_impact_effect_material_effect_min, k_projectile_impact_effect_material_effect_max, 7, true);
 	packet->write_quantized_real("material-effect-error", projectile_object_impact_effect_data->impact_effect_event_data.material_effect_error, k_projectile_impact_effect_material_effect_min, k_projectile_impact_effect_material_effect_max, 7, true);
 	packet->write_unit_vector("impact-direction-normal", &projectile_object_impact_effect_data->impact_effect_event_data.impact_direction_normal);
@@ -1271,7 +1273,7 @@ bool c_simulation_projectile_object_impact_effect_event_definition::event_payloa
 	match_assert(THIS_FILE, 1779, payload);
 	match_assert(THIS_FILE, 1780, packet);
 
-	projectile_object_impact_effect_data->impact_effect_event_data.projectile_definition_index = simulation_read_definition_index("projectile-definition-index", packet);
+	simulation_definition_index_decode_raw("projectile-definition-index", packet, &projectile_object_impact_effect_data->impact_effect_event_data.projectile_definition_index);
 	projectile_object_impact_effect_data->impact_effect_event_data.material_effect_scale = packet->read_quantized_real("material-effect-scale", k_projectile_impact_effect_material_effect_min, k_projectile_impact_effect_material_effect_max, 7, true);
 	projectile_object_impact_effect_data->impact_effect_event_data.material_effect_error = packet->read_quantized_real("material-effect-error", k_projectile_impact_effect_material_effect_min, k_projectile_impact_effect_material_effect_max, 7, true);
 	packet->read_unit_vector("impact-direction-normal", &projectile_object_impact_effect_data->impact_effect_event_data.impact_direction_normal);

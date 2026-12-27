@@ -9,7 +9,7 @@
 
 /* ---------- prototypes */
 
-inline unsigned short generate_sound_identifier_salt(e_sound_identifier_type type);
+inline unsigned short generate_sound_identifier_salt(e_sound_identifier_type identifier_type);
 
 /* ---------- public code */
 

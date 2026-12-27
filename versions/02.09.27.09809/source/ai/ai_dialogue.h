@@ -122,7 +122,7 @@ enum e_dialogue_event
 	_dialogue_betray = 194,
 	_dialogue_forgive = 196,
 	_dialogue_reanimate = 198,
-	k_number_of_dialogue_events = 200
+	k_dialogue_type_count = 200
 };
 
 enum
@@ -142,7 +142,7 @@ enum
 struct vocalization
 {
 	string_id vocalization_name;
-	byte unknown04[0x4];
+	string_id parent_vocalization_name;
 	short parent_index;
 	short priority;
 	long flags;
@@ -167,7 +167,7 @@ struct vocalization
 	real skip_fraction;
 	string_id sample_line;
 	tag_block responses;                          /* response */
-	byte unknown58[0x8];
+	tag_block vocalization_children;              /* vocalization */
 };
 
 struct ai_dialogue_definitions

@@ -874,9 +874,6 @@ static void path_state_reset(
 	state->closest_node_index = NONE;
 	state->closest_distance = k_real_max;
 	state->closest_cost_estimate = k_real_max;
-#ifdef DEBUG
-	csmemset(state->heap, NONE, sizeof(state->heap));
-#endif
 }
 
 static bool path_state_begin(
@@ -1294,7 +1291,7 @@ static bool path_state_traverse(
 
 	if (state->destination_valid)
 	{
-		success = state->destination.target_radius >= state->closest_distance;
+		success = state->closest_distance <= state->destination.target_radius;
 	}
 #ifdef DEBUG
 	if (state->debug != NULL && success)

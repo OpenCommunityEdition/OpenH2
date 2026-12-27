@@ -395,7 +395,7 @@ static unsigned long set_file_position(void *file, unsigned long offset)
 bool async_copy_file_from_existing_file_blocking(s_file_handle source_file, s_file_handle dest_file, e_async_category category)
 {
 	bool success = false;
-	bool finished = false;
+	bool done = false;
 
 	if (!file_handle_is_valid(source_file))
 	{
@@ -415,8 +415,8 @@ bool async_copy_file_from_existing_file_blocking(s_file_handle source_file, s_fi
 		task.copy_buffer = buffer;
 		task.success = &success;
 
-		long task_id = async_task_add(_async_priority_blocking_generic, (s_async_task *)&task, category, async_copy_file_callback, &finished);
-		async_yield_until_done(&finished, false);
+		long task_id = async_task_add(_async_priority_blocking_generic, (s_async_task *)&task, category, async_copy_file_callback, &done);
+		async_yield_until_done(&done, false);
 	}
 
 	return success;

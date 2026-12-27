@@ -152,12 +152,12 @@ static long render_model_get_markers_by_group_index(long render_model_index, lon
 /* The pairs of sections form a triangle: one bit for each pair, by rows of the upper section. */
 bool render_model_check_shadow_manifold_by_section_pair(long render_model_index, long lower_section_index, long upper_section_index)
 {
-	render_model_definition const *render_model = render_model_definition_get(render_model_index);
+	render_model_definition const *addr = render_model_definition_get(render_model_index);
 	long pair_index = lower_section_index + upper_section_index * (upper_section_index - 1) / 2;
 
 	match_assert(THIS_FILE, 188, lower_section_index<upper_section_index);
 
-	return !BIT_VECTOR_TEST_FLAG((dword const *)render_model->invalid_section_pair_bits.address, pair_index);
+	return !BIT_VECTOR_TEST_FLAG((dword const *)addr->invalid_section_pair_bits.address, pair_index);
 }
 
 bool render_model_check_shadow_manifold(long render_model_index, char const *region_permutation_indices)

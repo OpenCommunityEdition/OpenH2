@@ -286,7 +286,7 @@ void unit_verify_vectors(long unit_index, char const *debugstring)
 			*(long *)&unit->unit.looking_vector.i, *(long *)&unit->unit.looking_vector.j, *(long *)&unit->unit.looking_vector.k,
 			*(long *)&unit->unit.looking_velocity.i, *(long *)&unit->unit.looking_velocity.j, *(long *)&unit->unit.looking_velocity.k);
 
-		match_vassert(THIS_FILE, 618, unit_vectors_are_valid(unit_index), "unit_verify_vectors FAILURE, see above for details");
+		match_vassert(THIS_FILE, 620, unit_vectors_are_valid(unit_index), "unit_verify_vectors FAILURE, see above for details");
 	}
 }
 #endif
@@ -316,9 +316,9 @@ bool unit_can_access_object(long unit_index, long object_index)
 	object_get_origin(object_index, &object_position);
 	unit_get_camera_position(unit_index, &unit_camera_position);
 
-	collision_log_begin_user(THIS_FILE, 637, _collision_user_units);
+	collision_log_begin_user(THIS_FILE, 639, _collision_user_units);
 	collision_found = collision_test_line(_collision_test_for_unit_access_obstruction_flags, &unit_camera_position, &object_position, object_get_ultimate_parent(unit_index), object_index, &collision);
-	collision_log_end_user(THIS_FILE, 645);
+	collision_log_end_user(THIS_FILE, 647);
 
 	return !collision_found;
 }
@@ -357,7 +357,7 @@ real unit_arbiter_active_camouflage_meter(long unit_index)
 
 static void unit_arbiter_active_camouflage_play_sound(long unit_index, short sound_index)
 {
-	match_assert(THIS_FILE, 1298, sound_index>=0 && sound_index<k_number_of_active_camouflage_sounds);
+	match_assert(THIS_FILE, 1300, sound_index>=0 && sound_index<k_number_of_active_camouflage_sounds);
 
 	s_game_globals_player_information *player_information = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_information, 0, s_game_globals_player_information);
 	long sound_definition_index = (&player_information->active_camouflage_on_sound)[sound_index].index;
@@ -428,24 +428,24 @@ void unit_control_clear(unit_control_data *data)
 #ifdef DEBUG
 void unit_control_verify(unit_control_data const *control_data)
 {
-	match_assert(THIS_FILE, 2308, control_data);
-	match_assert(THIS_FILE, 2309, control_data->throttle.i>=-1.0f && control_data->throttle.i<=+1.0f);
-	match_assert(THIS_FILE, 2310, control_data->throttle.j>=-1.0f && control_data->throttle.j<=+1.0f);
-	match_assert(THIS_FILE, 2311, control_data->throttle.k>=-1.0f && control_data->throttle.k<=+1.0f);
-	match_assert(THIS_FILE, 2312, control_data->aiming_speed>=0 && control_data->aiming_speed<k_unit_aiming_speeds_count);
+	match_assert(THIS_FILE, 2312, control_data);
+	match_assert(THIS_FILE, 2313, control_data->throttle.i>=-1.0f && control_data->throttle.i<=+1.0f);
+	match_assert(THIS_FILE, 2314, control_data->throttle.j>=-1.0f && control_data->throttle.j<=+1.0f);
+	match_assert(THIS_FILE, 2315, control_data->throttle.k>=-1.0f && control_data->throttle.k<=+1.0f);
+	match_assert(THIS_FILE, 2316, control_data->aiming_speed>=0 && control_data->aiming_speed<k_unit_aiming_speeds_count);
 	match_assert(THIS_FILE, 2313, VALID_BITS(control_data->control_flags, k_unit_control_flags_count));
-	match_assert_valid_real_normal3d(THIS_FILE, 2314, &control_data->facing_vector);
-	match_assert_valid_real_normal3d(THIS_FILE, 2315, &control_data->aiming_vector);
-	match_assert_valid_real_normal3d(THIS_FILE, 2316, &control_data->looking_vector);
-	match_assert_valid_real_point3d(THIS_FILE, 2317, &control_data->gaze_position);
-	match_assert(THIS_FILE, 2318, control_data->weapon_set.weapon_indices[_unit_weapon_set_primary]==NONE || (control_data->weapon_set.weapon_indices[_unit_weapon_set_primary]>=0 && control_data->weapon_set.weapon_indices[_unit_weapon_set_primary]<k_maximum_weapons_per_unit));
-	match_assert(THIS_FILE, 2319, control_data->weapon_set.weapon_indices[_unit_weapon_set_secondary]==NONE || (control_data->weapon_set.weapon_indices[_unit_weapon_set_secondary]>=0 && control_data->weapon_set.weapon_indices[_unit_weapon_set_secondary]<k_maximum_weapons_per_unit));
-	match_assert(THIS_FILE, 2320, control_data->weapon_set.weapon_indices[_unit_weapon_set_primary]==NONE || (control_data->weapon_set.weapon_indices[_unit_weapon_set_primary]!=control_data->weapon_set.weapon_indices[_unit_weapon_set_secondary]));
-	match_assert(THIS_FILE, 2321, control_data->grenade_index==NONE || (control_data->grenade_index>=0 && control_data->grenade_index<k_unit_grenade_types_count));
-	match_assert(THIS_FILE, 2322, control_data->zoom_level==NONE || (control_data->zoom_level>=0));
-	match_assert_valid_real(THIS_FILE, 2323, control_data->primary_trigger);
-	match_assert_valid_real(THIS_FILE, 2324, control_data->secondary_trigger);
-	match_assert(THIS_FILE, 2325, aim_assist_targeting_valid((const s_aim_assist_targeting_result *) control_data->aim_assist_data));
+	match_assert_valid_real_normal3d(THIS_FILE, 2318, &control_data->facing_vector);
+	match_assert_valid_real_normal3d(THIS_FILE, 2319, &control_data->aiming_vector);
+	match_assert_valid_real_normal3d(THIS_FILE, 2320, &control_data->looking_vector);
+	match_assert_valid_real_point3d(THIS_FILE, 2321, &control_data->gaze_position);
+	match_assert(THIS_FILE, 2322, control_data->weapon_set.weapon_indices[_unit_weapon_set_primary]==NONE || (control_data->weapon_set.weapon_indices[_unit_weapon_set_primary]>=0 && control_data->weapon_set.weapon_indices[_unit_weapon_set_primary]<k_maximum_weapons_per_unit));
+	match_assert(THIS_FILE, 2323, control_data->weapon_set.weapon_indices[_unit_weapon_set_secondary]==NONE || (control_data->weapon_set.weapon_indices[_unit_weapon_set_secondary]>=0 && control_data->weapon_set.weapon_indices[_unit_weapon_set_secondary]<k_maximum_weapons_per_unit));
+	match_assert(THIS_FILE, 2324, control_data->weapon_set.weapon_indices[_unit_weapon_set_primary]==NONE || (control_data->weapon_set.weapon_indices[_unit_weapon_set_primary]!=control_data->weapon_set.weapon_indices[_unit_weapon_set_secondary]));
+	match_assert(THIS_FILE, 2325, control_data->grenade_index==NONE || (control_data->grenade_index>=0 && control_data->grenade_index<k_unit_grenade_types_count));
+	match_assert(THIS_FILE, 2326, control_data->zoom_level==NONE || (control_data->zoom_level>=0));
+	match_assert_valid_real(THIS_FILE, 2327, control_data->primary_trigger);
+	match_assert_valid_real(THIS_FILE, 2328, control_data->secondary_trigger);
+	match_assert(THIS_FILE, 2329, aim_assist_targeting_valid((const s_aim_assist_targeting_result *) control_data->aim_assist_data));
 }
 #endif
 
@@ -503,7 +503,7 @@ long unit_get_ultimate_weapon_control_unit_index(long unit_index)
 	long weapon_control_unit_index = NONE;
 	unit_datum *unit = NULL;
 
-	match_assert(THIS_FILE, 2429, unit_index != NONE);
+	match_assert(THIS_FILE, 2433, unit_index != NONE);
 
 	unit = unit_get(unit_index);
 	while (unit->unit.weapon_control_unit_index != NONE)
@@ -520,7 +520,7 @@ long unit_get_ultimate_motion_control_unit_index(long unit_index)
 	long motion_control_unit_index = NONE;
 	unit_datum *unit = NULL;
 
-	match_assert(THIS_FILE, 2448, unit_index != NONE);
+	match_assert(THIS_FILE, 2452, unit_index != NONE);
 
 	unit = unit_get(unit_index);
 	/* The original tests the unit that controls the weapon here. */
@@ -583,8 +583,8 @@ void unit_euler_axis_buildplan(
 
 			if (estimated_p < 0.0f)
 			{
-				match_assert(THIS_FILE, 2672, plan->initial_p > -1e-03f);
-				match_assert(THIS_FILE, 2673, plan->initial_v < 0);
+				match_assert(THIS_FILE, 2676, plan->initial_p > -1e-03f);
+				match_assert(THIS_FILE, 2677, plan->initial_v < 0);
 
 				plan->accel_a = 0.0f;
 				plan->accel_t = 0.0f;
@@ -611,7 +611,7 @@ void unit_euler_axis_buildplan(
 					real t0;
 					real t1;
 
-					match_assert(THIS_FILE, 2724, disc >= 0);
+					match_assert(THIS_FILE, 2728, disc >= 0);
 
 					t0 = (-b - square_root(disc)) / (2.0f * a);
 					t1 = (-b + square_root(disc)) / (2.0f * a);
@@ -626,7 +626,7 @@ void unit_euler_axis_buildplan(
 					}
 				}
 
-				match_assert(THIS_FILE, 2739, t >= 0);
+				match_assert(THIS_FILE, 2743, t >= 0);
 
 				if (velocity_limit > 0.0f)
 				{
@@ -666,10 +666,10 @@ void unit_euler_axis_buildplan(
 					real coasting_vel = plan->accel_a * plan->accel_t + plan->initial_v;
 					real extra_d = coasting_vel * 2.0f * (t - actual_t) - (t - actual_t) * acceleration_limit * (t - actual_t);
 
-					match_assert(THIS_FILE, 2824, coasting_vel < 0);
+					match_assert(THIS_FILE, 2828, coasting_vel < 0);
 					plan->coast_t = extra_d / coasting_vel;
-					match_assert(THIS_FILE, 2826, plan->coast_t >= 0);
-					match_assert(THIS_FILE, 2827, plan->coast_t + actual_t >= t);
+					match_assert(THIS_FILE, 2830, plan->coast_t >= 0);
+					match_assert(THIS_FILE, 2831, plan->coast_t + actual_t >= t);
 				}
 				else
 				{
@@ -678,11 +678,11 @@ void unit_euler_axis_buildplan(
 			}
 		}
 
-		match_assert(THIS_FILE, 2836, REAL_MAX != plan->accel_a);
-		match_assert(THIS_FILE, 2837, REAL_MAX != plan->accel_t);
-		match_assert(THIS_FILE, 2838, REAL_MAX != plan->coast_t);
-		match_assert(THIS_FILE, 2839, REAL_MAX != plan->decel_a);
-		match_assert(THIS_FILE, 2840, REAL_MAX != plan->decel_t);
+		match_assert(THIS_FILE, 2840, REAL_MAX != plan->accel_a);
+		match_assert(THIS_FILE, 2841, REAL_MAX != plan->accel_t);
+		match_assert(THIS_FILE, 2842, REAL_MAX != plan->coast_t);
+		match_assert(THIS_FILE, 2843, REAL_MAX != plan->decel_a);
+		match_assert(THIS_FILE, 2844, REAL_MAX != plan->decel_t);
 	}
 }
 
@@ -720,13 +720,13 @@ void unit_euler_axis_couple(
 		real disc;
 		real t_chop;
 
-		match_assert(THIS_FILE, 2917, t_extension > 0);
+		match_assert(THIS_FILE, 2921, t_extension > 0);
 
 		a = acceleration_limit;
 		b = (adjust_plan->coast_t + t_extension) * acceleration_limit;
 		c = -t_extension * fabs(adjust_plan->accel_a * adjust_plan->accel_t + adjust_plan->initial_v);
 		disc = b * b - 4.0f * a * c;
-		match_assert(THIS_FILE, 2939, disc >= 0);
+		match_assert(THIS_FILE, 2943, disc >= 0);
 
 		t_chop = (-b + square_root(disc)) / (2.0f * a);
 		t_chop = MIN(t_chop, MIN(adjust_plan->accel_t, adjust_plan->decel_t));
@@ -749,7 +749,7 @@ void unit_euler_axis_couple(
 				adjust_plan->accel_t -= t_chop;
 				adjust_plan->decel_t -= t_chop;
 				adjust_plan->coast_t = new_coast_time;
-				match_assert(THIS_FILE, 2971, (adjust_plan->accel_t >= 0) && (adjust_plan->decel_t >= 0));
+				match_assert(THIS_FILE, 2975, (adjust_plan->accel_t >= 0) && (adjust_plan->decel_t >= 0));
 			}
 		}
 	}
@@ -833,9 +833,9 @@ void unit_euler_aiming_update(
 	euler_axis_plan pitch_plan;
 	real current_velocity_magnitude;
 
-	match_assert(THIS_FILE, 3093, angular_velocity_limit >= 0.0f);
-	match_assert(THIS_FILE, 3094, (angular_acceleration_limit > 0.0f) && (angular_acceleration_limit < 10000.0f));
-	match_assert(THIS_FILE, 3095, dt>0.0f);
+	match_assert(THIS_FILE, 3097, angular_velocity_limit >= 0.0f);
+	match_assert(THIS_FILE, 3098, (angular_acceleration_limit > 0.0f) && (angular_acceleration_limit < 10000.0f));
+	match_assert(THIS_FILE, 3099, dt>0.0f);
 
 	if (orientation)
 	{
@@ -860,12 +860,12 @@ void unit_euler_aiming_update(
 			if (desired_aiming_angles.yaw < aiming_bounds->x0)
 			{
 				desired_aiming_angles.yaw += 2.0f * _pi;
-				match_assert(THIS_FILE, 3125, desired_aiming_angles.yaw <= aiming_bounds->x1);
+				match_assert(THIS_FILE, 3129, desired_aiming_angles.yaw <= aiming_bounds->x1);
 			}
 			else if (desired_aiming_angles.yaw > aiming_bounds->x1)
 			{
 				desired_aiming_angles.yaw -= 2.0f * _pi;
-				match_assert(THIS_FILE, 3130, desired_aiming_angles.yaw >= aiming_bounds->x0);
+				match_assert(THIS_FILE, 3134, desired_aiming_angles.yaw >= aiming_bounds->x0);
 			}
 		}
 		else
@@ -970,12 +970,12 @@ void unit_euler_aiming_update(
 			if (end_aiming_angles.yaw < aiming_bounds->x0)
 			{
 				end_aiming_angles.yaw += 2.0f * _pi;
-				match_assert(THIS_FILE, 3248, end_aiming_angles.yaw <= aiming_bounds->x1);
+				match_assert(THIS_FILE, 3252, end_aiming_angles.yaw <= aiming_bounds->x1);
 			}
 			else if (end_aiming_angles.yaw > aiming_bounds->x1)
 			{
 				end_aiming_angles.yaw -= 2.0f * _pi;
-				match_assert(THIS_FILE, 3253, end_aiming_angles.yaw >= aiming_bounds->x0);
+				match_assert(THIS_FILE, 3257, end_aiming_angles.yaw >= aiming_bounds->x0);
 			}
 		}
 		else
@@ -985,8 +985,8 @@ void unit_euler_aiming_update(
 
 		end_aiming_angles.pitch = PIN(end_aiming_angles.pitch, aiming_bounds->y0, aiming_bounds->y1);
 
-		match_assert(THIS_FILE, 3262, (end_aiming_angles.yaw >= aiming_bounds->x0 - _real_epsilon) && (end_aiming_angles.yaw <= aiming_bounds->x1 + _real_epsilon));
-		match_assert(THIS_FILE, 3263, (end_aiming_angles.pitch >= aiming_bounds->y0 - _real_epsilon) && (end_aiming_angles.pitch <= aiming_bounds->y1 + _real_epsilon));
+		match_assert(THIS_FILE, 3266, (end_aiming_angles.yaw >= aiming_bounds->x0 - _real_epsilon) && (end_aiming_angles.yaw <= aiming_bounds->x1 + _real_epsilon));
+		match_assert(THIS_FILE, 3267, (end_aiming_angles.pitch >= aiming_bounds->y0 - _real_epsilon) && (end_aiming_angles.pitch <= aiming_bounds->y1 + _real_epsilon));
 
 		vector3d_from_euler_angles2d(&relative_final_vector, &end_aiming_angles);
 
@@ -1021,7 +1021,7 @@ void unit_euler_aiming_update(
 		}
 	}
 
-	match_assert_valid_real_normal3d(THIS_FILE, 3305, aiming_vector);
+	match_assert_valid_real_normal3d(THIS_FILE, 3309, aiming_vector);
 }
 
 bool unit_has_animation_to_enter_seat(long unit_index, long vehicle_index, short seat_index)
@@ -1124,7 +1124,7 @@ void unit_check_ping_thresholds(long unit_index, real shield_damage, real body_d
 	unit_datum const *unit = unit_get(unit_index);
 	bool ai_override_parameters = false;
 
-	match_assert(THIS_FILE, 4447, ping_type);
+	match_assert(THIS_FILE, 4451, ping_type);
 
 	*ping_type = _unit_ping_none;
 
@@ -1347,7 +1347,7 @@ bool unit_is_dying(long unit_index)
 
 void unit_detach_from_parent(long object_index)
 {
-	c_profile_section_scoped profile(&profile_section_unit_detach_from_parent);
+	c_profile_section_scoped profile_scope_unit_detach_from_parent(&profile_section_unit_detach_from_parent);
 	unit_datum *unit = unit_get(object_index);
 
 	if (unit->object.parent_object_index != NONE)
@@ -1738,12 +1738,12 @@ static void unit_align_facing(long unit_index, real_vector2d const *alignment_ve
 
 	if (unit->object.parent_object_index == NONE)
 	{
-		match_assert_valid_real_normal2d(THIS_FILE, 9346, alignment_vector);
+		match_assert_valid_real_normal2d(THIS_FILE, 9354, alignment_vector);
 
 		set_real_vector3d(&unit->object.forward, alignment_vector->i, alignment_vector->j, 0.0f);
 		unit->object.up = *global_up3d;
 
-		match_assert_valid_real_vector3d_axes2(THIS_FILE, 9350, &unit->object.forward, &unit->object.up);
+		match_assert_valid_real_vector3d_axes2(THIS_FILE, 9358, &unit->object.forward, &unit->object.up);
 	}
 }
 
@@ -1783,7 +1783,7 @@ void unit_start_flaming_to_death(long unit_index, long attacker_object_index)
 
 	if (unit->unit.flaming_death_delay == 0)
 	{
-		real delay_seconds = _real_random_range(get_random_seed_address(), "flaming-death-time", THIS_FILE, 9401, 2.0f, 5.0f);
+		real delay_seconds = _real_random_range(get_random_seed_address(), "flaming-death-time", THIS_FILE, 9409, 2.0f, 5.0f);
 		short delay = (short)game_seconds_to_ticks_round(delay_seconds);
 
 		unit->unit.flaming_death_delay = PIN(delay, 1, UNSIGNED_CHAR_MAX);
@@ -1806,7 +1806,7 @@ static void unit_running_blind(long unit_index, real_vector3d *run_vector)
 		*run_vector = *global_forward3d;
 	}
 
-	match_assert_valid_real_normal3d(THIS_FILE, 9521, run_vector);
+	match_assert_valid_real_normal3d(THIS_FILE, 9529, run_vector);
 
 	{
 		real positive_angle_allowed = 1.0f;
@@ -1872,7 +1872,7 @@ static void unit_running_blind(long unit_index, real_vector3d *run_vector)
 		rotate_vector_about_axis(run_vector, global_up3d, sine(unit->unit.run_blindly_angle), cosine(unit->unit.run_blindly_angle));
 	}
 
-	match_assert_valid_real_normal3d(THIS_FILE, 9590, run_vector);
+	match_assert_valid_real_normal3d(THIS_FILE, 9598, run_vector);
 }
 
 bool unit_is_flying_through_air(long unit_index)
@@ -1990,7 +1990,7 @@ void unit_verify_inventory(long unit_index)
 	long weapon_set_index;
 	long inventory_index;
 
-	match_assert(THIS_FILE, 9909, unit->unit.current_weapon_set.set_identifier==unit->unit.desired_weapon_set.set_identifier);
+	match_assert(THIS_FILE, 9917, unit->unit.current_weapon_set.set_identifier==unit->unit.desired_weapon_set.set_identifier);
 
 	for (weapon_set_index = 0; weapon_set_index < k_unit_weapon_set_count; weapon_set_index++)
 	{
@@ -1999,13 +1999,13 @@ void unit_verify_inventory(long unit_index)
 			long weapon_inventory_index = unit->unit.current_weapon_set.weapon_indices[weapon_set_index];
 
 			SET_BIT(current_weapon_flags, weapon_inventory_index, true);
-			match_assert(THIS_FILE, 9918, weapon_inventory_index>=0 && weapon_inventory_index<k_maximum_weapons_per_unit);
-			match_assert(THIS_FILE, 9919, unit->unit.weapon_object_indices[weapon_inventory_index]!=NONE);
+			match_assert(THIS_FILE, 9926, weapon_inventory_index>=0 && weapon_inventory_index<k_maximum_weapons_per_unit);
+			match_assert(THIS_FILE, 9927, unit->unit.weapon_object_indices[weapon_inventory_index]!=NONE);
 		}
 
 		if (unit->unit.desired_weapon_set.weapon_indices[weapon_set_index] != NONE)
 		{
-			match_assert(THIS_FILE, 9924, unit->unit.desired_weapon_set.weapon_indices[weapon_set_index]>=0 && unit->unit.desired_weapon_set.weapon_indices[weapon_set_index]<k_maximum_weapons_per_unit);
+			match_assert(THIS_FILE, 9932, unit->unit.desired_weapon_set.weapon_indices[weapon_set_index]>=0 && unit->unit.desired_weapon_set.weapon_indices[weapon_set_index]<k_maximum_weapons_per_unit);
 		}
 	}
 
@@ -2015,9 +2015,9 @@ void unit_verify_inventory(long unit_index)
 		{
 			weapon_datum *weapon = weapon_get(unit->unit.weapon_object_indices[inventory_index]);
 
-			match_assert(THIS_FILE, 9936, TEST_FLAG(weapon->item.flags, _item_in_unit_inventory_bit));
-			match_assert(THIS_FILE, 9937, TEST_FLAG(weapon->item.flags, _item_hidden_in_unit_inventory_bit)==!TEST_BIT(current_weapon_flags, inventory_index));
-			match_assert(THIS_FILE, 9938, weapon->item.inventory_unit_index==unit_index);
+			match_assert(THIS_FILE, 9944, TEST_FLAG(weapon->item.flags, _item_in_unit_inventory_bit));
+			match_assert(THIS_FILE, 9945, TEST_FLAG(weapon->item.flags, _item_hidden_in_unit_inventory_bit)==!TEST_BIT(current_weapon_flags, inventory_index));
+			match_assert(THIS_FILE, 9946, weapon->item.inventory_unit_index==unit_index);
 		}
 	}
 }
@@ -2035,12 +2035,12 @@ void unit_set_desired_weapon_set(long unit_index, s_unit_weapon_set const *weapo
 {
 	unit_datum *unit = unit_get(unit_index);
 
-	match_assert(THIS_FILE, 9965, game_is_distributed());
-	match_assert(THIS_FILE, 9966, game_is_predicted());
-	match_assert(THIS_FILE, 9969, weapon_set);
-	match_assert(THIS_FILE, 9970, weapon_set->weapon_indices[_unit_weapon_set_primary]==NONE || (weapon_set->weapon_indices[_unit_weapon_set_primary]>=0 && weapon_set->weapon_indices[_unit_weapon_set_primary]<k_maximum_weapons_per_unit));
-	match_assert(THIS_FILE, 9971, weapon_set->weapon_indices[_unit_weapon_set_secondary]==NONE || (weapon_set->weapon_indices[_unit_weapon_set_secondary]>=0 && weapon_set->weapon_indices[_unit_weapon_set_secondary]<k_maximum_weapons_per_unit));
-	match_assert(THIS_FILE, 9972, weapon_set->weapon_indices[_unit_weapon_set_primary]==NONE || (weapon_set->weapon_indices[_unit_weapon_set_primary]!=weapon_set->weapon_indices[_unit_weapon_set_secondary]));
+	match_assert(THIS_FILE, 9973, game_is_distributed());
+	match_assert(THIS_FILE, 9974, game_is_predicted());
+	match_assert(THIS_FILE, 9977, weapon_set);
+	match_assert(THIS_FILE, 9978, weapon_set->weapon_indices[_unit_weapon_set_primary]==NONE || (weapon_set->weapon_indices[_unit_weapon_set_primary]>=0 && weapon_set->weapon_indices[_unit_weapon_set_primary]<k_maximum_weapons_per_unit));
+	match_assert(THIS_FILE, 9979, weapon_set->weapon_indices[_unit_weapon_set_secondary]==NONE || (weapon_set->weapon_indices[_unit_weapon_set_secondary]>=0 && weapon_set->weapon_indices[_unit_weapon_set_secondary]<k_maximum_weapons_per_unit));
+	match_assert(THIS_FILE, 9980, weapon_set->weapon_indices[_unit_weapon_set_primary]==NONE || (weapon_set->weapon_indices[_unit_weapon_set_primary]!=weapon_set->weapon_indices[_unit_weapon_set_secondary]));
 
 	unit->unit.desired_weapon_set = *weapon_set;
 	unit->unit.current_weapon_set.set_identifier = unit->unit.desired_weapon_set.set_identifier;
@@ -2061,9 +2061,9 @@ void unit_set_weapon_state(long unit_index, long inventory_index, long rounds_lo
 	unit_datum *unit = unit_get(unit_index);
 	long weapon_index;
 
-	match_assert(THIS_FILE, 10201, game_is_distributed());
-	match_assert(THIS_FILE, 10202, game_is_predicted());
-	match_assert(THIS_FILE, 10205, inventory_index>=0 && inventory_index<k_maximum_weapons_per_unit);
+	match_assert(THIS_FILE, 10209, game_is_distributed());
+	match_assert(THIS_FILE, 10210, game_is_predicted());
+	match_assert(THIS_FILE, 10213, inventory_index>=0 && inventory_index<k_maximum_weapons_per_unit);
 
 	weapon_index = unit->unit.weapon_object_indices[inventory_index];
 
@@ -2123,7 +2123,7 @@ static void unit_update_predicted_vehicle(long unit_index)
 		{
 			unit_action_request request;
 
-			match_assert(THIS_FILE, 10279, unit->unit.predicted_seat_index!=NONE);
+			match_assert(THIS_FILE, 10287, unit->unit.predicted_seat_index!=NONE);
 
 			request.type = _unit_action_vehicle_enter;
 			request.vehicle_enter.vehicle_index = unit->unit.predicted_vehicle_index;
@@ -2188,9 +2188,9 @@ static bool unit_get_acceleration_origin_and_data(long unit_index, real_matrix4x
 	unit_datum *unit;
 	bool valid_flag;
 
-	match_assert(THIS_FILE, 10514, unit_index!= NONE);
-	match_assert(THIS_FILE, 10515, origin);
-	match_assert(THIS_FILE, 10516, acceleration_data);
+	match_assert(THIS_FILE, 10522, unit_index!= NONE);
+	match_assert(THIS_FILE, 10523, origin);
+	match_assert(THIS_FILE, 10524, acceleration_data);
 
 	unit = unit_get(unit_index);
 	valid_flag = false;
@@ -2380,7 +2380,7 @@ bool unit_new(long unit_index, object_placement_data *data, bool *out_of_memory)
 			unit_speech->last_speech_finished_time = NONE;
 			unit_dialogue_setup(unit_index, data->variant_name);
 
-			match_assert_valid_real_normal3d(THIS_FILE, 420, &unit->object.forward);
+			match_assert_valid_real_normal3d(THIS_FILE, 422, &unit->object.forward);
 
 			unit->unit.desired_looking_vector = unit->unit.looking_vector = unit->object.forward;
 			unit->unit.desired_aiming_vector = unit->unit.aiming_vector = unit->object.forward;
@@ -2501,7 +2501,7 @@ static bool unit_update_control(long unit_index)
 	{
 		player_datum *player = player_get(unit->unit.player_index);
 
-		match_assert(THIS_FILE, 710, player->unit_index==unit_index);
+		match_assert(THIS_FILE, 712, player->unit_index==unit_index);
 	}
 
 	if (unit->unit.flags.test(_unit_running_blindly_bit))
@@ -2586,7 +2586,7 @@ static bool unit_update_control(long unit_index)
 
 				if (enable_control)
 				{
-					match_assert_valid_real_normal3d(THIS_FILE, 818, &driver_unit->unit.desired_facing_vector);
+					match_assert_valid_real_normal3d(THIS_FILE, 820, &driver_unit->unit.desired_facing_vector);
 
 					unit->unit.control_flags |= driver_unit->unit.control_flags & MASK(_unit_control_primary_weapon_primary_trigger_bit);
 					unit->unit.desired_facing_vector = driver_unit->unit.desired_facing_vector;
@@ -2631,7 +2631,7 @@ static bool unit_update_control(long unit_index)
 
 				if (enable_aiming)
 				{
-					match_assert_valid_real_normal3d(THIS_FILE, 877, &gunner_unit->unit.desired_aiming_vector);
+					match_assert_valid_real_normal3d(THIS_FILE, 879, &gunner_unit->unit.desired_aiming_vector);
 
 					unit->unit.desired_aiming_vector = gunner_unit->unit.desired_aiming_vector;
 					unit->unit.desired_looking_vector = unit->unit.desired_aiming_vector;
@@ -2733,7 +2733,7 @@ bool unit_fix_position(long unit_index, long line_of_site_object_index, real_poi
 
 		if (not_in_map && !havok_component_exists)
 		{
-			match_assert(THIS_FILE, 1134, unit->object.havok_component_index==NONE);
+			match_assert(THIS_FILE, 1136, unit->object.havok_component_index==NONE);
 			unit->object.havok_component_index = havok_component_new(unit_index);
 			havok_component_construct_rigid_bodies(unit->object.havok_component_index);
 		}
@@ -2810,7 +2810,6 @@ bool unit_fix_position(long unit_index, long line_of_site_object_index, real_poi
 	}
 	else
 	{
-		match_vassert(THIS_FILE, 1227, false, "Trying to fix the position of a unit while havok rigid bodies aren't active. WTF?");
 		error(_error_silent, "Trying to fix the position of a unit while havok rigid bodies aren't active.  Most likely this is during an xsync.");
 
 		if (new_position)
@@ -2823,7 +2822,7 @@ bool unit_fix_position(long unit_index, long line_of_site_object_index, real_poi
 		}
 	}
 
-	match_assert(THIS_FILE, 1242, !success||(object_header_get(unit_index)->cluster_index!=NONE&&TEST_BIT(object_header_get(unit_index)->flags, _object_header_connected_to_map_bit)&&unit->object.havok_component_index!=NONE));
+	match_assert(THIS_FILE, 1244, !success||(object_header_get(unit_index)->cluster_index!=NONE&&TEST_BIT(object_header_get(unit_index)->flags, _object_header_connected_to_map_bit)&&unit->object.havok_component_index!=NONE));
 
 	profile_exit(unit_fix_position_section);
 
@@ -2923,8 +2922,8 @@ bool unit_compute_function_value(long unit_index, string_id function, real *valu
 	real magnitude = 0.0f;
 	bool exists = true;
 
-	match_assert(THIS_FILE, 2111, value);
-	match_assert(THIS_FILE, 2112, active);
+	match_assert(THIS_FILE, 2115, value);
+	match_assert(THIS_FILE, 2116, active);
 
 	switch (function)
 	{
@@ -3742,15 +3741,15 @@ bool unit_unsuspecting(long unit_index, real_vector3d const *attacker_direction)
 	if (unit && unit->object.object_identifier.get_type() == _object_type_biped)
 	{
 		unit_definition *unit_definition = unit_definition_get(unit->definition_index);
-		string_id seat_name = _string_id_invalid;
+		string_id current_seat = _string_id_invalid;
 		string_id current_state = _string_id_invalid;
 
-		unit_animation_get_seat_and_state(unit_index, &seat_name, &current_state);
+		unit_animation_get_seat_and_state(unit_index, &current_seat, &current_state);
 
 		if (unit_definition->unit.flags.test(_unit_never_unsuspecting_bit))
 		{
 		}
-		else if (seat_name == _string_id_asleep)
+		else if (current_seat == _string_id_asleep)
 		{
 			unsuspecting = true;
 		}
@@ -4315,7 +4314,7 @@ static void unit_seat_acceleration_update(long unit_index)
 	{
 		real game_ticks_per_second = (real)game_tick_rate();
 		real_vector3d left;
-		real_vector3d current_velocity;
+		real_vector3d new_velocity;
 		real_vector3d acceleration;
 		real x_accel_scale;
 		real y_accel_scale;
@@ -4323,12 +4322,12 @@ static void unit_seat_acceleration_update(long unit_index)
 
 		cross_product3d(&origin.up, &origin.forward, &left);
 
-		current_velocity.i = (origin.position.x - unit->unit.seat_last_position.x) * game_ticks_per_second;
-		current_velocity.j = (origin.position.y - unit->unit.seat_last_position.y) * game_ticks_per_second;
-		current_velocity.k = (origin.position.z - unit->unit.seat_last_position.z) * game_ticks_per_second;
-		acceleration.i = (current_velocity.i - unit->unit.seat_last_velocity.i) * game_ticks_per_second;
-		acceleration.j = (current_velocity.j - unit->unit.seat_last_velocity.j) * game_ticks_per_second;
-		acceleration.k = (current_velocity.k - unit->unit.seat_last_velocity.k) * game_ticks_per_second;
+		new_velocity.i = (origin.position.x - unit->unit.seat_last_position.x) * game_ticks_per_second;
+		new_velocity.j = (origin.position.y - unit->unit.seat_last_position.y) * game_ticks_per_second;
+		new_velocity.k = (origin.position.z - unit->unit.seat_last_position.z) * game_ticks_per_second;
+		acceleration.i = (new_velocity.i - unit->unit.seat_last_velocity.i) * game_ticks_per_second;
+		acceleration.j = (new_velocity.j - unit->unit.seat_last_velocity.j) * game_ticks_per_second;
+		acceleration.k = (new_velocity.k - unit->unit.seat_last_velocity.k) * game_ticks_per_second;
 
 		unit->unit.seat_desired_acceleration.i = dot_product3d(&acceleration, &origin.forward) * acceleration_data.scale.i;
 		unit->unit.seat_desired_acceleration.j = dot_product3d(&acceleration, &left) * acceleration_data.scale.j;
@@ -4362,7 +4361,7 @@ static void unit_seat_acceleration_update(long unit_index)
 		}
 
 		unit->unit.seat_last_position = origin.position;
-		unit->unit.seat_last_velocity = current_velocity;
+		unit->unit.seat_last_velocity = new_velocity;
 	}
 	else
 	{
@@ -4437,9 +4436,9 @@ void unit_toss_item(long unit_index, long item_index, string_id drop_marker, rea
 		item_accelerate(item_index, &item_velocity, false);
 
 		{
-			real_point3d known_good_point;
+			real_point3d center_of_mass;
 
-			if (object_force_inside_bsp(item_index, object_get_center_of_mass(unit_index, &known_good_point), unit_index))
+			if (object_force_inside_bsp(item_index, object_get_center_of_mass(unit_index, &center_of_mass), unit_index))
 			{
 			}
 			else if (simulation_query_object_is_predicted(item_index))
@@ -4559,7 +4558,7 @@ void unit_cause_ai_melee_attack(long unit_index, short melee_type)
 		if (damage_definition_index != NONE)
 		{
 			real_point3d melee_origin;
-			real_vector3d melee_forward = unit->object.forward;
+			real_vector3d melee_direction = unit->object.forward;
 
 			switch (melee_type)
 			{
@@ -4576,16 +4575,16 @@ void unit_cause_ai_melee_attack(long unit_index, short melee_type)
 						collision_result collision;
 
 						melee_origin = marker.matrix.position;
-						melee_forward = marker.matrix.forward;
+						melee_direction = marker.matrix.forward;
 
-						collision_log_begin_user(THIS_FILE, 8865, _collision_user_bipeds);
+						collision_log_begin_user(THIS_FILE, 8872, _collision_user_bipeds);
 
 						if (collision_test_line(_collision_test_for_melee_obstruction_flags, &unit->object.bounding_sphere_center, &melee_origin, unit_index, NONE, &collision))
 						{
 							melee_origin = unit->object.bounding_sphere_center;
 						}
 
-						collision_log_end_user(THIS_FILE, 8873);
+						collision_log_end_user(THIS_FILE, 8881);
 						break;
 					}
 				}
@@ -4605,7 +4604,7 @@ void unit_cause_ai_melee_attack(long unit_index, short melee_type)
 				damage_data.origin = melee_origin;
 				damage_data.epicenter = unit->object.bounding_sphere_center;
 				damage_data.damage_creating_object_index = unit_index;
-				damage_data.area_of_effect_forward = melee_forward;
+				damage_data.area_of_effect_forward = melee_direction;
 				primary_damage_object_index = area_of_effect_cause_damage(&damage_data, unit_index);
 
 				if (primary_damage_object_index != NONE)
@@ -4627,7 +4626,7 @@ void unit_cause_player_melee_damage(long unit_index, long damage_definition_inde
 	unit_datum *unit = unit_get(unit_index);
 	s_damage_data damage_data;
 
-	match_assert(THIS_FILE, 9254, damage_target);
+	match_assert(THIS_FILE, 9262, damage_target);
 
 	damage_data_new(&damage_data, damage_definition_index);
 	damage_data.damage_reporting_info = damage_target->damage_reporting_info;
@@ -4734,10 +4733,15 @@ static void unit_flame_to_death(long unit_index)
 
 static void unit_correct_dual_wield_state(long unit_index)
 {
+	match_assert(THIS_FILE, 10765, unit_index != NONE);
+
 	if (unit_is_dual_wielding(unit_index))
 	{
 		long primary_weapon_index = unit_get_current_primary_weapon(unit_index);
 		long secondary_weapon_index = unit_get_current_secondary_weapon(unit_index);
+
+		match_assert(THIS_FILE, 10772, primary_weapon_index != NONE);
+		match_assert(THIS_FILE, 10773, secondary_weapon_index != NONE);
 
 		if (!weapon_can_be_dual_wielded(primary_weapon_index) || !weapon_can_be_dual_wielded(secondary_weapon_index))
 		{
@@ -4915,19 +4919,19 @@ void unit_set_predicted_vehicle(long unit_index, long vehicle_index, short seat_
 {
 	unit_datum *unit = unit_get(unit_index);
 
-	match_assert(THIS_FILE, 9995, game_is_predicted());
-	match_assert(THIS_FILE, 9996, simulation_query_object_is_predicted(unit_index));
+	match_assert(THIS_FILE, 10003, game_is_predicted());
+	match_assert(THIS_FILE, 10004, simulation_query_object_is_predicted(unit_index));
 
 	if (vehicle_index == NONE)
 	{
-		match_assert(THIS_FILE, 9999, seat_index==NONE);
+		match_assert(THIS_FILE, 10007, seat_index==NONE);
 	}
 	else
 	{
 		unit_datum *parent_unit = unit_get(vehicle_index);
 		unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 
-		match_assert(THIS_FILE, 10006, seat_index>=0 && seat_index<parent_unit_definition->unit.seats.count);
+		match_assert(THIS_FILE, 10014, seat_index>=0 && seat_index<parent_unit_definition->unit.seats.count);
 	}
 
 	unit->unit.predicted_vehicle_index = vehicle_index;
@@ -4939,9 +4943,9 @@ void unit_set_predicted_controller(long unit_index, long player_index, long simu
 {
 	unit_datum *unit = unit_get(unit_index);
 
-	match_assert(THIS_FILE, 10029, game_is_predicted());
-	match_assert(THIS_FILE, 10030, simulation_query_object_is_predicted(unit_index));
-	match_assert(THIS_FILE, 10031, player_index==NONE || simulation_actor_index==NONE);
+	match_assert(THIS_FILE, 10037, game_is_predicted());
+	match_assert(THIS_FILE, 10038, simulation_query_object_is_predicted(unit_index));
+	match_assert(THIS_FILE, 10039, player_index==NONE || simulation_actor_index==NONE);
 
 	unit->unit.predicted_player_index = player_index;
 	unit->unit.predicted_simulation_actor_index = simulation_actor_index;
@@ -5052,7 +5056,7 @@ void unit_reset_seat_acceleration_data(long unit_index)
 	real_matrix4x3 origin;
 	unit_seat_acceleration acceleration_data;
 
-	match_assert(THIS_FILE, 10492, unit_index!=NONE);
+	match_assert(THIS_FILE, 10500, unit_index!=NONE);
 
 	unit = unit_get(unit_index);
 
@@ -5072,7 +5076,7 @@ bool unit_acceleration_prevent_action(long unit_index)
 {
 	unit_datum *unit;
 
-	match_assert(THIS_FILE, 10564, unit_index!=NONE);
+	match_assert(THIS_FILE, 10572, unit_index!=NONE);
 
 	unit = unit_get(unit_index);
 
@@ -5364,7 +5368,7 @@ static bool unit_update_aiming(long unit_index)
 
 			if (angular_velocity_limit == 0.0f && angular_acceleration_limit == 0.0f)
 			{
-				match_assert_valid_real_normal3d(THIS_FILE, 1718, &unit->unit.desired_aiming_vector);
+				match_assert_valid_real_normal3d(THIS_FILE, 1722, &unit->unit.desired_aiming_vector);
 				unit->unit.aiming_vector = unit->unit.desired_aiming_vector;
 				if (unit_should_clip_to_aiming_bounds(unit_index))
 				{
@@ -5419,7 +5423,7 @@ static bool unit_update_aiming(long unit_index)
 
 			unit->unit.aiming_change = (unsigned char)(aiming_change * 255.0f);
 			unit->unit.horizontal_aiming_change = (unsigned char)(horizontal_aiming_change * 255.0f);
-			match_assert_valid_real_normal3d(THIS_FILE, 1787, &unit->unit.aiming_vector);
+			match_assert_valid_real_normal3d(THIS_FILE, 1791, &unit->unit.aiming_vector);
 		}
 
 		{
@@ -5454,7 +5458,7 @@ static bool unit_update_aiming(long unit_index)
 				unit_verify_vectors(unit_index, "unit-update-look-3d");
 			}
 
-			match_assert_valid_real_normal3d(THIS_FILE, 1843, &unit->unit.looking_vector);
+			match_assert_valid_real_normal3d(THIS_FILE, 1847, &unit->unit.looking_vector);
 		}
 
 		if (!realcmp(last_aiming_vector.i, unit->unit.aiming_vector.i)
@@ -5588,11 +5592,11 @@ void unit_adjust_projectile_ray(
 	bool verify_origin)
 {
 	unit_datum *unit = unit_get(unit_index);
-	real_point3d known_good_position;
+	real_point3d camera_position;
 
 	if (offset_origin || verify_origin)
 	{
-		unit_get_camera_position(unit_index, &known_good_position);
+		unit_get_camera_position(unit_index, &camera_position);
 	}
 
 	if (offset_aim)
@@ -5604,8 +5608,8 @@ void unit_adjust_projectile_ray(
 	{
 		real_vector3d camera_to_origin;
 
-		vector_from_points3d(&known_good_position, origin, &camera_to_origin);
-		point_from_line3d(&known_good_position, forward, (dot_product3d(&camera_to_origin, forward)), origin);
+		vector_from_points3d(&camera_position, origin, &camera_to_origin);
+		point_from_line3d(&camera_position, forward, (dot_product3d(&camera_to_origin, forward)), origin);
 	}
 
 	if (first_person_weapon_offset)
@@ -5630,7 +5634,7 @@ void unit_adjust_projectile_ray(
 	{
 		real_point3d good_point;
 
-		if (collision_find_good_projectile_point(&known_good_position, origin, &good_point, object_get_root_object(unit_index), NONE))
+		if (collision_find_good_projectile_point(&camera_position, origin, &good_point, object_get_root_object(unit_index), NONE))
 		{
 			*origin = good_point;
 		}
@@ -6212,7 +6216,7 @@ static bool unit_apply_ping(long unit_index, long ping_type, short body_part, re
 	short damage_direction;
 	bool animating;
 
-	match_assert(THIS_FILE, 4578, ping_type>_unit_ping_none && ping_type<k_unit_ping_count);
+	match_assert(THIS_FILE, 4582, ping_type>_unit_ping_none && ping_type<k_unit_ping_count);
 
 	if (direction)
 	{
@@ -6331,28 +6335,28 @@ static bool unit_apply_ping(long unit_index, long ping_type, short body_part, re
 
 		if (align_facing)
 		{
-			real_vector2d new_facing;
+			real_vector2d adjusted_alignment_vector;
 
 			switch (damage_direction)
 			{
 			case _animation_damage_direction_back:
-				new_facing = alignment_vector;
+				adjusted_alignment_vector = alignment_vector;
 				break;
 			case _animation_damage_direction_front:
-				negate_vector2d(&alignment_vector, &new_facing);
+				negate_vector2d(&alignment_vector, &adjusted_alignment_vector);
 				break;
 			case _animation_damage_direction_left:
-				set_real_vector2d(&new_facing, -alignment_vector.j, alignment_vector.i);
+				set_real_vector2d(&adjusted_alignment_vector, -alignment_vector.j, alignment_vector.i);
 				break;
 			case _animation_damage_direction_right:
-				set_real_vector2d(&new_facing, alignment_vector.j, -alignment_vector.i);
+				set_real_vector2d(&adjusted_alignment_vector, alignment_vector.j, -alignment_vector.i);
 				break;
 			default:
 				match_unreachable(THIS_FILE, 4740);
 				break;
 			}
 
-			unit_align_facing(unit_index, &new_facing);
+			unit_align_facing(unit_index, &adjusted_alignment_vector);
 		}
 	}
 
@@ -6717,7 +6721,7 @@ bool unit_can_pickup_weapon(long unit_index, long weapon_index, unit_weapon_pick
 
 					if ((new_weapon->definition_index == current_weapon->definition_index
 							|| new_weapon_definition->weapon.aged_weapon.index == current_weapon->definition_index)
-						&& current_weapon->weapon.age > new_weapon->weapon.age)
+						&& new_weapon->weapon.age < current_weapon->weapon.age)
 					{
 						/* the same weapon in a better condition */
 					}
@@ -6862,15 +6866,15 @@ static void unit_inventory_set_weapon_index(long unit_index, short inventory_ind
 {
 	unit_datum *unit = unit_get(unit_index);
 
-	match_assert(THIS_FILE, 8525, inventory_index>=0 && inventory_index<k_maximum_weapons_per_unit);
-	match_assert(THIS_FILE, 8531, inventory_index!=unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary]);
-	match_assert(THIS_FILE, 8532, inventory_index!=unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_secondary]);
+	match_assert(THIS_FILE, 8529, inventory_index>=0 && inventory_index<k_maximum_weapons_per_unit);
+	match_assert(THIS_FILE, 8535, inventory_index!=unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary]);
+	match_assert(THIS_FILE, 8536, inventory_index!=unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_secondary]);
 
 	if (weapon_index != NONE)
 	{
 		unit_take_item(unit_index, weapon_index);
 
-		match_assert(THIS_FILE, 8540, unit->unit.weapon_object_indices[inventory_index]==NONE);
+		match_assert(THIS_FILE, 8544, unit->unit.weapon_object_indices[inventory_index]==NONE);
 
 		unit->unit.weapon_object_indices[inventory_index] = weapon_index;
 		unit->unit.weapon_last_used_at_game_time[inventory_index] = 0;
@@ -6879,7 +6883,7 @@ static void unit_inventory_set_weapon_index(long unit_index, short inventory_ind
 	{
 		weapon_index = unit->unit.weapon_object_indices[inventory_index];
 
-		match_assert(THIS_FILE, 8551, weapon_index!=NONE);
+		match_assert(THIS_FILE, 8555, weapon_index!=NONE);
 
 		unit->unit.weapon_object_indices[inventory_index] = NONE;
 
@@ -6997,8 +7001,8 @@ void unit_cause_player_melee_attack(long unit_index, long unit_action, bool mele
 	c_global_material_type target_global_material_type = k_global_material_type_invalid;
 	long target_instanced_geometry_instance_index = NONE;
 	long target_surface_index = NONE;
-	real_point3d target_collision_point = unit->object.relative_position;
-	real_vector3d target_plane_normal = *global_up3d;
+	real_point3d melee_collision_point = unit->object.relative_position;
+	real_vector3d melee_collision_normal = *global_up3d;
 
 	if (weapon_index != NONE)
 	{
@@ -7006,12 +7010,12 @@ void unit_cause_player_melee_attack(long unit_index, long unit_action, bool mele
 		weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 		short target_object_type = NONE;
 		real target_t;
-		real_point3d melee_origin;
+		real_point3d head_position;
 
 		damage_reporting_info = damage_reporting_info_build(weapon_definition->weapon.melee_damage_reporting_type, _damage_reporting_modifier_none);
-		unit_get_camera_position(unit_index, &melee_origin);
+		unit_get_camera_position(unit_index, &head_position);
 
-		collision_log_begin_user(THIS_FILE, 8955, _collision_user_melee);
+		collision_log_begin_user(THIS_FILE, 8963, _collision_user_melee);
 
 		{
 			s_melee_damage_parameters *melee_damage_parameters = &weapon_definition->weapon.melee_damage_parameters;
@@ -7035,10 +7039,10 @@ void unit_cause_player_melee_attack(long unit_index, long unit_action, bool mele
 					vector.j = melee_damage_parameters->damage_pyramid_depth * unit->unit.aiming_vector.j + ((real)dx * x_axis.j + (real)dy * y_axis.j);
 					vector.k = melee_damage_parameters->damage_pyramid_depth * unit->unit.aiming_vector.k + ((real)dx * x_axis.k + (real)dy * y_axis.k);
 
-					if (collision_test_vector(_collision_test_for_projectiles_flags, &melee_origin, &vector, unit_index, NONE, &collision))
+					if (collision_test_vector(_collision_test_for_projectiles_flags, &head_position, &vector, unit_index, NONE, &collision))
 					{
-						target_collision_point = collision.point;
-						target_plane_normal = collision.plane.n;
+						melee_collision_point = collision.point;
+						melee_collision_normal = collision.plane.n;
 
 						switch (collision.type)
 						{
@@ -7094,13 +7098,13 @@ void unit_cause_player_melee_attack(long unit_index, long unit_action, bool mele
 
 					if (debug_player_melee_attack)
 					{
-						render_debug_vector(false, &melee_origin, &vector, hit_something ? collision.t : 1.0f, hit_something ? global_real_argb_red : global_real_argb_black);
+						render_debug_vector(false, &head_position, &vector, hit_something ? collision.t : 1.0f, hit_something ? global_real_argb_red : global_real_argb_black);
 					}
 				}
 			}
 		}
 
-		collision_log_end_user(THIS_FILE, 9062);
+		collision_log_end_user(THIS_FILE, 9070);
 
 		{
 			s_melee_damage_effects *melee_damage_effects = NULL;
@@ -7221,7 +7225,7 @@ void unit_cause_player_melee_attack(long unit_index, long unit_action, bool mele
 
 	if (global_get_material(target_global_material_type))
 	{
-		unit_melee_sound(unit_index, damage_definition_index, target_global_material_type, &target_collision_point, &target_plane_normal);
+		unit_melee_sound(unit_index, damage_definition_index, target_global_material_type, &melee_collision_point, &melee_collision_normal);
 
 		if (damage_response_definition_index != NONE)
 		{
@@ -7326,7 +7330,7 @@ static bool unit_update_weapons(long unit_index)
 
 				if (current_weapon_num != NONE)
 				{
-					match_assert(THIS_FILE, 1393, current_weapon_num>=0 && current_weapon_num<k_maximum_weapons_per_unit);
+					match_assert(THIS_FILE, 1395, current_weapon_num>=0 && current_weapon_num<k_maximum_weapons_per_unit);
 					unit->unit.weapon_last_used_at_game_time[current_weapon_num] = game_time_get();
 				}
 
@@ -7653,8 +7657,8 @@ short unit_find_nearby_seat(long unit_index, long parent_unit_index, long *found
 
 	unit_consider_nearby_seats(unit_index, parent_unit_index, &return_unit_index, &return_seat_index, &return_seat_type, &best_seat_distance, &best_seat_driver);
 
-	match_assert(THIS_FILE, 4090, found_unit_index!=NULL);
-	match_assert(THIS_FILE, 4091, found_seat_index!=NULL);
+	match_assert(THIS_FILE, 4094, found_unit_index!=NULL);
+	match_assert(THIS_FILE, 4095, found_seat_index!=NULL);
 
 	*found_unit_index = return_unit_index;
 	*found_seat_index = return_seat_index;
@@ -7895,7 +7899,7 @@ void unit_inventory_drop_weapon(long unit_index, short inventory_index, e_unit_d
 	unit_datum *unit = unit_get(unit_index);
 	long weapon_index;
 
-	match_assert(THIS_FILE, 8438, inventory_index>=0 && inventory_index<k_maximum_weapons_per_unit);
+	match_assert(THIS_FILE, 8442, inventory_index>=0 && inventory_index<k_maximum_weapons_per_unit);
 
 	weapon_index = unit->unit.weapon_object_indices[inventory_index];
 
@@ -7916,7 +7920,7 @@ void unit_inventory_drop_weapon(long unit_index, short inventory_index, e_unit_d
 
 		unit_inventory_set_weapon_index(unit_index, inventory_index, NONE, drop_type);
 
-		match_assert(THIS_FILE, 8469, drop_type!=_unit_drop_type_delete || TEST_BIT(object_header_get(weapon_index)->flags, _object_header_being_deleted_bit));
+		match_assert(THIS_FILE, 8473, drop_type!=_unit_drop_type_delete || TEST_BIT(object_header_get(weapon_index)->flags, _object_header_being_deleted_bit));
 
 		for (long weapon_slot = 0; weapon_slot < k_unit_weapon_set_count; weapon_slot++)
 		{
@@ -7952,13 +7956,13 @@ static void unit_drop_all_hidden_inventory_weapons(long unit_index)
 void unit_delete(long unit_index)
 {
 #ifdef DEBUG
-	c_object_iterator<item_datum> item_iterator;
+	c_object_iterator<item_datum> iterator;
 #endif
 	unit_datum *unit = unit_get(unit_index);
 
-	match_assert(THIS_FILE, 528, unit->unit.player_index==NONE);
-	match_assert(THIS_FILE, 529, unit->unit.actor_index==NONE);
-	match_assert(THIS_FILE, 530, unit->unit.simulation_actor_index==NONE);
+	match_assert(THIS_FILE, 530, unit->unit.player_index==NONE);
+	match_assert(THIS_FILE, 531, unit->unit.actor_index==NONE);
+	match_assert(THIS_FILE, 532, unit->unit.simulation_actor_index==NONE);
 
 	unit->unit.desired_weapon_set.weapon_indices[_unit_weapon_set_primary] = NONE;
 	unit->unit.desired_weapon_set.weapon_indices[_unit_weapon_set_secondary] = NONE;
@@ -7968,10 +7972,10 @@ void unit_delete(long unit_index)
 	unit_delete_current_equipment(unit_index);
 
 #ifdef DEBUG
-	item_iterator.begin(_object_mask_item, 0);
-	while (item_iterator.next())
+	iterator.begin(_object_mask_item, 0);
+	while (iterator.next())
 	{
-		match_vassert(THIS_FILE, 553, item_iterator.get_datum()->item.inventory_unit_index != unit_index, "unit deleted but is still holding an item");
+		match_vassert(THIS_FILE, 555, iterator.get_datum()->item.inventory_unit_index != unit_index, "unit deleted but is still holding an item");
 	}
 #endif
 }
@@ -8210,12 +8214,12 @@ void unit_set_weapon_type(long unit_index, long inventory_index, long weapon_def
 	short original_multiplayer_weapon_identifier = NONE;
 	long previous_weapon_count = 0;
 
-	match_assert(THIS_FILE, 10072, game_is_distributed());
-	match_assert(THIS_FILE, 10073, game_is_predicted());
+	match_assert(THIS_FILE, 10080, game_is_distributed());
+	match_assert(THIS_FILE, 10081, game_is_predicted());
 
 	unit_verify_inventory(unit_index);
 
-	match_assert(THIS_FILE, 10079, inventory_index>=0 && inventory_index<k_maximum_weapons_per_unit);
+	match_assert(THIS_FILE, 10087, inventory_index>=0 && inventory_index<k_maximum_weapons_per_unit);
 
 	weapon_index = unit->unit.weapon_object_indices[inventory_index];
 
@@ -8240,7 +8244,7 @@ void unit_set_weapon_type(long unit_index, long inventory_index, long weapon_def
 		if (weapon_index != NONE)
 		{
 			unit_force_drop_weapon(unit_index, weapon_index, false);
-			match_assert(THIS_FILE, 10111, unit->unit.weapon_object_indices[inventory_index]==NONE);
+			match_assert(THIS_FILE, 10119, unit->unit.weapon_object_indices[inventory_index]==NONE);
 			weapon_index = NONE;
 		}
 
@@ -8255,8 +8259,8 @@ void unit_set_weapon_type(long unit_index, long inventory_index, long weapon_def
 			{
 				weapon_datum *weapon = weapon_get(weapon_index);
 
-				match_assert(THIS_FILE, 10129, !TEST_FLAG(weapon->object.flags, _object_in_limbo_bit));
-				match_assert(THIS_FILE, 10130, weapon->object.parent_object_index==NONE);
+				match_assert(THIS_FILE, 10137, !TEST_FLAG(weapon->object.flags, _object_in_limbo_bit));
+				match_assert(THIS_FILE, 10138, weapon->object.parent_object_index==NONE);
 
 				if (multiplayer_weapon_identifier != NONE)
 				{
@@ -8538,7 +8542,7 @@ void unit_damage_aftermath_apply(long unit_index, s_damage_aftermath_result_data
 	if (!game_is_predicted() &&
 		unit->unit.actor_index != NONE &&
 		TEST_BIT(result_data->flags, _object_damage_aftermath_area_of_effect_bit) &&
-		damage_effect_definition->ai_stun_radius > result_data->area_of_effect_distance)
+		result_data->area_of_effect_distance < damage_effect_definition->ai_stun_radius)
 	{
 		match_assert(THIS_FILE, 5157, damage_effect_definition->ai_stun_radius > 0);
 
@@ -8601,7 +8605,9 @@ void unit_damage_aftermath_apply(long unit_index, s_damage_aftermath_result_data
 		if (game_is_multiplayer() && unit->unit.player_index != NONE && data_mine_tracking_event(_event_multiplayer_death))
 		{
 			data_mine_insert_multiplayer_death(unit->unit.player_index, result_data);
+#ifdef _XBOX
 			test_telnet_multiplayer_death(unit->unit.player_index, result_data);
+#endif
 		}
 
 		if (game_is_campaign())

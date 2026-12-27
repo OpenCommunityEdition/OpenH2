@@ -20,6 +20,68 @@ The tools take a path inside the source folder, such as `math/real_math.cpp`, an
 `build/scratch/` is a good place for experiments: git ignores it. When a function will not budge, compile small
 variants there and look at what the compiler makes of each.
 
+## TU 1.5 Debug
+
+The [March 2007 Xbox build](../versions/02.09.27.09809_TU1.5/source) keeps assertions and frame pointers with
+`/O2 /Oy-`. The compiler can change its choice of registers when the declarations before a function change.
+Keep the TU line numbers and assertion strings even where the September 27 version uses different ones.
+
+After [setup](setup.md#xbox-tu-15-debug), use these checks:
+
+```shell
+ninja tu15_debug
+python tools/match.py -v tu15_debug math/integer_math.cpp
+python tools/progress.py --built tu15_debug --verify
+python tools/check_data.py -v tu15_debug --all-symbols
+python tools/check_unwind.py -v tu15_debug
+```
+
+With some SDKs missing, `ninja -k 0 tu15_debug` tries every object and reports the compilation failures. `--built`
+asks Ninja which objects need rebuilding and compares only current ones in a temporary project. Missing and stale
+objects stay in the totals as unmatched. The regular report and README stay untouched.
+
+`--verify` is for `tu15_debug`. It checks every reported function name and size against the split, then replays the
+compiler's relocations for each match and compares the bytes, jump tables and pooled literals with `halo2debug.xbe`.
+An unresolved reference fails the check. `tools/match.py` uses the project's name mappings when scoring callers and
+also shows the raw score where it differs. Try `python tools/match.py -v tu15_debug ai/behavior.cpp test_child_entry`.
+
+The data and cleanup checks read compiled objects on disk. Rebuild first. `check_data.py` compares initial values
+and reports unresolved pointers and short declarations separately. `--all-symbols` includes compiler-generated data
+and checks the section and linkage of each definition. Look at the coverage counts even when no value differs.
+The [CodeView reader](../tools/codeview.py) uses type records in the rebuilt objects to distinguish a declared value
+from the alignment bytes before the next symbol. The same storage can occur in more than one named range.
+
+### Corrections to the reconstructed map
+
+The [TU map](../config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/map.txt) was generated with Claude Opus 5.6.
+It retains the section ranges and inline flags that the Xbox splitter uses to check the corrections below.
+It has no per-name evidence column and can omit functions or assign them to the wrong objects.
+Check calls, independent table entries, instruction boundaries and adjacent functions against the XBE. Keep the
+input map unchanged. Record confirmed corrections in [symbols.txt](../config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/symbols.txt):
+
+- `function 0xADDRESS library/file.obj global|static name` adds a function at an Xbox virtual address. Use
+  `executable/` for a directly linked object. Add any newly identified object to `objects.json` exactly once.
+- `inline 0xADDRESS library/from.obj [library/]to.obj name` moves an existing inline definition to the object
+  that emitted it. `pooled` does the same for a pooled string in `.rdata`. Check the owner and all uses first.
+- Append `global` to a sized variable for external linkage and `exact` when an independent reference establishes
+  its exact size. For example, the animation cache walks all 19 entries of `g_stat_names`.
+- `literal 0xADDRESS 0xVALUE` and `pointer 0xADDRESS 0xVALUE` classify a data word. Both require the recorded value
+  at that address. For a reference to a boundary between arrays, `outside 0xADDRESS file.obj variable +0xN`
+  accepts `in function at 0xOFFSET` for a relative operand location, or `at 0xADDRESS` for an absolute one.
+
+Run `python bootstrap.py` after changing a split. For TU it passes `--reconstructed-map` to the splitter and
+`--strict` to the split verifier. It checks the object list and publishes the split stamp after generating
+the includes and project. Finish bootstrap before comparing objects. The tests use synthetic inputs:
+`python -m unittest discover -s tools -p "test_*.py"`.
+
+### C++ exception cleanup
+
+The named VC7.1 exception handlers are part of the ordinary report. The cleanup routines before them have labels
+in `.text$x`. `tools/check_unwind.py` follows each parent function's handler registration to its unwind table,
+compares the predecessor states and cleanup actions, and checks the compiled code and relocations against the XBE.
+It fails on a missing object with a named handler, a mismatch or an unsupported table layout. Its counts are
+separate from `ninja progress`.
+
 ## The compiler: cl 13.10.3077, `/Od`
 
 Nothing is optimized, so the code follows the source closely. That makes most differences easy to read.
@@ -136,7 +198,8 @@ in `source_cflags` in `config.json`. If a function there or elsewhere differs on
 - The mangled name says how a method is declared: access, `static`, `virtual` and `const`. `tools/match.py` shows it, and
   `llvm-undname` or `undname` spells it out.
 - `__ehhandler$name` exists when a function has objects to destroy, such as a `c_profile_section_scoped`, or uses `new`. It
-  matches by itself once the function does. Its exception table is compared by name only, not by content.
+  matches by itself once the function does. The ordinary report compares its exception table by name. TU 1.5 also
+  [checks the contents](#c-exception-cleanup).
 - Implicit destructors do not store the virtual table pointer again. If the original does, the destructor was written out.
 - With `/GS`, the cookie is placed just before the first array of its scope, so other variables can be nearer to `ebp`.
 - `/GS` does not see an array inside an anonymous union. If the original has a cookie where ours has none, or has it on the other
@@ -164,7 +227,7 @@ in `source_cflags` in `config.json`. If a function there or elsewhere differs on
   goes before the arguments to its right.
 - `x++` on a bit-field or a `byte` works in the byte register, `x += 1` extends it first.
 - `FLAG_RANGE(0, n - 1)` loads the shift count before the 1, `MASK(n)` after it.
-- `!realcmp(a, b)` and `!realcmp_epsilon(a, b, e)` give `fld / fcomip / jbe`, `fabs(a - b) >= e` has one more `fxch`.
+- `!realcmp(a, b)` and `!_realcmp(a, b, e)` give `fld / fcomip / jbe`, `fabs(a - b) >= e` has one more `fxch`.
 - `!(x < a || x > b)` has two jumps to one exit that are both `ja`, `x >= a && x <= b` has a `jb`.
 - `if (a || b) { } else if (c)` is a short `jne` to a lone `jmp`. `if (x != A && x != B) { } else` is `je / je / jmp` and looks like
   a `switch`. A real `switch` copies its value to a temporary and tests the cases in order of value.
@@ -265,9 +328,126 @@ Found while matching the last functions of the profile builds. None of this is v
 
 - **Order of operands and calls.** The optimizer sorts them by numbers that depend on everything it has seen in the function: written locals, blocks, casts, parentheses around float expressions, every
   distinct member path of a global. One nested structure, an array instead of two members, an array initializer or a point instead of two reals can be the whole difference.
+- **A NULL test too few or too many.** Once a pointer has been written through, cl knows that it is not NULL and drops later tests of it, also around a loop, if that holds for every assignment that reaches the
+  test. If the original has the test, look at the jumps of the loop: one case of a `switch` in a `while` that ends in `continue` instead of `break` makes cl forget it, with no other trace in the code
+  (`build_pixel_shader_combiners` of the old shader builder).
+- **`static __declspec(align(16))`.** One aligned variable in a function, even a `static` one that needs no room on the stack, makes cl reserve the second frame register that aligned locals would need. Nothing
+  is realigned, but on the Xbox the function has a frame pointer although the others have none, and in the Windows programs it never uses `ebx`, so that `this` goes to the stack. An inlined function hands this on
+  to its caller: `blend_pixel32s` does it to `c_function_definition::evaluate_color`.
 - **Declarations.** The number of declarations in front of a function matters too, modulo 64 for some decisions and modulo 65536 for others. The original was compiled with a precompiled header whose contents
   are not known, so a few files have an include that only brings the right number. Such an include is not evidence for the original's.
+  Measured with 0 to 63 dummies in front of a function: a member counts, an enum counts like each of its constants, and so does every header file that is included for the first time (a class that moves
+  from its own header into another one saves one). A macro does not. So a count constant that nobody uses (`NUMBER_OF_..._FLAGS`) can be the one too many.
+- **The common precompiled header.** The libraries of September 2004 had one, made by `headers.cpp`, and our build does not use it. What is known:
+  - The map of Sep 15 has `headers.obj` with the initializers `_$E1` to `_$E19` of `math/real_math.h`'s ten run-time constants, and 167 objects whose own initializers begin with `_$E21`. Those that begin with 9
+    or 17 use `k_full_circle` or `k_golden_ratio`, and an object repeats the initializer of a constant that it uses. May 2003 has `cseries/headers.cpp`.
+  - The Windows programs have the whole block of these constants once (blam, tool) or twice (sapien, guerilla). An ordinary header would leave it in every object that includes it.
+  - `cseries/cseries.h` and `math/real_math.h` are inside. The objects show it: cl puts the inline functions of such a header where they are first needed, those of other headers first. `scenario/wind.cpp` and
+    `sound/game_sound_definitions.cpp` have the original's order only this way. Outside are, by the same test, `math/random_math.h`, `math/color_math.h`, `cseries/profile.h`, `cseries/async.h`, `memory/data.h`,
+    `memory/static_arrays.h` and the headers of the game, and `real_to_long_round`, `_floor`, `_ceiling` and `_chop`, which were not in `real_math.h`. The physics files had Havok's headers up to `hkRigidBody.h` in theirs.
+  - It is worth 21 declarations more than our two headers, modulo 64: with 21 dummies in it, and with no other number from 0 to 63, 16 functions of 15 files in blam were exact at once. The dummies are a measurement, no
+    source. The missing declarations are not known. By the lines of its assertions the original's `real_math.h` has about 500 lines before `uniform_cubic_spline` that ours lacks, and inline functions that nobody calls
+    leave no name. The five that only May 2003 has are worth 19, which proves nothing. `cseries/cseries_windows.h` and the headers of Windows are not among them: files that include them need the same 21.
+  - Some of the missing declarations are the limits. A tag block keeps the text of its maximum with all macros replaced, and the programs have `SHORT_MAX`, `UNSIGNED_SHORT_MAX`, `LONG_MAX`, `LONG_BITS` and
+    `LONG_BITS_BITS` there, so these five were enumerators, as in our `cseries.h` of May 2003, and not macros. `LONG_MAX` also shows that `limits.h` did not stand between them and `game/game_globals.cpp`. Assertions
+    keep a macro's name in any case and prove nothing. The vector macro was `((((bit_count)+(LONG_BITS-1))>>LONG_BITS_BITS))`. Written so in the place of the macros it costs blam 44 functions (84,755 bytes)
+    with these five and 53 (96,174 bytes) with the whole family of twelve (`CHAR_`, `SHORT_` and `LONG_` with `MIN`, `MAX` and `BITS`, the unsigned ones), because every file was matched without them. Until the
+    header is complete they stay macros, but ten files that lose nothing by it define `LIMITS_ARE_ENUMERATORS` in front of `cseries.h` and see them as enumerators. `ai/sector.cpp` would lose
+    `create_pathfinding_data` (4,334 bytes; with 10, 14, 15 or 19 declarations more, among others, it would not, but none are known), so only its strings (three) still differ in `tools/check_tag_definitions.py`. The tenth
+    file is `tool/lightmaps/texture_atlas.cpp`: its write_out_radiance_bitmap needs their declarations, for which it used to include `sine_table.h` without any use of it.
+  - Switched on with the 21 it wins none of the functions still open and loses about 45,000 bytes in each Windows program, nearly all in `animations/animation_compute_orientations.cpp`, because our files were
+    matched without it. Without the 21, more files lose. So it is right for the original and of no use before its declarations are known.
+  - A second scan compared the order of the functions of all 820 game files of blam. The best list found puts 251 functions more in their place (77 files better, 41 worse): our two headers, then `physics/havok_memory_interface.h`,
+    `havok_referenced_object.h`, `havok_math.h`, `havok_material.h` and `havok_shape_collection.h`, then of Havok `hkRigidBody.h`, `hkWorld.h` and the box, sphere, triangle, capsule, transform and list shapes. The five headers that
+    Bungie changed have to come first: over the 58 files with Havok they are worth about 60 places more than `havok_math.h` alone. This is the best fit of the lists tried, no proof.
+  - The same scan puts outside `physics/havok_component.h`, `physics/physics_model_definitions.h`, the constraints of Havok, `animations/animation_id.h` and `interface/user_interface_widget.h`, and agrees on `random_math.h` and
+    `profile.h`. `color_math.h`, `async.h`, `data.h` and `static_arrays.h` made no file worse there, 60 files each, so for these four that scan has no evidence.
+  - Open is `hkWorld.h`: `physics/havok_component.cpp` and `havok_listeners.cpp` speak for it, `havok_utilities.cpp` against it.
+  - With that list, and without the 21 declarations, blam wins three functions (1.3 KB: `build_shape_display`, `calculate_rigid_body_index_from_node_index`, `scale_real_decibel`) and loses 78 KB in about 60 others. `havok_dump_polygons`
+    is equal with `hkRigidBody.h` but not with the whole list. `havok_dump.cpp`, `havok_shapes.cpp`, `physics_model_definitions.cpp` and `game_sound_definitions.cpp` therefore make a precompiled header of their own today. Three files do not compile with the list, because `physics/havok_tag_shapes.h` replaces shapes of the SDK.
+  - Not explained by any header, switch or debug format tried: where several functions wait for a callee, the original often has a caller right behind it, ours after all the others, as in `visibility/visibility_test.cpp`. For cl 14 the cause is known since 2026-12-27: the amount of code in front of the inline functions in the precompiled header, see [vista_2007.md](vista_2007.md).
+- **What lies behind differences in registers and slots** when the instructions are right. Found with a search that varies the structure of the source, not single expressions; each of these had withstood hundreds to thousands of variants:
+  - *A local whose address went to a function lives until the last call in its block*, because that call could still use it. In `actor_move_calculate_directional_flying_movement` one vector is declared outside the block between
+    `profile_enter` and `profile_exit`: then `profile_exit` keeps its slot taken.
+  - *The same code twice.* cl joins equal ends of blocks last of all, so a comparison written in two cases of a `switch` is one in the code, but its registers were chosen for two (`get_cell_click_character`).
+  - *The order of two stores.* `geometry_section_add_resource` aligns the offset before it stores the alignment. The other way round a constant did not get a register.
+  - *A test whose results are the same* (`if (x) return x; return NULL;` in an inline function) leaves no code, but separates blocks (`source_depot_build_changelist_text`).
+  - *A local of an inline function* counts among the locals of its caller even when it leaves no code. `return` from both branches instead of one local for the result put two slots of `update_potentially_audible_looping_sound` right.
+  - *What stands outside a block.* In `hud_messaging_render` one pointer is declared before the block that draws; that alone put the order of three instructions right.
+  - *A value that is computed in one step and tested in the next*, with the condition asked twice (`tag_file_get_file_reference`).
+- **Stack slots follow a rule.** It gives the places of all locals in 344 of 344 small functions made to test it: with one size and several, blocks inside blocks, loops, an exception handler. In them every local has its
+  address passed to a call.
+  1. The locals are put in order of size, small ones first; those of one size by the number of their references, many first; then by first use.
+  2. In that order each one looks for a place to share: the last one so far whose locals are all in blocks that do not overlap with its own, and that is at least half as large as the local. If there is none it gets a
+     new place. Blocks inside the same loop count as overlapping. A smaller local lies at the end of the place that is nearer to `ebp`.
+  3. If all places together have more than 128 bytes, a quicksort orders them by references divided by size, the highest nearest to `ebp`. It is the plain one of Kernighan and Ritchie, with the middle one,
+     `(low + high) / 2`, as pivot. It is not stable: places with the same quotient end up in an order that depends on the whole list.
+
+  What follows from it:
+  - Names do not matter, and declarations only as far as they move the first use. The block does matter: it decides what a local can share a place with.
+  - Two `long`s that are one `long_point2d` are one local of 8 bytes. That was the last difference of `c_texture_chart_subchart::reduce`.
+  - One place more or fewer, anywhere, can turn places with the same quotient.
+  - Code that can never run, parameters and locals that stay in registers do not count.
+
+  In real functions the difficulty is the number of references: usually it is that of the final code, but references that vanish later count too. Scalars that are only spilled share a place by lifetime instead of by block. With
+  the visible references the rule gives all places of `compute_light_probe` (31 locals); for `update_potentially_audible_looping_sound` counts that lie near the visible ones explain 25 of 25 measured orders.
+  If no counts explain the order, the *places* are read wrongly: smaller locals lie at the end nearer to `ebp`, so what looks like two neighbouring places of 40 bytes can be one of 80 whose largest local is the only one
+  that starts at the lower address. In `compute_light_probe` that was a `filename[80]` in a block of its own, taken for a `filename[40]` beside the ray.
+- **Two causes at once.** In `animations/animation_compute_orientations.cpp` 32 of 60 template instances differed. The order of the x87 products came from parentheses around a whole sum, `real dot = (a + b + c + d);`, in
+  a helper that is inlined earlier; the order of two loads came from the number of declarations modulo 64 (a variable, a parameter, a local and an enum constant count one each). Either fix alone looked useless. Add 0 to 63
+  `extern int dummy_N;` first to see which differences move with the number, and look for the cause of the others separately. Putting the functions into the order of their assertions' line numbers can bring the right number.
+- **`[base + index]` or `[index + base]`** (optimized) can depend on how many temporaries and dead assignments the whole function has, at any place, also
+  after the instruction. Declarations in front of the function, empty `if`s and assertions that are always true do not count. In
+  merge_radiance_bitmaps it takes 60: unused locals, inline functions in a branch that is never taken (`if (false)`), sums in steps. A header
+  function in the object that nothing calls is a hint at such a branch.
 - **Code that depends on `DEBUG`.** Helpers that are macros in one build and functions in the other, counters and variables that only assertions use.
 - **Jumps that cost nothing unoptimized**: a common `done:` label, a missing `break` in the last case, a block of its own around a few statements.
+- **A call where the original inlines** can mean that another function is missing. In `guerilla/structured_resource.cpp` (cl 13.00.9466, `/O2`) the first function of the object that uses
+  `_bstr_t::operator const char*` calls it, and every later one inlines it. "First" is the order in which cl compiles them: functions defined outside a class before those defined inside. In the original all of
+  them inline it and the map does not have the operator, so the first user was a function that the linker dropped. An unused `static` or `inline` function does not count, because cl does not compile it.
+- **The order of the tables in the original tells their order in the source.** cl 13.10 writes the initialized variables of a file in the order of their definitions, but each one after those that it points to and that
+  the same file defines, depth first. Two tables that point to each other show which one stood first: the kill trigger volumes of a scenario come before the trigger volumes. Variables with a constructor come last.
+  Seen in scenario/scenario_definitions.cpp only; its scenario_tags_v2 stands behind even those in the original, which is not explained.
+- **The order of the functions in the original tells which of them are inline.** cl 13.10 puts the callees of ordinary functions *before* their callers. Virtual functions defined in their class, and everything
+  inline that only they use, come at the end instead, each one *before* its callees. Functions of one file that follow their caller in the map are therefore inline: members defined in the class, `inline` functions,
+  templates. Written like that, cl also inlines the same calls as the original. In `sapien/sphere_tree_test_game_view_message_handler.cpp` this alone solved three functions, and the others needed only small changes.
+- **A table that nothing uses brings its enumerators.** `scenario/scenario_definitions.cpp` lacked three tables, and with them `create_objects` differed in one register. May 2003 has two enumerations that belong to two of the
+  tables, `NUMBER_OF_SCENARIO_FUNCTION_FLAGS` and `NUMBER_OF_SCENARIO_FUNCTION_BOUNDS_MODES`; with these it is equal. That Sep 27 still had them is inferred from that.
+  It is no rule: the unused tables of `object_definitions.cpp`, `character_definitions.cpp`, `squads.cpp` and `ai_scenario_definitions.cpp` cost nothing alone, and with their enumerators in the headers exact functions are lost.
 - **Numbers that look like addresses.** The splitter can take a constant for a pointer; `constant 0x... object.obj` in `symbols.txt` corrects that. `tools/check_data.py` compares tables and start values, which the
   comparison of functions does not cover.
+
+## Working on May 2003
+
+`may03` is unoptimized like `symbols`, so nearly everything in this guide applies. What is different:
+
+- The compiler is cl 13.00.9466. It rejects `= {}`, `long long` and `ULL`.
+- `wchar_t` is `unsigned short`, `interface` is not compiled for size. `config.json` has the evidence.
+- Assertions name their file as `\\prophets\\source\\...` instead of `\\halo2\\source\\...`: see `THIS_FILE`.
+- The few objects of the executable itself (`executable` in `config.json`) have `/RTC1`: their locals lie in order of declaration, not by hash.
+- The map has no static functions. One that `symbols.txt` does not name is called `sub_XXXXXXXX`: add `name = 0xADDRESS object.obj`, with
+  the mangled name, and run `python bootstrap.py`. `python tools/name_statics.py -v may03` names variables from functions that match.
+
+What helped most:
+
+- **Empty `if`s and registers**: `if (!local) {}` uses up one register, `if (p->member) {}` two. 2004 or Halo 1 often show what stood there.
+- **Data in the middle of a structure** shows as `data_XXXXXXXX` until the structure has its `size:` in `symbols.txt`. A number that only
+  looks like an address needs `constant 0x... object.obj`.
+- **`*(c ? p : q)`** has one pointer temporary less than `c ? *p : *q`.
+- **`dist < x * 2.0`** ends in `fcompp`, `dist < x * 2.0f` in `fcomp [mem]`.
+- **A local declared in a `case` without braces** belongs to the scope of the `switch`, after those of the function.
+- **A local with the name of its type** (`weapon *weapon`) needs `struct weapon` for the type from there on.
+- **Script globals**: the table in `hs/hs_globals_external.cpp` names many variables and members, with their types.
+
+About 135 files no longer exist in 2004, and many of those come from **Halo 1**: `actor_type_*`, `particles`, `model_animations`,
+`physics`, the `hud_*` files, the network managers. Two references helped with them:
+
+- [The Halo 1 decomp](https://github.com/punpckhdq/halo) has source for 75 of them.
+- The `.pdb` of the Halo PC trial (`01.00.00.0578`) has the original structures, parameters and local variables. More than 1,700 functions
+  of May 2003 have the same name there. That build is optimized: variables the compiler removed are missing.
+
+```shell
+python tools/read_pdb.py halo.pdb type particle_datum      # members with their offsets
+python tools/read_pdb.py halo.pdb function particle_new    # parameters and locals
+python tools/read_pdb.py halo.pdb file particles.c         # all functions of a file
+```

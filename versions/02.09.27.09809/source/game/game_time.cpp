@@ -18,6 +18,12 @@
 
 #define THIS_FILE "\\halo2\\source\\game\\game_time.cpp"
 
+#ifdef _XBOX
+#define GAME_TIME_STATISTICS_FILE_NAME "d:\\game_time_statistics.txt"
+#else
+#define GAME_TIME_STATISTICS_FILE_NAME "game_time_statistics.txt"
+#endif
+
 /* ---------- types */
 
 struct game_time_globals_definition
@@ -373,7 +379,7 @@ static void game_time_set_rate_scale_direct(real rate_scale)
 
 	game_time_globals->tick_rate = (short)target_rate;
 	game_time_globals->tick_length = 1.0f / (real)target_rate;
-	game_time_globals->speed = (real)options->game_tick_rate / (real)target_rate;
+	game_time_globals->speed = ((real)options->game_tick_rate) / (real)target_rate;
 	debug_game_speed = game_time_globals->speed;
 }
 
@@ -431,7 +437,7 @@ static void game_time_statistics_start(void)
 	{
 		if (!game_time_statistics.file)
 		{
-			game_time_statistics.file = fopen("d:\\game_time_statistics.txt", "w");
+			game_time_statistics.file = fopen(GAME_TIME_STATISTICS_FILE_NAME, "w");
 		}
 
 		game_time_statistics.active = true;

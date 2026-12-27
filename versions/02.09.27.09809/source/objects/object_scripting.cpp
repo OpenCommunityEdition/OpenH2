@@ -197,7 +197,7 @@ void object_scripting_set_function_variable(long object_index, string_id functio
 			g_object_scripting_state->variables[working_variable_index].old_value = old_value;
 			g_object_scripting_state->variables[working_variable_index].new_value = value;
 			g_object_scripting_state->variables[working_variable_index].new_value_set_time = game_time_get();
-			g_object_scripting_state->variables[working_variable_index].interpolation_time = game_seconds_to_ticks_round(MAX(0.0f, interpolation_time));
+			g_object_scripting_state->variables[working_variable_index].interpolation_time = game_seconds_to_ticks_round(FLOOR(interpolation_time, 0.0f));
 
 			object->object.physics_flags.set(_object_has_scripted_function_variables_bit, true);
 		}

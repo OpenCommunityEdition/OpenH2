@@ -146,7 +146,7 @@ void c_online_menu_player_selected_list::populate_list(void)
 	user_interface_controller_get_xbox_live_clan_member_data(user_controller, &local_clan_member_data);
 
 	s_xuid const *online_player_xuid = user_interface_get_target_player_xuid(&target);
-	if (online_player_xuid != NULL && online_player_xuid->userid != 0)
+	if (online_player_xuid != NULL && XUID_VALID(*online_player_xuid))
 	{
 		data_delete_all(m_list_data);
 
@@ -350,10 +350,10 @@ void c_online_menu_player_selected_list::option_selected(s_event_record * const 
 			view_message(event_record, &close_screen);
 			break;
 		case _option_accept_friend_request:
-			accept_friend_request_from_target_online_player(event_record->controller);
+			accept_friend_request(event_record, &close_screen);
 			break;
 		case _option_decline_friend_request:
-			decline_friend_request_from_target_online_player(event_record->controller);
+			decline_friend_request(event_record, &close_screen);
 			break;
 		case _option_send_message:
 			send_message(event_record, &close_screen);
@@ -407,8 +407,7 @@ void c_online_menu_player_selected_list::option_selected(s_event_record * const 
 			cancel_clan_request(event_record, &close_screen);
 			break;
 		default:
-			match_unreachable(THIS_FILE, 249);
-			break;
+			match_unreachable(THIS_FILE, 261);
 		}
 	}
 
@@ -421,6 +420,16 @@ void c_online_menu_player_selected_list::option_selected(s_event_record * const 
 void c_online_menu_player_selected_list::send_message(s_event_record * const &event_record, bool *close_screen)
 {
 	send_message_to_target_online_user(event_record->controller, _message_type_chatter);
+}
+
+void c_online_menu_player_selected_list::accept_friend_request(s_event_record * const &event_record, bool *close_screen)
+{
+	accept_friend_request_from_target_online_player(event_record->controller);
+}
+
+void c_online_menu_player_selected_list::decline_friend_request(s_event_record * const &event_record, bool *close_screen)
+{
+	decline_friend_request_from_target_online_player(event_record->controller);
 }
 
 void c_online_menu_player_selected_list::view_message(s_event_record * const &event_record, bool *close_screen)
@@ -536,6 +545,7 @@ void c_online_menu_player_selected_list::set_mute(s_event_record * const &event_
 	_XONLINE_MUTELISTUSER mute_user = { 0 };
 	user_interface_get_target_player(&target_player);
 
+#ifdef _XBOX
 	switch (target_player.type)
 	{
 	case _target_online_player_type_online_user:
@@ -546,8 +556,8 @@ void c_online_menu_player_selected_list::set_mute(s_event_record * const &event_
 		break;
 	default:
 		match_unreachable(THIS_FILE, 448);
-		break;
 	}
+#endif
 
 	online_mutelist_add(event_record->controller, &mute_user);
 	*close_screen = true;
@@ -558,7 +568,9 @@ void c_online_menu_player_selected_list::unset_mute(s_event_record * const &even
 	s_target_online_player target_player;
 	_XONLINE_MUTELISTUSER mute_user = { 0 };
 	user_interface_get_target_player(&target_player);
+#ifdef _XBOX
 	mute_user.xuid = target_player.online_user.xuid;
+#endif
 	online_mutelist_remove(event_record->controller, &mute_user);
 	*close_screen = true;
 }
@@ -665,7 +677,7 @@ void c_screen_online_player_selected_dialog::update_presence_state(void)
 	s_target_online_player target_player;
 	user_interface_get_target_player(&target_player);
 	s_xuid const *target_xuid = user_interface_get_target_player_xuid(&target_player);
-	if (target_xuid != NULL && target_xuid->userid != 0)
+	if (target_xuid != NULL && XUID_VALID(*target_xuid))
 	{
 		bool is_friend;
 		bool target_player_is_clanmate;
@@ -1367,7 +1379,7 @@ c_screen_widget *c_screen_online_player_selected_dialog::load_display_message_or
 	s_xuid const *target_xuid = user_interface_get_target_player_xuid(&target_player);
 	c_screen_widget *screen;
 	if (target_xuid != NULL &&
-		target_xuid->userid != 0 &&
+		XUID_VALID(*target_xuid) &&
 		online_messages_received_from_user(controller, target_xuid, selection_type))
 	{
 		screen = view_message_internal(parameters->m_controller_mask, selection_type);

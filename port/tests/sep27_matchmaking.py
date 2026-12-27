@@ -96,8 +96,7 @@ static_assert(sizeof(long) == 4 && sizeof(void *) == 4);
         section(hopper, "bool c_hopper_configuration::is_clan_based", "\n}"),
         section(hopper, "bool c_hopper_configuration::is_valid", "long give_up_timeout_msec)\n{"),
         section(hopper, "m_hopper_type = hopper_type;", "m_leaderboard_identifier = leaderboard_identifier;"),
-        section(hopper, "for (long skill_level = 0; skill_level <= 5;", "match_assert(THIS_FILE, 1039, is_valid());\n}"),
-        build,
+        section(hopper, "for (long skill_level = 0; skill_level <= 5;", build),
         """
 static c_hopper_configuration hoppers[7];
 static c_hopper_configuration const *multiplayer_game_hoppers_get_hopper_configuration(e_network_game_hopper index)

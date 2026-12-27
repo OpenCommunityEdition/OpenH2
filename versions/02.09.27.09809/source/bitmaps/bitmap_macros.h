@@ -31,8 +31,10 @@ enum
 #define PIXEL32_BLUE(pixel) ((pixel) & 0xff)
 #define PIXEL32_FROM_ARGB(alpha, red, green, blue) (((alpha) << 24) | ((red) << 16) | ((green) << 8) | (blue))
 
-#define PIXEL32_ALPHA_BITS(pixel) ((pixel) & 0xff000000)
-#define PIXEL32_RGB_BITS(pixel) ((pixel) & 0x00ffffff)
+#define PIXEL32_ALPHA_MASK 0xff000000
+#define PIXEL32_RGB_MASK 0x00ffffff
+#define PIXEL32_ALPHA_BITS(pixel) ((pixel) & PIXEL32_ALPHA_MASK)
+#define PIXEL32_RGB_BITS(pixel) ((pixel) & PIXEL32_RGB_MASK)
 
 #define ROUNDED_SHIFT_RIGHT(value, shift) (((value) + (1 << ((shift) - 1))) >> (shift))
 
@@ -69,5 +71,13 @@ enum
 		((((pixel) >> 8) & 0xf) << 4) | (((pixel) >> 8) & 0xf), \
 		((((pixel) >> 4) & 0xf) << 4) | (((pixel) >> 4) & 0xf), \
 		(((pixel) & 0xf) << 4) | ((pixel) & 0xf))
+
+#define PIXEL32_TO_PIXEL16_565(pixel) \
+	((((((PIXEL32_RED(pixel) & 0xf8) << 5) | (PIXEL32_GREEN(pixel) & 0xfc)) << 3) | (PIXEL32_BLUE(pixel) >> 3)))
+#define PIXEL32_TO_PIXEL16_1555(pixel) \
+	((((((((PIXEL32_ALPHA_BITS(pixel) ? 0x80 : 0) << 1) | (PIXEL32_RED(pixel) & 0xf8)) << 5) | (PIXEL32_GREEN(pixel) & 0xf8)) << 2) | (PIXEL32_BLUE(pixel) >> 3)))
+#define PIXEL32_TO_PIXEL16_4444(pixel) \
+	((((((PIXEL32_ALPHA(pixel) >> 4) << 8) | (PIXEL32_RED(pixel) & 0xf0)) << 4) | (PIXEL32_GREEN(pixel) & 0xf0) | (PIXEL32_BLUE(pixel) >> 4)))
+#define PIXEL32_TO_PIXEL16_A8Y8(pixel) ((word)((pixel) >> 16))
 
 #endif // __BITMAP_MACROS_H__

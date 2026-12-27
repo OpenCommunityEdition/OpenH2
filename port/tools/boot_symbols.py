@@ -33,9 +33,10 @@ def inputs():
             if path in units:
                 raise ValueError(f"Repeated Profile source {path}")
             units[path] = dict(group=group, profile_object=obj)
-    files = {p.relative_to(SOURCE).as_posix() for p in SOURCE.rglob("*") if p.suffix in (".cpp", ".c")}
-    if units.keys() != files:
-        raise ValueError(f"Profile/source mismatch: {sorted(files ^ units.keys())}")
+    # The Windows tools share this tree. Only the Xbox Profile manifest owns game units.
+    missing = [path for path in units if not (SOURCE / path).is_file()]
+    if missing:
+        raise ValueError(f"Missing Profile sources: {missing}")
     return units, HOST
 
 
@@ -43,7 +44,7 @@ def flags(c=False, extra=()):
     result = [*compiler(), "-x", "c" if c else "c++", "-std=c11" if c else "-std=c++17",
               "-O1", "-msse2", "-fms-extensions", "-fshort-wchar", "-fasm-blocks",
               "-ffunction-sections", "-fdata-sections", "-w", "-ferror-limit=1", "-fno-color-diagnostics",
-              *extra, "-I", SOURCE]
+              "-D_XBOX", *extra, "-I", SOURCE]
     if not WINDOWS:
         # Align Xbox doubles without making Linux's 12-byte long double
         # an invalid array element. These objects never call the host CRT.

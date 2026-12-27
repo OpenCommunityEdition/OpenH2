@@ -93,9 +93,13 @@ static void render_submit_decorators(void);
 static void render_submit_object_attachments(short collection_type, c_visibility_collection *collection);
 static void render_submit_object_attachments_recurse(short collection_type, long object_index, unsigned long flags);
 static void render_submit_active_camo_groups(long section_flags);
+#ifdef _XBOX
 static void active_camo_group_render_callback_function(byte *user_data);
+#endif
 static void render_submit_hologram_groups(long section_flags);
+#ifdef _XBOX
 static void hologram_group_render_callback_function(byte *user_data);
+#endif
 
 /* ---------- globals */
 
@@ -148,7 +152,7 @@ void render_submit_dynamic_geometry(
 		match_assert(THIS_FILE, 138, render_primitive_list_index>=0 && render_primitive_list_index<k_primitive_list_types_count);
 
 		c_render_primitive_list *primitive_list = c_render_primitive_list::get_primitive_list_by_type(render_primitive_list_index);
-		long level_of_detail;
+		long level_of_detail_index;
 
 		match_assert(THIS_FILE, 143, primitive_list!=NULL);
 
@@ -161,19 +165,19 @@ void render_submit_dynamic_geometry(
 		}
 		else if (render_debug_simple_shader)
 		{
-			s_game_globals_rasterizer_data const *rasterizer_data = scenario_get_game_globals()->rasterizer_data.count ?
+			s_game_globals_rasterizer_data const *data = scenario_get_game_globals()->rasterizer_data.count ?
 				TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->rasterizer_data, 0, s_game_globals_rasterizer_data) : NULL;
 
 			level_of_detail_bias = 0;
-			if (rasterizer_data->default_shader.index != NONE)
+			if (data->default_shader.index != NONE)
 			{
-				shader_index = rasterizer_data->default_shader.index;
+				shader_index = data->default_shader.index;
 			}
 		}
 
-		if (rasterizer_get_shader_level_of_detail(shader_index, screen_pixels, level_of_detail_bias, &level_of_detail))
+		if (rasterizer_get_shader_level_of_detail(shader_index, screen_pixels, level_of_detail_bias, &level_of_detail_index))
 		{
-			primitive_list->add_primitive(shader_index, level_of_detail, part_type, layer_mask, additional_layers, build_func, render_func, user_data, 0);
+			primitive_list->add_primitive(shader_index, level_of_detail_index, part_type, layer_mask, additional_layers, build_func, render_func, user_data, 0);
 		}
 	}
 }
@@ -291,14 +295,14 @@ void render_submit_render_transparent(
 {
 	s_transparent_shader_user_data const *data = (s_transparent_shader_user_data const *)user_data;
 	long pass_count = shader_get_pass_count(data->shader_index, 0, _render_layer_transparent);
-	s_rendered_geometry rendered_geometry;
+	s_rendered_geometry geometry;
 
 	for (long pass_index = 0; pass_index < pass_count; pass_index++)
 	{
-		if (build_func(data->shader_index, 0, 0, _render_layer_transparent, pass_index, data->user_data, &rendered_geometry))
+		if (build_func(data->shader_index, 0, 0, _render_layer_transparent, pass_index, data->user_data, &geometry))
 		{
 			rasterizer_profile_begin_shader(data->shader_index);
-			render_func(data->shader_index, 0, 0, _render_layer_transparent, pass_index, data->user_data, &rendered_geometry);
+			render_func(data->shader_index, 0, 0, _render_layer_transparent, pass_index, data->user_data, &geometry);
 			rasterizer_profile_end_shader(data->shader_index);
 		}
 	}
@@ -388,15 +392,15 @@ void render_create_section_part_render_primitive(
 			if (node)
 			{
 				s_transparent_shader_user_data *data = (s_transparent_shader_user_data *)node->render_func_data;
-				real_vector3d camera_to_part;
+				real_vector3d forward;
 
-				vector_from_points3d(&global_window_parameters.camera.position, &part_info->position, &camera_to_part);
+				vector_from_points3d(&global_window_parameters.camera.position, &part_info->position, &forward);
 				data->shader_index = shader_index;
 				data->user_data = user_data;
 				node->sort_layer = calculate_transparent_sort_layer(TEST_FLAG(shader->flags, _shader_water_bit), TEST_FLAG(shader->flags, _shader_sort_first_bit));
 				node->sort_order = 0;
 				node->render_func = transparent_section_part_node_draw;
-				node->z_sort = -dot_product3d(&global_window_parameters.camera.forward, &camera_to_part) - part_info->zsort_offset;
+				node->z_sort = -dot_product3d(&global_window_parameters.camera.forward, &forward) - part_info->zsort_offset;
 				node->centroid = part_info->position;
 				node->has_sort_plane = part_info->sort_plane_valid;
 				if (node->has_sort_plane)
@@ -462,15 +466,15 @@ void render_submit_shader_and_part_to_primitive(
 		if (node)
 		{
 			s_transparent_shader_user_data *data = (s_transparent_shader_user_data *)node->render_func_data;
-			real_vector3d camera_to_part;
+			real_vector3d forward;
 
-			vector_from_points3d(&global_window_parameters.camera.position, position, &camera_to_part);
+			vector_from_points3d(&global_window_parameters.camera.position, position, &forward);
 			data->shader_index = shader_index;
 			data->user_data = user_data;
 			node->sort_layer = calculate_transparent_sort_layer(TEST_FLAG(shader->flags, _shader_water_bit), TEST_FLAG(shader->flags, _shader_sort_first_bit));
 			node->sort_order = 0;
 			node->render_func = transparent_render_func;
-			node->z_sort = -dot_product3d(&global_window_parameters.camera.forward, &camera_to_part);
+			node->z_sort = -dot_product3d(&global_window_parameters.camera.forward, &forward);
 			node->centroid = *position;
 
 			if (rasterizer_debug_options.karma_events_detailed)
@@ -483,7 +487,7 @@ void render_submit_shader_and_part_to_primitive(
 
 static void render_submit_decorators(void)
 {
-	render_primitive_build_function type_build_funcs[k_number_of_decorator_types] =
+	render_primitive_build_function decorator_build_functions[k_number_of_decorator_types] =
 	{
 		rasterizer_decorator_model_build,
 		rasterizer_decorator_decal_build,
@@ -492,7 +496,7 @@ static void render_submit_decorators(void)
 		rasterizer_decorator_sprite_build,
 		rasterizer_decorator_sprite_build
 	};
-	render_primitive_render_function type_render_funcs[k_number_of_decorator_types] =
+	render_primitive_render_function decorator_render_functions[k_number_of_decorator_types] =
 	{
 		rasterizer_decorator_model_render,
 		rasterizer_decorator_decal_render,
@@ -506,7 +510,9 @@ static void render_submit_decorators(void)
 	if (render_decorators && render.split_screen_lod.draw_decorators)
 	{
 		scenario *scenario = global_scenario_get();
+#ifdef _XBOX
 		c_visibility_collection *collection = visibility_collection_get_global_camera_collection();
+#endif
 
 		for (long visible_cell_index = 0; visible_cell_index < c_decorator_placement_definition::get_visible_cell_count(); visible_cell_index++)
 		{
@@ -516,27 +522,27 @@ static void render_submit_decorators(void)
 
 			user_data.visible_cell_index = visible_cell_index;
 
-			for (long group_index = 0; group_index < decorator_cell.m_group_count; group_index++)
+			for (long group_index = 0; group_index < decorator_cell.m_decorator_group_count; group_index++)
 			{
-				s_decorator_group const &group = placement_definition.get_decorator_group(group_index + decorator_cell.m_first_group_index);
-				c_decorator_cache_block const &cache_block = placement_definition.get_decorator_cache_block(group.cache_block_index);
+				s_decorator_group const &decorator_group = placement_definition.get_decorator_group(group_index + decorator_cell.m_first_group_index);
+				c_decorator_cache_block const &cache_block = placement_definition.get_decorator_cache_block(decorator_group.m_decorator_cache_block_index);
 
-				if (group.decorator_set_index >= 0 && group.decorator_set_index < scenario->decorator_palette.count &&
-					group.placement_count > 0 && cache_block.loaded_in_cache())
+				if (decorator_group.decorator_set_index >= 0 && decorator_group.decorator_set_index < scenario->decorator_palette.count &&
+					decorator_group.placement_count > 0 && cache_block.loaded_in_cache())
 				{
-					tag_reference const *reference = TAG_BLOCK_GET_ELEMENT(&scenario->decorator_palette, group.decorator_set_index, tag_reference);
+					tag_reference const *reference = TAG_BLOCK_GET_ELEMENT(&scenario->decorator_palette, decorator_group.decorator_set_index, tag_reference);
 
 					if (reference->index != NONE)
 					{
 						c_decorator_set_definition const *decorator_set = c_decorator_set_definition::get(reference->index);
 
-						if (group.class_index >= 0 && group.class_index < decorator_set->get_class_count())
+						if (decorator_group.class_index >= 0 && decorator_group.class_index < decorator_set->get_class_count())
 						{
-							c_decorator_class_definition const &decorator_class = decorator_set->get_class(group.class_index);
+							c_decorator_class_definition const &decorator_class = decorator_set->get_class(decorator_group.class_index);
 
-							if (group.permutation_index >= 0 && group.permutation_index < decorator_class.get_permutation_count())
+							if (decorator_group.permutation_index >= 0 && decorator_group.permutation_index < decorator_class.get_permutation_count())
 							{
-								c_decorator_permutation_definition const &permutation = decorator_class.get_permutation(group.permutation_index);
+								c_decorator_permutation_definition const &permutation = decorator_class.get_permutation(decorator_group.permutation_index);
 
 								if (permutation.get_shader_index() >= 0 && permutation.get_shader_index() < decorator_set->get_shader_count())
 								{
@@ -544,20 +550,21 @@ static void render_submit_decorators(void)
 
 									if (shader_index != NONE)
 									{
+#ifdef _XBOX
 										bool group_visible = true;
 										real_point3d group_position;
 										real radius;
 
-										group_position = decompress_position(group.x, group.y, group.z);
-										radius = (real)group.compressed_radius * (1.0f / 255.0f) * k_decorator_block_size;
+										group_position = decompress_position(decorator_group.x, decorator_group.y, decorator_group.z);
+										radius = (real)decorator_group.compressed_radius * (1.0f / 255.0f) * k_decorator_block_size;
 										group_position.x += visible_cell.center.x - 0.5f * k_decorator_block_size;
 										group_position.y += visible_cell.center.y - 0.5f * k_decorator_block_size;
 										group_position.z += visible_cell.center.z - 0.5f * k_decorator_block_size;
 
-										if (group.cluster_index != NONE && collection->get_cluster_visible(group.cluster_index))
+										if (decorator_group.cluster_index != NONE && collection->get_cluster_visible(decorator_group.cluster_index))
 										{
 											bool fully_contained = false;
-											long region_cluster_index = collection->get_region_cluster_index_from_cluster_index(group.cluster_index);
+											long region_cluster_index = collection->get_region_cluster_index_from_cluster_index(decorator_group.cluster_index);
 
 											match_assert(THIS_FILE, 658, region_cluster_index!=NONE);
 
@@ -575,7 +582,7 @@ static void render_submit_decorators(void)
 											char string[256];
 											real_argb_color const *color = global_real_argb_white;
 
-											sprintf(string, "%d", group.cluster_index);
+											sprintf(string, "%d", decorator_group.cluster_index);
 											text_position.z += radius * 0.5f;
 											if (!group_visible)
 											{
@@ -584,6 +591,10 @@ static void render_submit_decorators(void)
 											render_debug_sphere(true, &group_position, radius, color);
 											render_debug_string_at_point(&text_position, string, color);
 										}
+
+#else
+										bool group_visible = true;
+#endif
 
 										if (group_visible)
 										{
@@ -597,8 +608,8 @@ static void render_submit_decorators(void)
 												NONE,
 												0xFFFFFFFF,
 												0,
-												type_build_funcs[decorator_class.get_type()],
-												type_render_funcs[decorator_class.get_type()],
+												decorator_build_functions[decorator_class.get_type()],
+												decorator_render_functions[decorator_class.get_type()],
 												user_data.value);
 										}
 									}
@@ -645,11 +656,11 @@ void render_submit_lens_flares_and_light_volumes(short collection_type, long obj
 				object_marker markers[k_maximum_markers_per_attachment];
 				long object_marker_count = object_get_markers_by_string_id(object_index, attachment->marker_name, markers, NUMBEROF(markers));
 				real primary_scale = attachment_get_primary_scale(object_index, attachment_index);
-				real_rgb_color external_color = *global_real_rgb_white;
+				real_rgb_color attachment_color = *global_real_rgb_white;
 
 				if (attachment->change_color_reference)
 				{
-					object_get_change_color(object_index, attachment->change_color_reference, &external_color);
+					object_get_change_color(object_index, attachment->change_color_reference, &attachment_color);
 				}
 
 				for (long marker_index = 0; marker_index < object_marker_count; marker_index++)
@@ -660,7 +671,7 @@ void render_submit_lens_flares_and_light_volumes(short collection_type, long obj
 					{
 						if (lens_flare_marker_index < k_maximum_lens_flares_per_object)
 						{
-							lens_flare_definition const *lens_flare = (lens_flare_definition const *)tag_get(LENS_FLARE_DEFINITION_TAG, attachment->type.index);
+							s_lens_flare_definition const *lens_flare = (s_lens_flare_definition const *)tag_get(LENS_FLARE_DEFINITION_TAG, attachment->type.index);
 							real lens_flare_scale = 1.0f;
 
 							if (TEST_FLAG(lens_flare->flags, _lens_flare_scale_by_marker_bit))
@@ -676,7 +687,7 @@ void render_submit_lens_flares_and_light_volumes(short collection_type, long obj
 								lens_flare_marker_index,
 								&marker->matrix.position,
 								&marker->matrix.forward,
-								&external_color,
+								&attachment_color,
 								1.0f,
 								primary_scale,
 								lens_flare_scale);
@@ -696,7 +707,7 @@ void render_submit_lens_flares_and_light_volumes(short collection_type, long obj
 					}
 					else if (attachment->type.group_tag == LIGHT_VOLUME_DEFINITION_TAG)
 					{
-						light_volume_definition const *light_volume = (light_volume_definition const *)tag_get(LIGHT_VOLUME_DEFINITION_TAG, attachment->type.index);
+						s_light_volume_definition const *light_volume = (s_light_volume_definition const *)tag_get(LIGHT_VOLUME_DEFINITION_TAG, attachment->type.index);
 						real scale = 1.0f;
 
 						if (light_volume->volumes.count > 0)
@@ -717,7 +728,7 @@ void render_submit_lens_flares_and_light_volumes(short collection_type, long obj
 							&marker->matrix.up,
 							scale,
 							primary_scale,
-							&external_color);
+							&attachment_color);
 					}
 					else if (attachment->type.group_tag == LIQUID_DEFINITION_TAG)
 					{
@@ -768,6 +779,7 @@ static void render_submit_object_attachments_recurse(short collection_type, long
 
 static void render_submit_active_camo_groups(long section_flags)
 {
+#ifdef _XBOX
 	long active_camo_group_count = 0;
 	long model_group_count = render_section_visibility_get_model_group_count();
 	unsigned long processed_groups[BIT_VECTOR_SIZE_IN_LONGS(k_maximum_model_groups)];
@@ -882,8 +894,10 @@ static void render_submit_active_camo_groups(long section_flags)
 			}
 		}
 	}
+#endif
 }
 
+#ifdef _XBOX
 static void active_camo_group_render_callback_function(byte *user_data)
 {
 	long model_group_index_count = user_data[0];
@@ -948,9 +962,11 @@ static void active_camo_group_render_callback_function(byte *user_data)
 	c_render_primitive_list::get_primitive_list_by_type(_render_primitive_list_type_visible)->clear_marker();
 	global_rasterizer_state.rendering_active_camo = false;
 }
+#endif
 
 static void render_submit_hologram_groups(long section_flags)
 {
+#ifdef _XBOX
 	long model_group_count = render_section_visibility_get_model_group_count();
 
 	for (long group_index = 0; group_index < model_group_count; group_index++)
@@ -978,8 +994,10 @@ static void render_submit_hologram_groups(long section_flags)
 			}
 		}
 	}
+#endif
 }
 
+#ifdef _XBOX
 static void hologram_group_render_callback_function(byte *user_data)
 {
 	s_hologram_group_user_data const *group_data = (s_hologram_group_user_data const *)user_data;
@@ -1011,6 +1029,7 @@ static void hologram_group_render_callback_function(byte *user_data)
 
 	c_render_primitive_list::get_primitive_list_by_type(_render_primitive_list_type_visible)->clear_marker();
 }
+#endif
 
 void render_submit_light_volume(
 	long object_index,
@@ -1027,7 +1046,7 @@ void render_submit_light_volume(
 	if (node)
 	{
 		s_light_volume_render_func_data *data = (s_light_volume_render_func_data *)node->render_func_data;
-		real_vector3d camera_to_point;
+		real_vector3d eye_to_node;
 
 		data->object_index = object_index;
 		data->definition_index = definition_index;
@@ -1038,11 +1057,11 @@ void render_submit_light_volume(
 		data->brightness = intensity;
 		data->color = *color;
 
-		vector_from_points3d(&render.camera.position, position, &camera_to_point);
+		vector_from_points3d(&render.camera.position, position, &eye_to_node);
 		node->sort_layer = _transparent_sort_layer_default;
 		node->sort_order = 0;
 		node->render_func = rasterizer_light_volume_draw;
-		node->z_sort = -dot_product3d(&render.camera.forward, &camera_to_point);
+		node->z_sort = -dot_product3d(&render.camera.forward, &eye_to_node);
 		node->centroid = *position;
 
 		if (rasterizer_debug_options.karma_events_detailed)
@@ -1068,7 +1087,7 @@ void render_submit_liquid(
 	if (node)
 	{
 		s_liquid_render_data *data = (s_liquid_render_data *)node->render_func_data;
-		real_vector3d camera_to_point;
+		real_vector3d eye_to_node;
 
 		data->low_detail = first_person;
 		data->object_index = object_index;
@@ -1083,11 +1102,11 @@ void render_submit_liquid(
 		data->up = *up;
 		data->alpha = PIN((long)(scale * 256.0f), 0, UNSIGNED_CHAR_MAX);
 
-		vector_from_points3d(&render.camera.position, position, &camera_to_point);
+		vector_from_points3d(&render.camera.position, position, &eye_to_node);
 		node->sort_layer = _transparent_sort_layer_default;
 		node->sort_order = 0;
 		node->render_func = rasterizer_liquid_draw;
-		node->z_sort = -dot_product3d(&render.camera.forward, &camera_to_point);
+		node->z_sort = -dot_product3d(&render.camera.forward, &eye_to_node);
 		node->centroid = *position;
 
 		if (rasterizer_debug_options.karma_events_detailed)

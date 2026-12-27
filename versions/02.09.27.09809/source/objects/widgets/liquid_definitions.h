@@ -36,7 +36,7 @@ enum
 
 /* ---------- macros */
 
-#define liquid_definition_get(index) ((struct liquid_definition *)tag_get(LIQUID_DEFINITION_TAG, index))
+#define liquid_definition_get(index) ((struct s_liquid_definition *)tag_get(LIQUID_DEFINITION_TAG, index))
 
 /* ---------- types */
 
@@ -82,7 +82,7 @@ struct s_liquid_arc
 	c_function_definition brightness_collision_scale;
 };
 
-struct liquid_definition
+struct s_liquid_definition
 {
 	word flags;
 	word type;

@@ -1,0 +1,31 @@
+#ifndef __BITMAP_PALETTES_H__
+#define __BITMAP_PALETTES_H__
+#pragma once
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+
+/* ---------- constants */
+
+enum
+{
+	NUMBER_OF_ENTRIES_IN_PALETTE = 256
+};
+
+/* ---------- forward declarations */
+
+struct bitmap_data;
+union real_argb_color;
+
+/* ---------- prototypes */
+
+long bitmap_generate_vector_palette(unsigned long **palette);
+bool bitmap_palettize(bitmap_data const *source_bitmap, bool vectors, bool dither, unsigned long const *palette, bitmap_data *destination_bitmap, short mipmap_index);
+unsigned char bitmap_palette_find_closest_match(bool vectors, unsigned long const *palette, real_argb_color const *color);
+
+/* ---------- globals */
+
+extern unsigned long global_vector_palette[NUMBER_OF_ENTRIES_IN_PALETTE];
+
+#endif // __BITMAP_PALETTES_H__

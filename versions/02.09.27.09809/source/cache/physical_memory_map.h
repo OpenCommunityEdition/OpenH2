@@ -6,6 +6,9 @@
 
 #include "cseries/cseries.h"
 #include "cseries/allocation.h"
+#ifndef _XBOX
+#include "cseries/debug_memory.h"
+#endif
 
 /* ---------- constants */
 
@@ -31,6 +34,13 @@ enum e_map_memory_configuration
 	k_map_memory_configuration_count
 };
 
+#ifndef _XBOX
+enum
+{
+	k_physical_memory_page_bits = 12
+};
+#endif
+
 enum e_physical_memory_flags
 {
 	_physical_memory_write_combine_bit = 0,
@@ -38,6 +48,16 @@ enum e_physical_memory_flags
 	_physical_memory_minidump_bit,
 	k_physical_memory_flags_count
 };
+
+/* ---------- macros */
+
+/* Windows has no physical memory map: the blocks come from the debug heap. */
+#ifdef _XBOX
+#define match_physical_memory_free(file, line, base_address) physical_memory_free(base_address)
+#else
+#define _physical_memory_malloc(stage, name, size, flags, file, line) debug_malloc(size, k_physical_memory_page_bits, file, line, "physical memory", #stage, name)
+#define match_physical_memory_free(file, line, base_address) debug_free(base_address, file, line)
+#endif
 
 /* ---------- forward declarations */
 
@@ -49,7 +69,9 @@ void physical_memory_initialize(void);
 void physical_memory_dispose(void);
 void physical_memory_stage_push(memory_stage stage);
 void physical_memory_stage_pop(memory_stage stage);
+#ifdef _XBOX
 void *_physical_memory_malloc(memory_stage stage, char const *name, long size, unsigned long flags, char const *file, long line);
+#endif
 void physical_memory_free(void *base_address);
 void *physical_memory_map_physical_address(unsigned long physical_address);
 long physical_memory_get_remaining(void);
@@ -83,7 +105,7 @@ class c_physical_memory_allocation : public c_allocation_base
 {
 public:
 	c_physical_memory_allocation(memory_stage stage, char const *name) :
-		m_stage(stage)
+		m_memory_stage(stage)
 #ifdef DEBUG
 		, m_name(name)
 #endif
@@ -93,7 +115,7 @@ public:
 	virtual void *ALLOCATE(unsigned int size, char const *file, long line, char const *type, char const *subtype, char const *name)
 	{
 #ifdef DEBUG
-		void *result = _physical_memory_malloc(m_stage, m_name, size, FLAG(_physical_memory_minidump_bit), "..\\..\\source\\cache\\physical_memory_map.h", 176);
+		void *result = _physical_memory_malloc(m_memory_stage, m_name, size, FLAG(_physical_memory_minidump_bit), "..\\..\\source\\cache\\physical_memory_map.h", 176);
 #else
 		void *result = _physical_memory_malloc(_memory_stage_map_configuration, "physical memory", size, FLAG(_physical_memory_minidump_bit), "..\\..\\source\\cache\\physical_memory_map.h", 205);
 #endif
@@ -103,11 +125,11 @@ public:
 
 	virtual void DEALLOCATE(void *pointer, char const *file, long line)
 	{
-		physical_memory_free(pointer);
+		match_physical_memory_free("..\\..\\source\\cache\\physical_memory_map.h", 186, pointer);
 	}
 
 private:
-	memory_stage m_stage;
+	memory_stage m_memory_stage;
 #ifdef DEBUG
 	char const *m_name;
 #endif

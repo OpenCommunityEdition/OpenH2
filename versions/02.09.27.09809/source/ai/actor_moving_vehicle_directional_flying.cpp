@@ -34,12 +34,12 @@ void actor_move_calculate_directional_flying_movement(
 	actor_datum *actor = actor_get(actor_index);
 	unit_datum *unit = unit_get(unit_index);
 	character_vehicle_properties *vehicle_properties = character_vehicle_properties_get(actor_index, unit->definition_index);
+	real_vector3d avoidance_throttle;
 
 	profile_enter(ai_moving_directional_flying_section);
 	{
 		real_vector2d facing2d;
 		real vector_avoidance_throttle_scale;
-		real_vector3d avoidance_throttle;
 		real current_distance2d;
 		real_vector3d facing_vector;
 		real_vector3d movement_vector;

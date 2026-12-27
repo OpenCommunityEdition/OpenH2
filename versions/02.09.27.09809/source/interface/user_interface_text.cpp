@@ -479,7 +479,7 @@ void c_user_interface_text::render(
 		}
 
 		match_assert(THIS_FILE, 455, (text_rect->x1-text_rect->x0)!=0);
-		real scale = ((bottom_right.x - p1.x) * m_scale) / (real)(text_rect->x1 - text_rect->x0);
+		real scale = (bottom_right.x - p1.x) * m_scale / (real)(text_rect->x1 - text_rect->x0);
 
 		string_cached = precache_wchar_string(rendered_text);
 		if (string_cached)
@@ -572,7 +572,7 @@ void c_user_interface_text::compute_bounds_internal(
 	transformed_text_rect.y1 = (short)bottom_right.y;
 
 	match_assert(THIS_FILE, 557, (text_rect->x1-text_rect->x0)!=0);
-	real scale = ((bottom_right.x - top_left.x) * m_scale) / (real)(text_rect->x1 - text_rect->x0);
+	real scale = (bottom_right.x - top_left.x) * m_scale / (real)(text_rect->x1 - text_rect->x0);
 
 	rectangle2d text_bounds;
 	draw_wchar_string_compute_bounds(&transformed_text_rect, rendered_text, &text_bounds, out_caret_bounds, scale);
@@ -1355,7 +1355,7 @@ static void parse_coop_level_name(e_utf32 character, c_static_wchar_string<256> 
 {
 	e_campaign_id campaign_id = _campaign_id_none;
 	e_map_id campaign_map_id = _map_id_none;
-	match_assert(THIS_FILE, 1618, text);
+	match_assert(THIS_FILE, 1613, text);
 	text->clear();
 	user_interface_game_settings_get_map(&campaign_id, &campaign_map_id);
 	if (campaign_id != _campaign_id_none && campaign_map_id != _map_id_none)
@@ -1373,7 +1373,7 @@ static void parse_coop_level_description(e_utf32 character, c_static_wchar_strin
 {
 	e_campaign_id campaign_id = _campaign_id_none;
 	e_map_id campaign_map_id = _map_id_none;
-	match_assert(THIS_FILE, 1645, text);
+	match_assert(THIS_FILE, 1640, text);
 	text->clear();
 	user_interface_game_settings_get_map(&campaign_id, &campaign_map_id);
 	if (campaign_id != _campaign_id_none && campaign_map_id != _map_id_none)
@@ -1495,7 +1495,7 @@ static void parse_controller_button_string(e_utf32 character, c_static_wchar_str
 		control_button = NONE;
 		break;
 	default:
-		match_unreachable(THIS_FILE, 1751);
+		match_unreachable(THIS_FILE, 1746);
 		break;
 	}
 
@@ -1643,10 +1643,10 @@ static void parse_target_player_clan_name(e_utf32 character, c_static_wchar_stri
 	s_target_online_player target_online_player;
 	user_interface_get_target_player(&target_online_player);
 	s_xuid const *p_xuid = user_interface_get_target_player_xuid(&target_online_player);
-	if (p_xuid != NULL && p_xuid->userid != 0)
+	if (p_xuid != NULL && XUID_VALID(*p_xuid))
 	{
 		user_interface_get_target_player_clan(&target_clan, &target_clan_member);
-		if (target_clan.xuid.userid != 0)
+		if (XUID_VALID(target_clan.xuid))
 		{
 			text->set(target_clan.data.name);
 		}
@@ -1666,7 +1666,7 @@ static void parse_target_player_game_title_name(e_utf32 character, c_static_wcha
 	user_interface_get_target_player(&target_player);
 	target_player_xuid = user_interface_get_target_player_xuid(&target_player);
 
-	if (target_player_xuid != NULL && target_player_xuid->userid != 0)
+	if (target_player_xuid != NULL && XUID_VALID(*target_player_xuid))
 	{
 		online_user_get_useful_presence_info(target_player_xuid, &is_friend, &is_clanmate, &presence_flags, &title_id, &session_id_valid, NULL);
 		if (title_id != 0)
@@ -1684,7 +1684,7 @@ static void parse_target_player_clan_level(e_utf32 character, c_static_wchar_str
 	s_online_clan clan;
 	s_clan_member member_data;
 	user_interface_get_target_player_clan(&clan, &member_data);
-	if (clan.xuid.userid != 0 && member_data.xuid.userid != 0)
+	if (XUID_VALID(clan.xuid) && XUID_VALID(member_data.xuid))
 	{
 		switch (member_data.properties.privilege_level)
 		{
@@ -1709,7 +1709,7 @@ static void parse_live_ui_driver_clan_level(e_utf32 character, c_static_wchar_st
 {
 	string_id string_id = _string_id_empty_string;
 	s_clan_member member_data;
-	if (online_menu_get_driver_clan_member_data(&member_data) && member_data.xuid.userid != 0)
+	if (online_menu_get_driver_clan_member_data(&member_data) && XUID_VALID(member_data.xuid))
 	{
 		switch (member_data.properties.privilege_level)
 		{

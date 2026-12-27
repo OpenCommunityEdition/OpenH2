@@ -1132,8 +1132,8 @@ short convex_polygon2d_clip_to_plane(short count, real_point2d const *points, re
 
 			if (result_count != 1)
 			{
-				if ((realcmp_epsilon(result[result_count - 1].x, result[0].x, epsilon) && realcmp_epsilon(result[result_count - 1].y, result[0].y, epsilon))
-					|| (realcmp_epsilon(result[result_count - 1].x, result[result_count - 2].x, epsilon) && realcmp_epsilon(result[result_count - 1].y, result[result_count - 2].y, epsilon)))
+				if ((_realcmp(result[result_count - 1].x, result[0].x, epsilon) && _realcmp(result[result_count - 1].y, result[0].y, epsilon))
+					|| (_realcmp(result[result_count - 1].x, result[result_count - 2].x, epsilon) && _realcmp(result[result_count - 1].y, result[result_count - 2].y, epsilon)))
 				{
 					result_count--;
 				}
@@ -1153,8 +1153,8 @@ short convex_polygon2d_clip_to_plane(short count, real_point2d const *points, re
 
 			if (result_count != 1)
 			{
-				if ((realcmp_epsilon(result[result_count - 1].x, result[0].x, epsilon) && realcmp_epsilon(result[result_count - 1].y, result[0].y, epsilon))
-					|| (realcmp_epsilon(result[result_count - 1].x, result[result_count - 2].x, epsilon) && realcmp_epsilon(result[result_count - 1].y, result[result_count - 2].y, epsilon)))
+				if ((_realcmp(result[result_count - 1].x, result[0].x, epsilon) && _realcmp(result[result_count - 1].y, result[0].y, epsilon))
+					|| (_realcmp(result[result_count - 1].x, result[result_count - 2].x, epsilon) && _realcmp(result[result_count - 1].y, result[result_count - 2].y, epsilon)))
 				{
 					result_count--;
 				}
@@ -1273,8 +1273,8 @@ short convex_polygon3d_clip_to_plane(short count, real_point3d const *points, re
 
 			if (result_count != 1)
 			{
-				if ((realcmp_epsilon(result[result_count - 1].x, result[0].x, epsilon) && realcmp_epsilon(result[result_count - 1].y, result[0].y, epsilon) && realcmp_epsilon(result[result_count - 1].z, result[0].z, epsilon))
-					|| (realcmp_epsilon(result[result_count - 1].x, result[result_count - 2].x, epsilon) && realcmp_epsilon(result[result_count - 1].y, result[result_count - 2].y, epsilon) && realcmp_epsilon(result[result_count - 1].z, result[result_count - 2].z, epsilon)))
+				if ((_realcmp(result[result_count - 1].x, result[0].x, epsilon) && _realcmp(result[result_count - 1].y, result[0].y, epsilon) && _realcmp(result[result_count - 1].z, result[0].z, epsilon))
+					|| (_realcmp(result[result_count - 1].x, result[result_count - 2].x, epsilon) && _realcmp(result[result_count - 1].y, result[result_count - 2].y, epsilon) && _realcmp(result[result_count - 1].z, result[result_count - 2].z, epsilon)))
 				{
 					result_count--;
 				}
@@ -1293,8 +1293,8 @@ short convex_polygon3d_clip_to_plane(short count, real_point3d const *points, re
 
 			if (result_count != 1)
 			{
-				if ((realcmp_epsilon(result[result_count - 1].x, result[0].x, epsilon) && realcmp_epsilon(result[result_count - 1].y, result[0].y, epsilon) && realcmp_epsilon(result[result_count - 1].z, result[0].z, epsilon))
-					|| (realcmp_epsilon(result[result_count - 1].x, result[result_count - 2].x, epsilon) && realcmp_epsilon(result[result_count - 1].y, result[result_count - 2].y, epsilon) && realcmp_epsilon(result[result_count - 1].z, result[result_count - 2].z, epsilon)))
+				if ((_realcmp(result[result_count - 1].x, result[0].x, epsilon) && _realcmp(result[result_count - 1].y, result[0].y, epsilon) && _realcmp(result[result_count - 1].z, result[0].z, epsilon))
+					|| (_realcmp(result[result_count - 1].x, result[result_count - 2].x, epsilon) && _realcmp(result[result_count - 1].y, result[result_count - 2].y, epsilon) && _realcmp(result[result_count - 1].z, result[result_count - 2].z, epsilon)))
 				{
 					result_count--;
 				}

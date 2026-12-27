@@ -840,7 +840,7 @@ static bool path_find(
 			step *parent_step = path_get_step(path, path->best_goal_blocked_step_index);
 			bool accept = false;
 
-			if (state->destination.target_radius > 0.0f && state->destination.target_radius > parent_step->distance)
+			if (state->destination.target_radius > 0.0f && parent_step->distance < state->destination.target_radius)
 			{
 				accept = true;
 			}
@@ -849,7 +849,7 @@ static bool path_find(
 			{
 				struct disc const *disc = obstacles_get_disc(obstacles, parent_step->disc_index);
 				real penetration = disc->radius - distance2d(&disc->center, goal);
-				if (disc->radius > parent_step->distance && penetration < 0.5f * disc->radius)
+				if (parent_step->distance < disc->radius && penetration < 0.5f * disc->radius)
 				{
 					accept = true;
 				}
@@ -949,7 +949,7 @@ static short path_add_step(
 				}
 				if (obstacle_index == path->goal_obstacle_index &&
 					path->goal_obstacle_index != NONE &&
-					this_distance > ancestor_step->distance)
+					ancestor_step->distance < this_distance)
 				{
 					allow_step = false;
 					break;
@@ -1002,7 +1002,7 @@ static short path_add_step(
 			step->failed = false;
 			csmemset(step->obstructed_goal_step_indices, NONE, sizeof(step->obstructed_goal_step_indices));
 
-			if (blocked_by_goal && path->best_goal_blocked_distance > step->distance)
+			if (blocked_by_goal && step->distance < path->best_goal_blocked_distance)
 			{
 				path->best_goal_blocked_distance = step->distance;
 				path->best_goal_blocked_step_index = step_index;
@@ -1100,7 +1100,7 @@ static bool path_iterate(pathfinding_data const *pf_data, obstacle_path *path, b
 				if (!found_goal)
 				{
 					if (path_result.obstacle_index == path->goal_obstacle_index &&
-						path->best_goal_blocked_distance > step->distance &&
+						step->distance < path->best_goal_blocked_distance &&
 						step->obstacle_index == path_result.obstacle_index)
 					{
 						path->best_goal_blocked_distance = step->distance;
@@ -1139,11 +1139,12 @@ static bool path_iterate(pathfinding_data const *pf_data, obstacle_path *path, b
 
 static short path_add_steps(pathfinding_data const *pf_data, obstacle_path *path, short step_index, short seed_disc_index)
 {
+	struct step *step;
 	short added_step_count = 0;
-	struct step *step = path_get_step(path, step_index);
+	short stack_top = 0;
+	step = path_get_step(path, step_index);
 	c_static_flags<MAXIMUM_DISC_COUNT> visited_disc_flags;
 	short stack[MAXIMUM_DISC_COUNT];
-	short stack_top = 0;
 
 	match_assert(THIS_FILE, 516, path->obstacles->disc_count>=0 && path->obstacles->disc_count<=MAXIMUM_DISC_COUNT);
 	visited_disc_flags.clear_range(path->obstacles->disc_count);
@@ -1163,7 +1164,7 @@ static short path_add_steps(pathfinding_data const *pf_data, obstacle_path *path
 		real tangent_distance;
 
 		obstacles_disc_tangents(path->obstacles, disc_index, &step->point, path->radius, &direction[0], &direction[1], &tangent_distance);
-		if (path->radius > tangent_distance)
+		if (tangent_distance < path->radius)
 		{
 			tangent_distance = path->radius;
 		}
@@ -1221,6 +1222,7 @@ static short path_add_steps(pathfinding_data const *pf_data, obstacle_path *path
 				direction_unprojected.k = 0.0f;
 
 				pathfinding_test_ray2d(pf_data, &p, step->sector_index, NONE, &direction_unprojected, distance, &structure_result);
+				real remaining_distance = step->total_distance - step->distance;
 				new_step_index = path_add_step(
 					path,
 					(real_point2d const *)&structure_result.point,
@@ -1228,7 +1230,7 @@ static short path_add_steps(pathfinding_data const *pf_data, obstacle_path *path
 					obstacle_index,
 					direction_index > 0,
 					seed_disc_index,
-					(step->total_distance - step->distance) + distance,
+					remaining_distance + distance,
 					step_index);
 
 				if (new_step_index != NONE)

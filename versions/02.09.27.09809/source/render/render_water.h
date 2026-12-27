@@ -103,4 +103,11 @@ private:
 	static c_visiblity_test m_visibility_tests_OLD[k_water_maximum_visibility_tests];
 };
 
+#ifdef TAG_BUILD
+/* ---------- prototypes */
+
+void water_definition_delete(tag_block *block, long element_index);
+bool water_definition_postprocess(long tag_index, s_water_definition *water_definition, bool for_editing);
+#endif
+
 #endif // __RENDER_WATER_H__

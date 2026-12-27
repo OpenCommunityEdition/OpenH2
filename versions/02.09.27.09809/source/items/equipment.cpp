@@ -27,11 +27,11 @@ void equipment_place(long equipment_index, s_scenario_equipment *scenario_equipm
 void equipment_handle_pickup(long equipment_index)
 {
 	equipment_datum const *equipment = equipment_get(equipment_index);
-	equipment_definition const *definition = equipment_definition_get(equipment->definition_index);
+	equipment_definition const *equipment_definition = equipment_definition_get(equipment->definition_index);
 
-	if (definition->equipment.pickup_sound.index != NONE)
+	if (equipment_definition->equipment.pickup_sound.index != NONE)
 	{
-		unspatialized_impulse_sound_new(definition->equipment.pickup_sound.index, 1.0f);
+		unspatialized_impulse_sound_new(equipment_definition->equipment.pickup_sound.index, 1.0f);
 	}
 }
 

@@ -18,6 +18,9 @@ ASYNC_HELPERS = "cseries/async_helpers.cpp"
 def functions(path, names):
     """Select complete, unmodified definitions with sep27's column-zero braces."""
     text = (SOURCE / path).read_text(encoding="utf-8")
+    if path == "cache/cache_files_windows.cpp":
+        # The tag tools define their own readers after the Xbox implementation.
+        text = text.replace(section(path, "#ifdef TAG_BUILD", "#endif // TAG_BUILD"), "")
     for name in names.split():
         pattern = rf"^[\w *:]*\b{re.escape(name)}\([^\n]*\)(?: const)?\n\{{\n.*?^\}}"
         matches = re.findall(pattern, text, re.M | re.S)
@@ -43,7 +46,8 @@ def cache_startup():
         section(cache, "enum\n{\n\tk_cache_file_structure_bsp_header_signature", "\n};"),
         section(cache, "char const *k_multiplayer_shared_scenario_tag =", 'char const *k_cache_file_extension = ".map";'),
         *functions(cache, "cache_file_header_verify tag_files_open tag_files_close"),
-        section(maps, "#define THIS_FILE", "static s_cache_file_copy_globals cache_file_copy_globals;"),
+        section(maps, "#define THIS_FILE", "\n};"),
+        section(maps, "#define PRIMARY_UTILITY_DRIVE_ROOT", "static s_cache_file_copy_globals cache_file_copy_globals;"),
         *functions(maps, "cache_files_initialize cache_files_dispose cache_files_delete_if_language_has_changed "
                    "cache_files_delete_if_build_number_has_changed cache_files_delete_all cached_map_files_delete "
                    "cached_map_files_open_all cached_map_file_get_shared cached_map_file_get cached_map_file_get_handle "
@@ -130,6 +134,7 @@ def saved_game_io():
     source = "saved_games/saved_game_files_async_windows.cpp"
     return "\n".join([
         *functions("saved_games/saved_game_files.cpp", "get_hardcoded_player_profile_display_name_string"),
+        section(source, "#ifdef _XBOX\n#define NON_ROAMABLE_TITLE_DATA_PATH", "#endif"),
         section(source, "struct s_saved_game_read_context", "\n};"),
         section(source, "struct s_saved_game_write_context", "\n};"),
         section(source, "static e_async_completion saved_game_read_async_callback(", ");"),

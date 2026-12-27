@@ -177,7 +177,6 @@ void c_game_engine_category_list::item_selected(s_event_record *const &event, lo
 				break;
 			default:
 				match_unreachable(THIS_FILE, 169);
-				break;
 			}
 
 			saved_game_files_reset_last_error();

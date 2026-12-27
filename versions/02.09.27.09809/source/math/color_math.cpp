@@ -76,8 +76,8 @@ void scale_xyz_radiance(real_xyz_radiance *xyz_radiance, real scale)
 	real new_luminance = xyz_radiance->y * scale;
 
 	xyz_radiance->y = new_luminance;
-	xyz_radiance->x = x_chromacity / y_chromacity * new_luminance;
-	xyz_radiance->z = (1.0f - x_chromacity - y_chromacity) / y_chromacity * new_luminance;
+	xyz_radiance->x = new_luminance * (x_chromacity / y_chromacity);
+	xyz_radiance->z = new_luminance * ((1.0f - x_chromacity - y_chromacity) / y_chromacity);
 }
 
 real brightness_to_luminance(real brightness, real white_reference, real black_reference, real schlick_parameter)
@@ -85,7 +85,10 @@ real brightness_to_luminance(real brightness, real white_reference, real black_r
 	real normalized_luminance;
 
 	brightness = PIN(brightness, 0.0f, 1.0f);
-	normalized_luminance = -brightness / (brightness * schlick_parameter - brightness - schlick_parameter);
+	real numerator = -brightness;
+	real denominator = (brightness * schlick_parameter - brightness - schlick_parameter);
+
+	normalized_luminance = numerator / denominator;
 
 	return (white_reference - black_reference) * normalized_luminance + black_reference;
 }
@@ -206,7 +209,7 @@ rgb_color *hsv_color_to_rgb_color(hsv_color const *hsv, rgb_color *rgb)
 	match_assert(THIS_FILE, 292, rgb!=(rgb_color *)hsv);
 	match_assert(THIS_FILE, 293, hsv->hue < k_fixed_one);
 
-	h = (real)hsv->hue / k_fixed_one * 6.0f;
+	h = 6.0f * ((real)hsv->hue / k_fixed_one);
 	s = (real)hsv->saturation / UNSIGNED_SHORT_MAX;
 	v = (real)hsv->value / UNSIGNED_SHORT_MAX;
 

@@ -19,8 +19,63 @@
 enum e_animation_internal_flags
 {
 	_animation_world_relative_bit = 1,
-	_animation_written_to_cache_bit = 4
+#ifdef TAG_BUILD
+	_animation_unused_bit, /* only while the unused animations are looked for */
+#endif
+	_animation_written_to_cache_bit = 4,
+	_animation_compression_disabled_bit,
+	_animation_old_production_checksum_bit,
+	_animation_valid_production_checksum_bit,
+#ifdef TAG_BUILD
+	k_total_animation_internal_flags
+#endif
 };
+
+#ifdef TAG_BUILD
+/* c_model_animation.production_flags */
+enum e_animation_production_flags
+{
+	_animation_do_not_monitor_changes_bit = 0,
+	_animation_verify_sound_events_bit,
+	_animation_do_not_inherit_for_player_graphs_bit,
+	k_total_animation_production_flags
+};
+
+/* c_model_animation.desired_compression_setting and current_compression_setting */
+enum e_animation_compression_settings
+{
+	_animation_compression_best_score = 0,
+	_animation_compression_best_compression,
+	_animation_compression_best_accuracy,
+	_animation_compression_best_fullframe,
+	_animation_compression_best_small_keyframe,
+	_animation_compression_best_large_keyframe,
+	k_total_animation_compression_settings
+};
+
+/* the parts of the data of an animation, in the order they are stored */
+enum e_animation_data_types
+{
+	_animation_default_data = 0,
+	_animation_compressed_data,
+	_animation_static_node_flags_data,
+	_animation_animated_node_flags_data,
+	_animation_movement_data,
+	_animation_pill_offset_data,
+	_animation_uncompressed_data,
+	k_total_animation_data_types
+};
+
+/* c_animation_graph_resources.flags */
+enum e_animation_graph_flags
+{
+	k_prepared_for_cache_bit = 0,
+	k_imported_with_codec_compressors_bit = 2,
+	k_written_to_cache_bit = 4,
+	k_animation_data_reordered_bit,
+	k_total_animation_graph_flags
+};
+#endif
 
 /* s_animation_transition_state.transition_type */
 enum e_transition_types
@@ -36,13 +91,50 @@ enum e_transition_types
 
 enum e_animation_graph_inheritance_flags
 {
-	k_inherit_root_trans_scale_only = 0
+	k_inherit_root_trans_scale_only = 0,
+	k_inherit_for_use_on_player,
+#ifdef TAG_BUILD
+	k_total_animation_graph_inheritance_flags
+#endif
 };
+
+#ifdef TAG_BUILD
+enum
+{
+	k_max_animation_data_size = 0x2029700,
+	k_max_sound_references_per_graph = 512,
+	k_max_effect_references_per_graph = 512,
+	k_max_blend_screens_per_block = 64,
+	k_max_animations_per_graph = 2048,
+	k_max_frame_events = 512,
+	k_max_transition_animations = 32,
+	k_max_animations_per_block = 256,
+	k_max_ik_points = 8,
+	k_total_damage_regions = 11,
+	k_total_damage_directions = 4,
+	k_max_death_and_damage_actions = 8,
+	k_max_vehicle_suspensions = 32,
+	k_max_weapon_types = 64,
+	k_max_weapon_classes = 64,
+	k_max_modes_per_graph = 512,
+	k_max_object_overlays_per_graph = 32,
+	k_max_animation_inheritence_levels = 8
+};
+#endif
 
 /* ---------- forward declarations */
 
 enum string_id;
 struct s_animation_block_info;
+
+#ifdef TAG_BUILD
+struct dynamic_array;
+struct s_file_reference;
+template<typename t_type> struct array_template;
+class c_model_animation;
+class c_model_animation_graph;
+class c_tag_file_cache_writer;
+#endif
 
 /* ---------- types */
 
@@ -198,6 +290,10 @@ struct s_object_space_node_data
 	c_quantized_orientation orientation;
 };
 
+#ifdef TAG_BUILD
+typedef void (*for_each_animation_id_proc)(c_model_animation_graph *graph, c_model_animation *animation, c_animation_id *animation_id, long data);
+#endif
+
 /* ---------- classes */
 
 class object_overlay_iterator
@@ -332,6 +428,46 @@ public:
 		return data_sizes.contains_movement_data();
 	}
 
+#ifdef TAG_BUILD
+	bool contains_default_data() const
+	{
+		return data_sizes.contains_default_data();
+	}
+
+	bool contains_static_node_flags_data() const
+	{
+		return data_sizes.contains_static_node_flags_data();
+	}
+
+	bool contains_uncompressed_data() const
+	{
+		return data_sizes.contains_uncompressed_data();
+	}
+
+	bool clear();
+	bool insert_animation_data(dynamic_array const *data, char data_type);
+	bool remove_animation_data(char data_type);
+	bool set_animated_node_flags(unsigned long const *rotation_flags, unsigned long const *translation_flags, unsigned long const *scale_flags, long size_in_longs);
+	bool set_static_node_flags(unsigned long const *rotation_flags, unsigned long const *translation_flags, unsigned long const *scale_flags, long size_in_longs);
+	bool set_movement_data(dynamic_array const *data);
+	bool set_pill_offset_data(dynamic_array const *data);
+	bool set_default_data(dynamic_array const *data);
+	bool set_uncompressed_data(dynamic_array const *data);
+	bool set_compressed_data(dynamic_array const *data);
+	bool remove_compressed_data();
+	bool remove_uncompressed_data();
+	bool remove_default_data();
+	bool remove_movement_data();
+	bool remove_pill_offset_data();
+	bool remove_animated_node_flags();
+	bool remove_static_node_flags();
+	void choose_desired_compression_setting();
+	bool validate_old_uncompressed_data() const;
+	bool validate_old_default_data() const;
+	bool convert_old_uncompressed_data();
+	bool convert_old_default_data();
+#endif
+
 	string_id name;
 	unsigned long node_list_checksum;
 	unsigned long production_checksum;
@@ -369,6 +505,10 @@ public:
 	c_animation_id find_overlay(string_id name) const;
 	c_animation_id find_damage_animation(string_id name, long direction_index, long region_index) const;
 	c_animation_id find_transition(string_id src_action, char src_index_a, char src_index_b, string_id dest_mode, string_id dest_action, char dest_index_a, char dest_index_b, char transition_type) const;
+
+#ifdef TAG_BUILD
+	void sort();
+#endif
 
 	string_id name;
 	tag_block actions; /* s_animation_entry */
@@ -431,6 +571,10 @@ public:
 class c_model_animation_graph_contents
 {
 public:
+#ifdef TAG_BUILD
+	void sort();
+#endif
+
 	tag_block modes; /* c_animation_mode */
 	tag_block suspensions; /* c_vehicle_suspension */
 	tag_block object_overlays; /* s_object_overlay */
@@ -451,6 +595,33 @@ public:
 	static c_model_animation_graph const *get(long index);
 	static c_model_animation_graph *get_writable(long index);
 
+#ifdef TAG_BUILD
+	static long create(char const *name);
+	static long load(char const *name, unsigned long flags);
+
+	/* tag procedures */
+	bool postprocess(long graph_index, bool for_editing);
+	bool prepare_to_save(long graph_index);
+	bool prepare_for_cache(long graph_index, bool compress);
+	bool write_to_cache(long graph_index, c_tag_file_cache_writer *tag_file_cache_writer);
+
+	/* editing */
+	void reset();
+	void sort_contents();
+	void build_variation_links();
+	void sort_animations(short *output_list, unsigned long buffer_size);
+	void remove_animation(s_file_reference *file, long animation_index);
+	void for_each_animation_id(for_each_animation_id_proc callback, long data);
+	void cull_unused_animations(s_file_reference *file, array_template<string_id> *seat_array, array_template<string_id> *class_array, array_template<string_id> *weapon_array);
+	void cull_graph_and_parents(long graph_index, s_file_reference *file, array_template<string_id> *seat_array, array_template<string_id> *class_array, array_template<string_id> *weapon_array);
+	void rebuild_inheritance(long graph_index);
+	void choose_desired_compression_settings();
+	bool convert_old_animation_data_order(long graph_index);
+	bool recompress_animations(long graph_index, bool force, bool compress);
+	void build_animation_starting_points();
+#endif
+
+
 	void get_xaxis_offsets(c_animation_id animation_id, real *key_frame_offset_reference, real *last_frame_offset_reference) const;
 	c_model_animation const *get_local_animation(long index) const;
 	c_model_animation *get_local_writable_animation(long index);
@@ -461,6 +632,9 @@ public:
 	c_model_animation_graph const *get_parent_graph() const;
 	animation_graph_node *get_node(long index) const;
 	c_model_animation_graph const *get_inherited_graph(long index) const;
+#ifdef TAG_BUILD
+	bool inherited_graph_is_orphan() const;
+#endif
 	s_animation_inheritence const *get_node_remap_data_for_animation(long graph_index, c_animation_id animation_id) const;
 	short get_node_count() const;
 	short get_animation_count() const;
@@ -511,6 +685,31 @@ public:
 	tag_block animation_starting_points; /* c_quantized_orientation */
 
 private:
+#ifdef TAG_BUILD
+	bool validate_variation_links(long graph_index);
+	void normalize_variation_weights();
+	bool build_node_remap(long graph_index, long parent_graph_index, s_animation_inheritence *inheritence_data, c_model_animation_graph const *parent_graph) const;
+	void build_inheritance_list(long graph_index);
+	void build_weapon_list();
+	void inherit_contents();
+	void remove_animations_not_used_on_player();
+	void remove_data_not_used_at_runtime();
+	long find_blend_screen(animation_aiming_screen_bounds const *bounds) const;
+	void remove_unused_blend_screens();
+	void validate_blend_screens(long graph_index);
+	void report_unverified_sounds(long graph_index);
+	bool animation_block_written_to_cache(long subblock_index) const;
+	void clear_precache_lists();
+	void build_precache_lists();
+	void build_precache_lists_for_weapon_type(string_id mode_name, string_id weapon_class_name, string_id weapon_type_name, c_weapon_type *weapon_type) const;
+	void add_animation_and_variations_to_precache_list(tag_block *precache_list, c_animation_id animation_id) const;
+	void add_animation_to_precache_list(tag_block *precache_list, c_animation_id animation_id) const;
+	s_animation_block_info *new_animation_cache_block(long graph_index, array_template<byte> const *animation_cache);
+	void add_animation_to_cache(long graph_index, c_animation_id animation_id, array_template<byte> *animation_cache);
+	void build_animation_cache(long graph_index, array_template<byte> *animation_cache);
+	void release_animation_data_written_to_cache();
+#endif
+
 	void build_runtime_arm_node_bit_vectors();
 	byte const *get_animation_data_address(c_animation_id animation_id) const;
 	byte const *get_animation_data_address_from_local_animation(long local_index) const;
@@ -531,7 +730,21 @@ void animation_graph_flag_deterministic_nodes(long animation_graph_index, c_stat
 bool animation_graph_verify_cached_data(long animation_graph_index);
 void precache_animation_by_name(long animation_graph_index, string_id animation_name);
 
+#ifdef TAG_BUILD
+long find_next_named_block_entry_index(tag_block const *block, string_id label, long previous_index);
+long find_named_block_entry_index(tag_block const *block, string_id label);
+string_id *find_or_add_named_block_entry(tag_block *block, string_id label);
+bool add_transition_destination(tag_block *block, string_id label, s_animation_transition_destination const *destination);
+bool set_animation_id_in_block(tag_block const *block, long index, short subgraph, short animation_index);
+bool set_animation_entry_in_block(tag_block const *block, long index, string_id name, short subgraph, short animation_index);
+#endif
+
 /* ---------- globals */
+
+#ifdef TAG_BUILD
+extern tag_group model_animation_graph_group;
+extern tag_reference_definition global_animation_graph_reference;
+#endif
 
 extern string_id damage_type_string_id_list[NUMBER_OF_ANIMATION_DAMAGE_TYPES];
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compile a source file and compare its functions with the original.
 
+  tools/match.py -v mcc_release math/integer_math.cpp      byte comparison for the partial MCC map
   tools/match.py math/integer_math.cpp                     status of every function
   tools/match.py math/integer_math.cpp floor_log2          side-by-side diff of matching names
   tools/match.py scratch/part1.cpp -u math/real_math.cpp
@@ -42,9 +43,21 @@ def build(source, output, cflags, extra=(), unit=None):
     config = bootstrap.load_json(bootstrap.CONFIG_DIR / "config.json")
     cl, _ = bootstrap.compiler()
     folder = bootstrap.folder_of(unit or str(source)) or bootstrap.folder_of(bootstrap.SOURCE_DIR.as_posix() + "/")
-    flags = bootstrap.flags_for(config, cflags) + bootstrap.includes_for(folder)
+    flags = bootstrap.original_folders(config, folder, bootstrap.flags_for(config, cflags) + bootstrap.includes_for(folder))
     command = [str(ROOT / cl)] if bootstrap.WINDOWS else [str(ROOT / bootstrap.tool("wibo")), str(ROOT / cl)]
-    result = subprocess.run([sys.executable, "tools/cl.py", str(output) + ".d", str(output), str(source), *command,
+    script = "tools/cl.py"
+    header = bootstrap.header_of(flags)
+    if header and "vc80sp1-" in str(cl):
+        script = "tools/cl_precompiled.py"  # it makes its own .pch, because the headers may have changed since ninja ran
+    elif header and header[0] == "/Yu":
+        # Read the precompiled header that ninja made for the unit's files, as build.ninja does (bootstrap.precompiled).
+        pch = bootstrap.precompiled_path(Path(unit or source).as_posix(), flags)
+        if not Path(pch).exists():
+            print(f"{pch} is missing: run `ninja {pch}` first")
+            return False
+        flags = flags + ["/Fp" + os.path.relpath(pch, f"{folder}build/cl").replace("/", "\\")]
+        script = "tools/cl_precompiled.py"
+    result = subprocess.run([sys.executable, script, str(output) + ".d", str(output), str(source), *command,
                              *flags, *extra], capture_output=True, text=True,
                             env={**os.environ, "HALO2_FOLDED": str(bootstrap.SPLIT_DIR / "folded.json"),
                                  "HALO2_FOLDER": folder})
@@ -52,10 +65,30 @@ def build(source, output, cflags, extra=(), unit=None):
     return result.returncode == 0
 
 
-def diff(target, base, out):
-    subprocess.run([str(bootstrap.tool("objdiff-cli")), "diff", "-1", str(target), "-2", str(base), "-o", str(out)],
-                   check=True, capture_output=True)
-    return json.loads(Path(out).read_text())
+def diff(target, base, out, mappings=None):
+    cli = bootstrap.tool("objdiff-cli")
+    if not mappings:
+        subprocess.run([str(cli), "diff", "-1", str(target), "-2", str(base), "-o", str(out)],
+                       check=True, capture_output=True)
+        return json.loads(Path(out).read_text(encoding="utf-8"))
+
+    # Project mode pairs the mapped definitions. Only the report also applies
+    # their mappings to caller scores; keep the raw operands in the disassembly.
+    unit = {"name": "check", "target_path": target.resolve().as_posix(), "base_path": base.resolve().as_posix(),
+            "symbol_mappings": mappings}
+    with tempfile.TemporaryDirectory(dir=out.parent) as folder:
+        project = {"build_base": False, "build_target": False, "units": [unit]}
+        (Path(folder) / "objdiff.json").write_text(json.dumps(project), encoding="utf-8")
+        report = Path(folder) / "report.json"
+        subprocess.run([cli, "diff", "-p", folder, "-u", "check", "-o", out], check=True, capture_output=True)
+        subprocess.run([cli, "report", "generate", "-p", folder, "-o", report], check=True, capture_output=True)
+        scores = {f["name"]: f.get("fuzzy_match_percent", 0)
+                  for f in bootstrap.load_json(report)["units"][0].get("functions", ())}
+    result = json.loads(out.read_text(encoding="utf-8"))
+    for symbol in result["left"]["symbols"]:
+        if symbol["name"] in scores:
+            symbol["project_percent"] = scores[symbol["name"]]
+    return result
 
 
 def rows(symbol):
@@ -93,6 +126,14 @@ def only_names_differ(a, b):
     return True
 
 
+def score_text(percent, digits=2):
+    """Keep the original precision when rounding would hide a difference."""
+    rounded = f"{percent:.{digits}f}"
+    if 0 < percent < 100 and float(rounded) in (0, 100):
+        return f"{percent}%"
+    return rounded + "%"
+
+
 def check_inlines(header, names, show_all):
     """`inline` is defined away, so the compiler emits every function of the header."""
     units = json.loads((bootstrap.SPLIT_DIR / "units.json").read_text())
@@ -127,7 +168,7 @@ def check_inlines(header, names, show_all):
                     percent = s.get("match_percent", 0)
                     matched += percent == 100
                     if percent != 100:
-                        print(f"  {percent:6.2f}%  {s['name']}  ({unit})")
+                        print(f"  {score_text(percent):>7}  {s['name']}  ({unit})")
                     if any(w in s["name"] for w in names):
                         show(s, right.get(s["name"]), show_all)
     absent = sorted(defined - owner.keys())
@@ -137,8 +178,39 @@ def check_inlines(header, names, show_all):
     return 0
 
 
+def data_differences(path, unit, mappings=None):
+    """What tools/check_data.py says about the variables of one object. objdiff also counts the bytes between variables."""
+    import check_data
+    from name_statics import Compiled
+    compiled = Compiled(path)
+    if bootstrap.VERSION == check_data.TU_VERSION:
+        xbe = check_data.original_xbe()
+        units, addresses = check_data.load_strict_addresses()
+        symbols = units[unit]
+        found, _, unresolved, partial = check_data.strict_differences(compiled, symbols, addresses, xbe, mappings)
+        expected = check_data.selected_data(symbols)
+        mappings = mappings or {}
+        definitions = {s.name for s in compiled.variables()}
+        notes = [f"{name} is missing in ours" for name in sorted(expected) if mappings.get(name, name) not in definitions]
+        notes += [f"{name}: {count} unresolved pointer{'s' if count != 1 else ''}" for name, count in unresolved.items()]
+        notes += [f"{name}: compared {size} of {declared} expected bytes" for name, (size, declared) in partial.items()]
+    else:
+        xbe = check_data.load_executable(bootstrap.executable(bootstrap.load_json(bootstrap.CONFIG_DIR / "config.json")))
+        units, addresses = check_data.load_addresses()
+        symbols = units.get(unit) or units.get(re.sub(r"\.obj$", "", unit)) or {}
+        found, _ = check_data.differences(compiled, symbols, addresses, xbe, check_data.Layout(units, xbe))
+        notes = check_data.unmatched(compiled, symbols)
+    return [f"{name} (0x{address:X}) +0x{at:X}: original {original}, ours {ours}"
+            for name, address, at, original, ours in found] + notes
+
+
 def show(a, b, show_all):
-    print(f"\n=== {a['name']}  {a.get('match_percent', 0):.2f}%")
+    raw = a.get("match_percent", 0)
+    score = a.get("project_percent", raw)
+    note = f" (raw diff: {score_text(raw)})" if raw != score else ""
+    print(f"\n=== {a['name']}  {score_text(score)}{note}")
+    if b and a["name"] != b["name"]:
+        print(f"    mapped to {b['name']}")
     for (kind, x), (kind2, y) in zip(rows(a), rows(b)) if b else ():
         changed = kind not in (None, "DIFF_NONE") or kind2 not in (None, "DIFF_NONE")
         if changed or show_all:
@@ -153,14 +225,21 @@ def main():
     parser.add_argument("--asm", action="store_true", help="show the original's code; no source file needed")
     parser.add_argument("--inlines", metavar="HEADER", help="check the inline functions of a header")
     parser.add_argument("-v", "--version", help="version of the game: " +
-                        ", ".join(bootstrap.versions()))
+                        ", ".join([*bootstrap.versions(), "mcc_release"]))
     parser.add_argument("-a", "--all", action="store_true", help="show whole functions, not only what differs")
     args = parser.parse_args()
-    bootstrap.select(args.version or bootstrap.version_of(args.unit or args.source or args.inlines or ""))
     if args.asm and args.source and args.unit:
         args.names.insert(0, args.source)
         args.source = None
 
+    if args.version == "mcc_release":
+        import mcc
+        os.chdir(ROOT)
+        if args.inlines:
+            parser.error("MCC does not have a header inventory yet")
+        matches, total, _ = mcc.compare(args.source, args.unit, args.names, args.asm, args.all)
+        return int(not args.asm and matches != total)
+    bootstrap.select(args.version or bootstrap.version_of(args.unit or args.source or args.inlines or ""))
     if args.inlines:
         header = bootstrap.source_path(args.inlines)
         os.chdir(ROOT)
@@ -169,10 +248,14 @@ def main():
     unit = bootstrap.source_path(args.unit) if args.unit else source
     os.chdir(ROOT)
     objects = bootstrap.load_json(bootstrap.CONFIG_DIR / "objects.json")
-    found = [(lib, lib["objects"][unit]) for lib in objects.values() if unit in lib["objects"]]
+    found = [(name, lib) for name, lib in objects.items() if unit in lib["objects"]]
     if not found:
         raise SystemExit(f"{unit} is not in objects.json")
-    library, target = found[0][0], bootstrap.TARGET_DIR / found[0][1]
+    library_name, library = found[0]
+    target_name = library["objects"][unit]
+    target = bootstrap.TARGET_DIR / target_name
+    mappings = {} if args.asm else bootstrap.load_json(bootstrap.CONFIG_DIR / "symbol_mappings.json").get(
+        bootstrap.unit_name(library_name, unit), {})
 
     with tempfile.TemporaryDirectory(dir="build") as temp:
         temp = Path(temp)
@@ -182,18 +265,19 @@ def main():
             base = temp / "base.obj"
             if not build(source, base, cflags_of(library, unit), unit=unit):
                 return 1
-        report = diff(target, base, temp / "diff.json")
+        report = diff(target, base, temp / "diff.json", mappings)
+        wrong_data = [] if args.asm or args.names or args.unit else data_differences(base, target_name, mappings)
 
     left = {s["name"]: s for s in report["left"]["symbols"]}
     right = {s["name"]: s for s in report["right"]["symbols"]}
     functions = {n: s for n, s in left.items() if s.get("kind") == "SYMBOL_FUNCTION" and s.get("size")}
 
     if args.names or args.asm:
-        shown = [n for n in functions if not args.names or any(w in n for w in args.names)]
+        shown = [n for n in functions if not args.names or any(w in n or w in mappings.get(n, "") for w in args.names)]
         if not shown:
             print("no such function in this unit")
         for name in shown:
-            a, b = functions[name], right.get(name, {})
+            a, b = functions[name], right.get(mappings.get(name, name))
             if args.asm:
                 print(f"\n=== {name}")
                 for _, text in rows(a):
@@ -204,23 +288,24 @@ def main():
 
     matched = named = 0
     for name, s in functions.items():
-        percent = s.get("match_percent", 0) if name in right else None
-        if name in right and is_initializer(name) and same_text(s, right[name]):
+        other = right.get(mappings.get(name, name))
+        percent = s.get("project_percent", s.get("match_percent", 0)) if other else None
+        if other and is_initializer(name) and same_text(s, other):
             percent = 100
         matched += percent == 100
         if percent != 100:
             note = ""
-            if percent is not None and only_names_differ(s, right[name]):
+            if other and only_names_differ(s, other):
                 named, note = named + 1, "  (only unnamed statics differ: see tools/name_statics.py)"
-            print(f"  {'missing' if percent is None else f'{percent:6.2f}%'}  {s['size']:>5}  {name}{note}")
+            score = "missing" if percent is None else score_text(percent)
+            print(f"  {score:>7}  {s['size']:>5}  {name}{note}")
+    paired = {mappings.get(n, n) for n in left}
     extra = [n for n, s in right.items() if s.get("kind") == "SYMBOL_FUNCTION" and s.get("size")
-             and n not in left and not n.startswith(NOISE)]
+             and n not in paired and not n.startswith(NOISE)]
     if extra:
         print("  not in the original object (fine for header inlines): " + ", ".join(extra[:12]))
-    data = [(n, s) for n, s in left.items() if s.get("kind") == "SYMBOL_OBJECT" and s.get("size")
-            and not n.startswith(NOISE) and s.get("match_percent", 0) != 100]
-    if data and not args.unit:
-        print("  data that differs: " + ", ".join(f"{n} ({s.get('match_percent', 0):.0f}%)" for n, s in data[:20]))
+    for text in wrong_data[:20]:
+        print("  data that differs: " + text)
     print(f"{matched} / {len(functions)} functions match" +
           (f", and {named} more apart from unnamed statics" if named else ""))
     return 0

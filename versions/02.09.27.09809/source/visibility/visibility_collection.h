@@ -77,6 +77,7 @@ struct s_visibility_projections_region_volume_intersections
 
 struct s_visible_items
 {
+	unsigned long visible_cluster_bitvector[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
 	unsigned long visible_subpart_bitvector[BIT_VECTOR_SIZE_IN_LONGS(k_subpart_bitvector_size_in_bits)];
 	unsigned short visible_subpart_bitvector_count;
 	unsigned short visiblity_region_cluster_memory_count;
@@ -209,7 +210,6 @@ private:
 	c_index_collection *m_objects;
 	c_index_collection *m_instanced_geometries;
 	c_static_array<char, MAXIMUM_CLUSTERS_PER_STRUCTURE> m_cluster_to_region_cluster_table;
-	unsigned long m_visible_cluster_bitvector[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
 	s_visible_items m_items;
 	long m_flags;
 	short m_projection_count;

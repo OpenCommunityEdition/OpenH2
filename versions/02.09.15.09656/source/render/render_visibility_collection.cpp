@@ -216,8 +216,8 @@ void render_visibility_predict_resources_for_view(real_matrix4x3 const *view)
 	long available_memory_size;
 	s_visibility_region *region;
 	s_observer_result observer_result;
-	render_camera view_camera;
-	visibility_projection visibility_projection;
+	render_camera fake_camera;
+	visibility_projection projection;
 
 	if (havok_update_memory_was_initialized)
 	{
@@ -228,37 +228,37 @@ void render_visibility_predict_resources_for_view(real_matrix4x3 const *view)
 	region = (s_visibility_region *)visibility_collection_borrow_region_memory(&available_memory_size);
 
 	observer_build_result_from_point_and_vectors(&observer_result, &view->position, &view->forward, &view->up);
-	render_camera_build(&view_camera, &observer_result, NULL, NULL);
+	render_camera_build(&fake_camera, &observer_result, NULL, NULL);
 
-	view_camera.viewport_bounds.x0 = 0;
-	view_camera.viewport_bounds.y0 = 0;
-	view_camera.viewport_bounds.x1 = RASTERIZER_TARGET_WIDTH;
-	view_camera.viewport_bounds.y1 = RASTERIZER_TARGET_HEIGHT;
-	view_camera.window_bounds = view_camera.viewport_bounds;
-	view_camera.window_bounds.x0 += 48.0f;
-	view_camera.window_bounds.y0 += 48.0f;
-	view_camera.window_bounds.x1 -= 48.0f;
-	view_camera.window_bounds.y1 -= 48.0f;
-	view_camera.enlarge_view = false;
-	view_camera.enlarge_center.x = view_camera.enlarge_center.y = 0.0f;
-	view_camera.jitter_view = false;
-	view_camera.jitter_offset.i = view_camera.jitter_offset.j = 0.0f;
+	fake_camera.viewport_bounds.x0 = 0;
+	fake_camera.viewport_bounds.y0 = 0;
+	fake_camera.viewport_bounds.x1 = RASTERIZER_TARGET_WIDTH;
+	fake_camera.viewport_bounds.y1 = RASTERIZER_TARGET_HEIGHT;
+	fake_camera.window_bounds = fake_camera.viewport_bounds;
+	fake_camera.window_bounds.x0 += 48.0f;
+	fake_camera.window_bounds.y0 += 48.0f;
+	fake_camera.window_bounds.x1 -= 48.0f;
+	fake_camera.window_bounds.y1 -= 48.0f;
+	fake_camera.enlarge_view = false;
+	fake_camera.enlarge_center.x = fake_camera.enlarge_center.y = 0.0f;
+	fake_camera.jitter_view = false;
+	fake_camera.jitter_offset.i = fake_camera.jitter_offset.j = 0.0f;
 
 	{
 		real_rectangle2d frustum_bounds;
 		render_projection render_projection;
-		structure_bsp *structure_bsp;
+		structure_bsp *structure;
 
-		render_camera_build_viewport_frustum_bounds(&view_camera, &frustum_bounds);
-		render_camera_build_projection(&view_camera, &frustum_bounds, &render_projection);
-		render_visibility_build_projection(&view_camera, &render_projection, observer_result.location.cluster_index, &visibility_projection);
-		visibility_build_region_from_projections(1, &visibility_projection, observer_result.location.cluster_index, false, false, region);
+		render_camera_build_viewport_frustum_bounds(&fake_camera, &frustum_bounds);
+		render_camera_build_projection(&fake_camera, &frustum_bounds, &render_projection);
+		render_visibility_build_projection(&fake_camera, &render_projection, observer_result.location.cluster_index, &projection);
+		visibility_build_region_from_projections(1, &projection, observer_result.location.cluster_index, false, false, region);
 
-		structure_bsp = global_structure_bsp_get();
+		structure = global_structure_bsp_get();
 
 		for (long region_cluster_index = 0; region_cluster_index < region->cluster_count; region_cluster_index++)
 		{
-			structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&structure_bsp->clusters, region->clusters[region_cluster_index].cluster_index, structure_cluster);
+			structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, region->clusters[region_cluster_index].cluster_index, structure_cluster);
 
 			predicted_resources_precache_all(&cluster->predicted_resources);
 		}

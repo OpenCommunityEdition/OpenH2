@@ -363,17 +363,17 @@ void c_character_physics_mode_ground_datum::snap_facing(real_vector3d *forward, 
 
 		if (!aligned)
 		{
-			real_vector3d continuing_rotation_up = physics_input->up;
+			real_vector3d rotated_up = physics_input->up;
 			real rotation_angle = (300.0f * k_degrees_to_radians) * game_tick_length();
 			real sine_rotation_angle = sine(rotation_angle);
 			real cosine_rotation_angle = cosine(rotation_angle);
-			real_vector3d rotated_up;
+			real_vector3d continuing_rotation_axis;
 
-			rotate_vector_about_axis(&continuing_rotation_up, &rotation_axis, sine_rotation_angle, cosine_rotation_angle);
-			cross_product3d(&continuing_rotation_up, &new_up, &rotated_up);
-			if (dot_product3d(&rotation_axis, &rotated_up) > 0.0f)
+			rotate_vector_about_axis(&rotated_up, &rotation_axis, sine_rotation_angle, cosine_rotation_angle);
+			cross_product3d(&rotated_up, &new_up, &continuing_rotation_axis);
+			if (dot_product3d(&rotation_axis, &continuing_rotation_axis) > 0.0f)
 			{
-				new_up = continuing_rotation_up;
+				new_up = rotated_up;
 			}
 		}
 
@@ -755,12 +755,12 @@ bool c_character_physics_mode_ground_datum::calculate_ground_contact(s_character
 	{
 		if (!has_localized_physics_velocity)
 		{
-			real_vector3d early_mover_velocity;
+			real_vector3d early_mover_local_space_velocity;
 
 			match_assert(THIS_FILE, 910, physics_input->localized_physics_object_index!=NONE);
-			if (early_mover_local_space_velcotiy(physics_input->localized_physics_object_index, &early_mover_velocity, true))
+			if (early_mover_local_space_velcotiy(physics_input->localized_physics_object_index, &early_mover_local_space_velocity, true))
 			{
-				subtract_vectors3d(&linear_velocity, &early_mover_velocity, &linear_velocity);
+				subtract_vectors3d(&linear_velocity, &early_mover_local_space_velocity, &linear_velocity);
 			}
 		}
 		else
@@ -878,10 +878,10 @@ bool c_character_physics_mode_ground_datum::calculate_ground_contact(s_character
 				{
 				case 1:
 				{
-					real_vector3d clipping_velocity_normal_coponent;
+					real_vector3d clipping_velocity_normal_compoennt;
 
-					scale_vector3d(havok_contact_point->get_normal(), best_collision_dot_velocity, &clipping_velocity_normal_coponent);
-					subtract_vectors3d(&normalized_clipping_velocity, &clipping_velocity_normal_coponent, &clipping_velocity);
+					scale_vector3d(havok_contact_point->get_normal(), best_collision_dot_velocity, &clipping_velocity_normal_compoennt);
+					subtract_vectors3d(&normalized_clipping_velocity, &clipping_velocity_normal_compoennt, &clipping_velocity);
 				}
 				break;
 				case 2:
@@ -1070,18 +1070,18 @@ static bool contact_point_within_range(real_point3d const *position, real collis
 	if (position->z < collision_center_z - k_valid_real_epsilon)
 	{
 		real_point3d contact_point_position = *havok_contact_point->get_position();
-		real_point3d sphere_center;
-		real_vector3d contact_point_offset;
+		real_point3d offset_position;
+		real_vector3d range_vector;
 
 		if (localized_physics)
 		{
 			point_from_line3d(&contact_point_position, localized_physics_velocity, game_tick_length(), &contact_point_position);
 		}
 
-		set_real_point3d(&sphere_center, position->x, position->y, position->z + collision_radius);
-		vector_from_points3d(&sphere_center, &contact_point_position, &contact_point_offset);
+		set_real_point3d(&offset_position, position->x, position->y, position->z + collision_radius);
+		vector_from_points3d(&offset_position, &contact_point_position, &range_vector);
 
-		real distance = magnitude3d(&contact_point_offset) - collision_radius;
+		real distance = magnitude3d(&range_vector) - collision_radius;
 
 		within_range = PIN(distance,
 			localized_physics ? k_minimum_localized_contact_point_distance : k_minimum_contact_point_distance,

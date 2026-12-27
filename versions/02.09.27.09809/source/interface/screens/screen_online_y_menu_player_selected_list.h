@@ -50,6 +50,8 @@ public:
 	void populate_list();
 	void option_selected(s_event_record * const &event_record, long const &datum_index);
 	void send_message(s_event_record * const &event_record, bool *close_screen);
+	void accept_friend_request(s_event_record * const &event_record, bool *close_screen);
+	void decline_friend_request(s_event_record * const &event_record, bool *close_screen);
 	void view_message(s_event_record * const &event_record, bool *close_screen);
 	static bool confirm_quit_campaign_callback(e_controller_index controller_index);
 	void join_squad(s_event_record * const &event_record, bool *close_screen);

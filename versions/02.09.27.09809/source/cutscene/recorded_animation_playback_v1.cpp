@@ -238,7 +238,7 @@ static void apply_throttle(unit_control_data *control, animation_event_v1 const 
 	match_assert(THIS_FILE, 60, control);
 	match_assert(THIS_FILE, 61, anim_event_v1);
 	match_assert(THIS_FILE, 62, anim_event_v1->type==_playback_v1_throttle_set);
-	match_assert(THIS_FILE, 73, playback_stream);
+	match_assert(THIS_FILE, 63, playback_stream);
 
 	control->throttle.i = event_data->throttle.i;
 	control->throttle.j = event_data->throttle.j;

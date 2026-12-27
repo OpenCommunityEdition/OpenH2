@@ -81,14 +81,14 @@ void render_section_visibility_compute(void)
 
 			if (collection->get_collection_shape() == _visibility_collection_shape_sphere)
 			{
-				real_point3d sphere_center = *collection->get_center();
+				real_point3d collection_center = *collection->get_center();
 
 				if (render_visible_section->world_transform)
 				{
-					matrix4x3_inverse_transform_point(render_visible_section->world_transform, &sphere_center, &sphere_center);
+					matrix4x3_inverse_transform_point(render_visible_section->world_transform, &collection_center, &collection_center);
 				}
 
-				render_section_visibility_compute_section_subparts_sphere(section_index, &sphere_center, collection->get_radius());
+				render_section_visibility_compute_section_subparts_sphere(section_index, &collection_center, collection->get_radius());
 			}
 			else if (TEST_BIT(render_visible_section->flags, _render_visible_section_has_region_cluster_memory_bit))
 			{
@@ -118,7 +118,7 @@ void render_section_visibility_compute(void)
 
 static void render_section_visibility_debug_draw_subparts(long array_index)
 {
-	real_matrix4x3 world_matrix;
+	real_matrix4x3 temp;
 	s_render_visible_section *render_visible_section = render_visible_geometry_get_section((short)array_index);
 	geometry_section *geometry_section = render_visible_geometry_get_geometry_section((short)array_index, TEST_BIT(render_visible_section->flags, _render_visible_section_instanced_geometry_bit), false);
 	geometry_compression_info *geometry_compression = NULL;
@@ -138,20 +138,20 @@ static void render_section_visibility_debug_draw_subparts(long array_index)
 		{
 			geometry_subpart *subpart = TAG_BLOCK_GET_ELEMENT(&geometry_section->subparts, subpart_index, geometry_subpart);
 
-			for (long triangle_index = 0; triangle_index < subpart->strip_length / 3; triangle_index++)
+			for (long triangle_index = 0; triangle_index < subpart->indices_length / 3; triangle_index++)
 			{
-				real_point3d points[3];
+				real_point3d triangle[3];
 
 				for (long point_index = 0; point_index < 3; point_index++)
 				{
-					long index_index = subpart->strip_start_index + 3 * triangle_index + point_index;
+					long index_index = subpart->indices_start_index + 3 * triangle_index + point_index;
 					word *indices = TAG_BLOCK_GET_ELEMENT(&geometry_section->indices, 0, word);
 
 					match_assert(THIS_FILE, 163, index_index>=0 && index_index<geometry_section->indices.count);
 
 					long vertex_index = indices[index_index];
 
-					rasterizer_get_geometry_section_vertex(geometry_section, geometry_compression, vertex_index, &points[point_index], NULL);
+					rasterizer_get_geometry_section_vertex(geometry_section, geometry_compression, vertex_index, &triangle[point_index], NULL);
 				}
 
 				match_assert(THIS_FILE, 169, k_number_of_global_colors>=17);
@@ -182,15 +182,15 @@ static void render_section_visibility_debug_draw_subparts(long array_index)
 
 						if (node_count > 0 && visibility->node_index != NONE)
 						{
-							matrix4x3_multiply(&node_matrices[visibility->node_index], default_inverse_matrix, &world_matrix);
-							matrix4x3_transform_point(&world_matrix, &points[0], &points[0]);
-							matrix4x3_transform_point(&world_matrix, &points[1], &points[1]);
-							matrix4x3_transform_point(&world_matrix, &points[2], &points[2]);
+							matrix4x3_multiply(&node_matrices[visibility->node_index], default_inverse_matrix, &temp);
+							matrix4x3_transform_point(&temp, &triangle[0], &triangle[0]);
+							matrix4x3_transform_point(&temp, &triangle[1], &triangle[1]);
+							matrix4x3_transform_point(&temp, &triangle[2], &triangle[2]);
 						}
 					}
 				}
 
-				render_debug_triangle_outline(true, &points[0], &points[1], &points[2], col);
+				render_debug_triangle_outline(true, &triangle[0], &triangle[1], &triangle[2], col);
 			}
 		}
 	}
@@ -315,20 +315,20 @@ void render_section_visibility_create_section_render_primitives(e_collection_typ
 			{
 				for (long part_index = 0; part_index < geometry_section->parts.count; part_index++)
 				{
-					render_part_info part_info;
+					render_part_info info;
 
 					if (debug_visible_section_info)
 					{
-						char string[256];
+						char text[256];
 
-						sprintf(string, "created prim for array_index %d, model %d, sec %d, part %d", array_index, render_visible_section->geometry_index, render_visible_section->section_index, part_index);
-						display_debug_string(string);
+						sprintf(text, "created prim for array_index %d, model %d, sec %d, part %d", array_index, render_visible_section->geometry_index, render_visible_section->section_index, part_index);
+						display_debug_string(text);
 					}
 
-					if (render_visible_geometry_get_geometry_section_part_info((short)array_index, (short)part_index, (short)region_index, &part_info)
+					if (render_visible_geometry_get_geometry_section_part_info((short)array_index, (short)part_index, (short)region_index, &info)
 						&& render_visible_geometry_part_is_visible(array_index, part_index, render_visible_section->subpart_visible_bitvector))
 					{
-						long shader_index = part_info.shader_index;
+						long shader_index = info.shader_index;
 
 						if (section_effect_shader_index != NONE)
 						{
@@ -337,7 +337,7 @@ void render_section_visibility_create_section_render_primitives(e_collection_typ
 
 						if (shader_index != NONE)
 						{
-							render_create_section_part_render_primitive(collection_type, array_index, part_index, pixels_div_4, &part_info, shader_index, model_group_index != k_render_visible_section_model_group_none, UNSIGNED_LONG_MAX, 0);
+							render_create_section_part_render_primitive(collection_type, array_index, part_index, pixels_div_4, &info, shader_index, model_group_index != k_render_visible_section_model_group_none, UNSIGNED_LONG_MAX, 0);
 						}
 					}
 				}
@@ -377,11 +377,11 @@ void render_section_visibility_create_group_render_primitives(e_collection_type 
 
 				for (long part_index = 0; part_index < geometry_section->parts.count; part_index++)
 				{
-					render_part_info part_info;
+					render_part_info info;
 
-					if (render_visible_geometry_get_geometry_section_part_info((short)array_index, (short)part_index, (short)region_index, &part_info))
+					if (render_visible_geometry_get_geometry_section_part_info((short)array_index, (short)part_index, (short)region_index, &info))
 					{
-						render_create_section_part_render_primitive(collection_type, array_index, part_index, pixels_div_4, &part_info,
+						render_create_section_part_render_primitive(collection_type, array_index, part_index, pixels_div_4, &info,
 							!use_section_effect && !TEST_BIT(render_visible_section->flags, _render_visible_section_sort_as_transparent_bit) ? NONE : section_effect_shader_index,
 							model_group_index != k_render_visible_section_model_group_none, layer_mask, additional_layers);
 					}
@@ -799,9 +799,9 @@ inline bool render_visible_geometry_get_geometry_section_part_info(short array_i
 		}
 		else
 		{
-			structure_bsp *structure_bsp = global_structure_bsp_get();
+			structure_bsp *structure = global_structure_bsp_get();
 
-			material = TAG_BLOCK_GET_ELEMENT(&structure_bsp->materials, part->material_index, geometry_material);
+			material = TAG_BLOCK_GET_ELEMENT(&structure->materials, part->material_index, geometry_material);
 
 			long instance_index = render_visible_section->lightmap_instance_index == MASK(k_packed_lightmap_instance_bit_count) ? NONE : render_visible_section->lightmap_instance_index;
 			long breakable_surface_index = (byte)material->breakable_surface_index == UNSIGNED_CHAR_MAX ? NONE : (byte)material->breakable_surface_index;

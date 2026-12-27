@@ -321,12 +321,6 @@ bool joint_primitive_behavior_activate(long actor_index, behavior_state *data)
 	{
 		jindex = behavior->joint_activate(actor_index, data);
 	}
-#ifdef DEBUG
-	else
-	{
-		error(_error_silent, "AI WARNING: Joint behavior %s needs an activation function.", behavior_names[data->behavior_index]);
-	}
-#endif
 
 	if (jindex == NONE)
 	{
@@ -430,12 +424,6 @@ bool joint_mutex_group_activate(long actor_index, behavior_state *data)
 	{
 		jindex = joint_group->joint_activate(actor_index, data);
 	}
-#ifdef DEBUG
-	else
-	{
-		error(_error_silent, "AI WARNING: Joint behavior %s needs an activation function.", behavior_names[data->behavior_index]);
-	}
-#endif
 
 	if (jindex == NONE)
 	{

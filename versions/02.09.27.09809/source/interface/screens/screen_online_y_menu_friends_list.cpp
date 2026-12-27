@@ -584,6 +584,7 @@ void c_base_online_list::format_player_entry(bool is_friends_list, bool is_place
 			}
 		}
 
+#ifdef _XBOX
 		{
 			c_player_widget_representation representation;
 			s_cached_player_configuration cached_player_data;
@@ -599,6 +600,7 @@ void c_base_online_list::format_player_entry(bool is_friends_list, bool is_place
 
 			item->update_player_widgets(&representation, 1);
 		}
+#endif
 	}
 }
 

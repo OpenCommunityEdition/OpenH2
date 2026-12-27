@@ -31,7 +31,7 @@ enum e_player_table_order
 
 struct s_player_block_reference
 {
-	byte unknown0[0x4];
+	byte pad0[0x4];
 	tag_reference skin;
 	point2d bottom_left;
 	c_enum<e_player_table_order, char, _player_table_order_row_major, k_player_table_order_count> table_order;

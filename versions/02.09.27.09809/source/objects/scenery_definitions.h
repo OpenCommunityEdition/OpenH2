@@ -19,6 +19,18 @@ enum
 	_scenario_scenery_pathfinding_static
 };
 
+#ifdef TAG_BUILD
+/* _scenery_definition.pathfinding_policy */
+enum
+{
+	_scenery_pathfinding_policy_cut_out = 0,
+	_scenery_pathfinding_policy_static,
+	_scenery_pathfinding_policy_dynamic,
+	_scenery_pathfinding_policy_none,
+	NUMBER_OF_SCENERY_PATHFINDING_POLICIES
+};
+#endif
+
 /* s_scenario_scenery_datum.game_engine_flags: the scenery is only placed in these games. No flag at all means every game. */
 enum
 {
@@ -35,6 +47,14 @@ enum
 /* ---------- macros */
 
 #define SCENERY_DEFINITION_TAG 'scen'
+
+#ifdef TAG_BUILD
+/* _scenery_definition.flags */
+enum
+{
+	_scenery_physically_simulates_bit = 0
+};
+#endif
 
 /* ---------- types */
 

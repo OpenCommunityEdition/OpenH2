@@ -8,7 +8,7 @@
 
 /* ---------- prototypes */
 
-long fallback_read(void *buffer, unsigned long offset, long size);
+long fallback_read(void *buffer, unsigned long offset, long count);
 
 /* ---------- globals */
 

@@ -3,6 +3,8 @@
 #include "cseries/cseries.h"
 #include "math/integer_math.h"
 
+#include <math.h>
+
 /* ---------- constants */
 
 #define THIS_FILE "\\halo2\\source\\math\\integer_math.cpp"
@@ -266,7 +268,7 @@ unsigned long ceiling_power2(unsigned long x)
 {
 	unsigned long k;
 
-	for (k = 1; k < x; k *= 2)
+	for (k = 1; k < x; k <<= 1)
 	{
 	}
 

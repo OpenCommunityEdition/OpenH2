@@ -243,10 +243,10 @@ void c_entity_listener::calculate_contact_point_properties(real *friction, real 
 			(object_type_b == _object_type_biped && object_type_a == _object_type_vehicle))
 		{
 			c_havok_component *vehicle_havok_component = object_type_a == _object_type_vehicle ? havok_component_a : havok_component_b;
-			real_vector3d vehicle_velocity;
+			real_vector3d vehicle_translational_velocity;
 
-			object_get_velocities(vehicle_havok_component->get_object_index(), &vehicle_velocity, NULL);
-			if (magnitude_squared3d(&vehicle_velocity) > k_minimum_frictionless_contact_vehicle_speed * k_minimum_frictionless_contact_vehicle_speed)
+			object_get_velocities(vehicle_havok_component->get_object_index(), &vehicle_translational_velocity, NULL);
+			if (magnitude_squared3d(&vehicle_translational_velocity) > k_minimum_frictionless_contact_vehicle_speed * k_minimum_frictionless_contact_vehicle_speed)
 			{
 				frictionless_contact = true;
 			}

@@ -94,9 +94,9 @@ void unit_set_emotional_state(long unit_index, short emotion, real weight, real 
 {
 	unit_datum *unit = unit_get(unit_index);
 	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.animation_storage);
-	c_animation_id emotion_animation_id = unit_animation_data->emotional_data.animation_id;
+	c_animation_id anim_id = unit_animation_data->emotional_data.animation_id;
 
-	if (emotion_animation_id.valid())
+	if (anim_id.valid())
 	{
 		if (emotion != NONE && emotion < k_emotion_state_count)
 		{
@@ -202,15 +202,15 @@ void unit_animation_apply_emotional_state(long unit_index, c_animation_manager *
 
 	unit_datum *unit = unit_get(unit_index);
 	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.animation_storage);
-	c_animation_id emotion_animation_id = unit_animation_data->emotional_data.animation_id;
+	c_animation_id anim_id = unit_animation_data->emotional_data.animation_id;
 
-	if (emotion_animation_id.valid())
+	if (anim_id.valid())
 	{
-		c_animation_channel channel;
+		c_animation_channel emotion_channel;
 
-		if (animation_manager->setup_animation_channel_by_index(&channel, emotion_animation_id, FLAG(_animation_playback_force_subframe_interpolation)))
+		if (animation_manager->setup_animation_channel_by_index(&emotion_channel, anim_id, FLAG(_animation_playback_force_subframe_interpolation)))
 		{
-			c_model_animation const *animation = channel.get_animation();
+			c_model_animation const *animation = emotion_channel.get_animation();
 			bool applied = false;
 
 			for (long index = 0; index < k_emotion_state_count; index++)
@@ -222,18 +222,18 @@ void unit_animation_apply_emotional_state(long unit_index, c_animation_manager *
 				{
 					real weight = unpack_weight_value(unit_animation_data->emotional_data.weights[index]);
 
-					channel.set_frame_time(frame_time);
-					channel.apply_weighted_node_orientations(render_model, weight, node_flags, node_count, node_orientations, object_profile_record_animation_timing, unit_index);
+					emotion_channel.set_frame_time(frame_time);
+					emotion_channel.apply_weighted_node_orientations(render_model, weight, node_flags, node_count, node_orientations, object_profile_record_animation_timing, unit_index);
 					applied = true;
 				}
 			}
 
 			if (applied)
 			{
-				c_animation_data emotion_animation_data;
+				c_animation_data animation_data;
 
-				channel.get_animation_data(&emotion_animation_data);
-				emotion_animation_data.flag_nodes_used_by_animation(animated_node_flags);
+				emotion_channel.get_animation_data(&animation_data);
+				animation_data.flag_nodes_used_by_animation(animated_node_flags);
 			}
 		}
 	}
@@ -246,9 +246,9 @@ bool unit_has_active_emotional_state(long unit_index)
 	unit_datum *unit = unit_get(unit_index);
 	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.animation_storage);
 	bool active = false;
-	c_animation_id emotion_animation_id = unit_animation_data->emotional_data.animation_id;
+	c_animation_id anim_id = unit_animation_data->emotional_data.animation_id;
 
-	if (emotion_animation_id.valid())
+	if (anim_id.valid())
 	{
 		for (long index = 0; !active && index < k_emotion_state_count; index++)
 		{
@@ -268,9 +268,9 @@ void emotion_animation_render_debug(long unit_index)
 	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.animation_storage);
 	long const max_text_length = 512;
 	char text[max_text_length];
-	real_point3d head_position;
+	real_point3d head_point;
 
-	unit_get_head_position(unit_index, &head_position);
+	unit_get_head_position(unit_index, &head_point);
 
 	string_id name = get_emotional_state_name(unit_animation_data->emotional_data.current_emotion);
 
@@ -283,7 +283,7 @@ void emotion_animation_render_debug(long unit_index)
 		csnzappendf(text, max_text_length, "%s = %1.03f\r\n", string_id_get_string_const(get_emotional_state_name((short)index)), unpack_weight_value(unit_animation_data->emotional_data.weights[index]));
 	}
 
-	render_debug_string_at_point(&head_position, text, global_real_argb_blue);
+	render_debug_string_at_point(&head_point, text, global_real_argb_blue);
 }
 
 static string_id get_emotional_state_name(short emotion)

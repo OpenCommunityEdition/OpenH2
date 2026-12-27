@@ -92,7 +92,11 @@ void rasterizer_cinematics_initialize(void)
 {
 	rasterizer_cinematic_globals = (s_rasterizer_cinematic_globals *)game_state_malloc("rasterizer cinematics", NULL, sizeof(s_rasterizer_cinematic_globals));
 	match_assert(THIS_FILE, 115, rasterizer_cinematic_globals);
+#ifdef _XBOX
 	rasterizer_cinematics_clear();
+#else
+	rasterizer_cinematic_globals = NULL;
+#endif
 }
 
 void rasterizer_cinematics_initialize_for_new_map(void)
@@ -216,10 +220,12 @@ void rasterizer_screen_effect_stop(void)
 	if (rasterizer_cinematic_globals)
 	{
 		csmemset(rasterizer_cinematic_globals, 0, sizeof(s_rasterizer_cinematic_globals));
+#ifdef _XBOX
 		if (rasterizer_target_is_usable(_rasterizer_target_render_secondary))
 		{
 			rasterizer_target_deallocate_from_texture_cache(_rasterizer_target_render_secondary);
 		}
+#endif
 	}
 }
 
@@ -533,9 +539,9 @@ void rasterizer_set_cinematic_environment_map_bitmap(long bitmap_index)
 {
 	if (rasterizer_cinematic_globals && bitmap_index != NONE)
 	{
-		bitmap_group *bitmap = bitmap_group_get(bitmap_index);
+		bitmap_group *bitmap_group = bitmap_group_get(bitmap_index);
 
-		if (bitmap->type == _bitmap_type_cube_map && bitmap->bitmaps.count > 0)
+		if (bitmap_group->type == _bitmap_type_cube_map && bitmap_group->bitmaps.count > 0)
 		{
 			rasterizer_cinematic_globals->environment_map_bitmap_enabled = true;
 			rasterizer_cinematic_globals->environment_map_bitmap_index = bitmap_index;

@@ -947,12 +947,12 @@ long shader_runtime_bitmap_type_from_texture_extern(long texture_extern)
 	case _shader_texture_extern_vector_normalization:
 		bitmap_type = _bitmap_type_cube_map;
 		break;
-	case _shader_texture_extern_unused2:
+	case _shader_texture_extern_bump_accumulation:
 	case _shader_texture_extern_target_texture_accumulate:
-	case _shader_texture_extern_unused4:
+	case _shader_texture_extern_utility_buffer:
 	case _shader_texture_extern_target_frame_buffer:
 	case _shader_texture_extern_target_z:
-	case _shader_texture_extern_unused7:
+	case _shader_texture_extern_front_buffer:
 	case _shader_texture_extern_target_shadow:
 	case _shader_texture_extern_light_gel:
 	case _shader_texture_extern_lightmap:

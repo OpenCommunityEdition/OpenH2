@@ -1346,7 +1346,7 @@ bool unit_is_dying(long unit_index)
 
 void unit_detach_from_parent(long object_index)
 {
-	c_profile_section_scoped profile(&profile_section_unit_detach_from_parent);
+	c_profile_section_scoped profile_scope_unit_detach_from_parent(&profile_section_unit_detach_from_parent);
 	unit_datum *unit = unit_get(object_index);
 
 	if (unit->object.parent_object_index != NONE)
@@ -3741,15 +3741,15 @@ bool unit_unsuspecting(long unit_index, real_vector3d const *attacker_direction)
 	if (unit && unit->object.object_identifier.get_type() == _object_type_biped)
 	{
 		unit_definition *unit_definition = unit_definition_get(unit->definition_index);
-		string_id seat_name = _string_id_invalid;
+		string_id current_seat = _string_id_invalid;
 		string_id current_state = _string_id_invalid;
 
-		unit_animation_get_seat_and_state(unit_index, &seat_name, &current_state);
+		unit_animation_get_seat_and_state(unit_index, &current_seat, &current_state);
 
 		if (unit_definition->unit.flags.test(_unit_never_unsuspecting_bit))
 		{
 		}
-		else if (seat_name == _string_id_asleep)
+		else if (current_seat == _string_id_asleep)
 		{
 			unsuspecting = true;
 		}
@@ -4314,7 +4314,7 @@ static void unit_seat_acceleration_update(long unit_index)
 	{
 		real game_ticks_per_second = (real)game_tick_rate();
 		real_vector3d left;
-		real_vector3d current_velocity;
+		real_vector3d new_velocity;
 		real_vector3d acceleration;
 		real x_accel_scale;
 		real y_accel_scale;
@@ -4322,12 +4322,12 @@ static void unit_seat_acceleration_update(long unit_index)
 
 		cross_product3d(&origin.up, &origin.forward, &left);
 
-		current_velocity.i = (origin.position.x - unit->unit.seat_last_position.x) * game_ticks_per_second;
-		current_velocity.j = (origin.position.y - unit->unit.seat_last_position.y) * game_ticks_per_second;
-		current_velocity.k = (origin.position.z - unit->unit.seat_last_position.z) * game_ticks_per_second;
-		acceleration.i = (current_velocity.i - unit->unit.seat_last_velocity.i) * game_ticks_per_second;
-		acceleration.j = (current_velocity.j - unit->unit.seat_last_velocity.j) * game_ticks_per_second;
-		acceleration.k = (current_velocity.k - unit->unit.seat_last_velocity.k) * game_ticks_per_second;
+		new_velocity.i = (origin.position.x - unit->unit.seat_last_position.x) * game_ticks_per_second;
+		new_velocity.j = (origin.position.y - unit->unit.seat_last_position.y) * game_ticks_per_second;
+		new_velocity.k = (origin.position.z - unit->unit.seat_last_position.z) * game_ticks_per_second;
+		acceleration.i = (new_velocity.i - unit->unit.seat_last_velocity.i) * game_ticks_per_second;
+		acceleration.j = (new_velocity.j - unit->unit.seat_last_velocity.j) * game_ticks_per_second;
+		acceleration.k = (new_velocity.k - unit->unit.seat_last_velocity.k) * game_ticks_per_second;
 
 		unit->unit.seat_desired_acceleration.i = dot_product3d(&acceleration, &origin.forward) * acceleration_data.scale.i;
 		unit->unit.seat_desired_acceleration.j = dot_product3d(&acceleration, &left) * acceleration_data.scale.j;
@@ -4361,7 +4361,7 @@ static void unit_seat_acceleration_update(long unit_index)
 		}
 
 		unit->unit.seat_last_position = origin.position;
-		unit->unit.seat_last_velocity = current_velocity;
+		unit->unit.seat_last_velocity = new_velocity;
 	}
 	else
 	{
@@ -4436,9 +4436,9 @@ void unit_toss_item(long unit_index, long item_index, string_id drop_marker, rea
 		item_accelerate(item_index, &item_velocity, false);
 
 		{
-			real_point3d known_good_point;
+			real_point3d center_of_mass;
 
-			if (object_force_inside_bsp(item_index, object_get_center_of_mass(unit_index, &known_good_point), unit_index))
+			if (object_force_inside_bsp(item_index, object_get_center_of_mass(unit_index, &center_of_mass), unit_index))
 			{
 			}
 			else if (simulation_query_object_is_predicted(item_index))
@@ -5571,11 +5571,11 @@ void unit_adjust_projectile_ray(
 	bool verify_origin)
 {
 	unit_datum *unit = unit_get(unit_index);
-	real_point3d known_good_position;
+	real_point3d camera_position;
 
 	if (offset_origin || verify_origin)
 	{
-		unit_get_camera_position(unit_index, &known_good_position);
+		unit_get_camera_position(unit_index, &camera_position);
 	}
 
 	if (offset_aim)
@@ -5587,8 +5587,8 @@ void unit_adjust_projectile_ray(
 	{
 		real_vector3d camera_to_origin;
 
-		vector_from_points3d(&known_good_position, origin, &camera_to_origin);
-		point_from_line3d(&known_good_position, forward, (dot_product3d(&camera_to_origin, forward)), origin);
+		vector_from_points3d(&camera_position, origin, &camera_to_origin);
+		point_from_line3d(&camera_position, forward, (dot_product3d(&camera_to_origin, forward)), origin);
 	}
 
 	if (first_person_weapon_offset)
@@ -5613,7 +5613,7 @@ void unit_adjust_projectile_ray(
 	{
 		real_point3d good_point;
 
-		if (collision_find_good_projectile_point(&known_good_position, origin, &good_point, object_get_root_object(unit_index), NONE))
+		if (collision_find_good_projectile_point(&camera_position, origin, &good_point, object_get_root_object(unit_index), NONE))
 		{
 			*origin = good_point;
 		}
@@ -6314,28 +6314,28 @@ static bool unit_apply_ping(long unit_index, long ping_type, short body_part, re
 
 		if (align_facing)
 		{
-			real_vector2d new_facing;
+			real_vector2d adjusted_alignment_vector;
 
 			switch (damage_direction)
 			{
 			case _animation_damage_direction_back:
-				new_facing = alignment_vector;
+				adjusted_alignment_vector = alignment_vector;
 				break;
 			case _animation_damage_direction_front:
-				negate_vector2d(&alignment_vector, &new_facing);
+				negate_vector2d(&alignment_vector, &adjusted_alignment_vector);
 				break;
 			case _animation_damage_direction_left:
-				set_real_vector2d(&new_facing, -alignment_vector.j, alignment_vector.i);
+				set_real_vector2d(&adjusted_alignment_vector, -alignment_vector.j, alignment_vector.i);
 				break;
 			case _animation_damage_direction_right:
-				set_real_vector2d(&new_facing, alignment_vector.j, -alignment_vector.i);
+				set_real_vector2d(&adjusted_alignment_vector, alignment_vector.j, -alignment_vector.i);
 				break;
 			default:
 				match_unreachable(THIS_FILE, 4736);
 				break;
 			}
 
-			unit_align_facing(unit_index, &new_facing);
+			unit_align_facing(unit_index, &adjusted_alignment_vector);
 		}
 	}
 
@@ -6980,8 +6980,8 @@ void unit_cause_player_melee_attack(long unit_index, long unit_action, bool mele
 	c_global_material_type target_global_material_type = k_global_material_type_invalid;
 	long target_instanced_geometry_instance_index = NONE;
 	long target_surface_index = NONE;
-	real_point3d target_collision_point = unit->object.relative_position;
-	real_vector3d target_plane_normal = *global_up3d;
+	real_point3d melee_collision_point = unit->object.relative_position;
+	real_vector3d melee_collision_normal = *global_up3d;
 
 	if (weapon_index != NONE)
 	{
@@ -6989,10 +6989,10 @@ void unit_cause_player_melee_attack(long unit_index, long unit_action, bool mele
 		weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 		short target_object_type = NONE;
 		real target_t;
-		real_point3d melee_origin;
+		real_point3d head_position;
 
 		damage_reporting_info = damage_reporting_info_build(weapon_definition->weapon.melee_damage_reporting_type, _damage_reporting_modifier_none);
-		unit_get_camera_position(unit_index, &melee_origin);
+		unit_get_camera_position(unit_index, &head_position);
 
 		collision_log_begin_user(THIS_FILE, 8955, _collision_user_melee);
 
@@ -7018,10 +7018,10 @@ void unit_cause_player_melee_attack(long unit_index, long unit_action, bool mele
 					vector.j = melee_damage_parameters->damage_pyramid_depth * unit->unit.aiming_vector.j + ((real)dx * x_axis.j + (real)dy * y_axis.j);
 					vector.k = melee_damage_parameters->damage_pyramid_depth * unit->unit.aiming_vector.k + ((real)dx * x_axis.k + (real)dy * y_axis.k);
 
-					if (collision_test_vector(_collision_test_for_projectiles_flags, &melee_origin, &vector, unit_index, NONE, &collision))
+					if (collision_test_vector(_collision_test_for_projectiles_flags, &head_position, &vector, unit_index, NONE, &collision))
 					{
-						target_collision_point = collision.point;
-						target_plane_normal = collision.plane.n;
+						melee_collision_point = collision.point;
+						melee_collision_normal = collision.plane.n;
 
 						switch (collision.type)
 						{
@@ -7077,7 +7077,7 @@ void unit_cause_player_melee_attack(long unit_index, long unit_action, bool mele
 
 					if (debug_player_melee_attack)
 					{
-						render_debug_vector(false, &melee_origin, &vector, hit_something ? collision.t : 1.0f, hit_something ? global_real_argb_red : global_real_argb_black);
+						render_debug_vector(false, &head_position, &vector, hit_something ? collision.t : 1.0f, hit_something ? global_real_argb_red : global_real_argb_black);
 					}
 				}
 			}
@@ -7204,7 +7204,7 @@ void unit_cause_player_melee_attack(long unit_index, long unit_action, bool mele
 
 	if (global_get_material(target_global_material_type))
 	{
-		unit_melee_sound(unit_index, damage_definition_index, target_global_material_type, &target_collision_point, &target_plane_normal);
+		unit_melee_sound(unit_index, damage_definition_index, target_global_material_type, &melee_collision_point, &melee_collision_normal);
 
 		if (damage_response_definition_index != NONE)
 		{

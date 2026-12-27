@@ -6,8 +6,10 @@
 
 #include "cseries/cseries.h"
 #include "sound/platform_sound_effect_definitions.h"
+#ifdef _XBOX
 #include <xtl.h>
 #include "sound/sound_dsound.h"
+#endif
 
 /* ---------- constants */
 
@@ -45,6 +47,8 @@ enum _DSFX_EFFECT_TYPE;
 enum string_id;
 struct IDirectSound;
 struct _DSEFFECTIMAGEDESC;
+
+#ifdef _XBOX
 
 /* ---------- classes */
 
@@ -144,6 +148,8 @@ private:
 	DSMIXBINVOLUMEPAIR m_mixbin_volumes[DSMIXBIN_ASSIGNMENT_MAX];
 	DSMIXBINS m_mixbins;
 };
+
+#endif // _XBOX
 
 /* ---------- prototypes */
 

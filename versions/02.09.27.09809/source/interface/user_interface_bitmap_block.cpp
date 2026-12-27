@@ -66,7 +66,7 @@ c_bitmap_widget::c_bitmap_widget(s_bitmap_block_reference *tag_block) :
 	{
 		bounds.x0 = bounds.x1 = m_tag_block->top_left.x;
 		bounds.y0 = m_tag_block->top_left.y;
-		bounds.y1 = m_tag_block->top_left.y - (m_tag_block->top_left.y - m_tag_block->progress_bar_bottom_right.y);
+		bounds.y1 = m_tag_block->top_left.y - (m_tag_block->top_left.y - m_tag_block->progress_bottom_left.y);
 	}
 	else if (bitmap != NULL)
 	{
@@ -100,7 +100,7 @@ void c_bitmap_widget::update()
 		if (is_progress_bar())
 		{
 			real progress = PIN(m_progress, 0.0f, 1.0f);
-			m_bounds.x1 = (short)(m_bounds.x0 + real_to_long_round((real)(m_tag_block->progress_bar_bottom_right.x - m_tag_block->top_left.x) * progress));
+			m_bounds.x1 = (short)(m_bounds.x0 + real_to_long_round((real)(m_tag_block->progress_bottom_left.x - m_tag_block->top_left.x) * progress));
 		}
 		else if (m_tag_block->bitmap.index != NONE)
 		{

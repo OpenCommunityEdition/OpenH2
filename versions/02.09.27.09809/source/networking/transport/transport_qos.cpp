@@ -15,6 +15,8 @@
 
 #define THIS_FILE "\\halo2\\source\\networking\\transport\\transport_qos.cpp"
 
+#ifdef _XBOX
+
 /* ---------- types */
 
 struct s_transport_qos_attempt
@@ -457,3 +459,76 @@ void transport_qos_listener_terminate(s_transport_secure_identifier const *secur
 		xbox_memory_consumer_end();
 	}
 }
+
+#else
+
+/* ---------- public code */
+
+void transport_qos_initialize(void)
+{
+}
+
+void transport_qos_startup(void)
+{
+}
+
+void transport_qos_shutdown(void)
+{
+}
+
+void transport_qos_dispose(void)
+{
+}
+
+long transport_qos_target_new(long qos_type, long target_count, s_transport_qos_target const *targets, long qos_bps)
+{
+	return NONE;
+}
+
+long transport_qos_service_new(void)
+{
+	return NONE;
+}
+
+void transport_qos_delete(long qos_index)
+{
+}
+
+bool transport_qos_is_complete(long qos_index)
+{
+	return true;
+}
+
+long transport_qos_get_target_count(long qos_index)
+{
+	return 0;
+}
+
+long transport_qos_get_target_status(long qos_index, long target_index)
+{
+	return _transport_qos_target_status_pending;
+}
+
+bool transport_qos_get_result(long qos_index, long target_index, s_transport_qos_result *out_result)
+{
+	return false;
+}
+
+bool transport_qos_listener_initiate(s_transport_secure_identifier const *secure_id)
+{
+	return false;
+}
+
+void transport_qos_listener_set_reply_block(s_transport_secure_identifier const *secure_id, long reply_block_size, void const *reply_block)
+{
+}
+
+void transport_qos_listener_set_bandwidth_limit(s_transport_secure_identifier const *secure_id, long outgoing_bps)
+{
+}
+
+void transport_qos_listener_terminate(s_transport_secure_identifier const *secure_id)
+{
+}
+
+#endif // _XBOX

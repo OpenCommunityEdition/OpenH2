@@ -139,7 +139,7 @@ void rasterizer_screen_effect_draw(long shader_index, real const input_values[],
 		render.camera.viewport_bounds.y0 < render.camera.viewport_bounds.y1 &&
 		global_rasterizer_state.rasterizer_target == _rasterizer_target_render_primary)
 	{
-		long const submit_type = _render_layer_transparent;
+		long const render_layer = _render_layer_transparent;
 		s_screen_effect_definition const *definition = (s_screen_effect_definition const *)tag_get(SCREEN_EFFECT_DEFINITION_TAG, shader_index);
 		long viewport_size_x = render.camera.viewport_bounds.x1 - render.camera.viewport_bounds.x0;
 		long viewport_size_y = render.camera.viewport_bounds.y1 - render.camera.viewport_bounds.y0;
@@ -151,7 +151,7 @@ void rasterizer_screen_effect_draw(long shader_index, real const input_values[],
 		long scratch2_size_y = 0;
 		long scratch3_size_x = 0;
 		long scratch3_size_y = 0;
-		long shader_pass_count = shader_get_pass_count(definition->shader.index, 0, submit_type);
+		long shader_pass_count = shader_get_pass_count(definition->shader.index, 0, render_layer);
 		real_rectangle2d viewport_bounds;
 		long effect_pass_index;
 
@@ -226,7 +226,7 @@ void rasterizer_screen_effect_draw(long shader_index, real const input_values[],
 					break;
 				}
 
-				rendered = rasterizer_shader_submit_and_render_to_target(definition->shader.index, submit_type, shader_pass_index, implementation_index, target, false);
+				rendered = rasterizer_shader_submit_and_render_to_target(definition->shader.index, render_layer, shader_pass_index, implementation_index, target, false);
 				if (rendered)
 				{
 					s_screen_effect_texcoord_offsets const *texcoord_offsets = NULL;

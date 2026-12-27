@@ -44,6 +44,9 @@ void player_telefrag_effect_stop(long player_index);
 void player_effect_start(long user_index, long damage_effect_definition_index, s_damage_owner const *damage_owner, real_vector3d const *direction, real damage_scale, real shake_scale, bool any_damage_dealt);
 void scripted_player_effect_screen_fade_in(real red, real green, real blue, short hs_ticks);
 void scripted_player_effect_screen_fade_out(real red, real green, real blue, short hs_ticks);
+#ifdef TAG_BUILD
+void player_effect_clear_initial_screen_fade(void);
+#endif
 void player_effect_get_screen_flash(long user_index, render_screen_flash *screen_flash);
 void player_effect_get_damage_indicators(long user_index, byte *damage_indicators, real_vector3d *damage_direction_in_viewspace, byte *damage_ticks);
 void player_effect_clear_damage_indicators(long user_index);

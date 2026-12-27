@@ -1054,7 +1054,7 @@ bool test_stupid_aiming_direction(
 							weight *= collision_result.t / 5.0f;
 						}
 
-						weight *= MAX(0.6f, dot_product3d(&directions[ray_index], &test_vector));
+						weight *= FLOOR(dot_product3d(&directions[ray_index], &test_vector), 0.6f);
 
 						if (weight > best_weight)
 						{

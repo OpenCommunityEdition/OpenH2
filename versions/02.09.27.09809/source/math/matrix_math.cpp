@@ -23,7 +23,7 @@ enum
 
 static double nr_pythag(double a, double b);
 
-/* ---------- public code */
+/* ---------- code */
 
 void matrix4x3_identity(real_matrix4x3 *matrix)
 {
@@ -163,115 +163,6 @@ void matrix4x3_rotation_from_axis_and_angle(real_matrix4x3 *matrix, real_vector3
 	matrix->n[3][0] = 0.0f;
 }
 
-void matrix4x3_rotation_from_vectors(real_matrix4x3 *matrix, real_vector3d const *forward, real_vector3d const *up)
-{
-	matrix->scale = 1.0f;
-	matrix->forward = *forward;
-	cross_product3d(up, forward, &matrix->left);
-	matrix->up = *up;
-	set_real_point3d(&matrix->position, 0.0f, 0.0f, 0.0f);
-}
-
-void matrix4x3_rotation_between_vectors(real_matrix4x3 *matrix, real_vector3d const *from_vector, real_vector3d const *to_vector)
-{
-	real_quaternion q;
-
-	match_assert(THIS_FILE, 157, matrix);
-	match_assert(THIS_FILE, 158, valid_real_normal3d(from_vector));
-	match_assert(THIS_FILE, 159, valid_real_normal3d(to_vector));
-
-	real dot = dot_product3d(from_vector, to_vector);
-	dot = CLAMP(dot, -1.0f, 1.0f);
-
-	real cos_half_angle = sqrt((1.0f + dot) * 0.5f);
-	real sin_half_angle = sqrt((1.0f - dot) * 0.5f);
-	real sin_angle = 2.0f * sin_half_angle * cos_half_angle;
-
-	if (sin_angle != 0.0f)
-	{
-		cross_product3d(from_vector, to_vector, &q.v);
-		scale_vector3d(&q.v, sin_half_angle / sin_angle, &q.v);
-		q.w = cos_half_angle;
-	}
-	else if (dot < 0.0f)
-	{
-		perpendicular3d(from_vector, &q.v);
-		q.w = 0.0f;
-	}
-	else
-	{
-		q = *global_identity_quaternion;
-	}
-
-	*matrix = *global_identity4x3;
-	quaternion_transform_point(&q, (real_point3d const *)&matrix->forward, (real_point3d *)&matrix->forward);
-	quaternion_transform_point(&q, (real_point3d const *)&matrix->up, (real_point3d *)&matrix->up);
-	quaternion_transform_point(&q, (real_point3d const *)&matrix->left, (real_point3d *)&matrix->left);
-
-	if (!valid_real_vector3d_axes3(&matrix->forward, &matrix->left, &matrix->up))
-	{
-		normalize3d(&matrix->up);
-		cross_product3d(&matrix->up, &matrix->forward, &matrix->left);
-		normalize3d(&matrix->left);
-		cross_product3d(&matrix->left, &matrix->up, &matrix->forward);
-	}
-}
-
-void matrix4x3_rotation_from_angles(real_matrix4x3 *matrix, real yaw, real pitch, real roll)
-{
-	real a = cosine(roll);
-	real b = sine(roll);
-	real c = cosine(pitch);
-	real d = sine(pitch);
-	real e = cosine(yaw);
-	real f = sine(yaw);
-	real ad = a * d;
-	real bd = b * d;
-
-	matrix->scale = 1.0f;
-	matrix->n[0][0] = c * e;
-	matrix->n[0][1] = -bd * e + a * f;
-	matrix->n[0][2] = ad * e + b * f;
-	matrix->n[1][0] = -c * f;
-	matrix->n[1][1] = bd * f + a * e;
-	matrix->n[1][2] = -ad * f + b * e;
-	matrix->n[2][0] = -d;
-	matrix->n[2][1] = -b * c;
-	matrix->n[2][2] = a * c;
-	matrix->n[3][0] = 0.0f;
-	matrix->n[3][1] = 0.0f;
-	matrix->n[3][2] = 0.0f;
-}
-
-void matrix4x3_rotation_to_angles(real_matrix4x3 *matrix, real_euler_angles3d *angles)
-{
-	real C;
-	real tr_x;
-	real tr_y;
-
-	angles->pitch = -arcsine(matrix->up.i);
-	C = cosine(angles->pitch);
-
-	if (C > 0.0001)
-	{
-		tr_x = matrix->up.k / C;
-		tr_y = -matrix->up.j / C;
-		angles->roll = arctangent(tr_y, tr_x);
-
-		tr_x = matrix->forward.i / C;
-		tr_y = -matrix->left.i / C;
-		angles->yaw = arctangent(tr_y, tr_x);
-	}
-	else
-	{
-		angles->roll = 0.0f;
-
-		tr_x = matrix->left.j;
-		tr_y = matrix->forward.j;
-		angles->yaw = arctangent(tr_y, tr_x);
-	}
-}
-
 real_matrix3x3 *matrix3x3_rotation_from_quaternion(real_matrix3x3 *matrix, real_quaternion const *quaternion)
 {
 	real n = quaternion->v.i * quaternion->v.i + quaternion->v.j * quaternion->v.j + quaternion->v.k * quaternion->v.k + quaternion->w * quaternion->w;
@@ -311,58 +202,6 @@ void matrix4x3_rotation_from_quaternion(real_matrix4x3 *matrix, real_quaternion 
 	matrix->scale = 1.0f;
 }
 
-real_quaternion *matrix3x3_rotation_to_quaternion(real_matrix3x3 const *matrix, real_quaternion *quaternion)
-{
-	real trace = matrix->n[0][0] + matrix->n[1][1] + matrix->n[2][2];
-
-	if (trace > 0.0f)
-	{
-		quaternion->w = 0.5f * square_root(trace + 1.0f);
-
-		match_assert(THIS_FILE, 356, quaternion->w > k_real_epsilon);
-
-		real s = 0.25f / quaternion->w;
-
-		quaternion->v.i = (matrix->n[1][2] - matrix->n[2][1]) * s;
-		quaternion->v.j = (matrix->n[2][0] - matrix->n[0][2]) * s;
-		quaternion->v.k = (matrix->n[0][1] - matrix->n[1][0]) * s;
-	}
-	else
-	{
-		long i = 0;
-
-		if (matrix->n[1][1] > matrix->n[0][0])
-		{
-			i = 1;
-		}
-		if (matrix->n[2][2] > matrix->n[i][i])
-		{
-			i = 2;
-		}
-
-		long j = (i + 1) % 3;
-		long k = (i + 2) % 3;
-
-		quaternion->v.n[i] = 0.5f * square_root(matrix->n[i][i] - matrix->n[j][j] - matrix->n[k][k] + 1.0f);
-
-		match_assert(THIS_FILE, 380, quaternion->v.n[i] > k_real_epsilon);
-
-		real s = 0.25f / quaternion->v.n[i];
-
-		quaternion->w = (matrix->n[j][k] - matrix->n[k][j]) * s;
-		quaternion->v.n[j] = (matrix->n[j][i] + matrix->n[i][j]) * s;
-		quaternion->v.n[k] = (matrix->n[k][i] + matrix->n[i][k]) * s;
-	}
-
-	if (quaternion->w < 0.0f)
-	{
-		quaternion->w = -quaternion->w;
-		negate_vector3d(&quaternion->v, &quaternion->v);
-	}
-
-	return quaternion;
-}
-
 void matrix4x3_rotation_to_quaternion(real_matrix4x3 const *matrix, real_quaternion *quaternion)
 {
 	matrix3x3_rotation_to_quaternion(&matrix->matrix3x3, quaternion);
@@ -380,6 +219,7 @@ void matrix4x3_from_point_and_quaternion(real_matrix4x3 *matrix, real_point3d co
 	matrix->position = *point;
 }
 
+#ifdef _XBOX
 void matrix4x3_from_orientation(real_matrix4x3 *matrix, real_orientation const *orientation)
 {
 	__declspec(align(16)) static unsigned long const sign_mask[4] = { 0x80000000, 0, 0, 0x80000000 };
@@ -475,6 +315,14 @@ void matrix4x3_from_orientation(real_matrix4x3 *matrix, real_orientation const *
 		movss [ecx + 30h], xmm0
 	}
 }
+#else
+void matrix4x3_from_orientation(real_matrix4x3 *matrix, real_orientation const *orientation)
+{
+	matrix4x3_rotation_from_quaternion(matrix, &orientation->rotation);
+	matrix->position = orientation->translation;
+	matrix->scale = orientation->scale;
+}
+#endif
 
 void matrix4x3_to_orientation(real_matrix4x3 const *matrix, real_orientation *orientation)
 {
@@ -521,6 +369,35 @@ real_vector3d *vector_from_matrices4x3(real_matrix4x3 const *a, real_matrix4x3 c
 	scale_vector3d(rotation, angle, rotation);
 
 	return rotation;
+}
+
+real_plane3d *matrix4x3_transform_plane(real_matrix4x3 const *matrix, real_plane3d const *plane, real_plane3d *result)
+{
+	matrix4x3_transform_normal(matrix, &plane->n, &result->n);
+	result->d = matrix->scale * plane->d + dot_product3d((real_vector3d const *)&matrix->position, &result->n);
+
+	return result;
+}
+
+real_plane3d *matrix4x3_inverse_transform_plane(real_matrix4x3 const *matrix, real_plane3d const *plane, real_plane3d *result)
+{
+	if (matrix->scale != 0.0f)
+	{
+		result->d = plane->d - dot_product3d((real_vector3d const *)&matrix->position, &plane->n);
+
+		if (matrix->scale != 1.0f)
+		{
+			result->d /= matrix->scale;
+		}
+	}
+	else
+	{
+		result->d = 0.0f;
+	}
+
+	matrix4x3_inverse_transform_vector(matrix, &plane->n, &result->n);
+
+	return result;
 }
 
 real_point3d *matrix4x3_transform_point(real_matrix4x3 const *matrix, real_point3d const *point, real_point3d *result)
@@ -572,14 +449,6 @@ real_vector3d *matrix4x3_transform_normal(real_matrix4x3 const *matrix, real_vec
 	result->i = i * matrix->n[0][0] + j * matrix->n[1][0] + k * matrix->n[2][0];
 	result->j = i * matrix->n[0][1] + j * matrix->n[1][1] + k * matrix->n[2][1];
 	result->k = i * matrix->n[0][2] + j * matrix->n[1][2] + k * matrix->n[2][2];
-
-	return result;
-}
-
-real_plane3d *matrix4x3_transform_plane(real_matrix4x3 const *matrix, real_plane3d const *plane, real_plane3d *result)
-{
-	matrix4x3_transform_normal(matrix, &plane->n, &result->n);
-	result->d = matrix->scale * plane->d + dot_product3d((real_vector3d const *)&matrix->position, &result->n);
 
 	return result;
 }
@@ -650,27 +519,7 @@ real_vector3d *matrix4x3_inverse_transform_normal(real_matrix4x3 const *matrix, 
 	return result;
 }
 
-real_plane3d *matrix4x3_inverse_transform_plane(real_matrix4x3 const *matrix, real_plane3d const *plane, real_plane3d *result)
-{
-	if (matrix->scale != 0.0f)
-	{
-		result->d = plane->d - dot_product3d((real_vector3d const *)&matrix->position, &plane->n);
-
-		if (matrix->scale != 1.0f)
-		{
-			result->d /= matrix->scale;
-		}
-	}
-	else
-	{
-		result->d = 0.0f;
-	}
-
-	matrix4x3_inverse_transform_vector(matrix, &plane->n, &result->n);
-
-	return result;
-}
-
+#ifdef _XBOX
 void matrix4x3_transform_points(real_matrix4x3 const *matrix, long point_count, real_point3d const *const points, real_point3d *const results)
 {
 	__asm
@@ -723,6 +572,15 @@ void matrix4x3_transform_points(real_matrix4x3 const *matrix, long point_count, 
 	done:
 	}
 }
+#else
+void matrix4x3_transform_points(real_matrix4x3 const *matrix, long point_count, real_point3d const *const points, real_point3d *const results)
+{
+	for (long point_index = 0; point_index < point_count; point_index++)
+	{
+		matrix4x3_transform_point(matrix, &points[point_index], &results[point_index]);
+	}
+}
+#endif
 
 void matrix4x3_inverse_transform_points(real_matrix4x3 const *matrix, long point_count, real_point3d const *const points, real_point3d *const results)
 {
@@ -732,6 +590,7 @@ void matrix4x3_inverse_transform_points(real_matrix4x3 const *matrix, long point
 	}
 }
 
+#ifdef _XBOX
 __declspec(naked) void __fastcall matrix4x3_multiply(real_matrix4x3 const *a, real_matrix4x3 const *b, real_matrix4x3 *result)
 {
 	__asm
@@ -815,6 +674,38 @@ __declspec(naked) void __fastcall matrix4x3_multiply(real_matrix4x3 const *a, re
 		ret 4
 	}
 }
+#else
+void __fastcall matrix4x3_multiply(real_matrix4x3 const *a, real_matrix4x3 const *b, real_matrix4x3 *result)
+{
+	real_matrix4x3 copy;
+
+	if (a == result)
+	{
+		copy = *a;
+		a = &copy;
+	}
+
+	if (b == result)
+	{
+		copy = *b;
+		b = &copy;
+	}
+
+	result->forward.i = a->forward.i * b->forward.i + a->left.i * b->forward.j + a->up.i * b->forward.k;
+	result->forward.j = a->forward.j * b->forward.i + a->left.j * b->forward.j + a->up.j * b->forward.k;
+	result->forward.k = a->forward.k * b->forward.i + a->left.k * b->forward.j + a->up.k * b->forward.k;
+	result->left.i = a->forward.i * b->left.i + a->left.i * b->left.j + a->up.i * b->left.k;
+	result->left.j = a->forward.j * b->left.i + a->left.j * b->left.j + a->up.j * b->left.k;
+	result->left.k = a->forward.k * b->left.i + a->left.k * b->left.j + a->up.k * b->left.k;
+	result->up.i = a->forward.i * b->up.i + a->left.i * b->up.j + a->up.i * b->up.k;
+	result->up.j = a->forward.j * b->up.i + a->left.j * b->up.j + a->up.j * b->up.k;
+	result->up.k = a->forward.k * b->up.i + a->left.k * b->up.j + a->up.k * b->up.k;
+	result->position.x = a->scale * (a->forward.i * b->position.x + a->left.i * b->position.y + a->up.i * b->position.z) + a->position.x;
+	result->position.y = a->scale * (a->forward.j * b->position.x + a->left.j * b->position.y + a->up.j * b->position.z) + a->position.y;
+	result->position.z = a->scale * (a->forward.k * b->position.x + a->left.k * b->position.y + a->up.k * b->position.z) + a->position.z;
+	result->scale = a->scale * b->scale;
+}
+#endif
 
 real matrix3x3_determinant(real_matrix3x3 const *matrix)
 {
@@ -872,11 +763,11 @@ real_matrix3x3 *matrix3x3_inverse(real_matrix3x3 const *matrix, real determinant
 		short i;
 		short j;
 
-		match_assert_valid_real(THIS_FILE, 1187, determinant);
+		match_assert_valid_real(THIS_FILE, 1252, determinant);
 
 		real oodeterminant = 1.0f / determinant;
 
-		match_assert_valid_real(THIS_FILE, 1193, oodeterminant);
+		match_assert_valid_real(THIS_FILE, 1258, oodeterminant);
 
 		for (i = 0; i < 3; i++)
 		{
@@ -1096,6 +987,7 @@ bool linear_equation_solve_3x3(double const a[3][3], double const b[3], double x
 	x[2] = final_row[1] / final_row[0];
 	x[1] = y_pivot_row[2] - y_pivot_row[1] * x[2];
 	x[0] = x_pivot_row[3] - x_pivot_row[2] * x[2] - x_pivot_row[1] * x[1];
+#ifdef _XBOX
 	{
 		double x_prime[3];
 		real_vector3d solution_error;
@@ -1107,6 +999,7 @@ bool linear_equation_solve_3x3(double const a[3][3], double const b[3], double x
 		solution_error.n[2] = (real)(x_prime[2] - b[2]);
 		match_assert(THIS_FILE, 1550, magnitude3d(&solution_error) < k_real_epsilon);
 	}
+#endif
 	return true;
 }
 
@@ -1214,6 +1107,7 @@ bool linear_equation_solve_4x4(double const a[4][4], double const b[4], double x
 	x[2] = z_pivot_row[2] - z_pivot_row[1] * x[3];
 	x[1] = y_pivot_row[3] - y_pivot_row[2] * x[3] - y_pivot_row[1] * x[2];
 	x[0] = x_pivot_row[4] - x_pivot_row[3] * x[3] - x_pivot_row[2] * x[2] - x_pivot_row[1] * x[1];
+#ifdef _XBOX
 	{
 		double x_prime[4];
 		real_vector4d solution_error;
@@ -1227,7 +1121,23 @@ bool linear_equation_solve_4x4(double const a[4][4], double const b[4], double x
 		solution_error.l = (real)(x_prime[3] - b[3]);
 		match_assert(THIS_FILE, 1727, magnitude4d(&solution_error) < k_real_epsilon);
 	}
+#endif
 	return true;
+}
+
+static double nr_pythag(double a, double b)
+{
+	double absa = abs(a);
+	double absb = abs(b);
+
+	if (absa > absb)
+	{
+		return absa * sqrt(1.0 + SQR(absb / absa));
+	}
+	else
+	{
+		return absb == 0.0 ? 0.0 : absb * sqrt(1.0 + SQR(absa / absb));
+	}
 }
 
 bool singular_value_decomposition(double const *matrix, long row_count, long column_count, double *out_singular_values, double *out_range_basis_matrix, double *out_nullspace_basis_matrix)
@@ -1250,7 +1160,9 @@ bool singular_value_decomposition(double const *matrix, long row_count, long col
 		return false;
 	}
 
+#ifdef _XBOX
 	csmemset(a, 0xFF, sizeof(a));
+#endif
 	{
 		long row;
 
@@ -1568,19 +1480,163 @@ bool singular_value_decomposition(double const *matrix, long row_count, long col
 	return true;
 }
 
-/* ---------- private code */
-
-static double nr_pythag(double a, double b)
+void matrix4x3_rotation_from_vectors(real_matrix4x3 *matrix, real_vector3d const *forward, real_vector3d const *up)
 {
-	double absa = abs(a);
-	double absb = abs(b);
+	matrix->scale = 1.0f;
+	matrix->forward = *forward;
+	cross_product3d(up, forward, &matrix->left);
+	matrix->up = *up;
+	set_real_point3d(&matrix->position, 0.0f, 0.0f, 0.0f);
+}
 
-	if (absa > absb)
+void matrix4x3_rotation_between_vectors(real_matrix4x3 *matrix, real_vector3d const *from_vector, real_vector3d const *to_vector)
+{
+	real_quaternion q;
+
+	match_assert(THIS_FILE, 157, matrix);
+	match_assert(THIS_FILE, 158, valid_real_normal3d(from_vector));
+	match_assert(THIS_FILE, 159, valid_real_normal3d(to_vector));
+
+	real dot = dot_product3d(from_vector, to_vector);
+	dot = CLAMP(dot, -1.0f, 1.0f);
+
+	real cos_half_angle = sqrt((1.0f + dot) * 0.5f);
+	real sin_half_angle = sqrt((1.0f - dot) * 0.5f);
+	real sin_angle = 2.0f * sin_half_angle * cos_half_angle;
+
+	if (sin_angle != 0.0f)
 	{
-		return absa * sqrt(1.0 + SQR(absb / absa));
+		cross_product3d(from_vector, to_vector, &q.v);
+		scale_vector3d(&q.v, sin_half_angle / sin_angle, &q.v);
+		q.w = cos_half_angle;
+	}
+	else if (dot < 0.0f)
+	{
+		perpendicular3d(from_vector, &q.v);
+		q.w = 0.0f;
 	}
 	else
 	{
-		return absb == 0.0 ? 0.0 : absb * sqrt(1.0 + SQR(absa / absb));
+		q = *global_identity_quaternion;
 	}
+
+	*matrix = *global_identity4x3;
+	quaternion_transform_point(&q, (real_point3d const *)&matrix->forward, (real_point3d *)&matrix->forward);
+	quaternion_transform_point(&q, (real_point3d const *)&matrix->up, (real_point3d *)&matrix->up);
+	quaternion_transform_point(&q, (real_point3d const *)&matrix->left, (real_point3d *)&matrix->left);
+
+	if (!valid_real_vector3d_axes3(&matrix->forward, &matrix->left, &matrix->up))
+	{
+		normalize3d(&matrix->up);
+		cross_product3d(&matrix->up, &matrix->forward, &matrix->left);
+		normalize3d(&matrix->left);
+		cross_product3d(&matrix->left, &matrix->up, &matrix->forward);
+	}
+}
+
+void matrix4x3_rotation_from_angles(real_matrix4x3 *matrix, real yaw, real pitch, real roll)
+{
+	real a = cosine(roll);
+	real b = sine(roll);
+	real c = cosine(pitch);
+	real d = sine(pitch);
+	real e = cosine(yaw);
+	real f = sine(yaw);
+	real ad = a * d;
+	real bd = b * d;
+
+	matrix->scale = 1.0f;
+	matrix->n[0][0] = c * e;
+	matrix->n[0][1] = -bd * e + a * f;
+	matrix->n[0][2] = ad * e + b * f;
+	matrix->n[1][0] = -c * f;
+	matrix->n[1][1] = bd * f + a * e;
+	matrix->n[1][2] = -ad * f + b * e;
+	matrix->n[2][0] = -d;
+	matrix->n[2][1] = -b * c;
+	matrix->n[2][2] = a * c;
+	matrix->n[3][0] = 0.0f;
+	matrix->n[3][1] = 0.0f;
+	matrix->n[3][2] = 0.0f;
+}
+
+void matrix4x3_rotation_to_angles(real_matrix4x3 *matrix, real_euler_angles3d *angles)
+{
+	real C;
+	real tr_x;
+	real tr_y;
+
+	angles->pitch = -arcsine(matrix->up.i);
+	C = cosine(angles->pitch);
+
+	if (C > 0.0001)
+	{
+		tr_x = matrix->up.k / C;
+		tr_y = -matrix->up.j / C;
+		angles->roll = arctangent(tr_y, tr_x);
+
+		tr_x = matrix->forward.i / C;
+		tr_y = -matrix->left.i / C;
+		angles->yaw = arctangent(tr_y, tr_x);
+	}
+	else
+	{
+		angles->roll = 0.0f;
+
+		tr_x = matrix->left.j;
+		tr_y = matrix->forward.j;
+		angles->yaw = arctangent(tr_y, tr_x);
+	}
+}
+
+real_quaternion *matrix3x3_rotation_to_quaternion(real_matrix3x3 const *matrix, real_quaternion *quaternion)
+{
+	real trace = matrix->n[0][0] + matrix->n[1][1] + matrix->n[2][2];
+
+	if (trace > 0.0f)
+	{
+		quaternion->w = 0.5f * square_root(trace + 1.0f);
+
+		match_assert(THIS_FILE, 356, quaternion->w > k_real_epsilon);
+
+		real s = 0.25f / quaternion->w;
+
+		quaternion->v.i = (matrix->n[1][2] - matrix->n[2][1]) * s;
+		quaternion->v.j = (matrix->n[2][0] - matrix->n[0][2]) * s;
+		quaternion->v.k = (matrix->n[0][1] - matrix->n[1][0]) * s;
+	}
+	else
+	{
+		long i = 0;
+
+		if (matrix->n[1][1] > matrix->n[0][0])
+		{
+			i = 1;
+		}
+		if (matrix->n[2][2] > matrix->n[i][i])
+		{
+			i = 2;
+		}
+
+		long j = (i + 1) % 3;
+		long k = (i + 2) % 3;
+
+		quaternion->v.n[i] = 0.5f * square_root(matrix->n[i][i] - matrix->n[j][j] - matrix->n[k][k] + 1.0f);
+
+		match_assert(THIS_FILE, 380, quaternion->v.n[i] > k_real_epsilon);
+
+		real s = 0.25f / quaternion->v.n[i];
+
+		quaternion->w = (matrix->n[j][k] - matrix->n[k][j]) * s;
+		quaternion->v.n[j] = (matrix->n[j][i] + matrix->n[i][j]) * s;
+		quaternion->v.n[k] = (matrix->n[k][i] + matrix->n[i][k]) * s;
+	}
+
+	if (quaternion->w < 0.0f)
+	{
+		quaternion->w = -quaternion->w;
+		negate_vector3d(&quaternion->v, &quaternion->v);
+	}
+
+	return quaternion;
 }

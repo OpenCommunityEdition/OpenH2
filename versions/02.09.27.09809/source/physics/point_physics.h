@@ -30,4 +30,10 @@ void point_physics_dispose_from_old_map(void);
 
 extern bool debug_point_physics;
 
+#ifdef TAG_BUILD
+struct tag_reference_definition;
+
+extern tag_reference_definition global_point_physics_reference;
+#endif
+
 #endif // __POINT_PHYSICS_H__

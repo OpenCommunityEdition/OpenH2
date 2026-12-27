@@ -10,6 +10,7 @@
 #include "ai/ai_mission_dialogue.h"
 #include "ai/ai_orders.h"
 #include "ai/ai_reference_frame.h"
+#include "ai/ai_scenario_definitions.h"
 #include "ai/ai_script.h"
 #include "ai/behavior.h"
 #include "ai/behavior_structures.h"
@@ -87,6 +88,10 @@ struct ai_vehicle_candidate
 
 /* ---------- prototypes */
 
+#ifdef TAG_BUILD
+void squads_build_hierarchy(void);
+#endif
+
 void cs_transfer_helper(long ai_index, short mode);
 long cs_find_player_unit(long actor_index);
 
@@ -130,7 +135,7 @@ bool ai_index_from_string(scenario *scenario, char const *ai_string, long *ai_in
 	long squad_index = NONE;
 	long squad_group_index = NONE;
 
-	match_assert(THIS_FILE, 124, ai_string && ai_index_reference);
+	match_assert(THIS_FILE, 122, ai_string && ai_index_reference);
 
 	if (csstricmp(ai_string, "none") == 0)
 	{
@@ -362,7 +367,7 @@ long ai_index_get_vehicle(long ai_index)
 
 void ai_index_squad_iterator_new(long ai_index, ai_index_squad_iterator *iterator)
 {
-	match_assert(THIS_FILE, 408, iterator);
+	match_assert(THIS_FILE, 409, iterator);
 
 	if (AI_INDEX_GET_TYPE(ai_index) == _ai_index_squad_group)
 	{
@@ -581,7 +586,7 @@ void ai_scripting_attach_unit(long unit_index, long ai_index)
 				if (character_palette_entry->index != NONE)
 				{
 					character_general_properties *general_properties = character_definition_general_properties_get(character_palette_entry->index);
-					match_assert(THIS_FILE, 650, general_properties);
+					match_assert(THIS_FILE, 651, general_properties);
 					found_actor_variant = true;
 					actor_create(unit_index, character_palette_entry->index, squad_index, TEST_FLAG(squad_definition->flags, _squad_braindead_bit));
 					squads_update_dirty_status();
@@ -714,6 +719,9 @@ void ai_scripting_place(long ai_index)
 
 	if (ai_index != NONE)
 	{
+#ifdef TAG_BUILD
+		squads_build_hierarchy();
+#endif
 		if (AI_INDEX_GET_TYPE(ai_index) == _ai_index_squad || AI_INDEX_GET_TYPE(ai_index) == _ai_index_squad_group)
 		{
 			ai_index_squad_iterator iterator;
@@ -757,6 +765,9 @@ void ai_scripting_place2(long ai_index, short count)
 
 	if (ai_index != NONE)
 	{
+#ifdef TAG_BUILD
+		squads_build_hierarchy();
+#endif
 		if (AI_INDEX_GET_TYPE(ai_index) == _ai_index_squad)
 		{
 			if (count > 0)
@@ -790,6 +801,9 @@ void ai_scripting_place_in_vehicle(long ai_index, long parent_ai_index)
 	{
 		if (parent_ai_index != NONE && AI_INDEX_GET_TYPE(parent_ai_index) == _ai_index_squad)
 		{
+#ifdef TAG_BUILD
+			squads_build_hierarchy();
+#endif
 			long parent_squad_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(parent_ai_index);
 			ai_index_squad_iterator iterator;
 			ai_index_squad_iterator_new(ai_index, &iterator);
@@ -922,7 +936,7 @@ void ai_scripting_erase(long ai_index)
 					vehicle_datum *vehicle = (vehicle_datum *)object_try_and_get_and_verify_type(current_vehicle_index, _object_mask_vehicle);
 					if (vehicle != NULL)
 					{
-						match_assert(THIS_FILE, 1025, DATUM_INDEX_TO_ABSOLUTE_INDEX(vehicle->vehicle.squad_index) == squad_iterator.squad_index);
+						match_assert(THIS_FILE, 1026, DATUM_INDEX_TO_ABSOLUTE_INDEX(vehicle->vehicle.squad_index) == squad_iterator.squad_index);
 						next_vehicle_index = vehicle->vehicle.next_vehicle_index;
 						if (!object_is_or_contains_player(current_vehicle_index))
 						{
@@ -938,7 +952,7 @@ void ai_scripting_erase(long ai_index)
 					else
 					{
 						error(_error_category_ai, _error_silent, "AI ERROR: Tried to delete the same vehicle twice %i", current_vehicle_index);
-						match_vwarn(THIS_FILE, 1044, false, NULL);
+						match_vwarn(THIS_FILE, 1045, false, NULL);
 						break;
 					}
 				}
@@ -1228,7 +1242,7 @@ static long ai_scripting_count_internal(long ai_index, short count_type, long *o
 	long original_count = 0;
 	real strength = 0.0f;
 
-	match_assert(THIS_FILE, 1377, (count_type >= 0) && (count_type < NUMBER_OF_AI_COUNT_TYPES));
+	match_assert(THIS_FILE, 1378, (count_type >= 0) && (count_type < NUMBER_OF_AI_COUNT_TYPES));
 
 	short index_type = (short)AI_INDEX_GET_TYPE(ai_index);
 	if (index_type == _ai_index_actor || index_type == _ai_index_starting_location)
@@ -1262,7 +1276,7 @@ static long ai_scripting_count_internal(long ai_index, short count_type, long *o
 				count += (squad->current_count - squad->current_swarm_count) < 0 ? 0 : (squad->current_count - squad->current_swarm_count);
 				break;
 			default:
-				match_unreachable(THIS_FILE, 1418);
+				match_unreachable(THIS_FILE, 1419);
 				break;
 			}
 			original_count += squad->original_count;
@@ -1433,7 +1447,7 @@ static void ai_scripting_migrate_internal(long source_ai_index, long target_squa
 			while (vehicle_index != NONE)
 			{
 				vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
-				match_assert(THIS_FILE, 1587, DATUM_INDEX_TO_ABSOLUTE_INDEX(vehicle->vehicle.squad_index) == iterator.squad_index);
+				match_assert(THIS_FILE, 1588, DATUM_INDEX_TO_ABSOLUTE_INDEX(vehicle->vehicle.squad_index) == iterator.squad_index);
 				next_vehicle_index = vehicle->vehicle.next_vehicle_index;
 				squad_vehicle_change_squad(vehicle_index, target_squad_index);
 				vehicle_index = next_vehicle_index;
@@ -1564,7 +1578,7 @@ void ai_scripting_allegiance(short team1_index, short team2_index)
 			long difficulty_level = game_difficulty_level_get();
 			ally_suspicious = true;
 			incident_threshold = 5;
-			match_assert(THIS_FILE, 1766, difficulty_level>=0 && difficulty_level<NUMBEROF(traitor_timer));
+			match_assert(THIS_FILE, 1767, difficulty_level>=0 && difficulty_level<NUMBEROF(traitor_timer));
 			incident_decay_timer = (short)game_seconds_to_ticks_round(traitor_timer[difficulty_level]);
 		}
 
@@ -1679,7 +1693,7 @@ short ai_enter_squad_vehicles(long ai_index)
 				last_new_vehicle_index = seat_array[i].unit_index;
 				long root_unit_index = ai_get_root_vehicle(last_new_vehicle_index);
 				unit_datum *root_unit = (unit_datum *)object_get_and_verify_type(root_unit_index, _object_mask_unit);
-				match_assert(THIS_FILE, 1937, TEST_BIT(_object_mask_unit, object_get_type(root_unit_index)));
+				match_assert(THIS_FILE, 1938, TEST_BIT(_object_mask_unit, object_get_type(root_unit_index)));
 				short current_driver_seat_index = unit_get_driver_seat(root_unit_index);
 				driver_seat_filled = seat_occupied(root_unit_index, current_driver_seat_index, root_unit);
 			}
@@ -2388,6 +2402,9 @@ void ai_scripting_force_active_by_unit(long unit_index, bool active)
 
 void ai_scripting_reconnect(void)
 {
+#ifdef TAG_BUILD
+	ai_scenario_attach_structure_bsp(global_scenario_get(), global_structure_bsp_index_get(), global_structure_bsp_get());
+#endif
 }
 
 void ai_scripting_playfight(long ai_index, bool playfight)
@@ -2510,7 +2527,7 @@ bool ai_scripting_trigger_test(char const *trigger_name, long ai_index)
 			}
 			else
 			{
-				match_assert(THIS_FILE, 2856, ai_type==_ai_index_actor || ai_type==_ai_index_starting_location);
+				match_assert(THIS_FILE, 2857, ai_type==_ai_index_actor || ai_type==_ai_index_starting_location);
 				error(_error_silent, "AI ERROR: Unable to test trigger %s on unsupported ai type %s",
 					trigger_name,
 					ai_type == _ai_index_actor ? "actor" : "starting location");
@@ -3480,9 +3497,9 @@ void cs_approach(long object_index, real distance, real max_distance, real follo
 		cs->approach_pending = true;
 		cs->approach_blocking = true;
 		cs->approach_object_index = object_index;
-		cs->approach_distance_sq = distance * distance;
-		cs->approach_max_distance_sq = max_distance * max_distance;
-		cs->approach_follow_distance_sq = follow_distance * follow_distance;
+		cs->approach_distance_sq = SQR(distance);
+		cs->approach_max_distance_sq = SQR(max_distance);
+		cs->approach_follow_distance_sq = SQR(follow_distance);
 		if (object_index != NONE)
 		{
 			cs_face_object(true, object_index);
@@ -3500,9 +3517,9 @@ void cs_start_approach(long object_index, real distance, real max_distance, real
 		cs->approach_pending = true;
 		cs->approach_blocking = false;
 		cs->approach_object_index = object_index;
-		cs->approach_distance_sq = distance * distance;
-		cs->approach_max_distance_sq = max_distance * max_distance;
-		cs->approach_follow_distance_sq = follow_distance * follow_distance;
+		cs->approach_distance_sq = SQR(distance);
+		cs->approach_max_distance_sq = SQR(max_distance);
+		cs->approach_follow_distance_sq = SQR(follow_distance);
 		if (object_index != NONE)
 		{
 			cs_face_object(true, object_index);
@@ -3883,7 +3900,7 @@ void cs_play_sound2(long sound_definition_index, real blocking_fraction)
 
 void cs_play_sound3(long sound_definition_index, real blocking_fraction, real scale)
 {
-	match_assert(THIS_FILE, 4456, cs_globals.actor_index != NONE);
+	match_assert(THIS_FILE, 4457, cs_globals.actor_index != NONE);
 	if (cs_globals.cs_index != NONE)
 	{
 		ai_scripting_play_sound_internal(cs_globals.actor_index, cs_globals.cs_index, sound_definition_index, _string_id_empty_string, blocking_fraction, scale);

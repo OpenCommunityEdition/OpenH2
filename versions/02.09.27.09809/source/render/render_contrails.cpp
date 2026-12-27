@@ -111,13 +111,13 @@ static void render_contrails(unsigned long render_type_flags)
 		{
 			short instance_index;
 			contrail_datum *contrail = contrail_get(contrail_index);
-			contrail_definition *definition = contrail_definition_get(contrail->definition_index);
+			contrail_definition *contrail_definition = contrail_definition_get(contrail->definition_index);
 
 			for (instance_index = 0; instance_index < MAXIMUM_INSTANCES_PER_CONTRAIL; instance_index++)
 			{
-				if (TEST_FLAG(render_type_flags, definition->render_type) && contrail->contrail_point_counts[instance_index] >= 2)
+				if (TEST_FLAG(render_type_flags, contrail_definition->render_type) && contrail->contrail_point_counts[instance_index] >= 2)
 				{
-					render_contrail(contrail, definition, instance_index);
+					render_contrail(contrail, contrail_definition, instance_index);
 				}
 			}
 		}
@@ -140,21 +140,21 @@ static void render_contrail(contrail_datum *contrail, contrail_definition *contr
 			short vertex_count = 2 * segment_count + 2;
 			char const *name = NULL;
 			contrail_point_datum *contrail_point = contrail_point_get(contrail->first_contrail_point_indices[instance_index]);
-			s_contrail_submit_context context;
+			s_contrail_submit_context builder_data;
 
 			if (global_rasterizer_state.transparent_node_names_enabled)
 			{
 				name = "contrail";
 			}
 
-			context.shader = &contrail_definition->shader;
-			context.contrail = contrail;
-			context.definition = contrail_definition;
-			context.compute_normals = context.shader->effect.framebuffer_fade_mode != _shader_framebuffer_fade_mode_none;
-			context.instance_index = instance_index;
-			context.vertex_count = vertex_count;
-			context.bitmap_group_index = contrail_definition->bitmap.index;
-			context.bitmap_index = bitmap_index;
+			builder_data.shader = &contrail_definition->shader;
+			builder_data.contrail = contrail;
+			builder_data.definition = contrail_definition;
+			builder_data.compute_normals = builder_data.shader->effect.framebuffer_fade_mode != _shader_framebuffer_fade_mode_none;
+			builder_data.instance_index = instance_index;
+			builder_data.vertex_count = vertex_count;
+			builder_data.bitmap_group_index = contrail_definition->bitmap.index;
+			builder_data.bitmap_index = bitmap_index;
 			rasterizer_submit_transparent_dynamic_geometry(
 				render_contrail_begin_proc,
 				contrail_vertex_builder,
@@ -163,8 +163,8 @@ static void render_contrail(contrail_datum *contrail, contrail_definition *contr
 				_rasterizer_vertex_declaration_dynamic_unlit,
 				sizeof(s_contrail_vertex),
 				vertex_count,
-				&context,
-				sizeof(context),
+				&builder_data,
+				sizeof(builder_data),
 				&contrail_point->position,
 				name);
 		}

@@ -111,6 +111,10 @@ string_id unit_animation_get_desired_seat(long unit_index, bool crouching, bool 
 void unit_animation_stop_animations(long unit_index);
 void unit_animation_restore_graph(long unit_index);
 void unit_animation_reset(long unit_index);
+#ifdef DEBUG
+/* the animation graph of the unit was loaded again */
+bool unit_animation_handle_graph_change(long unit_index);
+#endif
 bool unit_animation_test_seat(long unit_index, string_id seat_name);
 bool unit_animation_test_seat_and_state(long unit_index, string_id seat_name, string_id state_name);
 bool unit_animation_test_seat_and_impulse(long unit_index, string_id seat_name, string_id impulse_name);

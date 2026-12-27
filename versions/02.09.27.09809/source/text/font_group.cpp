@@ -19,7 +19,7 @@
 #include "xbox/font_files.h"
 using namespace xbox;
 #else
-#include <xtl.h>
+#include "cseries/system_headers.h"
 #endif
 
 /* ---------- constants */
@@ -95,8 +95,10 @@ struct font_load_task
 
 /* ---------- prototypes */
 
-static char *get_font_table_name(char *name, long size);
+static char *get_font_table_name(char *font_table_name, long size);
+#ifndef TAG_BUILD
 static bool cache_files_copy_fonts(void);
+#endif // TAG_BUILD
 static e_language get_font_table_language(void);
 static void get_dvd_font_directory(s_file_reference *file_reference);
 static void get_hard_drive_font_directory(s_file_reference *file_reference);
@@ -112,8 +114,13 @@ static word decode_pixel(word pen_color, byte quantized_pixel);
 
 /* ---------- globals */
 
+#ifdef TAG_BUILD
+char const *k_hard_drive_font_directory = "maps\\fonts\\";
+char const *k_dvd_font_directory = "maps\\fonts\\";
+#else
 char const *k_hard_drive_font_directory = "z:\\fonts\\";
 char const *k_dvd_font_directory = "d:\\maps\\fonts\\";
+#endif
 
 static e_language g_font_table_language = _language_invalid;
 static e_font_index g_font_indices[k_public_font_id_count];
@@ -134,6 +141,14 @@ void font_reset(void)
 #endif
 
 /* ---------- code */
+
+#ifdef TAG_BUILD
+/* the tag programs read the fonts where they are */
+inline bool cache_files_copy_fonts(void)
+{
+	return true;
+}
+#endif // TAG_BUILD
 
 void font_initialize_emergancy(void)
 {
@@ -164,35 +179,35 @@ void font_initialize(void)
 			damaged_media_halt_and_display_error();
 		}
 
-		c_static_string<256> font_table_path;
+		c_static_string<256> full_file_name;
 		char font_table_name[256];
 		char buffer[k_maximum_font_table_size];
-		bool volatile read;
+		bool volatile async_success;
 		unsigned long volatile file_size;
 		bool volatile done;
 
 		get_font_table_name(font_table_name, sizeof(font_table_name));
-		font_table_path.set(k_hard_drive_font_directory);
-		font_table_path.append(font_table_name);
-		async_read_entire_file(font_table_path, buffer, sizeof(buffer) - 1, &file_size, _async_category_text, _async_priority_blocking_generic, &read, &done);
+		full_file_name.set(k_hard_drive_font_directory);
+		full_file_name.append(font_table_name);
+		async_read_entire_file(full_file_name, buffer, sizeof(buffer) - 1, &file_size, _async_category_text, _async_priority_blocking_generic, &async_success, &done);
 		async_yield_until_done_attributed(&done, false, _yield_for_font_cache);
 #ifdef OPENH2_NATIVE
 		/* port: the worker reserves the last byte for a terminator. Check the
 		   actual table before its names can index font_header_globals. */
 		buffer[sizeof(buffer) - 1] = '\0';
-		read = success && read && font_table_matches(buffer, file_size);
-		if (success && !read)
+		async_success = success && async_success && font_table_matches(buffer, file_size);
+		if (success && !async_success)
 		{
 			font_invalidate_cached_fonts();
 			damaged_media_halt_and_display_error();
 		}
 #endif
 
-		if (read)
+		if (async_success)
 		{
 			long font_table_index = 0;
-			e_font_index next_font_index = _first_font_index;
-			char *font_table_names[k_public_font_id_count] = { NULL };
+			e_font_index internal_font_index = _first_font_index;
+			char *font_name_table[k_public_font_id_count] = { NULL };
 			csstrtok_data data;
 			char *font_name;
 
@@ -206,11 +221,11 @@ void font_initialize(void)
 
 				if (font_table_index < k_public_font_id_count)
 				{
-					font_table_names[font_table_index] = name;
+					font_name_table[font_table_index] = name;
 
 					for (long index = 0; index < font_table_index; index++)
 					{
-						if (strcmp(name, font_table_names[index]) == 0)
+						if (strcmp(name, font_name_table[index]) == 0)
 						{
 							duplicate_index = index;
 							break;
@@ -223,19 +238,19 @@ void font_initialize(void)
 					}
 					else
 					{
-						g_font_indices[font_table_index] = next_font_index;
-						font_load(next_font_index, name, true);
+						g_font_indices[font_table_index] = internal_font_index;
+						font_load(internal_font_index, name, true);
 #ifdef OPENH2_NATIVE
 						/* port: the media error returns to startup. Keep all IDs
 						   on the fallback font after a failed host read. */
-						if (font_header_globals[next_font_index].public_header.version != k_font_version)
+						if (font_header_globals[internal_font_index].public_header.version != k_font_version)
 						{
 							font_reset();
 							damaged_media_halt_and_display_error();
 							break;
 						}
 #endif
-						next_font_index++;
+						internal_font_index++;
 					}
 
 					font_table_index++;
@@ -244,7 +259,7 @@ void font_initialize(void)
 		}
 		else
 		{
-			match_vwarn(THIS_FILE, 592, false, "NO FONTS (or you need to set your working directory!) - failed to load maps\\fonts\\font_table.txt");
+			match_vwarn(THIS_FILE, 601, false, "NO FONTS (or you need to set your working directory!) - failed to load maps\\fonts\\font_table.txt");
 		}
 
 		g_fonts_initialized = true;
@@ -253,33 +268,33 @@ void font_initialize(void)
 	font_cache_new();
 }
 
-static char *get_font_table_name(char *name, long size)
+static char *get_font_table_name(char *font_table_name, long size)
 {
-	c_static_string<256> localized_name;
+	c_static_string<256> name;
 	char const *table_name = "font_table";
 	char const *extension = ".txt";
 	char const *language_suffix = get_current_language_suffix();
 
 	if (g_font_table_language != _language_english)
 	{
-		localized_name.set(table_name);
+		name.set(table_name);
 		if (*language_suffix)
 		{
-			localized_name.append("_");
-			localized_name.append(language_suffix);
+			name.append("_");
+			name.append(language_suffix);
 		}
-		localized_name.append(extension);
+		name.append(extension);
 
 		if (g_font_table_language == _language_invalid)
 		{
 			c_static_string<256> path;
-			s_file_reference file;
+			s_file_reference file_reference;
 
 			path.set(k_dvd_font_directory);
-			path.append(localized_name.get_string());
-			file_reference_create_from_path(&file, path.get_string(), false);
+			path.append(name.get_string());
+			file_reference_create_from_path(&file_reference, path.get_string(), false);
 
-			if (file_exists(&file))
+			if (file_exists(&file_reference))
 			{
 				g_font_table_language = get_current_language();
 			}
@@ -292,15 +307,16 @@ static char *get_font_table_name(char *name, long size)
 
 	if (g_font_table_language == _language_english)
 	{
-		localized_name.set(table_name);
-		localized_name.append(extension);
+		name.set(table_name);
+		name.append(extension);
 	}
 
-	csstrnzcpy(name, localized_name.get_string(), size);
+	csstrnzcpy(font_table_name, name.get_string(), size);
 
-	return name;
+	return font_table_name;
 }
 
+#ifndef TAG_BUILD
 static bool cache_files_copy_fonts(void)
 {
 	bool success = true;
@@ -450,6 +466,7 @@ cleanup:
 
 	return success;
 }
+#endif // TAG_BUILD
 
 static e_language get_font_table_language(void)
 {
@@ -626,12 +643,22 @@ static void font_load(e_font_index font, char const *filename, bool blocking)
 	{
 		async_yield_until_done_attributed(&header->loading_finished, false, _yield_for_font_cache);
 
+#ifdef TAG_BUILD
+		font_header_validate(&header->public_header);
+
+		if (header->public_header.version != k_font_version)
+		{
+			match_assert(THIS_FILE, 718, k_font_version == header->public_header.version);
+			font_invalidate_cached_fonts();
+		}
+#else
 		if (header->public_header.version != k_font_version)
 		{
 			font_invalidate_cached_fonts();
 		}
 
 		font_header_validate(&header->public_header);
+#endif // TAG_BUILD
 	}
 }
 
@@ -647,11 +674,15 @@ static e_async_completion font_load_callback(s_async_task *in_task)
 
 	if (!file_handle_is_valid(header->file))
 	{
-		char path[256];
+		char full_file_name[256];
+#ifdef TAG_BUILD
+		unsigned long share_mode = FILE_SHARE_READ;
+#else
 		unsigned long share_mode = 0;
+#endif // TAG_BUILD
 
-		csnzprintf(path, sizeof(path), "%s%s", k_hard_drive_font_directory, file_name);
-		header->file.handle = CreateFile(path, GENERIC_READ, share_mode, NULL, OPEN_EXISTING, FILE_FLAG_RANDOM_ACCESS, NULL);
+		csnzprintf(full_file_name, sizeof(full_file_name), "%s%s", k_hard_drive_font_directory, file_name);
+		header->file.handle = CreateFile(full_file_name, GENERIC_READ, share_mode, NULL, OPEN_EXISTING, FILE_FLAG_RANDOM_ACCESS, NULL);
 		if (!file_handle_is_valid(header->file))
 		{
 			header->loading_started = false;
@@ -736,7 +767,7 @@ short font_get_kerning_pair_offset(s_font_header const *header, unsigned long fi
 
 	if (header && first_character && second_character &&
 		first_character <= k_font_maximum_kerned_character && second_character <= k_font_maximum_kerned_character &&
-		BIT_VECTOR_TEST_FLAG(header->kerned_first_characters, first_character))
+		BIT_VECTOR_TEST_FLAG(header->character_has_kerning_pair, first_character))
 	{
 		long kerning_pair_index = 0;
 
@@ -861,7 +892,7 @@ long font_pack_character_pixels(long size, word *in_src, void *in_dst)
 					case 2: extra = _pack_single_extra_2_7; break;
 					case 3: extra = _pack_single_extra_3_7; break;
 					case 4: extra = _pack_single_extra_4_7; break;
-					default: match_unreachable(THIS_FILE, 1059); break;
+					default: match_unreachable(THIS_FILE, 1059);
 					}
 				}
 			}
@@ -1065,7 +1096,6 @@ long font_unpack_character_pixels(long size, void *in_src, word *in_dst)
 
 		default:
 			match_unreachable(THIS_FILE, 1266);
-			break;
 		}
 
 		bytes_remaining -= bytes_decoded;

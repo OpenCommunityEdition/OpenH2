@@ -6,6 +6,8 @@ as the behavioural authority.** The disc executable matches
 The M2 audit at `9689689` also verified every section against the original
 2004 Shipping executable. Use the Shipping map for retail addresses and
 the Profile map for [sep27 object matching](#fresh-xbox-object-matching).
+The [TU 1.5 migration](phase-1.md#tu-15-migration) adds a comparison
+target. R3 still needs to establish where Debug differs from Shipping.
 
 ## Disc inventory
 
@@ -72,6 +74,24 @@ Check the caller and callee before interpreting a name, particularly
 where several symbols share one address.
 
 ## Fresh Xbox object matching
+
+### R0 baseline and R2 verification
+
+At `6d441e32`, all three 2004 configurations reproduced the function and
+file totals below. The 17 sep27 C++ files with OpenH2 hooks also matched
+individually. After the merge of `20548485`, all three 2004 source lists
+still contain exactly the same paths. The Windows tools share the sep27
+directory. Count only the Xbox objects in the corresponding manifests.
+
+The fourth target pairs the March 20, 2007 Debug executable with the
+[reconstructed map](setup.md#xbox-tu-15-debug) pinned by upstream. The
+private executable and local map both matched the configured SHA-256
+values. Bootstrap reads the tracked reconstruction. Its provisional names
+and boundaries limit [what can be verified](../versions/02.09.27.09809_TU1.5/source/README.md#coverage-limits).
+The split reported 33 unresolved calls. Keep that separate from the
+native link and from retail evidence.
+
+### Original three configurations
 
 At `1a09b55` on Windows, all three original executable and linker map pairs
 passed [bootstrap](../bootstrap.py). XDK 5849 supplied VC++ 13.10.3077. The
@@ -178,7 +198,7 @@ the private inputs and all three SDKs. In PowerShell, run from the root.
 
 ```powershell
 python -m pip install -r requirements.txt
-python bootstrap.py
+python bootstrap.py --orig orig/references/tu-1.5-debug
 $env:HALO2_CACHE = "0"
 ninja -j 12 -k 0 progress
 ```
@@ -194,6 +214,10 @@ These [per-unit checks](matching.md) illustrate how to test affected files.
 python tools/match.py -v symbols math/integer_math.cpp
 python tools/match.py -v profile math/integer_math.cpp
 python tools/match.py -v sep27 cache/physical_memory_map.cpp
+python tools/match.py -v tu15_debug math/integer_math.cpp
+python tools/progress.py --built tu15_debug --verify
+python tools/check_data.py -v tu15_debug --all-symbols
+python tools/check_unwind.py -v tu15_debug
 ```
 
 ## Repeat the checks

@@ -41,18 +41,7 @@ bool physics_variable_update_seek(real *position, real *speed, physics_variable 
 
 inline real physics_variable_speed_from_fraction(physics_variable_speed const *definition, real fraction)
 {
-	real maximum_speed;
-
-	if (fraction < 0.0f)
-	{
-		maximum_speed = definition->maximum_reverse_speed;
-	}
-	else
-	{
-		maximum_speed = definition->maximum_forward_speed;
-	}
-
-	return fraction * maximum_speed;
+	return fraction * (fraction < 0.0f ? definition->maximum_reverse_speed : definition->maximum_forward_speed);
 }
 
 inline bool physics_variable_position_update_seek_unit_conversion(real *position, physics_variable_position const *definition, real unit_conversion, bool cyclical_position, real desired_position, real speed, real delta_time)

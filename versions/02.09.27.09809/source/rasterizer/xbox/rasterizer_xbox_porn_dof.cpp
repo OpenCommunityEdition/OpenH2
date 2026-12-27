@@ -1,6 +1,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "cseries/debug_memory.h"
 #include "cutscene/cinematics.h"
 #include "math/color_math.h"
 #include "math/real_math.h"
@@ -17,7 +18,9 @@
 #include "saved_games/game_state.h"
 #include "shaders/shader_definitions.h"
 
+#ifndef TAG_BUILD
 #include <xtl.h>
+#endif
 
 /* ---------- constants */
 
@@ -49,7 +52,9 @@ struct s_rasterizer_bloom_override
 /* ---------- prototypes */
 
 void rasterizer_bloom_override_globals_reset(void);
+#ifndef TAG_BUILD
 static void rasterizer_supablur_set_default_pixel_shader(real max_factor, real max_factor_alpha);
+#endif
 
 /* ---------- globals */
 
@@ -83,6 +88,13 @@ void rasterizer_bloom_override_globals_initialize(void)
 
 void rasterizer_bloom_override_globals_initialize_for_new_map(void)
 {
+#ifdef TAG_BUILD
+	if (!g_rasterizer_bloom_override)
+	{
+		g_rasterizer_bloom_override = (s_rasterizer_bloom_override *)match_malloc(THIS_FILE, 81, sizeof(s_rasterizer_bloom_override));
+	}
+
+#endif
 	rasterizer_bloom_override_globals_reset();
 }
 
@@ -169,6 +181,8 @@ void rasterizer_bloom_override_max_factor_alpha(real max_factor_alpha)
 
 	g_rasterizer_bloom_override->max_factor_alpha = max_factor_alpha;
 }
+
+#ifndef TAG_BUILD
 
 long rasterizer_supablur(
 	real blur_amount,
@@ -664,3 +678,5 @@ void rasterizer_shadow_blur(void)
 
 	rasterizer_supablur(blur_amount, blur_intensity, box_factor, _rasterizer_target_shadow_primary, _rasterizer_target_shadow_secondary, NONE, _rasterizer_target_shadow_primary, true, true, 0.0f, 0.0f);
 }
+
+#endif

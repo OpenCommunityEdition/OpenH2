@@ -5,11 +5,41 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "animations/codecs/compression_tools.h"
 #include "math/real_math.h"
 
 /* ---------- macros */
 
 #define QUANTIZED_DATA_TYPES_H "..\\..\\source\\animations\\codecs\\quantized_data_types.h"
+
+/* ---------- code */
+
+#ifndef _XBOX
+inline long quantize_real(real value, long maximum_value)
+{
+	if (value < -1.0f)
+	{
+		value = -1.0f;
+	}
+	else if (value > 1.0f)
+	{
+		value = 1.0f;
+	}
+
+	long quantized_value = (long)(maximum_value * value);
+
+	if (quantized_value < -maximum_value)
+	{
+		quantized_value = -maximum_value;
+	}
+	else if (quantized_value > maximum_value)
+	{
+		quantized_value = maximum_value;
+	}
+
+	return quantized_value;
+}
+#endif
 
 /* ---------- classes */
 
@@ -17,6 +47,7 @@
 class c_quantized_quaternion_8byte
 {
 public:
+#ifdef _XBOX
 	__forceinline void decompress(real_quaternion *real_data) const
 	{
 		__asm
@@ -45,7 +76,25 @@ public:
 			movaps [eax], xmm1
 		}
 	}
+#else
+	__forceinline void compress(real_quaternion const *real_data)
+	{
+		i = (short)quantize_real(real_data->v.i, SHORT_MAX);
+		j = (short)quantize_real(real_data->v.j, SHORT_MAX);
+		k = (short)quantize_real(real_data->v.k, SHORT_MAX);
+		w = (short)quantize_real(real_data->w, SHORT_MAX);
+	}
 
+	__forceinline void decompress(real_quaternion *real_data) const
+	{
+		real_data->v.i = (i * (1.0f / SHORT_MAX));
+		real_data->v.j = (j * (1.0f / SHORT_MAX));
+		real_data->v.k = (k * (1.0f / SHORT_MAX));
+		real_data->w = (w * (1.0f / SHORT_MAX));
+	}
+#endif
+
+#ifdef _XBOX
 	/* The weights need no scale, because the result is normalized. */
 	__forceinline void interpolate(c_quantized_quaternion_8byte const *next_quaternion, real t, real v, real_quaternion *real_data) const
 	{
@@ -94,6 +143,19 @@ public:
 			movaps [eax], xmm1
 		}
 	}
+#else
+	__forceinline void interpolate(c_quantized_quaternion_8byte const *next_quaternion, real t, real v, real_quaternion *real_data) const
+	{
+		match_assert(QUANTIZED_DATA_TYPES_H, 161, next_quaternion);
+
+		real_quaternion temp;
+
+		t *= approximate_reciprocal(t + v);
+		decompress(real_data);
+		next_quaternion->decompress(&temp);
+		fast_short_arc_quaternion_interpolate_and_normalize(real_data, &temp, t, real_data);
+	}
+#endif
 
 	short i;
 	short j;
@@ -104,6 +166,15 @@ public:
 class c_quantized_orientation
 {
 public:
+#ifndef _XBOX
+	__forceinline void compress(real_orientation const *real_data)
+	{
+		rotation.compress(&real_data->rotation);
+		translation = real_data->translation;
+		scale = real_data->scale;
+	}
+#endif
+
 	__forceinline void decompress(real_orientation *real_data) const
 	{
 		rotation.decompress(&real_data->rotation);

@@ -62,7 +62,7 @@ static real k_one_over_golden_ratio = 1.0f / ((1.0f + k_root_5) * 0.5f);
 
 /* ---------- macros */
 
-#define realcmp_epsilon(x, y, epsilon) (fabs((x) - (y)) < (epsilon))
+#define _realcmp(x, y, epsilon) (fabs((x) - (y)) < (epsilon))
 #define realcmp(x, y) (fabs((x) - (y)) < k_real_epsilon)
 #define realpoint3dcmp(a, b) (realcmp((a)->x, (b)->x) && realcmp((a)->y, (b)->y) && realcmp((a)->z, (b)->z))
 
@@ -90,6 +90,23 @@ static real k_one_over_golden_ratio = 1.0f / ((1.0f + k_root_5) * 0.5f);
 #define match_assert_valid_real_normal2d(file, line, normal) \
 	match_vassert(file, line, valid_real_normal2d(normal), csnzprintf(temporary, sizeof(temporary), \
 		"%s: assert_valid_real_normal2d(%f, %f)", #normal, (normal)->i, (normal)->j))
+#ifdef TAG_BUILD
+#define match_assert_valid_real_orientation(file, line, orientation) \
+	if (!valid_real_orientation(orientation)) \
+	{ \
+		char const *string = #orientation; \
+		match_vassert(file, line, valid_real((orientation)->scale), csnzprintf(temporary, sizeof(temporary), \
+			"%s had a bad scale (%f)", string, (orientation)->scale)); \
+		match_vassert(file, line, valid_real_quaternion(&(orientation)->rotation), csnzprintf(temporary, sizeof(temporary), \
+			"%s had a bad rotation (%f, %f, %f / %f)", string, (orientation)->rotation.v.i, \
+			(orientation)->rotation.v.j, (orientation)->rotation.v.k, (orientation)->rotation.w)); \
+		match_vassert(file, line, valid_real_point3d(&(orientation)->translation), csnzprintf(temporary, sizeof(temporary), \
+			"%s had a bad translation (%f, %f, %f)", string, (orientation)->translation.x, \
+			(orientation)->translation.y, (orientation)->translation.z)); \
+		match_vassert(file, line, valid_real_orientation(orientation), csnzprintf(temporary, sizeof(temporary), \
+			"%s: assert_valid_real_orientation", string)); \
+	}
+#endif
 #define match_assert_valid_real_normal3d(file, line, normal) \
 	match_vassert(file, line, valid_real_normal3d(normal), csnzprintf(temporary, sizeof(temporary), \
 		"%s: assert_valid_real_normal3d(%f, %f, %f)", #normal, (normal)->i, (normal)->j, (normal)->k))
@@ -663,6 +680,10 @@ inline bool valid_real_vector2d(real_vector2d const *v);
 inline bool valid_real_point3d(real_point3d const *p);
 inline bool valid_real_vector3d(real_vector3d const *v);
 inline bool valid_real_normal3d(real_vector3d const *n);
+#ifdef TAG_BUILD
+inline bool valid_real_quaternion(real_quaternion const *q);
+inline bool valid_real_orientation(real_orientation const *o);
+#endif
 inline bool valid_real_plane3d(real_plane3d const *p);
 inline bool valid_real_euler_angles2d(real_euler_angles2d const *a);
 inline bool valid_real_vector3d_axes2(real_vector3d const *f, real_vector3d const *u);
@@ -692,6 +713,9 @@ inline bool valid_real_sine_cosine(real sine, real cosine);
 inline bool valid_real_plane2d(real_plane2d const *p);
 inline bool rectangle_intersects_rectangle3d(real_rectangle3d const *bounds0, real_rectangle3d const *bounds1);
 inline bool limit2d(real_vector2d *vector, real length);
+#ifndef _XBOX
+inline real approximate_reciprocal(real x);
+#endif
 inline real approximate_reciprocal_square_root(real x);
 inline real approximate_square_root(real x);
 
@@ -1500,6 +1524,18 @@ inline bool valid_real_normal3d(real_vector3d const *n)
 	return valid_realcmp(magnitude_squared3d(n), 1.0f);
 }
 
+#ifdef TAG_BUILD
+inline bool valid_real_quaternion(real_quaternion const *q)
+{
+	return valid_realcmp((q->v.i * q->v.i + q->v.j * q->v.j + q->v.k * q->v.k + q->w * q->w), 1.0f);
+}
+
+inline bool valid_real_orientation(real_orientation const *o)
+{
+	return valid_real(o->scale) && valid_real_quaternion(&o->rotation) && valid_real_point3d(&o->translation);
+}
+
+#endif
 inline bool valid_real_plane3d(real_plane3d const *p)
 {
 	return valid_real_normal3d(&p->n) && valid_real(p->d);
@@ -1683,6 +1719,7 @@ inline long real_to_long_round(real x)
 	return result;
 }
 
+#ifdef _XBOX
 inline long real_to_long_floor(real x)
 {
 	static real const zero = 0.0f;
@@ -1699,6 +1736,24 @@ inline long real_to_long_floor(real x)
 		sub eax, ecx
 	}
 }
+#else
+inline long real_to_long_floor(real x)
+{
+	long result;
+	long shift = 23 - (((*(long *)&x & 0x7FFFFFFF) >> 23) - 127);
+
+	result = ((*(long *)&x & 0x7FFFFF) | 0x800000) >> shift;
+	result = (result ^ (*(long *)&x >> 31)) - (*(long *)&x >> 31);
+	result &= ~((((*(long *)&x & 0x7FFFFFFF) >> 23) - 127) >> 31);
+	if (*(long *)&x & 0x7FFFFFFF)
+	{
+		result -= (*(long *)&x >> 31)
+			&& (((((*(long *)&x & 0x7FFFFFFF) >> 23) - 127) >> 31) || ((*(long *)&x & 0x7FFFFF) & ((1 << shift) - 1)));
+	}
+
+	return result;
+}
+#endif
 
 inline long real_to_long_ceiling(real x)
 {
@@ -1714,6 +1769,7 @@ inline long real_to_long_ceiling(real x)
 	return result;
 }
 
+#ifdef _XBOX
 inline long real_to_long_chop(real x)
 {
 	__asm
@@ -1722,6 +1778,19 @@ inline long real_to_long_chop(real x)
 		cvttss2si eax, xmm0
 	}
 }
+#else
+inline long real_to_long_chop(real x)
+{
+	long result;
+	long shift = 23 - (((*(long *)&x & 0x7FFFFFFF) >> 23) - 127);
+
+	result = ((*(long *)&x & 0x7FFFFF) | 0x800000) >> shift;
+	result = (result ^ (*(long *)&x >> 31)) - (*(long *)&x >> 31);
+	result &= ~((((*(long *)&x & 0x7FFFFFFF) >> 23) - 127) >> 31);
+
+	return result;
+}
+#endif
 
 inline real_vector4d *add_vectors4d(real_vector4d const *a, real_vector4d const *b, real_vector4d *result)
 {
@@ -1798,6 +1867,7 @@ inline bool limit2d(real_vector2d *vector, real length)
 	return false;
 }
 
+#ifdef _XBOX
 inline real approximate_reciprocal_square_root(real x)
 {
 	real result;
@@ -1810,6 +1880,25 @@ inline real approximate_reciprocal_square_root(real x)
 
 	return result;
 }
+#else
+inline real approximate_reciprocal(real x)
+{
+	long integer_estimate = 0x7f000000 - *(long *)&x;
+	real estimate = *(real *)&integer_estimate;
+
+	return *(long *)&x ? (2.0f - x * estimate) * estimate : 0.0f;
+}
+
+#ifdef TAG_BUILD
+__forceinline
+#else
+inline
+#endif
+real approximate_reciprocal_square_root(real x)
+{
+	return approximate_reciprocal(approximate_square_root(x));
+}
+#endif
 
 inline real approximate_square_root(real x)
 {
@@ -1817,5 +1906,27 @@ inline real approximate_square_root(real x)
 
 	return *(real *)&result;
 }
+
+#ifndef _XBOX
+inline long get_real_vector3d_checksum(real_vector3d const *vector)
+{
+	long checksum;
+
+	match_assert(REAL_MATH_H, 2272, vector);
+	checksum = *(long const *)&vector->i ^ *(long const *)&vector->j ^ *(long const *)&vector->k;
+
+	return checksum;
+}
+
+inline long get_real_point3d_checksum(real_point3d const *point)
+{
+	long checksum;
+
+	match_assert(REAL_MATH_H, 2284, point);
+	checksum = *(long const *)&point->x ^ *(long const *)&point->y ^ *(long const *)&point->z;
+
+	return checksum;
+}
+#endif
 
 #endif // __REAL_MATH_H__

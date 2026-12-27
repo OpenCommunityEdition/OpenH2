@@ -1,0 +1,695 @@
+#include "mcc/vista.h"
+
+/* ---------- headers */
+
+#include "architect/h2alang/h2alang.h"
+#include "cseries/cseries.h"
+#include "cache/cache_files.h"
+#include "cache/geometry_cache.h"
+#include "cseries/cseries_errors.h"
+#include "geometry/geometry_definitions_new.h"
+#include "math/color_math.h"
+#include "math/convex_hulls.h"
+#include "math/real_math.h"
+#include "models/render_model_definitions.h"
+#include "objects/object_types.h"
+#include "objects/objects.h"
+#include "objects/scenery.h"
+#include "physics/bsp3d.h"
+#include "physics/collision_bsp_definitions.h"
+#include "physics/collision_models.h"
+#include "physics/collision_usage.h"
+#include "physics/collisions.h"
+#include "rasterizer/rasterizer.h"
+#include "rasterizer/rasterizer_debug.h"
+#include "render/render_debug.h"
+#include "scenario/scenario.h"
+#include "scenario/sky_definitions.h"
+#include "structures/structure_bsp_definitions.h"
+#include "structures/structure_detail_objects.h"
+#include "structures/structure_runtime_decals.h"
+#include "structures/structures.h"
+#include "tag_files/tag_files.h"
+#include "tag_files/tag_group_tags.h"
+#include "tag_files/tag_groups.h"
+
+/* ---------- constants */
+
+#define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\structures\\structures.cpp"
+
+enum
+{
+	NUMBER_OF_VERTICES_PER_TRIANGLE = 3,
+	MAXIMUM_STRUCTURE_TEST_VECTOR_COUNT = 3,
+	k_prt_collision_warning_interval = 5000
+};
+
+#define STRUCTURE_TEST_VECTOR_STEP 0.02f
+
+/* ---------- prototypes */
+
+short structure_clusters_in_sphere_recursive(short cluster_index, real_point3d const *position, real radius, short maximum_count, short *intersected_indices);
+bool structure_render_surface_from_object_collision(collision_result const *collision, long render_model_index, geometry_lightmap_lookup *geometry);
+
+/* ---------- globals */
+
+bool debug_fog_planes;
+
+static struct
+{
+	bool initialized;
+	bool cluster_marker_initialized;
+	long cluster_marker;
+	long cluster_magic_numbers[MAXIMUM_CLUSTERS_PER_STRUCTURE];
+	bool instanced_geometry_marker_initialized;
+	long instanced_geometry_marker;
+	long instanced_geometry_magic_numbers[k_maximum_instance_geometry_instances_per_structure_bsp];
+} structure_globals;
+
+bool debug_structure_sampling;
+
+/* ---------- code */
+
+bool sphere_intersects_cluster_portal(structure_bsp *structure, short portal_index, real_point3d const *point, real radius);
+
+short structure_clusters_in_bitvector(unsigned long const *cluster_bitvector, short maximum_count, short *intersected_indices, short *out_actual_cluster_count)
+{
+	structure_bsp *structure = global_structure_bsp_get();
+	short intersected_count = 0;
+	long cluster_index;
+
+	match_assert(THIS_FILE, 162, cluster_bitvector);
+	match_assert(THIS_FILE, 163, intersected_indices);
+	match_assert(THIS_FILE, 164, out_actual_cluster_count);
+
+	*out_actual_cluster_count = 0;
+	for (cluster_index = 0; cluster_index < structure->clusters.count; cluster_index++)
+	{
+		if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 170, cluster_bitvector), cluster_index))
+		{
+			if (intersected_count < maximum_count)
+			{
+				intersected_indices[intersected_count] = (short)cluster_index;
+				intersected_count++;
+			}
+
+			*out_actual_cluster_count += 1;
+		}
+	}
+
+	return intersected_count;
+}
+
+short structure_clusters_in_sphere(short cluster_index, real_point3d const *position, real radius, short maximum_count, short *intersected_indices, short *out_actual_cluster_count)
+{
+	short intersected_count = 0;
+
+	match_assert(THIS_FILE, 194, position);
+	match_assert(THIS_FILE, 195, radius>=0.f);
+	match_assert(THIS_FILE, 196, maximum_count>0);
+	match_assert(THIS_FILE, 197, intersected_indices);
+
+	if (cluster_index != NONE)
+	{
+		if (radius > 0.0f)
+		{
+			structure_cluster_marker_begin();
+			intersected_count = structure_clusters_in_sphere_recursive(cluster_index, position, radius, maximum_count, intersected_indices);
+			structure_cluster_marker_end();
+		}
+		else
+		{
+			intersected_count = 1;
+
+			if (maximum_count > 0)
+			{
+				intersected_indices[0] = cluster_index;
+			}
+		}
+	}
+
+	if (out_actual_cluster_count)
+	{
+		*out_actual_cluster_count = intersected_count;
+	}
+
+	intersected_count = MIN(intersected_count, maximum_count);
+
+	return intersected_count;
+}
+
+short structure_clusters_in_sphere_recursive(short cluster_index, real_point3d const *position, real radius, short maximum_count, short *intersected_indices)
+{
+	short result_count = 0;
+	structure_bsp *structure = global_structure_bsp_get();
+	structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 236, structure)->clusters, cluster_index, structure_cluster);
+	short portal_index_index;
+
+	if (maximum_count-- > 0)
+	{
+		*intersected_indices++ = cluster_index;
+	}
+
+	structure_cluster_mark(cluster_index);
+	result_count++;
+
+	match_assert(THIS_FILE, 245, cluster);
+
+	for (portal_index_index = 0; portal_index_index < cluster->portal_indices.count; portal_index_index++)
+	{
+		short portal_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 248, cluster)->portal_indices, portal_index_index, short);
+		cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 251, structure)->cluster_portals, portal_index, cluster_portal);
+		short next_cluster_index = portal->cluster_indices[0] == cluster_index ? portal->cluster_indices[1] : portal->cluster_indices[0];
+
+		if (structure_cluster_unmarked(next_cluster_index) && sphere_intersects_cluster_portal(structure, portal_index, position, radius))
+		{
+			short count = structure_clusters_in_sphere_recursive(next_cluster_index, position, radius, maximum_count, intersected_indices);
+
+			result_count += count;
+			maximum_count -= count;
+			intersected_indices += count;
+		}
+	}
+
+	return result_count;
+}
+
+short structure_clusters_in_cone(short position_cluster_index, real_point3d const *position, real_vector3d const *direction, real distance, real sine, real cosine, short maximum_cluster_count, short *cluster_indices, short *out_actual_cluster_count)
+{
+	short cluster_count = 0;
+
+	structure_cluster_marker_begin();
+
+	{
+		structure_bsp const *structure = global_structure_bsp_get();
+		short stack_depth = 0;
+		short cluster_stack[MAXIMUM_CLUSTERS_PER_STRUCTURE];
+
+		structure_cluster_mark(position_cluster_index);
+		match_assert(THIS_FILE, 292, stack_depth<MAXIMUM_CLUSTERS_PER_STRUCTURE);
+		cluster_stack[stack_depth++] = position_cluster_index;
+
+		while (stack_depth > 0)
+		{
+			short cluster_index;
+			structure_cluster *cluster;
+			short portal_index_index;
+
+			match_assert(THIS_FILE, 300, stack_depth>0 && stack_depth<=_countof(cluster_stack));
+			cluster_index = cluster_stack[--stack_depth];
+			cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 302, structure)->clusters, cluster_index, structure_cluster);
+
+			if (cluster_count < maximum_cluster_count)
+			{
+				cluster_indices[cluster_count] = cluster_index;
+			}
+
+			cluster_count++;
+
+			match_assert(THIS_FILE, 309, cluster);
+
+			for (portal_index_index = 0; portal_index_index < cluster->portal_indices.count; portal_index_index++)
+			{
+				short portal_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 309, cluster)->portal_indices, portal_index_index, short);
+				cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 313, structure)->cluster_portals, portal_index, cluster_portal);
+				short next_cluster_index = portal->cluster_indices[0] == cluster_index ? portal->cluster_indices[1] : portal->cluster_indices[0];
+
+				if (structure_cluster_unmarked(next_cluster_index)
+					&& sphere_intersects_cone3d(&portal->centroid, portal->bounding_radius, position, direction, distance, sine, cosine))
+				{
+					structure_cluster_mark(next_cluster_index);
+					match_assert(THIS_FILE, 320, stack_depth>=0 && stack_depth<_countof(cluster_stack));
+					cluster_stack[stack_depth++] = next_cluster_index;
+				}
+			}
+		}
+	}
+
+	structure_cluster_marker_end();
+
+	if (out_actual_cluster_count)
+	{
+		*out_actual_cluster_count = cluster_count;
+	}
+
+	cluster_count = MIN(cluster_count, maximum_cluster_count);
+
+	return cluster_count;
+}
+
+void structure_cluster_marker_begin(void)
+{
+	match_assert(THIS_FILE, 339, !structure_globals.cluster_marker_initialized);
+
+	structure_globals.cluster_marker++;
+	structure_globals.cluster_marker_initialized = true;
+}
+
+bool structure_cluster_unmarked(short cluster_index)
+{
+	match_assert(THIS_FILE, 350, structure_globals.cluster_marker_initialized);
+	match_assert(THIS_FILE, 351, cluster_index>=0 && cluster_index<MAXIMUM_CLUSTERS_PER_STRUCTURE);
+
+	if (structure_globals.cluster_magic_numbers[cluster_index] != structure_globals.cluster_marker)
+	{
+		return true;
+	}
+	else
+	{
+		return false;
+	}
+}
+
+bool structure_cluster_mark(short cluster_index)
+{
+	match_assert(THIS_FILE, 366, structure_globals.cluster_marker_initialized);
+	match_assert(THIS_FILE, 367, cluster_index>=0 && cluster_index<MAXIMUM_CLUSTERS_PER_STRUCTURE);
+
+	if (structure_globals.cluster_magic_numbers[cluster_index] != structure_globals.cluster_marker)
+	{
+		structure_globals.cluster_magic_numbers[cluster_index] = structure_globals.cluster_marker;
+		return true;
+	}
+	else
+	{
+		return false;
+	}
+}
+
+void structure_cluster_marker_end(void)
+{
+	match_assert(THIS_FILE, 384, structure_globals.cluster_marker_initialized);
+
+	structure_globals.cluster_marker_initialized = false;
+}
+
+void structure_instanced_geometry_marker_begin(void)
+{
+	match_assert(THIS_FILE, 394, !structure_globals.instanced_geometry_marker_initialized);
+
+	structure_globals.instanced_geometry_marker++;
+	structure_globals.instanced_geometry_marker_initialized = true;
+}
+
+bool structure_instanced_geometry_unmarked(short instanced_geometry_index)
+{
+	match_assert(THIS_FILE, 405, structure_globals.instanced_geometry_marker_initialized);
+	match_assert(THIS_FILE, 406, instanced_geometry_index>=0 && instanced_geometry_index<k_maximum_instance_geometry_instances_per_structure_bsp);
+
+	if (structure_globals.instanced_geometry_magic_numbers[instanced_geometry_index] != structure_globals.instanced_geometry_marker)
+	{
+		return true;
+	}
+	else
+	{
+		return false;
+	}
+}
+
+bool structure_instanced_geometry_mark(short instanced_geometry_index)
+{
+	match_assert(THIS_FILE, 421, structure_globals.instanced_geometry_marker_initialized);
+	match_assert(THIS_FILE, 422, instanced_geometry_index>=0 && instanced_geometry_index<k_maximum_instance_geometry_instances_per_structure_bsp);
+
+	if (structure_globals.instanced_geometry_magic_numbers[instanced_geometry_index] != structure_globals.instanced_geometry_marker)
+	{
+		structure_globals.instanced_geometry_magic_numbers[instanced_geometry_index] = structure_globals.instanced_geometry_marker;
+		return true;
+	}
+	else
+	{
+		return false;
+	}
+}
+
+void structure_instanced_geometry_marker_end(void)
+{
+	match_assert(THIS_FILE, 439, structure_globals.instanced_geometry_marker_initialized);
+
+	structure_globals.instanced_geometry_marker_initialized = false;
+}
+
+bool structure_render_surface_from_point_and_leaf(collision_result const *collision, geometry_lightmap_lookup *geometry, bool blocking);
+
+bool structure_render_surface_from_object_collision(collision_result const *collision, long render_model_index, geometry_lightmap_lookup *geometry)
+{
+	bool success = false;
+	bool leaves_mismatch = false;
+	collision_model_instance instance;
+	render_model_definition *render_model;
+	long region_count;
+	char *desired_permutation_indices;
+	char *last_rendered_permutation_indices;
+	char desired_detail_level;
+	render_model_region *region;
+
+	match_assert(THIS_FILE, 458, collision && geometry);
+	match_assert(THIS_FILE, 459, collision->object_index!=NONE);
+	match_assert(THIS_FILE, 460, geometry->render_model_index!=NONE && geometry->collision_model_index!=NONE);
+
+	geometry->lightmap_group_index = NONE;
+	geometry->object_index = NONE;
+	geometry->section_index = NONE;
+	geometry->part_index = NONE;
+	geometry->strip_index = NONE;
+	geometry->triangle_index = NONE;
+	geometry->render_model_index = NONE;
+	geometry->collision_model_index = NONE;
+
+	render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, render_model_index);
+	desired_detail_level = _geometry_detail_super_high;
+	object_get_region_information(collision->object_index, &region_count, &desired_permutation_indices, &last_rendered_permutation_indices, NULL);
+	region = TAG_BLOCK_GET_ELEMENT(&render_model->regions, collision->region_index, render_model_region);
+
+	if (desired_permutation_indices[collision->region_index] != NONE && desired_detail_level != NONE)
+	{
+		render_model_permutation *permutation = TAG_BLOCK_GET_ELEMENT(&region->permutations, desired_permutation_indices[collision->region_index], render_model_permutation);
+
+		geometry->section_index = permutation->section_indices[desired_detail_level];
+	}
+	else
+	{
+		geometry->section_index = UNSIGNED_CHAR_MAX;
+	}
+
+	if (geometry->section_index != UNSIGNED_CHAR_MAX)
+	{
+		render_model_section *render_section = TAG_BLOCK_GET_ELEMENT(&render_model->sections, geometry->section_index, render_model_section);
+		geometry_compression_info *section_compression_info = TAG_BLOCK_GET_ELEMENT(&render_model->compression_info, 0, geometry_compression_info);
+
+		if (geometry_cache_block_load(&render_section->block_info))
+		{
+			long node_count = 0;
+			real_matrix4x3 *node_matrices = object_get_node_matrices(collision->object_index, &node_count);
+			real_point3d local_point = collision->point;
+
+			if (node_count > 0)
+			{
+				render_model_node *node;
+
+				matrix4x3_inverse_transform_point(&node_matrices[collision->node_index], &collision->point, &local_point);
+				node = TAG_BLOCK_GET_ELEMENT(&render_model->nodes, collision->node_index, render_model_node);
+				matrix4x3_inverse_transform_point(&node->default_inverse_matrix, &local_point, &local_point);
+			}
+
+			if (collision_model_instance_new(&instance, collision->object_index))
+			{
+				collision_bsp const *collision_bsp = collision_model_get_bsp(&instance, collision->bsp_reference);
+				render_model_section_render_leaves *section_render_leaves;
+				long node_map_index;
+				render_model_section_data *section_data;
+
+				match_assert(THIS_FILE, 521, collision_model_get_bsp_node_index(&instance, collision->bsp_reference)==collision->node_index);
+
+				section_render_leaves = TAG_BLOCK_GET_ELEMENT(&render_model->section_render_leaves, geometry->section_index, render_model_section_render_leaves);
+				node_map_index = NONE;
+				section_data = TAG_BLOCK_GET_ELEMENT(&render_section->section_data, 0, render_model_section_data);
+
+				if (section_data->node_map.count > 0)
+				{
+					byte *node_map = TAG_BLOCK_GET_ELEMENT(&section_data->node_map, 0, byte);
+
+					for (long index = 0; index < section_data->node_map.count; index++)
+					{
+						if (node_map[index] == collision->node_index)
+						{
+							node_map_index = index;
+							break;
+						}
+					}
+				}
+
+				if (node_map_index != NONE)
+				{
+					render_model_node_render_leaves *node_render_leaves = TAG_BLOCK_GET_ELEMENT(&section_render_leaves->node_render_leaves, node_map_index, render_model_node_render_leaves);
+
+					if (collision->leaf_index < node_render_leaves->leaves.count)
+					{
+						structure_leaf *leaf = TAG_BLOCK_GET_ELEMENT(&node_render_leaves->leaves, collision->leaf_index, structure_leaf);
+
+						for (long surface_reference_index = leaf->first_surface_reference_index;
+							surface_reference_index < leaf->surface_reference_count + leaf->first_surface_reference_index && !success;
+							surface_reference_index++)
+						{
+							if (surface_reference_index >= 0 && surface_reference_index < node_render_leaves->surface_references.count)
+							{
+								structure_surface_reference *surface_reference = TAG_BLOCK_GET_ELEMENT(&node_render_leaves->surface_references, surface_reference_index, structure_surface_reference);
+
+								if (surface_reference->bsp3d_node_index != NONE)
+								{
+									if (surface_reference->bsp3d_node_index < collision_bsp->bsp3d.nodes.count)
+									{
+										bsp3d_node *bsp_node = TAG_BLOCK_GET_ELEMENT(&collision_bsp->bsp3d.nodes, surface_reference->bsp3d_node_index, bsp3d_node);
+
+										if (bsp_node->plane_index == (collision->plane_designator & k_bsp3d_plane_designator_index_mask))
+										{
+											real_point3d local_triangle_points[NUMBER_OF_VERTICES_PER_TRIANGLE];
+											render_model_section_data *render_section_data = TAG_BLOCK_GET_ELEMENT(&render_section->section_data, 0, render_model_section_data);
+											geometry_section *section = &render_section_data->section;
+											word *strip_indices = TAG_BLOCK_GET_ELEMENT(&section->indices, surface_reference->strip_index, word);
+											long vertex_node_index;
+
+											for (long vertex_index = 0; vertex_index < NUMBER_OF_VERTICES_PER_TRIANGLE; vertex_index++)
+											{
+												rasterizer_get_geometry_section_vertex(section, section_compression_info, strip_indices[vertex_index], &local_triangle_points[vertex_index], &vertex_node_index);
+											}
+
+											if (point_in_triangle3d(&local_point, &local_triangle_points[0], &local_triangle_points[1], &local_triangle_points[2], &geometry->s, &geometry->t))
+											{
+												success = true;
+												geometry->lightmap_group_index = NONE;
+												geometry->object_index = collision->object_index;
+												geometry->part_index = 0;
+
+												/* strip_index is not set yet, so the part is always the first */
+												for (long part_index = 0; part_index < section->parts.count; part_index++)
+												{
+													geometry_part *part = TAG_BLOCK_GET_ELEMENT(&section->parts, part_index, geometry_part);
+
+													if (geometry->strip_index >= part->indices_start_index && geometry->strip_index < part->indices_start_index + part->indices_length)
+													{
+														geometry->part_index = part_index;
+														break;
+													}
+												}
+
+												geometry->strip_index = surface_reference->strip_index;
+												geometry->triangle_index = surface_reference->lightmap_triangle_index;
+												geometry->render_model_index = render_model_index;
+												geometry->region_index = collision->region_index;
+												geometry->node_index = vertex_node_index;
+
+												if (debug_structure_sampling)
+												{
+													real_point3d temp[NUMBER_OF_VERTICES_PER_TRIANGLE];
+													render_model_node *model_node = TAG_BLOCK_GET_ELEMENT(&render_model->nodes, collision->node_index, render_model_node);
+
+													matrix4x3_transform_point(&model_node->default_inverse_matrix, &local_triangle_points[0], &local_triangle_points[0]);
+													matrix4x3_transform_point(&model_node->default_inverse_matrix, &local_triangle_points[1], &local_triangle_points[1]);
+													matrix4x3_transform_point(&model_node->default_inverse_matrix, &local_triangle_points[2], &local_triangle_points[2]);
+													matrix4x3_transform_point(&node_matrices[collision->node_index], &local_triangle_points[0], &temp[0]);
+													matrix4x3_transform_point(&node_matrices[collision->node_index], &local_triangle_points[1], &temp[1]);
+													matrix4x3_transform_point(&node_matrices[collision->node_index], &local_triangle_points[2], &temp[2]);
+													render_debug_triangle(true, &temp[0], &temp[1], &temp[2], global_real_argb_blue);
+												}
+
+												break;
+											}
+											else if (debug_structure_sampling)
+											{
+												real_point3d temp[NUMBER_OF_VERTICES_PER_TRIANGLE];
+												render_model_node *model_node = TAG_BLOCK_GET_ELEMENT(&render_model->nodes, collision->node_index, render_model_node);
+
+												matrix4x3_transform_point(&model_node->default_inverse_matrix, &local_triangle_points[0], &local_triangle_points[0]);
+												matrix4x3_transform_point(&model_node->default_inverse_matrix, &local_triangle_points[1], &local_triangle_points[1]);
+												matrix4x3_transform_point(&model_node->default_inverse_matrix, &local_triangle_points[2], &local_triangle_points[2]);
+												matrix4x3_transform_point(&node_matrices[collision->node_index], &local_triangle_points[0], &temp[0]);
+												matrix4x3_transform_point(&node_matrices[collision->node_index], &local_triangle_points[1], &temp[1]);
+												matrix4x3_transform_point(&node_matrices[collision->node_index], &local_triangle_points[2], &temp[2]);
+												render_debug_triangle(true, &temp[0], &temp[1], &temp[2], global_real_argb_yellow);
+											}
+										}
+									}
+								}
+								else
+								{
+									leaves_mismatch = true;
+									break;
+								}
+							}
+						}
+					}
+					else
+					{
+						leaves_mismatch = true;
+					}
+				}
+				else
+				{
+					leaves_mismatch = true;
+				}
+			}
+		}
+	}
+
+	if (leaves_mismatch)
+	{
+		static bool warned = false;
+		static long warning_countdown = k_prt_collision_warning_interval;
+
+		success = false;
+
+		if (!warned)
+		{
+			warned = true;
+			/* PRT object %s collision does not match render model. YOU WILL NOT BE ABLE TO SAMPLE LIGHTING */
+			error(_error_silent, "PRT object %s collision does not match render model. YOU WILL NOT BE ABLE TO SAMPLE LIGHTING", tag_name_strip_path(tag_get_name(render_model_index)));
+			warning_countdown = k_prt_collision_warning_interval;
+		}
+		else if (warning_countdown-- == 0)
+		{
+			warned = false;
+		}
+	}
+
+	return success;
+}
+
+bool structure_get_geometry(collision_result const *collision, geometry_lightmap_lookup *geometry)
+{
+	bool success = false;
+	collision_result temp_collision;
+	bool use_prt;
+	bool use_structure;
+
+	match_assert(THIS_FILE, 982, collision);
+	match_assert(THIS_FILE, 983, geometry);
+
+	if (!rasterizer_lightmaps_available())
+	{
+		return false;
+	}
+
+	geometry->cluster_index = NONE;
+	geometry->instance_index = NONE;
+	geometry->object_index = NONE;
+
+	use_prt = false;
+	use_structure = collision->type == _collision_result_structure || collision->type == _collision_result_instanced_geometry;
+
+	if (collision->object_index != NONE)
+	{
+		bool lightmapped_scenery;
+		object_datum *object = object_get(collision->object_index);
+		long type = object->object.object_identifier.get_type();
+
+		lightmapped_scenery = type == _object_type_scenery && scenery_lightmapping_policy(collision->object_index) != _scenery_lightmapping_policy_dynamic;
+
+		use_prt = !lightmapped_scenery && object_is_prt_and_lightmapped(collision->object_index, &geometry->render_model_index, &geometry->collision_model_index);
+		use_structure = false;
+
+		if (!use_prt && !lightmapped_scenery)
+		{
+			unsigned long flags = _collision_test_structure_geometry_flags | FLAG(_collision_test_ignore_invisible_surfaces_bit);
+
+			use_structure = collision_test_vector(flags, &collision->point, global_down3d, NONE, NONE, &temp_collision);
+			collision = &temp_collision;
+		}
+	}
+
+	if (use_prt)
+	{
+		success = structure_render_surface_from_object_collision(collision, geometry->render_model_index, geometry);
+	}
+	else if (use_structure)
+	{
+		success = structure_render_surface_from_point_and_leaf(collision, geometry, true);
+	}
+
+	return success;
+}
+
+real structure_distance_to_portal(structure_bsp const *structure, cluster_portal const *portal, real_point3d const *point)
+{
+	real_plane3d *portal_plane = TAG_BLOCK_GET_ELEMENT(&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1038, structure)->collision_bsp, 0, collision_bsp)->bsp3d.planes, portal->plane_index, real_plane3d);
+	real_vector3d distance_vector;
+	real_vector3d parallel_distance_vector;
+	real_vector3d perpendicular_distance_vector;
+	real distance_from_plane;
+	real distance_from_portal_normal_sq;
+	real distance;
+
+	vector_from_points3d(&portal->centroid, point, &distance_vector);
+	component_vectors_from_normal3d(&distance_vector, &portal_plane->n, &parallel_distance_vector, &perpendicular_distance_vector);
+
+	distance_from_plane = dot_product3d(&parallel_distance_vector, &portal_plane->n);
+	distance_from_portal_normal_sq = magnitude_squared3d(&perpendicular_distance_vector);
+
+	if (distance_from_portal_normal_sq <= SQR(portal->bounding_radius))
+	{
+		distance = fabs(distance_from_plane);
+	}
+	else
+	{
+		distance = square_root(SQR(distance_from_plane) + SQR(square_root(distance_from_portal_normal_sq) - portal->bounding_radius));
+	}
+
+	return distance;
+}
+
+bool structure_get_sky(long cluster_index, long *visible_sky_index, real_rgb_color *clear_color, bool *clear_color_active)
+{
+	scenario *scenario = global_scenario_get();
+	structure_bsp const *structure = global_structure_bsp_get();
+	bool success = false;
+
+	match_assert(THIS_FILE, 1135, visible_sky_index);
+	match_assert(THIS_FILE, 1136, clear_color);
+	match_assert(THIS_FILE, 1137, clear_color_active);
+
+	*clear_color_active = false;
+	*visible_sky_index = NONE;
+
+	if (cluster_index != NONE)
+	{
+		s_sky_definition *sky;
+
+		*visible_sky_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1144, structure)->clusters, cluster_index, structure_cluster)->scenario_visible_sky_index;
+
+		if (*visible_sky_index == NONE && TEST_FLAG(scenario->flags, _scenario_always_draw_sky_bit) && scenario->sky_references.count > 0)
+		{
+			*visible_sky_index = 0;
+		}
+
+		sky = scenario_get_sky_definition((short)*visible_sky_index, NULL);
+
+		if (sky && sky->render_model.index != NONE)
+		{
+			success = true;
+
+			if (TEST_FLAG(sky->flags, _sky_clear_color_bit))
+			{
+				*clear_color = sky->clear_color;
+				*clear_color_active = true;
+			}
+		}
+	}
+
+	return success;
+}
+
+void structure_cluster_get_bounding_sphere(long cluster_index, real_point3d *center, real *radius)
+{
+	structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1178, global_structure_bsp_get())->clusters, cluster_index, structure_cluster);
+	real_point3d box_max;
+
+	match_assert(THIS_FILE, 1181, cluster);
+
+	center->x = (cluster->bounds.x1 + cluster->bounds.x0) / 2.0f;
+	center->y = (cluster->bounds.y1 + cluster->bounds.y0) / 2.0f;
+	center->z = (cluster->bounds.z1 + cluster->bounds.z0) / 2.0f;
+	box_max.x = cluster->bounds.x1;
+	box_max.y = cluster->bounds.y1;
+	box_max.z = cluster->bounds.z1;
+	*radius = distance3d(center, &box_max);
+}

@@ -40,7 +40,7 @@ struct flock_sink
 struct flock_definition
 {
 	short bsp_index;
-	byte unknown02[0x2];
+	byte pad02[0x2];
 	short bounding_volume_index;
 	word flags;
 	real ecology_margin;

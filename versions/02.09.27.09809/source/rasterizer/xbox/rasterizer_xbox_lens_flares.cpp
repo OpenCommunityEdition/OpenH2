@@ -1,3 +1,5 @@
+#ifdef _XBOX
+
 /* ---------- headers */
 
 #include "cseries/cseries.h"
@@ -70,7 +72,7 @@ void rasterizer_sun_glow_draw(
 
 	if (SUN_GLOW_ENABLED)
 	{
-		lens_flare_definition const *definition = (lens_flare_definition const *)tag_get(LENS_FLARE_DEFINITION_TAG, lens_flare_index);
+		s_lens_flare_definition const *definition = (s_lens_flare_definition const *)tag_get(LENS_FLARE_DEFINITION_TAG, lens_flare_index);
 		real cosine_angle;
 		real_vector3d eye_to_corona_vector;
 		real brightness;
@@ -475,3 +477,19 @@ static short rasterizer_sun_glow_convolve(
 
 	return (passes & 1) ? secondary_target : primary_target;
 }
+
+#else
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "math/real_math.h"
+#include "rasterizer/xbox/rasterizer_xbox_lens_flares.h"
+
+/* ---------- code */
+
+void rasterizer_sun_glow_draw(long lens_flare_index, real_point3d const *point)
+{
+}
+
+#endif // _XBOX

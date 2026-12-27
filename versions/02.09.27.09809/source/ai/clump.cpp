@@ -87,7 +87,7 @@ static short clump_consider_object(long object_index, clump_datum *clump, long e
 void clump_refresh_props(long clump_index);
 void clump_new_prop_init(clump_datum *clump, prop_datum *prop, short type, short importance, long object_index);
 long clump_new_prop(clump_datum *clump, long object_index);
-long clump_new_prop(clump_datum *clump, temp_prop *prop);
+long clump_new_prop(clump_datum *clump, temp_prop *tprop);
 static long clump_new_prop_internal(clump_datum *original_clump, short importance);
 static short clump_cull_props(long clump_index, short min_importance);
 long clump_new_prop(clump_datum *clump, prop_datum *original);
@@ -497,16 +497,16 @@ void cull_dead_clumps(void)
 						}
 						if (dispose)
 						{
+							long vehicle_index = NONE;
+							if (actor->input.root_vehicle_index != NONE && actor->input.root_vehicle_index != actor->meta.unit_index)
+							{
+								vehicle_index = actor->input.root_vehicle_index;
+							}
 							if (AI_DEBUG_ENABLED(print_disposal))
 							{
 								char aibuf[256];
 								ai_describe_actor(actor_iterator.index, actor->meta.unit_index, true, aibuf, sizeof(aibuf));
 								error(_error_category_ai, _error_silent, "ai: disposing %s", aibuf);
-							}
-							long vehicle_index = NONE;
-							if (actor->input.root_vehicle_index != NONE && actor->input.root_vehicle_index != actor->meta.unit_index)
-							{
-								vehicle_index = actor->input.root_vehicle_index;
 							}
 							actor_erase(actor_iterator.index, true);
 							if (vehicle_index != NONE && object_try_and_get(vehicle_index) != NULL)
@@ -525,6 +525,10 @@ void cull_dead_clumps(void)
 								}
 								if (empty)
 								{
+									if (AI_DEBUG_ENABLED(print_disposal))
+									{
+										error(_error_category_ai, _error_silent, "ai: disposing now empty vehicle %s", object_describe(vehicle_index));
+									}
 									object_delete(vehicle_index);
 								}
 							}

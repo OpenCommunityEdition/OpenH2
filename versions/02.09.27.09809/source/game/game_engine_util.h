@@ -22,9 +22,20 @@ enum e_netpoint_type
 	_netpoint_type_assault_bomb_spawn,
 	_netpoint_type_assault_bomb_return,
 	_netpoint_type_oddball_spawn,
+#ifdef TAG_BUILD
+	_netpoint_type_unused,
+	_netpoint_type_race_checkpoint,
+	_netpoint_type_teleporter_source,
+#else
 	_netpoint_type_teleporter_source = 7,
+#endif
 	_netpoint_type_teleporter_destination,
+#ifdef TAG_BUILD
+	_netpoint_type_headhunter_bin,
+	_netpoint_type_territories,
+#else
 	_netpoint_type_territories = 10,
+#endif
 	_netpoint_type_hill_first,
 	_netpoint_type_hill_last = 18
 };

@@ -177,8 +177,8 @@ bool c_simulation_item_entity_definition::get_object_interpolation_data(long sta
 {
 	s_simulation_item_state_data const *item_state_data = (s_simulation_item_state_data const *)state_data;
 
-	match_assert(THIS_FILE, 272, state_data_size==sizeof(struct s_simulation_item_state_data));
-	match_assert(THIS_FILE, 273, object_interpolation_data_out);
+	match_assert(THIS_FILE, 251, state_data_size==sizeof(struct s_simulation_item_state_data));
+	match_assert(THIS_FILE, 252, object_interpolation_data_out);
 
 	*object_interpolation_data_out = item_state_data->object_state.interpolation_data;
 
@@ -189,8 +189,8 @@ void c_simulation_item_entity_definition::set_object_interpolation_data(long sta
 {
 	s_simulation_item_state_data *item_state_data = (s_simulation_item_state_data *)state_data;
 
-	match_assert(THIS_FILE, 287, state_data_size==sizeof(struct s_simulation_item_state_data));
-	match_assert(THIS_FILE, 288, object_interpolation_data);
+	match_assert(THIS_FILE, 266, state_data_size==sizeof(struct s_simulation_item_state_data));
+	match_assert(THIS_FILE, 267, object_interpolation_data);
 
 	item_state_data->object_state.interpolation_data = *object_interpolation_data;
 }
@@ -202,7 +202,7 @@ bool c_simulation_item_entity_definition::entity_can_be_created(s_simulation_ent
 
 void c_simulation_item_entity_definition::creation_minimum_required_bits(s_simulation_entity const *entity, s_simulation_view_telemetry_data const *telemetry_data, long *minimum_required_bits)
 {
-	match_assert(THIS_FILE, 307, minimum_required_bits);
+	match_assert(THIS_FILE, 286, minimum_required_bits);
 
 	*minimum_required_bits = object_creation_required_bits();
 }
@@ -211,7 +211,7 @@ void c_simulation_item_entity_definition::write_creation_description_to_string(s
 {
 	real relevance = 0.0f;
 
-	match_assert(THIS_FILE, 344, buffer);
+	match_assert(THIS_FILE, 323, buffer);
 
 	simulation_calculate_entity_creation_priority(entity, telemetry_data, &relevance);
 	csnzprintf(buffer, buffer_length, "item creation: relevance=%5.3f", relevance);
@@ -221,9 +221,9 @@ void c_simulation_item_entity_definition::entity_creation_encode(long creation_d
 {
 	s_simulation_item_creation_data const *item_creation_data = (s_simulation_item_creation_data const *)creation_data;
 
-	match_assert(THIS_FILE, 362, creation_data_size==sizeof(struct s_simulation_item_creation_data));
-	match_assert(THIS_FILE, 363, creation_data);
-	match_assert(THIS_FILE, 364, packet);
+	match_assert(THIS_FILE, 341, creation_data_size==sizeof(struct s_simulation_item_creation_data));
+	match_assert(THIS_FILE, 342, creation_data);
+	match_assert(THIS_FILE, 343, packet);
 
 	packet->push_structure("item-creation", NONE, 0);
 	object_creation_encode(&item_creation_data->object_creation, packet);
@@ -234,9 +234,9 @@ bool c_simulation_item_entity_definition::entity_creation_decode(long creation_d
 {
 	s_simulation_item_creation_data *item_creation_data = (s_simulation_item_creation_data *)creation_data;
 
-	match_assert(THIS_FILE, 385, creation_data_size==sizeof(struct s_simulation_item_creation_data));
-	match_assert(THIS_FILE, 386, creation_data);
-	match_assert(THIS_FILE, 387, packet);
+	match_assert(THIS_FILE, 364, creation_data_size==sizeof(struct s_simulation_item_creation_data));
+	match_assert(THIS_FILE, 365, creation_data);
+	match_assert(THIS_FILE, 366, packet);
 
 	packet->push_structure("item-creation", NONE, 0);
 	bool object_success = object_creation_decode(&item_creation_data->object_creation, packet);
@@ -253,7 +253,7 @@ bool c_simulation_item_entity_definition::entity_creation_lossy_compare(void *cr
 	s_simulation_item_creation_data *item_creation_data_a = (s_simulation_item_creation_data *)creation_data_a;
 	s_simulation_item_creation_data *item_creation_data_b = (s_simulation_item_creation_data *)creation_data_b;
 
-	match_assert(THIS_FILE, 410, creation_data_size==sizeof(struct s_simulation_item_creation_data));
+	match_assert(THIS_FILE, 389, creation_data_size==sizeof(struct s_simulation_item_creation_data));
 
 	return object_creation_compare(&item_creation_data_a->object_creation, &item_creation_data_b->object_creation);
 }
@@ -286,7 +286,7 @@ void c_simulation_item_entity_definition::write_update_description_to_string(s_s
 	long update_period = 0;
 	char object_description[1024];
 
-	match_assert(THIS_FILE, 513, buffer);
+	match_assert(THIS_FILE, 492, buffer);
 
 	simulation_calculate_entity_update_priority(entity, update_data, &relevance, &update_period);
 	object_write_update_description_to_string(entity, update_data, sizeof(object_description), object_description);
@@ -295,24 +295,24 @@ void c_simulation_item_entity_definition::write_update_description_to_string(s_s
 
 bool c_simulation_item_entity_definition::entity_update_encode(bool initial_update, unsigned long update_mask, unsigned long *update_mask_written, long state_data_size, void const *state_data, s_simulation_view_telemetry_data const *telemetry_data, c_bitstream *packet, long must_leave_space_bits)
 {
-	match_assert(THIS_FILE, 536, update_mask!=0);
-	match_assert(THIS_FILE, 537, (update_mask & ~MASK(k_simulation_item_update_flag_count))==0);
-	match_assert(THIS_FILE, 538, update_mask_written);
-	match_assert(THIS_FILE, 539, *update_mask_written==0);
-	match_assert(THIS_FILE, 540, state_data_size==sizeof(struct s_simulation_item_state_data));
-	match_assert(THIS_FILE, 541, state_data);
-	match_assert(THIS_FILE, 542, packet);
+	match_assert(THIS_FILE, 515, update_mask!=0);
+	match_assert(THIS_FILE, 516, (update_mask & ~MASK(k_simulation_item_update_flag_count))==0);
+	match_assert(THIS_FILE, 517, update_mask_written);
+	match_assert(THIS_FILE, 518, *update_mask_written==0);
+	match_assert(THIS_FILE, 519, state_data_size==sizeof(struct s_simulation_item_state_data));
+	match_assert(THIS_FILE, 520, state_data);
+	match_assert(THIS_FILE, 521, packet);
 
 	return item_update_encode(initial_update, update_mask, update_mask_written, (s_simulation_item_state_data const *)state_data, packet, must_leave_space_bits);
 }
 
 bool c_simulation_item_entity_definition::entity_update_decode(bool initial_update, unsigned long *update_mask, long state_data_size, void *state_data, c_bitstream *packet)
 {
-	match_assert(THIS_FILE, 555, update_mask);
-	match_assert(THIS_FILE, 556, *update_mask==0);
-	match_assert(THIS_FILE, 557, state_data_size==sizeof(struct s_simulation_item_state_data));
-	match_assert(THIS_FILE, 558, state_data);
-	match_assert(THIS_FILE, 559, packet);
+	match_assert(THIS_FILE, 534, update_mask);
+	match_assert(THIS_FILE, 535, *update_mask==0);
+	match_assert(THIS_FILE, 536, state_data_size==sizeof(struct s_simulation_item_state_data));
+	match_assert(THIS_FILE, 537, state_data);
+	match_assert(THIS_FILE, 538, packet);
 
 	return item_update_decode(initial_update, update_mask, (s_simulation_item_state_data *)state_data, packet);
 }
@@ -323,7 +323,7 @@ bool c_simulation_item_entity_definition::entity_state_lossy_compare(void *state
 	s_simulation_item_state_data *item_state_data_b = (s_simulation_item_state_data *)state_data_b;
 	bool result;
 
-	match_assert(THIS_FILE, 574, state_data_size==sizeof(struct s_simulation_item_state_data));
+	match_assert(THIS_FILE, 553, state_data_size==sizeof(struct s_simulation_item_state_data));
 
 	result = object_state_compare(&item_state_data_a->object_state, &item_state_data_b->object_state);
 
@@ -334,11 +334,11 @@ bool c_simulation_item_entity_definition::item_update_encode(bool initial_update
 {
 	bool wrote_update = false;
 
-	match_assert(THIS_FILE, 595, (update_mask & ~MASK(k_simulation_item_update_flag_count))==0);
-	match_assert(THIS_FILE, 596, update_mask_written);
-	match_assert(THIS_FILE, 597, (*update_mask_written & MASK(k_simulation_item_update_flag_count))==0);
-	match_assert(THIS_FILE, 598, item_state_data);
-	match_assert(THIS_FILE, 599, packet);
+	match_assert(THIS_FILE, 574, (update_mask & ~MASK(k_simulation_item_update_flag_count))==0);
+	match_assert(THIS_FILE, 575, update_mask_written);
+	match_assert(THIS_FILE, 576, (*update_mask_written & MASK(k_simulation_item_update_flag_count))==0);
+	match_assert(THIS_FILE, 577, item_state_data);
+	match_assert(THIS_FILE, 578, packet);
 
 	packet->push_structure("item-update", NONE, 0);
 
@@ -373,10 +373,10 @@ bool c_simulation_item_entity_definition::item_update_decode(bool initial_update
 {
 	bool decode_success = true;
 
-	match_assert(THIS_FILE, 651, update_mask);
-	match_assert(THIS_FILE, 652, (*update_mask & MASK(k_simulation_item_update_flag_count))==0);
-	match_assert(THIS_FILE, 653, item_state_data);
-	match_assert(THIS_FILE, 654, packet);
+	match_assert(THIS_FILE, 630, update_mask);
+	match_assert(THIS_FILE, 631, (*update_mask & MASK(k_simulation_item_update_flag_count))==0);
+	match_assert(THIS_FILE, 632, item_state_data);
+	match_assert(THIS_FILE, 633, packet);
 
 	bandwidth_profiler_record_push(_bandwidth_usage_type_item, packet);
 	packet->push_structure("item-update", NONE, 0);

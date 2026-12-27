@@ -50,9 +50,12 @@ enum e_weather_particle_type
 /* ---------- types */
 
 class c_weather_system;
+#ifdef TAG_BUILD
+class c_tag_file_cache_writer;
+#endif
 
 /* What the video card needs of a particle. */
-struct s_weather_particle
+struct c_particle_lite_render
 {
 	real_point3d position;
 	real size;
@@ -60,7 +63,7 @@ struct s_weather_particle
 };
 
 /* What only the simulation needs of a particle. */
-struct s_weather_particle_state
+struct c_particle_lite_data
 {
 	real_vector3d velocity;
 	real_vector3d wander;
@@ -70,7 +73,7 @@ struct s_weather_particle_state
 	real creation_time;
 };
 
-struct s_weather_particle_system_data
+struct particle_system_data
 {
 	tag_block particles;
 	tag_block particle_states;
@@ -85,6 +88,24 @@ public:
 	bool destroy();
 	bool update(c_weather_system *weather_system, real distance);
 	bool render();
+#ifdef TAG_BUILD
+	static bool postprocess(long tag_index, c_particle_system_lite *particle_system, bool for_editing);
+	bool prepare_for_cache(long tag_index, c_tag_file_cache_writer *cache_interface);
+	long get_maximum_particle_count();
+#endif
+
+#ifdef TAG_BUILD
+	/* for the cache file builder */
+	tag_block &get_cache_data_block()
+	{
+		return m_particle_system_data;
+	}
+
+	geometry_block_info &get_geometry_block_info()
+	{
+		return m_block_info;
+	}
+#endif
 
 private:
 	bool set_pixel_shader(bool rain);
@@ -182,6 +203,17 @@ public:
 	bool update(real elapsed_time, bool update_particles, bool update_background_plates, real distance);
 	bool render(bool render_particles, bool render_background_plates);
 	bool destroy();
+#ifdef TAG_BUILD
+	static bool postprocess_for_sync(long tag_index, c_tag_file_cache_writer *cache_interface);
+#endif
+
+#ifdef TAG_BUILD
+	/* for the cache file builder */
+	tag_block &get_particle_systems()
+	{
+		return m_particle_systems;
+	}
+#endif
 
 private:
 	tag_block m_particle_systems;

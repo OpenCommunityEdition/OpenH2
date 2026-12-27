@@ -146,7 +146,7 @@ public:
 	virtual long get_primary_team_index() const;
 	virtual bool team_is_enemy(short our_team, short other_team) const;
 	virtual void score_header_string(c_static_wchar_string<256> *text) const;
-	virtual void player_damaged_player(long killing_player_index, long dead_player_index, bool friendly_fire) const;
+	virtual void player_damaged_player(long attacking_player_index, long damaged_player_index, bool friendly_fire) const;
 	virtual void player_killed_player(long killing_player_index, long dead_player_index, bool friendly_fire, long kill_announcement) const;
 	virtual long player_killed_player_get_kill_message(long killing_player_index, long dead_player_index, bool friendly_fire) const;
 	virtual void build_starting_location_influencers(long player_index, s_spawn_influencer_proxy_collection *influencers) const;

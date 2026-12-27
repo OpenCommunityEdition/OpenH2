@@ -1,5 +1,7 @@
 /* ---------- headers */
 
+#ifdef _XBOX
+
 #include "cseries/cseries.h"
 #include "cache/physical_memory_map.h"
 #include "cache/sound_cache.h"
@@ -259,3 +261,5 @@ unsigned long __stdcall c_platform_source_packet_controller_wma::wma_decoder_cal
 
 	return ((c_platform_source_packet_controller_wma *)pContext)->on_wma_decoder_request(offset, byte_count, out_data);
 }
+
+#endif // _XBOX

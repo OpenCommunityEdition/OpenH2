@@ -305,7 +305,7 @@ bool rasterizer_fog_amazing_incredible_shit(void const *data, real zmin, real zm
 
 			match_assert(THIS_FILE, 395, !shift_by_8);
 			match_assert(THIS_FILE, 396, zslope_log2<=6);
-			match_vassert(THIS_FILE, 398, fog->secondary_max_density == 0.0f, "fog->atmospheric_secondary_max_density==0.0f");
+			match_vassert(THIS_FILE, 398, fog->atmospheric_secondary_max_density == 0.0f, "fog->atmospheric_secondary_max_density==0.0f");
 
 			if (!setup_only)
 			{

@@ -202,7 +202,7 @@ static real compute_t_from_pitch(s_unit_camera const *camera, real desired_pitch
 		camera_track_splut(camera, result, &orientation_vector, NULL, use_secondary_camera_track);
 		euler_angles2d_from_vector3d(&angles, &orientation_vector);
 
-		if (desired_pitch > angles.pitch)
+		if (angles.pitch < desired_pitch)
 		{
 			lower_t = result;
 		}
@@ -277,6 +277,17 @@ void following_camera_update(void *camera_data, s_camera_control const *controls
 			camera->facing_offset.pitch = 0.0f;
 			camera->facing_offset.yaw = 0.0f;
 		}
+
+#ifdef TAG_BUILD
+		camera->distance_scale = PIN(camera->distance_scale - controls->wheel_delta * 0.05f, 0.0f, 5.0f);
+		if (controls->wheel_delta != 0.0f)
+		{
+			result->distance_flags = FLAG(_observer_time_valid_bit);
+			result->distance_timer = MAX(0.4f, result->distance_timer);
+			result->focus_offset_flags = FLAG(_observer_time_valid_bit);
+			result->focus_offset_timer = MAX(0.4f, result->focus_offset_timer);
+		}
+#endif
 
 		facing = *player_control_get_facing_angles(controls->user_index);
 

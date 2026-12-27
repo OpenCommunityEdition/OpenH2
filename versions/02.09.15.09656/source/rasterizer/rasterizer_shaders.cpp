@@ -200,13 +200,13 @@ real rasterizer_get_shader_value_extern(long extern_index)
 		result = render_fog->atmospheric_max_density * render_fog->atmospheric_planar_blend;
 		break;
 	case _shader_value_extern_render_fog_secondary_density:
-		result = render_fog->secondary_max_density;
+		result = render_fog->atmospheric_secondary_max_density;
 		break;
 	case _shader_value_extern_render_fog_atmospheric_secondary_blend:
 		result = render_fog->atmospheric_secondary_blend;
 		break;
 	case _shader_value_extern_render_fog_secondary_density_blended:
-		result = (1.0f - render_fog->atmospheric_secondary_blend) * render_fog->secondary_max_density;
+		result = (1.0f - render_fog->atmospheric_secondary_blend) * render_fog->atmospheric_secondary_max_density;
 		break;
 	case _shader_value_extern_render_fog_atmospheric_density_secondary_blended:
 		result = render_fog->atmospheric_max_density * render_fog->atmospheric_secondary_blend;
@@ -441,9 +441,9 @@ void rasterizer_get_shader_color_extern(long extern_index, real_rgb_color *color
 		*color = render_fog->secondary_color;
 		break;
 	case _shader_color_extern_render_fog_secondary_color_scaled:
-		color->red = render_fog->secondary_max_density * render_fog->secondary_color.red;
-		color->green = render_fog->secondary_max_density * render_fog->secondary_color.green;
-		color->blue = render_fog->secondary_max_density * render_fog->secondary_color.blue;
+		color->red = render_fog->atmospheric_secondary_max_density * render_fog->secondary_color.red;
+		color->green = render_fog->atmospheric_secondary_max_density * render_fog->secondary_color.green;
+		color->blue = render_fog->atmospheric_secondary_max_density * render_fog->secondary_color.blue;
 		break;
 	case _shader_color_extern_render_fog_sky_color:
 		*color = render_fog->sky_fog_color;

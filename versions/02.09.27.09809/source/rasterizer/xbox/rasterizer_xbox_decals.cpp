@@ -1,3 +1,5 @@
+#ifdef _XBOX
+
 /* ---------- headers */
 
 #include "cseries/cseries.h"
@@ -558,3 +560,5 @@ void rasterizer_decals_end(void)
 	rasterizer_profile_insert_section_end();
 	rasterizer_profile_end(k_decal_profiles[x_local_decal_layer]);
 }
+
+#endif // _XBOX

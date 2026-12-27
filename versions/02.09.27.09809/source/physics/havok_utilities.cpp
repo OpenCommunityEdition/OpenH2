@@ -9,6 +9,7 @@
 #include "creatures/creature_definitions.h"
 #include "creatures/creatures.h"
 #include "math/real_math.h"
+#include "memory/byte_swapping.h"
 #include "models/model_definitions.h"
 #include "objects/object_definitions.h"
 #include "objects/objects.h"
@@ -16,6 +17,7 @@
 #include "physics/collision_bsp_definitions.h"
 #include "physics/collisions.h"
 #include "physics/havok_component.h"
+#include "physics/havok_memory.h"
 #include "physics/physics_model_definitions.h"
 #include "scenario/scenario.h"
 #include "shaders/shader_definitions.h"
@@ -298,7 +300,7 @@ void __cdecl havok_calculate_mass_scales(hkRigidBody const *rigid_body_a, hkRigi
 		real ratio = mass_a / mass_b;
 		if (ratio > 0.001f)
 		{
-			if (k_havok_maximum_mass_scale_inverse > ratio)
+			if (ratio < k_havok_maximum_mass_scale_inverse)
 			{
 				*mass_scale_a = ratio / k_havok_maximum_mass_scale_inverse;
 				*mass_scale_b = 1.0f;
@@ -612,15 +614,15 @@ void havok_calculate_features_in_simple_shape_phantom(long havok_component_index
 						if (IN_RANGE(sphere_index, 0, m_sphere_test_count - 1))
 						{
 							hkConvexShape const *sphere_shape = static_cast<hkConvexShape const *>(body_a.getShape());
-							real_point3d sphere_center;
-							real_point3d_from_hkVector4(&sphere_center, &body_a.getTransform().getTranslation());
+							real_point3d sphere_position;
+							real_point3d_from_hkVector4(&sphere_position, &body_a.getTransform().getTranslation());
 
 							hkContactPoint const *contact_point = &point.m_contact;
 							real_point3d contact_point_position;
 							real_point3d_from_hkVector4(&contact_point_position, &contact_point->getPosition());
 
 							real distance = contact_point->getDistance() + sphere_shape->getRadius();
-							if (m_havok_sphere_tests[sphere_index].distance > distance)
+							if (distance < m_havok_sphere_tests[sphere_index].distance)
 							{
 								bool valid = true;
 								long contact_havok_component_index = NONE;
@@ -650,7 +652,7 @@ void havok_calculate_features_in_simple_shape_phantom(long havok_component_index
 												m_havok_sphere_tests[sphere_index].is_moving_surface = calculate_conveyor_surface_velocity(surface->material_index, &m_havok_sphere_tests[sphere_index].moving_surface_velocity);
 											}
 
-											if (plane3d_distance_to_point(&plane, &sphere_center) > 0.0f)
+											if (plane3d_distance_to_point(&plane, &sphere_position) > 0.0f)
 											{
 												m_havok_sphere_tests[sphere_index].collision_normal = plane.n;
 											}
@@ -664,12 +666,12 @@ void havok_calculate_features_in_simple_shape_phantom(long havok_component_index
 										{
 											structure_instanced_geometry_instance const *instance = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_instances, index_value, structure_instanced_geometry_instance);
 											structure_instanced_geometry_definition const *instanced_geometry_definition = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_definitions, instance->definition_block_index, structure_instanced_geometry_definition);
-											collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->collision_bsp.surfaces, sub_index_value, collision_surface);
+											collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->bsp.surfaces, sub_index_value, collision_surface);
 											real_plane3d plane;
 
-											bsp3d_get_plane_from_designator(&instanced_geometry_definition->collision_bsp.bsp3d, surface->plane_designator, &plane);
+											bsp3d_get_plane_from_designator(&instanced_geometry_definition->bsp.bsp3d, surface->plane_designator, &plane);
 											matrix4x3_transform_plane(&instance->world_transform, &plane, &plane);
-											if (plane3d_distance_to_point(&plane, &sphere_center) > 0.0f)
+											if (plane3d_distance_to_point(&plane, &sphere_position) > 0.0f)
 											{
 												m_havok_sphere_tests[sphere_index].collision_normal = plane.n;
 											}
@@ -1191,13 +1193,13 @@ bool calculate_closest_point_and_normal_on_havok_component(long havok_component_
 		havok_prepare_fpu_for_update();
 
 		hkSphereShape sphere(0.05f);
-		hkSimpleShapePhantomCinfo phantom_info;
+		hkSimpleShapePhantomCinfo construction_info;
 
-		phantom_info.m_transform.getRotation().setIdentity();
-		hkVector4_from_real_point3d(&phantom_info.m_transform.getTranslation(), origin);
-		phantom_info.m_shape = &sphere;
+		construction_info.m_transform.getRotation().setIdentity();
+		hkVector4_from_real_point3d(&construction_info.m_transform.getTranslation(), origin);
+		construction_info.m_shape = &sphere;
 
-		hkSimpleShapePhantom phantom(phantom_info);
+		hkSimpleShapePhantom phantom(construction_info);
 		hkCollidable *origin_collidable = phantom.getCollidable();
 		hkShape const *origin_shape = origin_collidable->getShape();
 		real distance = k_real_max;
@@ -1284,3 +1286,47 @@ hkMoppCode *mopp_code_data_get_mopp_code(tag_data *data, long offset)
 
 	return mopp_code;
 }
+
+#ifdef TAG_BUILD
+void mopp_code_data_release_references(tag_data *data, long offset)
+{
+	hkMoppCode *mopp_code = mopp_code_data_get_mopp_code(data, offset);
+
+	while (mopp_code->getReferenceCount() > 1)
+	{
+		mopp_code->removeReference();
+	}
+}
+
+long mopp_code_data_add_mopp_code(tag_data *data, hkMoppCode const *mopp_code)
+{
+	long offset = data->size;
+	long size = mopp_code->getSize();
+
+	if (tag_data_resize(data, offset + ((size + 15) & ~15)))
+	{
+		csmemcpy(tag_data_get_pointer(data, offset, size), mopp_code, size);
+	}
+	else
+	{
+		offset = NONE;
+	}
+
+	return offset;
+}
+
+void mopp_code_data_byte_swap(void *block_element, void *address, long size)
+{
+	long offset;
+
+	for (offset = 0; offset < size; )
+	{
+		hkMoppCode *mopp_code = (hkMoppCode *)((char *)address + offset);
+
+		byte_swap_memory(mopp_code, 12, _4byte);
+		offset += (mopp_code->getSize() + 15) & ~15;
+	}
+
+	match_assert(THIS_FILE, 1574, offset==size);
+}
+#endif
