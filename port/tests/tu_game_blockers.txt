@@ -236,4 +236,3 @@ both units/bipeds.cpp
 both units/unit_action_system.cpp
 both units/units.cpp
 both units/vehicles.cpp
-both zlib/zip.c

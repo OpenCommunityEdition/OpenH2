@@ -60,22 +60,23 @@ The native game still cannot link. The first interactive menu is planned for M3.
 
 ### Native compilation
 
-The [Windows and Linux builds](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52125997571)
-compile the [810 TU 1.5 Debug source files](config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json).
+The [Windows and Linux builds](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52140900737)
+attempt to compile all [810 TU 1.5 Debug source files](config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json).
 Only complete x86 objects count. Host services, isolated tests and replacements
 contribute nothing to these totals. Both platforms are [blocked at the game entry](docs/m2-integration.md#reading-the-native-report).
 The percentages measure compilation only.
 
 | Target | Source files compiled | % | Files | Blocked |
 | --- | --- | ---: | ---: | ---: |
-| Windows x86 | `██████████████░░░░░░` | 74.81% | 606 / 810 | 204 |
-| Linux x86 | `██████████████░░░░░░` | 70.74% | 573 / 810 | 237 |
+| Windows x86 | `██████████████░░░░░░` | 74.94% | 607 / 810 | 203 |
+| Linux x86 | `██████████████░░░░░░` | 70.86% | 574 / 810 | 236 |
 
 <details>
 <summary>Progress by source folder</summary>
 
 | Folder | Windows x86 | Files | Linux x86 | Files |
 | --- | --- | ---: | --- | ---: |
+| `.` | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 |
 | `ai` | `███████████████████░` | 58 / 59 | `██████████████████░░` | 55 / 59 |
 | `animations` | `█████████████░░░░░░░` | 6 / 9 | `█████████████░░░░░░░` | 6 / 9 |
 | `bink` | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 |
@@ -95,7 +96,6 @@ The percentages measure compilation only.
 | `errors` | `████████████████████` | 1 / 1 | `████████████████████` | 1 / 1 |
 | `game` | `████████████████░░░░` | 28 / 34 | `████████████████░░░░` | 28 / 34 |
 | `geometry` | `██████████░░░░░░░░░░` | 1 / 2 | `██████████░░░░░░░░░░` | 1 / 2 |
-| `headers.cpp` | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 |
 | `hs` | `█████████████░░░░░░░` | 6 / 9 | `█████████████░░░░░░░` | 6 / 9 |
 | `input` | `██████████░░░░░░░░░░` | 2 / 4 | `██████████░░░░░░░░░░` | 2 / 4 |
 | `interface` | `██████████████████░░` | 119 / 128 | `██████████████████░░` | 116 / 128 |
@@ -123,7 +123,7 @@ The percentages measure compilation only.
 | `toolbox` | `███████████████░░░░░` | 3 / 4 | `███████████████░░░░░` | 3 / 4 |
 | `units` | `█████████████░░░░░░░` | 8 / 12 | `█████████████░░░░░░░` | 8 / 12 |
 | `visibility` | `████████████████████` | 7 / 7 | `████████████████████` | 7 / 7 |
-| `zlib` | `██████████████████░░` | 14 / 15 | `██████████████████░░` | 14 / 15 |
+| `zlib` | `████████████████████` | 15 / 15 | `████████████████████` | 15 / 15 |
 
 </details>
 
