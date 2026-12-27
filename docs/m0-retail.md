@@ -39,6 +39,7 @@ disc and temporary data local.
 | --- | --- |
 | [Entry](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L45-L91) and [shell](../versions/02.09.27.09809_TU1.5/source/shell/shell.cpp#L47-L107) | `main` entered `shell_initialize` and opened tags before the harness stopped at `main_loop`. The harness supplied launch, preferences, readiness, device and other unrelated startup callbacks. It called disposal separately. |
 | [Physical memory](../versions/02.09.27.09809_TU1.5/source/cache/physical_memory_map.cpp#L183-L204) | TU requested `0x30E4000` bytes at physical `0x61000` read-only. The allocator enables writes before the Debug fill. The replay checks page permissions for tag transfers. The earlier writable Shipping reservation would miss this transition. |
+| [Fatal startup](m2-physical-memory.md#fatal-startup) | A warning returned normally. A failed physical reservation reached assertion 173 before the shell exception handler. Both runs simulated a returning dump request. The TU executable then entered the halt routine. |
 | [Squad status and joins](m0-network-services.md#tu-debug-join-checks) | The pinned TU executable and x86 probe agreed on protocol 2, Debug type 2, build and minimum 9809, 30 build decisions and 19 remote join checks. No packets were sent. |
 | [Profile records](m2-integration.md#tu-profile-records-and-completion) | The x86 and executable checks matched 13 in-memory results, including failed reads, rejected writes and rollback requests. The [native worker](m2-integration.md#tu-profile-io-on-disk) also exercised disk reads, publication failures and restarts. |
 | [Frame and layer order](m0-comparisons.md#tu-frame-and-layer-order) | The executable and x86 tests agreed on five frame transitions and 50 layer decisions. Seven original scene calls checked layer order with simulated renderers. |
@@ -94,8 +95,8 @@ unverified.
 **R3 sign-off is blocked by the native game link.** The
 [link reports](m2-integration.md#reading-the-native-report) for both desktops
 list `system_debug_memory_internal`, `main_halt_and_catch_fire`, `system_exit`
-and `main_loop` among the missing definitions. The entry test intercepts the
-exit request, so it cannot verify how the game terminates.
+and `main_loop` among the missing definitions. The entry test checks the [assertion and dump request](m2-physical-memory.md#fatal-startup).
+It intercepts exit, so it cannot verify how the game terminates.
 
 The [Windows worker run](m2-file-reads.md#tu-tag-reads-through-the-worker) repeats the tag loads with native reads from temporary slots. The replay still supplies header callbacks and waits synchronously for each transfer.
 No native game loop, original hardware, complete disc integrity decision,
@@ -103,7 +104,7 @@ rendering or gameplay was exercised.
 
 | Owner | Next check |
 | --- | --- |
-| Shell and memory | The [isolated TU entry](m2-integration.md#tu-entry-and-shell) now drives [physical memory](m2-physical-memory.md). The [same-process test](m2-integration.md#tu-entry-faults-and-restart) covers faults and relaunch. Repeat the [reservation collision](m2-physical-memory.md#tu-debug-on-desktop-x86) with the linked game, real debug tracking and fatal handling before R3 sign-off. |
+| Shell and memory | The [isolated TU entry](m2-integration.md#tu-entry-and-shell) now drives [physical memory](m2-physical-memory.md). The [same-process test](m2-integration.md#tu-entry-faults-and-restart) covers faults and relaunch. Use the [M2.14 collision test](m2-physical-memory.md#fatal-startup) for the linked-game result. |
 | Files and tags | Repeat with one live worker and copied maps. Verify resource failures, live BSP transitions and cleanup with actual game callbacks. |
 | Storage | Repeat the [queued profile checks](m2-integration.md#tu-profile-io-on-disk) from the menu through selection and rollback. The [checkpoint test](m0-comparisons.md#tu-checkpoint-fallback) checks slot selection and header copies. Verify actual campaign writes and restore separately. |
 | Simulation, rendering and audio | Compare gameplay ticks and seeds after restoring the selected checkpoint. Compare [draw order](m0-comparisons.md#tu-frame-and-layer-order) and [pitch, spatial routing and effects](m0-mcpx.md#tu-debug-audio-decisions) in actual output. |

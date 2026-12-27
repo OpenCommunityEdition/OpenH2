@@ -24,7 +24,7 @@ def require(condition, reason):
 
 
 class TUReplay:
-    def __init__(self):
+    def __init__(self, *, run_display_assert=False):
         folder = ROOT / "config" / bootstrap.versions()["tu15_debug"]
         hashes = bootstrap.load_json(folder / "config.json")["sha256"]
         executable = ROOT / "orig/references/tu-1.5-debug/halo2debug.xbe"
@@ -55,7 +55,8 @@ class TUReplay:
             cpu.mem_write(section.va, xbe.read(section.va, section.raw_size))
         cpu.mem_map(STACK, 0x100000)
 
-        self.service("display_assert", self.fail)
+        if not run_display_assert:
+            self.service("display_assert", self.fail)
 
     def target(self, name):
         address, = self.targets[name]

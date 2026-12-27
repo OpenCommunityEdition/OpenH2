@@ -115,9 +115,10 @@ for the next launch to check.
 | Repeat normally after each case | The title, call order, code mapping and memory protections are checked again. Ten launches reach the successful exit observer. |
 
 Only the propagated exception needs manual stage cleanup in this test.
-Most shell services, the halt, assertion display and exit are observers.
-Repeat the [occupied-range check](m2-physical-memory.md#tu-debug-on-desktop-x86)
-with the linked game and actual fatal handling before R3 sign-off.
+The test runs the original [assertion display](../versions/02.09.27.09809_TU1.5/source/cseries/cseries.cpp#L149-L203).
+Most shell services, the halt, the stack dump request and exit are observers.
+See [fatal startup](m2-physical-memory.md#fatal-startup) for the comparison and
+the outstanding linked-game test.
 
 ### TU profile records and completion
 

@@ -17,8 +17,8 @@ The [simulation clock](m0-comparisons.md#tu-clock-and-campaign-seed),
 all four map routes and [persistent slot discovery](m2-file-reads.md#tu-persistent-slots).
 The [TU replay](m0-retail.md#tu-structure-bsp-switches) switches through all 78 BSPs.
 The [remaining R3 checks](m0-retail.md#remaining-r3-checks) need live services.
-Sign-off requires the [occupied memory test](m2-physical-memory.md#tu-debug-on-desktop-x86)
-through the linked game with real fatal handling.
+Use one [linked-game test](m2-physical-memory.md#fatal-startup) in M2.14 for
+the remaining R3 fatal startup evidence and the combined M2 review.
 
 The [standalone host](m1-review.md) runs separately. Earlier [memory](m2-physical-memory.md),
 [file](m2-file-reads.md), [shell](m2-integration.md#m27-combined-review) and
@@ -117,7 +117,7 @@ blocked.
 | M2.11 · [Input](#native-input-from-startup-to-gameplay) | First sample isolated | Exercise independent controllers and native mouse and keyboard through the original UI and gameplay callers. |
 | M2.12 · [Havok](#native-havok-adapter) | Selected — integration pending | Connect [Kirklandsig's reconstruction](m0-havok.md) to TU 1.5. Verify world creation, a real simulation step, callbacks and teardown on both desktops. |
 | M2.13 · [Networking](#networking-by-milestone) | Partial | Decide the heap from real allocations. Exercise transport, separate-machine LAN and local online tasks. |
-| M2.14 · [Media and timing](m2-integration.md#time-and-media) | Planned | Exercise video and audio together. Trace startup as far as it runs. Identify the first unresolved operation and verify its caller. |
+| M2.14 · [Media and timing](m2-integration.md#time-and-media) | Planned | Exercise video and audio together. Repeat [fatal startup](m2-physical-memory.md#fatal-startup) with real services on both desktops. Trace startup as far as it runs. Identify the first unresolved operation and verify its caller. |
 | M2.15 · Combined review | Pending | Verify [Debug and Release failure handling](#native-debug-and-release-builds). Review the full M2 diff, matching evidence, native link results, five comparisons and parity gaps. |
 
 **M2 exit.** Demonstrate the required caller tests on both desktops and account for every

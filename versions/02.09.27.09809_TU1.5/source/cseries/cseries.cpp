@@ -148,8 +148,11 @@ void cseries_dispose(void)
 #ifdef DEBUG
 void display_assert(char const *information, char const *file, long line, bool fatal)
 {
+#ifndef OPENH2_NATIVE
+	/* port: Clang saves the frame pointer around popad, shifting the saved registers. */
 	/* Restored before the exception is raised, so that the crash handler sees the registers of the caller. */
 	__asm pushad
+#endif
 
 	if (fatal && !is_debugger_present())
 	{
@@ -182,15 +185,21 @@ void display_assert(char const *information, char const *file, long line, bool f
 
 	if (fatal && !is_debugger_present())
 	{
+#ifndef OPENH2_NATIVE
+		/* port: only the Xbox path pushed the registers. */
 		__asm popad
+#endif
 
 		RaiseException(STACK_DUMP_EXCEPTION_CODE, 0, 0, NULL);
 		handle_fatal_error(NONE, information);
 	}
+#ifndef OPENH2_NATIVE
+	/* port: balance the Xbox pushad when no exception is raised. */
 	else
 	{
 		__asm popad
 	}
+#endif
 }
 #endif
 
