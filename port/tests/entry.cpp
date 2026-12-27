@@ -12,6 +12,7 @@
 #include "files/dvd.h"
 #include "files/utility_drive.h"
 #include "game/campaign.h"
+#include "input/controllers.h"
 #include "gpu/gpu_sdl.h"
 #include "main/game_preferences.h"
 #include "main/main.h"
@@ -85,6 +86,7 @@ decltype(rasterizer_is_initialized) host_rasterizer_is_initialized;
 decltype(rasterizer_dispose) host_rasterizer_dispose;
 void check_input_initialize(SDL_Window *window, bool fail);
 void check_input_dispose(void);
+void check_player_profiles(void);
 void check_sound_initialize(void);
 void check_sound_disposed(void);
 void host_sound_dispose(void);
@@ -458,6 +460,8 @@ void input_dispose(void)
 void main_loop(void)
 {
 	record_call(__func__);
+	if (SDL_getenv("OPENH2_TEST_SAVE") || SDL_getenv("OPENH2_TEST_WARM"))
+		check_player_profiles();
 	if (SDL_getenv("OPENH2_TEST_MAP_SAVE"))
 		global_preferences_flush();
 	/* Even the XDEMOS command ends in a space. Preserve the original
@@ -498,6 +502,10 @@ void global_preferences_initialize(void)
 		global_preferences_set_last_language(_language_german);
 		global_preferences_set_last_campaign_difficulty(_campaign_difficulty_level_hard);
 		global_preferences_set_build_number(BUILD_NUMBER);
+		global_preferences_set_last_used_player_profile(_controller0, L"Absent");
+		global_preferences_set_last_used_player_profile(_controller1, L"dEfAuLt");
+		global_preferences_set_last_used_player_profile(_controller2, L"\x9810\x8a2d");
+		global_preferences_set_last_used_player_profile(_controller3, L"01234567890123456789012345678901");
 		host_global_preferences_initialize();
 		CHECK(global_preferences_get_last_language() == _language_german);
 		global_preferences_flush();
@@ -785,11 +793,9 @@ static void check_host_fault(void)
 }
 #endif
 
-/* COFF also resolves unused profile, variant, data, pool, pause and screenshot paths. */
-bool player_profile_get_by_name(wchar_t const *, struct s_player_profile *, long *) { abort(); }
+/* COFF also resolves unused variant, data, pool, pause and screenshot paths. */
 bool game_variant_get_by_name(wchar_t const *, s_game_variant *, long *) { abort(); }
 s_game_variant *build_default_game_variant(s_game_variant *, e_game_variant_type) { abort(); }
-wchar_t *ustrnzcpy(wchar_t *, wchar_t const *, long) { abort(); }
 
 long memory_pool_allocation_size(long)
 {
@@ -844,6 +850,7 @@ void system_exit(int code)
 	CHECK(code == EXIT_SUCCESS && !physical_memory_get_remaining());
 	CHECK(cseries_disposed && !runtime_buffer && !*shell_get_command_line());
 	CHECK(!dvd_file_count() && !XMountSecondaryUtilityDrive());
+	CHECK(!utility_saved_games_directory("n:\\sgf"));
 	CHECK(!utility_font_directory);
 	for (long i = 0; i < k_public_font_id_count; i++)
 		CHECK(font_get_font_index((e_font_id)i) == _font_index_fallback);

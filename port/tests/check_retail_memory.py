@@ -13,8 +13,9 @@ def check(image):
     cpu = retail_cpu(image)
     from unicorn import x86_const as x86
 
+    # player_profile_get_by_name probes a 0x4104-byte frame for the index list.
     stack = 0x1001000
-    cpu.mem_map(stack - 4096, 8192)
+    cpu.mem_map(stack - 0x6000, 0x7000)
 
     def words(address, count):
         return struct.unpack(f"<{count}I", cpu.mem_read(address, count * 4))
@@ -256,6 +257,43 @@ def check(image):
     if any(words(0x4E6420, 13)):
         raise ValueError("Shipping retained physical memory bounds at shutdown")
     print("Verified Shipping allocation arguments, game state, tag rounding, stage bounds and release")
+
+    # Skip the directory check and supply the cached English language, then
+    # give the menu allocator writable storage after the virtual call.
+    menu = 0x3000000
+    cpu.mem_map(menu, 0x6C000)
+    cpu.mem_write(0x47FF38, bytes(4))
+    run(0x21569B, 0x215718, limit=256)
+    cpu.reg_write(x86.UC_X86_REG_EAX, menu)
+    run(0x21588A, 0x2158F2, limit=100000)
+    if words(menu + 0x4BEFC, 1) != (123,) or words(0x55C15C, 1) != (124,):
+        raise ValueError("Shipping menu index salt differs")
+    run(0x216760, 0x2167FF, limit=4096)
+    # Exercise the actual controller 1 setter, getter and built-in profile read.
+    name, index, profile = stack + 16, stack + 48, stack + 64
+    cpu.mem_write(name, "dEfAuLt\0".encode("utf-16le"))
+    cpu.mem_write(stack + 4, struct.pack("<I", name))
+    cpu.reg_write(x86.UC_X86_REG_EAX, 1)
+    run(0x120DF0, 0x120E19, limit=512)
+    cpu.reg_write(x86.UC_X86_REG_EAX, 1)
+    cpu.reg_write(x86.UC_X86_REG_ECX, index)
+    run(0x120E20, 0x120E33, limit=4096)
+    slot, = words(index, 1)
+    if slot != (123 << 22 | 1 << 21):
+        raise ValueError("Shipping remembered profile lookup differs")
+    for selected, stop, display in ((slot, 0x1A055A, "Default"), (0xFFFFFFFF, 0x1A0552, "Guest")):
+        cpu.mem_write(profile, b"\xA5" * 0x1E0)
+        cpu.reg_write(x86.UC_X86_REG_EDX, selected)
+        cpu.reg_write(x86.UC_X86_REG_EAX, profile)
+        run(0x1A0540, stop, limit=4096)
+        expected = bytearray(0x1E0)
+        expected[4] = 1
+        expected[8:8 + len(display) * 2] = display.encode("utf-16le")
+        expected[0x102] = 3
+        expected[0x118] = expected[0x11B] = 10
+        if not cpu.reg_read(x86.UC_X86_REG_AL) or cpu.mem_read(profile, len(expected)) != expected:
+            raise ValueError(f"Shipping {display} profile differs")
+    print("Verified Shipping menu storage, remembered controller name, Default and Guest profiles")
 
 
 if __name__ == "__main__":

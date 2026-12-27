@@ -156,14 +156,16 @@ All rows need in-game verification. The fixture covers only the cases above.
 ## Halo 2 integration requirements
 
 Target a versioned Halo 2 service compatible with [Blam-Network/api](https://github.com/Blam-Network/api).
-The integration repository is undecided. Keep the service address and API
-version configurable in the client adapter. Develop local tests without
-assuming write access to the upstream repository or an OpenH3 fork.
+The team has write access to [OpenCommunityEdition/BlamNetwork-api](https://github.com/OpenCommunityEdition/BlamNetwork-api).
+Its [initial main revision](https://github.com/OpenCommunityEdition/BlamNetwork-api/tree/c2ac57c5e4ad4be785f5897f69fca0447bc89bcd/src)
+has Halo 3 and Reach modules under `lsp`, with no Halo 2 module or `ares_live`
+source directory. Keep the service address and API version configurable
+in the client adapter. Local profiles and System Link must work offline.
 Use the [OpenH3 reference at `760aaf85`](https://github.com/Blam-Network/api/tree/760aaf85e5c59b3ce431bbf8af77cf269ccb8f3e/src/ares_live)
 for design review. Its [module](https://github.com/Blam-Network/api/blob/f02f28dd5a44b692cf20581ef16db564976f564d/src/ares_live/ares_live.module.ts)
 was present on `feature/ares-live-signalling` at `f02f28dd`. The same path
 was absent from [main at `c2ac57c5`](https://github.com/Blam-Network/api/tree/c2ac57c5e4ad4be785f5897f69fca0447bc89bcd/src).
-Before live integration, confirm the authorised repository, revision,
+Before live integration, confirm the deployed revision,
 service owner, staging endpoint and test accounts. Record which local
 assumptions differ from the deployed service and repeat affected checks.
 

@@ -79,6 +79,42 @@ def sound_startup():
     ])
 
 
+def saved_game_files():
+    """Keep menu storage independent of the Xbox dashboard image and device APIs."""
+    source = "saved_games/saved_game_files.cpp"
+    return [
+        section(source, "/* ---------- headers */", "#include <new>"),
+        section(source, "#define THIS_FILE", "long m_enumerated_index;\n};"),
+        section(source, "/* ---------- prototypes */",
+                "get_hardcoded_default_player_profile_name_string(e_language language);"),
+        section(source, "inline ENUM_POSTFIX_INCREMENT(e_memory_unit)",
+                "s_saved_game_files_globals g_saved_game_files_globals = { 0 };"),
+        "static_assert(sizeof(s_saved_game_files_main_menu_globals) == 0x6BF00);",
+        "static_assert(sizeof(s_enumerated_saved_game_file) == 0x40);",
+        *functions(source, "saved_game_files_initialize saved_game_files_initialize_for_new_map "
+                   "saved_game_files_dispose_from_old_map saved_game_files_dispose wait_for_async_io_completion "
+                   "saved_game_files_initialize_from_main_menu saved_game_files_memory_initialize "
+                   "saved_game_files_memory_dispose saved_game_files_memory_initialize_internal "
+                   "saved_game_files_memory_dispose_internal saved_game_files_enumerate_available_to_controller "
+                   "saved_game_file_get_display_name saved_game_file_read_blocking saved_game_file_read_nonblocking "
+                   "saved_game_index_compare saved_game_files_build_ascii_memory_unit_pathname "
+                   "find_and_create_directory_if_necessary enumerate_default_player_profiles "
+                   "get_cached_saved_game_file_entry build_saved_game_file_index saved_game_file_get_file_name "
+                   "saved_game_file_get_display_id saved_game_is_default_from_saved_game_file_index "
+                   "enumerated_index_from_saved_game_file_index memory_unit_from_saved_game_file_index "
+                   "type_from_saved_game_file_index salt_from_saved_game_file_index saved_game_files_get_last_error "
+                   "saved_game_files_reset_last_error saved_game_files_set_last_error get_saved_game_full_path"),
+        section(source, "c_saved_game_file_enumerator::c_saved_game_file_enumerator", "return found;\n}"),
+        *functions(source, "string_list_get_hardcoded_normal_string_by_language "
+                   "get_hardcoded_player_profile_display_name_string get_hardcoded_slayer_display_name_string "
+                   "get_hardcoded_koth_display_name_string get_hardcoded_race_display_name_string "
+                   "get_hardcoded_oddball_display_name_string get_hardcoded_juggernaut_display_name_string "
+                   "get_hardcoded_headhunter_display_name_string get_hardcoded_ctf_display_name_string "
+                   "get_hardcoded_assault_display_name_string get_hardcoded_territories_display_name_string "
+                   "get_hardcoded_playlist_display_name_string get_hardcoded_default_player_profile_name_string"),
+    ]
+
+
 def queue():
     source = "cseries/async.cpp"
     return "\n".join([

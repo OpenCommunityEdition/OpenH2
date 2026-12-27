@@ -753,6 +753,45 @@ and stop at the first missing behaviour. Report the caller and input.
 4. In M3 require a presented menu frame, audible output and visible response
    to input, followed by a complete clean exit.
 
+### Player storage and built-in profiles
+
+M2.8 starts with the [saved-game system](../versions/02.09.27.09809/source/game/game.cpp#L238)
+and its [map memory callbacks](../versions/02.09.27.09809/source/main/main_game.cpp#L126).
+The [entry test](../port/tests/entry_profiles.cpp) calls them inside the test
+`main_loop` with input and the worker running. Run
+`python port/build.py game --report-only` for the isolated cold and warm starts.
+
+1. [saved_game_files_initialize](../versions/02.09.27.09809/source/saved_games/saved_game_files.cpp#L209)
+   checks the index directory `N:\sgf`. The [utility drive](../port/src/files/utility_drive.cpp)
+   exposes this virtual directory only while the secondary drive is mounted.
+   The hard drive reported by input has a separate player root, `U:\`.
+2. The multiplayer memory configuration used by the menu allocates
+   `0x6BF00` bytes. With no loaded string list, the test passes `NONE` to
+   `saved_game_files_initialize_from_main_menu`. English gives one built-in
+   Default profile. Excluding defaults gives an empty list. An empty name
+   with an output profile builds Guest without assigning an index.
+3. [Preferences](../versions/02.09.27.09809/source/main/game_preferences.cpp#L181-L198)
+   store four 32-unit names. The test saves distinct names, checks termination
+   and padding, then reopens the authenticated record. Controller 1's
+   `dEfAuLt` resolves through [player_profile_get_by_name](../versions/02.09.27.09809/source/saved_games/player_profile.cpp)
+   on both starts. Releasing and allocating menu memory restores the page
+   budget and changes the index salt from 123 to 124. Resolve the name again
+   each time. [Native text operations](../port/src/text/unicode.cpp) use
+   16-bit units and C-locale case comparison on both desktops.
+
+The [local Shipping replay](../port/tests/check_retail_memory.py) skips the
+directory check, supplies English and provides the menu allocation. It runs
+default enumeration at `0x216760`, the preference setter and getter at
+`0x120DF0` and `0x120E20`, and profile reads at `0x1A0540`. Both checks
+verify the first index and every byte of the two 480-byte profiles.
+
+The [native source selection](../port/tools/native_sources.py) leaves the
+dashboard image and Xbox device calls outside the partial unit. The entry
+test stops on unexpected disk reads or string-list access. Next, connect
+custom save discovery, validation and queued reads on isolated player
+storage. Creation, writes, removal, the loaded menu and online identity
+remain unverified. The full game link still reports the missing providers.
+
 ### Data dependencies
 
 Read only from the player's retail ISO through M6. At each consumer record

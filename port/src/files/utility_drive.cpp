@@ -161,6 +161,13 @@ bool XMountSecondaryUtilityDrive(void)
 	return secondary_mounted;
 }
 
+/* The mounted N: drive supplies the saved-game index directory. Player
+   files themselves live on U: and never resolve under the utility root. */
+bool utility_saved_games_directory(char const *path)
+{
+	return secondary_mounted && (!SDL_strcasecmp(path, "n:\\sgf") || !SDL_strcasecmp(path, "n:\\sgf\\"));
+}
+
 void utility_drives_unmount(void)
 {
 	utility_font_directory = false;
