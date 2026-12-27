@@ -163,8 +163,10 @@ seed at 42. Only the separate local seed uses simulated system time and `rand`.
 A quarter-second frame at 30 Hz normally stops at two ticks in these cases.
 During a cinematic it runs seven and retains half a tick. Compare the exact
 32-bit duration and fractional tick after every frame, including pause,
-remote time adjustment, partial and complete discard, then start another
-map with no time carried over.
+remote time adjustment and partial or complete discard. Discarding the only
+tick of a 1/16-second frame at 30 Hz leaves 0.875 ticks for the next
+frame and reports zero elapsed game time. Starting another map clears the
+fraction.
 
 The simulation comparator checks game time and the seed after every
 completed tick. With one valid campaign player, positive yaw and zero pitch

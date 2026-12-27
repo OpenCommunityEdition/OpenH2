@@ -37,7 +37,7 @@ FRAMES = (
     (Frame(1/30, available=2, match_remote=1, mask=0x8000), 1, 2, 8),
     (Frame(1/30, available=10, match_remote=1, mode=2), 10, 10, 0),
     (Frame(1/8, limit=1, mask=0), 2, 2, 0),
-    (Frame(1/8, limit=0), 2, 2, 4),
+    (Frame(1/16, limit=0), 1, 1, 4),
     (Frame(1/4, available=1, mode=2), 1, 1, 0),
     (Frame(1/120), 0, 0, 4),
 )
@@ -144,14 +144,20 @@ def check(results):
                 reference.append(dict(record, game_time=tick, random_seed=seed))
                 observed.append(dict(record, game_time=current, random_seed=value))
 
-            # Only uninterrupted frames retain the fractional part.
-            desired = single(single(single(frame.seconds) * rate) + fraction)
+            # A tick limit clears the fraction. A later discard changes
+            # the elapsed game time without touching that saved fraction.
+            world_dt = single(frame.seconds)
+            desired = single(single(world_dt * rate) + fraction)
+            tick_length = single(1 / rate)
             if frame.paused or elapsed != int(desired):
                 fraction = 0.0
-                dt = single(1 / rate) * actual
+                dt = single(tick_length * elapsed)
             else:
                 fraction = desired - elapsed
-                dt = frame.seconds
+                dt = world_dt
+            if actual < elapsed:
+                lost = single(tick_length * (elapsed - actual))
+                dt = max(dt - lost, 0.0) if actual else 0.0
             expected = rate, elapsed, bits(dt), bits(fraction)
             *timing, current, value = next(results)
             if tuple(timing) != expected:
