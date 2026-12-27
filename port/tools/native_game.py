@@ -252,12 +252,13 @@ def tu_reads():
     cache = "cache/cache_files.cpp"
     maps = "cache/cache_files_windows.cpp"
     return "\n".join([
+        *functions("src/files/file_references.cpp", "get_current_file_time file_compare_last_modification_dates",
+                   root=PORT),
         tu_section("shell/shell.h", "#define BUILD_NUMBER", "\n"),
         tu_section(CSERIES, "void *csmemcpy("),
         # TU defines these two debug wrappers after undoing the C runtime macros.
         '#pragma push_macro("strlen")', "#undef strlen", tu_section(CSERIES, "unsigned int strlen_debug("),
         '#pragma pop_macro("strlen")',
-        *functions("src/files/file_references.cpp", "get_current_file_time file_compare_last_modification_dates", root=PORT),
         '#pragma push_macro("strncpy")', "#undef strncpy", tu_section(CSERIES, "char *strncpy_debug("),
         '#pragma pop_macro("strncpy")',
         *functions(CSERIES, "csstrnzcpy csstrnlen csstrnzcat csstrnlwr csstrtok csnzprintf cvsnzprintf", root=TU_SOURCE),

@@ -41,10 +41,11 @@ the driver then supplies just the first 2,048 bytes of each slot. It fills
 the path as [the TU copy caller does](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L998).
 Warm discovery uses 18 tasks. Each slot needs a create, size query and read.
 The test checks every accepted header against disk and every rejected header
-against zeroes. The disc stays read-only.
+against zeroes. Each warm launch must leave all six disk headers unchanged.
+The disc stays read-only.
 
 [Slot validation](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L417-L548)
-depend on the slot order. For each independent checksum change, both the
+depends on the slot order. For each independent checksum change, both the
 [executable replay](../port/tests/check_tu_startup.py) and the native worker
 check all six results. These are the rejected slots in the Windows disc test.
 

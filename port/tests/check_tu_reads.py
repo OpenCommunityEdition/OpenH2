@@ -115,10 +115,16 @@ def check_slots(exe, image, scenarios):
         headers = [cached_header(path, read_at(stream, files[path][0], SECTOR)) for path in paths]
         slots = [Path(temp) / f"{'z' if i < 2 else 'n'}-cache{i:03d}.map" for i in range(6)]
 
-        def inspect(expected, tasks=18):
-            result = subprocess.run([exe, image, "--slots", temp], check=True, timeout=30, stdout=subprocess.PIPE, text=True)
+        def inspect(expected, on_disk, tasks=18):
+            result = subprocess.run([exe, image, "--slots", temp], check=True, timeout=30,
+                                    stdout=subprocess.PIPE, text=True)
             if result.stdout.strip() != f"{expected} {tasks}":
                 raise ValueError(f"Expected {expected} in {tasks} tasks, got {result.stdout.strip()}")
+
+            for slot, header in zip(slots, on_disk):
+                with slot.open("rb") as cache:
+                    if cache.read(SECTOR) != header:
+                        raise ValueError(f"Warm discovery changed {slot.name}")
 
         def put(index, header):
             with slots[index].open("r+b") as cache:
@@ -126,21 +132,19 @@ def check_slots(exe, image, scenarios):
 
         # Cold slots queue create, size query, resize and write. Warm slots
         # queue create, size query and read. Only populate the header sectors.
-        inspect("000000", 24)
+        inspect("000000", [], 24)
         for i, header in enumerate(headers):
             put(i, header)
-        inspect("111111")
+        inspect("111111", headers)
         for i, header in enumerate(headers):
             changed = bytearray(header)
             changed[0x144] ^= 1
             put(i, changed)
-            inspect(BAD_CHECKSUM_SLOTS[i])
+            on_disk = headers.copy()
+            on_disk[i] = changed
+            inspect(BAD_CHECKSUM_SLOTS[i], on_disk)
             put(i, header)
-        inspect("111111")
-        for slot, header in zip(slots, headers):
-            with slot.open("rb") as cache:
-                if cache.read(SECTOR) != header:
-                    raise ValueError("Warm discovery changed a cached header")
+        inspect("111111", headers)
         print("Verified TU startup and recovery after six independent slot checksum changes")
 
 
