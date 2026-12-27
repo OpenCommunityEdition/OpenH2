@@ -111,7 +111,7 @@ blocked.
 | M2.12 · [Havok](#native-havok-adapter) | Selected — integration pending | Connect [Kirklandsig's reconstruction](m0-havok.md) to TU 1.5. Verify world creation, a real simulation step, callbacks and teardown on both desktops. |
 | M2.13 · [Networking](#networking-by-milestone) | Partial | Decide the heap from real allocations. Exercise transport, separate-machine LAN and local online tasks. |
 | M2.14 · [Media and timing](m2-integration.md#time-and-media) | Planned | Exercise video and audio together. Trace startup as far as it runs. Identify the first unresolved operation and verify its caller. |
-| M2.15 · Combined review | Pending | Review the full M2 diff, matching evidence, native link results, five comparisons and parity gaps. |
+| M2.15 · Combined review | Pending | Verify [Debug and Release failure handling](#native-debug-and-release-builds). Review the full M2 diff, matching evidence, native link results, five comparisons and parity gaps. |
 
 **M2 exit.** Demonstrate the required caller tests on both desktops and account for every
 dependency needed at boot, including indirect calls and runtime data. Record the actual link
@@ -132,6 +132,28 @@ the [TU game report](m2-integration.md#reading-the-native-report) separately fro
 September diagnostics. Add Havok tests as each group of functions is integrated. Keep all private inputs
 out of CI. Publish diagnostic results only. Arrange real Linux GPU, audio, controller, retail
 data and mixed-machine tests alongside hosted Linux checks.
+
+### Native Debug and Release builds
+
+Build both configurations from the same TU 1.5 Debug game code. These are native
+build options. Keep the four Xbox matching configurations, TU fixes, data layouts,
+timing and [network admission rules](m0-network-services.md#tu-debug-join-checks)
+unchanged. Switching to Release must not advertise an Xbox Shipping build.
+
+| Native build | On the first failed assertion | On a fatal error |
+| --- | --- | --- |
+| Debug | Stop at the failing site. Capture the expression, file, line and call stack. Break into an attached debugger or terminate with a diagnostic. | Stop immediately and preserve the first failure. |
+| Release | Log a recoverable failure once and keep playing when the game can continue safely. Reject a failed operation before it can publish invalid state or overwrite a good save. | Stop the game with a clear error if safe recovery is impossible. |
+
+Keep validation and required work outside assertions. Remove diagnostic work from
+Release only after checking its callers and comparing both builds on the same inputs.
+For example, verify that omitting a read history leaves transferred bytes, completion
+order and error handling unchanged. Retain memory protection and save integrity checks.
+
+In M2, exercise each policy in an isolated process on both x86 targets. Trigger two
+assertions and verify Debug stops at the first. Verify Release reaches the next valid
+operation after a recoverable failure. Force a fatal error in both and check that no
+further game work runs. Repeat on Android in M8.
 
 ### Run the x86 check locally
 
@@ -425,7 +447,8 @@ hardware-only uncertainties. Emulation cannot establish physical NV2A or MCPX be
 
 ### M6 release rehearsal
 
-Complete these checks on clean stock desktop packages before M7.
+Complete these checks on clean stock desktop [Release builds](#native-debug-and-release-builds) before M7.
+Replay the same sessions in Debug and investigate any difference in game behaviour.
 
 | Rehearsal | Required evidence |
 | --- | --- |
