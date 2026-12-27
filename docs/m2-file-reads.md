@@ -1,5 +1,8 @@
 # M2 native file reads and map copies
 
+These sep27 tests provide code verification only. Repeat them through
+[TU Debug callers](phase-1.md#tu-15-migration) with retail data.
+
 Build the [desktop host](m1-desktop-host.md#build-and-run) first for its
 pinned SDL3 library. Use the [game toolchain](m2-integration.md#build-boundaries)
 for the worker's C++ exceptions. Windows CI selects LLVM 23.1.4 before
@@ -86,7 +89,7 @@ the cancellation point.
 | A new request of equal or higher priority arrives | The current copy halts. A pending replacement waits for cleanup. An urgent read can overtake the background retry. |
 | Stop during a data block | The outstanding task finishes. The source closes and the buffer is released. The cleared slot header stays invalid. The open map remains available. |
 | Stop after the final header write, before completion is published | The synthetic slot stays unloaded in memory. A later header read finds the completed bytes on disk. |
-| Stop a pending request | Only its action is cleared. Its name survives and it runs as a precache. This is sep27 evidence. Shipping behaviour remains unverified. |
+| Stop a pending request | Only its action is cleared. Its name survives and it runs as a precache. This is sep27 evidence. Recheck this decision in TU Debug. |
 | Missing source or damaged body | The original open or realtime checksum check fails. Three failed attempts exhaust the retry limit. |
 | Successful copy | The original state machine flushes data before writing the header. Open the new slot and compare every byte after its header against the DVD. |
 | Shutdown with a full queue | Reprioritise a queued read, drain all 150 entries, join, restart and reject the retired task ID. |

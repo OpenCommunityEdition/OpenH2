@@ -553,7 +553,7 @@ Animation streaming, decoding and playback remain unverified.
 
 The [shell](../versions/02.09.27.09809/source/shell/shell.cpp#L79-L110)
 creates game state after the animation cache and disposes it first.
-The desktop game compiles both sep27 game state files. The
+The verification driver compiles both sep27 game state files. The
 [entry check](../port/tests/entry_game_state.cpp) exercises selected
 definitions through those shell calls.
 
@@ -762,9 +762,9 @@ establish crash recovery on Xbox hardware.
 
 ### Remaining checks
 
-Follow the [entry point](../versions/02.09.27.09809/source/shell/shell_xbox.cpp#L46-L106),
-[shell](../versions/02.09.27.09809/source/shell/shell.cpp#L53-L120)
-and [main loop](../versions/02.09.27.09809/source/main/main.cpp).
+Follow the [TU entry point](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L35-L68),
+[shell](../versions/02.09.27.09809_TU1.5/source/shell/shell.cpp#L47-L107)
+and [main loop](../versions/02.09.27.09809_TU1.5/source/main/main.cpp#L135).
 Use the [stage tests](m2-boot-symbols.md#first-integration-checks)
 and stop at the first missing behaviour. Report the caller and input.
 
@@ -785,9 +785,13 @@ and stop at the first missing behaviour. Report the caller and input.
 
 ### Player storage and built-in profiles
 
-M2.8 starts with the [saved-game system](../versions/02.09.27.09809/source/game/game.cpp#L238)
-and its [map memory callbacks](../versions/02.09.27.09809/source/main/main_game.cpp#L126).
-The [entry test](../port/tests/entry_profiles.cpp) calls them inside the test
+For TU integration, start with the [saved-game system](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L256)
+and [memory callbacks](../versions/02.09.27.09809_TU1.5/source/main/main_game.cpp#L126).
+The sep27 checks below document earlier code verification.
+
+The [saved-game system](../versions/02.09.27.09809/source/game/game.cpp#L238)
+and its [map memory callbacks](../versions/02.09.27.09809/source/main/main_game.cpp#L126)
+run in the [entry test](../port/tests/entry_profiles.cpp) inside the test
 `main_loop` with input and the worker running. Run
 `python port/build.py game --report-only` for the isolated cold and warm starts.
 
@@ -954,19 +958,19 @@ stand-ins as parity evidence.
 
 Keep the game's pass selection and ordering. Trace both submission paths
 through the reviewed Direct3D layer and Vulkan renderer.
-[rasterizer_submit_indices](../versions/02.09.27.09809/source/rasterizer/xbox/rasterizer_xbox_submit.cpp)
-uses a Direct3D device draw. The [screen quad](../versions/02.09.27.09809/source/rasterizer/xbox/rasterizer_xbox_dynavobgeom.cpp)
-sets up its shaders and calls [rasterizer_dynamic_geometry_new](../versions/02.09.27.09809/source/rasterizer/xbox/rasterizer_xbox_dynamic_geometry.cpp),
+[rasterizer_submit_indices](../versions/02.09.27.09809_TU1.5/source/rasterizer/xbox/rasterizer_xbox_submit.cpp)
+uses a Direct3D device draw. The [screen quad](../versions/02.09.27.09809_TU1.5/source/rasterizer/xbox/rasterizer_xbox_dynavobgeom.cpp)
+sets up its shaders and calls [rasterizer_dynamic_geometry_new](../versions/02.09.27.09809_TU1.5/source/rasterizer/xbox/rasterizer_xbox_dynamic_geometry.cpp),
 whose immediate path writes NV2A begin, inline vertex and end commands directly.
 Both paths must see the same ordered device state.
 
 1. Record state changes, resource references, push-buffer words and draws
    with a frame and draw index. Decode the methods the game uses, including
-   [vertex attribute writes](../versions/02.09.27.09809/source/rasterizer/xbox/rasterizer_xbox_pushbuffer.h).
+   [vertex attribute writes](../versions/02.09.27.09809_TU1.5/source/rasterizer/xbox/rasterizer_xbox_pushbuffer.h).
    Validate lengths, indices, strides and primitive boundaries. Fail a test
    on an unknown method or truncated stream. Preserve state across calls.
 2. Verify vertex declarations, constants, vertex programs, texture stages,
-   [pixel combiners](../versions/02.09.27.09809/source/rasterizer/xbox/rasterizer_xbox_shader_submit_new.cpp)
+   [pixel combiners](../versions/02.09.27.09809_TU1.5/source/rasterizer/xbox/rasterizer_xbox_shader_submit_new.cpp)
    and final outputs. Check the generated GLSL and the [SPIR-V](https://docs.vulkan.org/spec/latest/chapters/shaders.html)
    produced by glslang.
    Test signed inputs, precision, saturation, alpha kill and changes to
@@ -990,9 +994,9 @@ later pass. Never select a fix by map, shader name or texture identity.
 
 ## Native input from startup to gameplay
 
-[input_get_mouse_state](../versions/02.09.27.09809/source/input/input_xbox.cpp)
-returns `NULL`. Both [UI event handling](../versions/02.09.27.09809/source/interface/user_interface_controller.cpp)
-and [player_control_get_controller_input](../versions/02.09.27.09809/source/game/player_control.cpp)
+[input_get_mouse_state](../versions/02.09.27.09809_TU1.5/source/input/input_xbox.cpp)
+returns `NULL`. Both [UI event handling](../versions/02.09.27.09809_TU1.5/source/interface/user_interface_controller.cpp)
+and [player_control_get_controller_input](../versions/02.09.27.09809_TU1.5/source/game/player_control.cpp)
 check for a gamepad. Handle device ownership, profile selection and UI input
 as well as gameplay. A player with only a keyboard and mouse must never
 need a connected controller.
@@ -1002,7 +1006,7 @@ pointer support. Defer user-facing rebinding and mouse settings to M7.
 Test a physical controller on each desktop as well as replayed input traces.
 
 - **Controllers.** Feed [SDL3 gamepads](https://wiki.libsdl.org/SDL3/CategoryGamepad)
-  through the original [input abstraction](../versions/02.09.27.09809/source/input/input_abstraction.cpp).
+  through the original [input abstraction](../versions/02.09.27.09809_TU1.5/source/input/input_abstraction.cpp).
   Preserve four player slots, saved layouts, Black and White actions, analog
   thresholds, trigger ranges, dead zones, sensitivity, inversion, acceleration,
   aim assist and rumble. Document differences on digital-only buttons.
@@ -1028,14 +1032,14 @@ Test a physical controller on each desktop as well as replayed input traces.
 ## Time and media
 
 - **Time and physics.** Preserve input sampling, simulation and network order,
-  [game_time_update](../versions/02.09.27.09809/source/game/game_time.cpp),
+  [game_time_update](../versions/02.09.27.09809_TU1.5/source/game/game_time.cpp),
   `main_render` and `sound_render`. Replay identical inputs at different
-  presentation rates and compare tick counts and state. [havok_update](../versions/02.09.27.09809/source/physics/havok.cpp)
+  presentation rates and compare tick counts and state. [havok_update](../versions/02.09.27.09809_TU1.5/source/physics/havok.cpp)
   calls an external world simulation using `game_tick_length` and explicit
   floating-point handling. Test the [native Havok adapter](phase-1.md#native-havok-adapter)
   against the M0 reference cases. Compare falling bodies, contacts,
   ray casts, constraints, vehicles and checkpoint restores tick by tick.
-- **Media.** Trace [Bink playback](../versions/02.09.27.09809/source/bink/bink_playback.cpp)
+- **Media.** Trace [Bink playback](../versions/02.09.27.09809_TU1.5/source/bink/bink_playback.cpp)
   through video upload and sound routing. Verify decoding, pacing, channel
   mapping, synchronisation, skip, interruption and return to gameplay. Test
   engine-driven cinematics separately.
@@ -1052,7 +1056,7 @@ audio callback. Compare timing against the original tick sequence.
   [NV2A combiner decoding](https://github.com/OpenCommunityEdition/OpenCE/blob/cc6a0edaf0f5ebab09818519585bc76e04b13a18/port/linux/src/nv2a_psh.c)
   and [HRTF measurements](https://github.com/OpenCommunityEdition/OpenCE/blob/cc6a0edaf0f5ebab09818519585bc76e04b13a18/tools/harness/tests/test_hrtf.py).
   The measurement method is useful, but its Full HRTF reference differs
-  from the light four-channel mode selected by [sep27](phase-1.md#mcpx-audio-through-sdl3).
+  from the light four-channel mode selected by [TU Debug](../versions/02.09.27.09809_TU1.5/source/sound/sound_dsound_xbox.cpp#L493).
 - **[Kirklandsig's Halo 2 port](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/port/README.md#L370-L383).**
   Check how it identifies missing symbols, translates graphics to Vulkan
   and compares simulation ticks. Distinguish its native changes from its

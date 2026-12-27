@@ -109,7 +109,7 @@ rounds each 26,200-byte request to a 32,768-byte slot. Two slots need
 Compaction cannot return the first live slot. Step 8 rounds to 16 bytes
 and fits all three. In the mixed test many partially occupied page spans
 can strand space in the wrong size classes. Compare the first failed
-allocation with retail before changing any class, heap size or limit.
+allocation with TU Debug before changing any class, heap size or limit.
 
 ## Throughput and latency
 
@@ -143,7 +143,7 @@ within one 100 ns timer tick. It does not mean the operation was free.
 1. **Kirk.** Keep the original class tables and retry policy in the
    comparison. Replay actual campaign and multiplayer allocations, including
    the first failure with each live set. Determine whether page rounding,
-   retained spans and out-of-arena metadata reproduce the retail limits
+   retained spans and out-of-arena metadata reproduce the TU Debug limits
    and whether every caller receives its required alignment.
 2. **Step 8.** The [benchmark adapter](../port/benchmarks/network_heap/step8.cpp)
    supplies a live-pointer walk for the check at

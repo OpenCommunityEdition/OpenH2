@@ -60,10 +60,10 @@ service. Offline and System Link play require no account, internet or API.
 
 | Players can… | Required on day one |
 | --- | --- |
-| Play the whole campaign | Finish solo and [two-player split-screen co-op on one machine](../versions/02.09.27.09809/source/networking/logic/life_cycle/life_cycle_handler_in_game.cpp). Check every mission and difficulty, cinematics, progress, death, restart and the original save rules for each mode. |
-| Play together on one device | Support two to [four local players](../versions/02.09.27.09809/source/game/players.h), independent profiles, controls, HUDs, views, audio and scoring. Exercise supported split-screen combinations on LAN and online too. |
-| Run custom games | Play every stock map, preset and [game type](../versions/02.09.27.09809/source/game/game_engine_list.cpp) including Slayer, Capture the Flag, Assault, Oddball, King of the Hill, Juggernaut and Territories. Edit, save, reload and replay variants. |
-| Play across machines | Play over System Link without internet access. Play online through Blam-Network, including mixed-platform groups and [16-player sessions](../versions/02.09.27.09809/source/game/game.h) where allowed. |
+| Play the whole campaign | Finish solo and [two-player split-screen co-op on one machine](../versions/02.09.27.09809_TU1.5/source/networking/logic/life_cycle/life_cycle_handler_in_game.cpp). Check every mission and difficulty, cinematics, progress, death, restart and the original save rules for each mode. |
+| Play together on one device | Support two to [four local players](../versions/02.09.27.09809_TU1.5/source/game/players.h), independent profiles, controls, HUDs, views, audio and scoring. Exercise supported split-screen combinations on LAN and online too. |
+| Run custom games | Play every stock map, preset and [game type](../versions/02.09.27.09809_TU1.5/source/game/game_engine_list.cpp) including Slayer, Capture the Flag, Assault, Oddball, King of the Hill, Juggernaut and Territories. Edit, save, reload and replay variants. |
+| Play across machines | Play over System Link without internet access. Play online through Blam-Network, including mixed-platform groups and [16-player sessions](../versions/02.09.27.09809_TU1.5/source/game/game.h) where allowed. |
 | Find friends and stay together | Use the original menus for sign-in, guests, friends, recent players, presence, invitations, parties, clans, messages, voice, privacy and feedback. Keep the party together between games where Xbox does. |
 | Compete and track results | Use Quickmatch, Optimatch, custom lobbies, ranked, unranked and clan playlists. See correct results, ranks, leaderboards and service notices after restarting. |
 | Configure desktop play | Use the [M7 options](#m7-essential-desktop-enhancements) or retain the verified Xbox presentation and default controls. |
@@ -94,6 +94,9 @@ Budget M7 and M8 separately after stock sign-off.
 
 ### M2 work packages
 
+M2.1–M2.8 results below describe the sep27 verification work. Repeat the
+checks with TU Debug before counting them towards game parity.
+
 Use [the integration guide](m2-integration.md) for the build, original startup sequence and
 acceptance tests. These are work packages within M2. Group related changes for review when
 they can be tested together. Follow the engine's call order at runtime. Start independent
@@ -107,7 +110,7 @@ blocked.
 | M2.3 · [DVD reads](m2-file-reads.md#reading-order) | Isolated | Header, short read, shared and scenario routes. Verify actual tag loading next. |
 | M2.4 · [Threaded copies](m2-file-reads.md#threaded-map-copies) | Isolated | Priorities, retries and cancellation. Verify the pending precache case against TU Debug. |
 | M2.5 · [Utility drives](m2-file-reads.md#utility-drives-and-persistent-recovery) | Isolated | Six slots and restart recovery. Repeat with persistent preferences, real storage and renderer pressure. |
-| M2.6 · [Native game target](m2-integration.md#native-game-target) | Link attempted | Keep both native reports current. Resolve each remaining provider with its owning subsystem. |
+| M2.6 · [Native game target](m2-integration.md#native-game-target) | sep27 inventory only | Build the TU target from its own manifest. Resolve each missing provider with its owning subsystem. |
 | M2.7 · [Entry and shell](m2-integration.md#m27-combined-review) | Reviewed in isolation | Startup, shutdown and fault retries through the original entry. Repeat with the actual loop, halt and exit in M2.14. |
 | **M2.8 · [Storage and tags](m2-integration.md#player-storage-and-built-in-profiles)** | **In progress** | Connect player storage, preferences, profiles, fonts, caches and tag loading. Account for resources in the executable. |
 | M2.9 · [NV2A](#nv2a-graphics-through-vulkan) | Planned | Compare the same textured quad through indexed and push-buffer submissions. |
@@ -272,7 +275,7 @@ Use the [existing runner](m0-comparisons.md) for rendering, audio, physics, matc
 simulation. Keep repeated passes, deliberate failures, malformed inputs and blocked cases in
 CI. Connect real producers in M1–M2, replay menu, mission and multiplayer inputs in M3–M5
 and repeat on every required package and source in M6–M8. Collect [emulated TU Debug
-captures](m0-comparisons.md#retail-evidence-still-needed) as soon as possible. Record
+captures](m0-comparisons.md#tu-debug-evidence-still-needed) as soon as possible. Record
 emulator version, settings and gaps. A fixture verifies the comparator only.
 
 ### M0 Havok review
@@ -311,8 +314,8 @@ parity. Never select fixes by asset identity.
 
 ## MCPX audio through SDL3
 
-Keep the game sound manager and one shared MCPX mixer. SDL3 delivers PCM. Verify TU Debug DirectSound
-call order, retain the [2004 comparison](m0-retail.md#directsound-initialisation) and measure [spatial
+Keep the game sound manager and one shared MCPX mixer. SDL3 delivers PCM. Verify [TU Debug DirectSound
+call order](../versions/02.09.27.09809_TU1.5/source/sound/sound_dsound_xbox.cpp#L425-L494), retain the [2004 comparison](m0-retail.md#directsound-initialisation) and measure [spatial
 routing, effects and packet behaviour](m0-mcpx.md). Require light four-channel HRTF, Doppler
 once, speaker modes, mixbins, headroom, filters, crosstalk, chorus, reverb and multiple
 listeners. By M2 establish the HRTF and DSP implementation and compare a moving source,
