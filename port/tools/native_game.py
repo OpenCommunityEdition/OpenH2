@@ -403,7 +403,8 @@ def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
         tu_section(CSERIES, "char *strncpy_debug(", "\n}"),
     ]), encoding="utf-8")
     exe = directory / ("tu_entry.exe" if WINDOWS else "tu_entry")
-    subprocess.run([*cpp, "-I", directory, "-I", sdl / "include", "-c", PORT / "tests/tu_entry.cpp",
+    entry_test = [*cpp, "-I", directory, "-I", PORT / "src", "-I", sdl / "include"]
+    subprocess.run([*entry_test, "-c", PORT / "tests/tu_entry.cpp",
                     "-o", directory / "tu_entry.o"], check=True)
     subprocess.run([*link_command(), *(compiled[p] for p in paths), "tu_entry.o", library, "-o", exe],
                    cwd=directory, check=True)
@@ -414,6 +415,21 @@ def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
         if result.stdout.strip() != "TU system_exit verified":
             raise ValueError(f"TU {mode} launch did not verify disposal")
     print("Verified TU shell order, title launch, allocator routing, readiness, fault and disposal")
+
+    # Give only this test copy of the entry a callable name. Keep the original
+    # game object and the four process launches above unchanged.
+    restart = directory / ("tu_restart.exe" if WINDOWS else "tu_restart")
+    subprocess.run([*cpp, "-Dmain=tu_main", "-c", TU_SOURCE / ENTRY,
+                    "-o", directory / "restart_entry.o"], check=True)
+    subprocess.run([*entry_test, "-DOPENH2_TEST_RESTART",
+                    "-c", PORT / "tests/tu_entry.cpp", "-o", directory / "restart.o"], check=True)
+    subprocess.run([*link_command(), *(compiled[p] for p in paths if p != ENTRY),
+                    "restart_entry.o", "restart.o", library, "-o", restart], cwd=directory, check=True)
+    check_image(restart, sys.platform)
+    result = subprocess.run([restart], cwd=directory, timeout=20, check=True, stdout=subprocess.PIPE, text=True)
+    if result.stdout.splitlines() != ["TU system_exit verified"] * 10 + ["TU restart verified"]:
+        raise ValueError("unexpected TU restart or exit sequence")
+    print("Verified TU restart after rejection, startup, loop and disposal faults and propagated exception")
 
 
 def check_tu_zlib(directory, objects):
