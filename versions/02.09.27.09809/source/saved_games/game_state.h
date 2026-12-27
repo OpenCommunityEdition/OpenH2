@@ -40,7 +40,7 @@ void game_state_dispose_from_old_map(void);
 void game_state_initialize_for_new_structure_bsp(void);
 void game_state_dispose_from_old_structure_bsp(void);
 void *game_state_malloc(char const *name, char const *type, long unaligned_size);
-void *game_state_malloc_aligned(char const *name, char const *type, long size, long alignment_bits);
+void *game_state_malloc_aligned(char const *name, char const *type, long in_size, long alignment_bits);
 void *game_state_gpu_malloc(char const *name, char const *type, long size);
 s_memory_pool *game_state_memory_pool_new(char const *name, long size);
 void game_state_save(void);

@@ -7,13 +7,11 @@
 #include "game/game.h"
 #include "game/game_options.h"
 #include "game/game_time.h"
-#include "math/convex_hulls.h"
 #include "math/random_math.h"
 #include "saved_games/game_state.h"
 #include "tag_files/files.h"
 #include "tag_files/tag_files.h"
 
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -25,8 +23,7 @@
 
 enum
 {
-	DEFAULT_RANDOM_SEED = 30888,
-	RANDOM_DIRECTION_TABLE_GEOSPHERE_SEGMENT_COUNT = 16
+	DEFAULT_RANDOM_SEED = 30888
 };
 
 /* ---------- types */
@@ -37,10 +34,6 @@ struct s_random_math_globals
 	unsigned long local_random_seed;
 };
 
-/* ---------- prototypes */
-
-static void generate_random_direction_table(void);
-
 /* ---------- globals */
 
 static s_file_reference random_seed_debug_file;
@@ -48,7 +41,7 @@ static long random_seed_allow_use_count;
 static s_random_math_globals *random_globals;
 static bool random_seed_debug_file_open;
 
-/* Written by generate_random_direction_table(). */
+/* the vertices of a geosphere of 16 segments */
 static real_vector3d const random_direction_table[RANDOM_DIRECTION_TABLE_SIZE] =
 {
 #include "math/random_direction_table.inl"
@@ -59,14 +52,12 @@ static real_vector3d const random_direction_table[RANDOM_DIRECTION_TABLE_SIZE] =
 void random_math_initialize(void)
 {
 	random_globals = (s_random_math_globals *)game_state_malloc("random math", "globals", sizeof(s_random_math_globals));
-	match_assert(THIS_FILE, 131, random_globals);
+	match_assert(THIS_FILE, 62, random_globals);
 
 	random_globals->random_seed = DEFAULT_RANDOM_SEED;
 	random_globals->local_random_seed = generate_random_seed();
 #ifdef DEBUG
 	random_seed_allow_use_count = 0;
-
-	generate_random_direction_table();
 #endif
 }
 
@@ -93,7 +84,7 @@ void set_random_seed(unsigned long seed)
 
 unsigned long get_random_seed(void)
 {
-	match_assert(THIS_FILE, 146, random_globals);
+	match_assert(THIS_FILE, 116, random_globals);
 
 	return random_globals->random_seed;
 }
@@ -106,7 +97,7 @@ unsigned long *get_random_seed_address(void)
 		match_vassert(THIS_FILE, 127, random_seed_allow_use_count > 0, "someone is using the global random number generator when they shouldn't be");
 	}
 #endif
-	match_assert(THIS_FILE, 153, random_globals);
+	match_assert(THIS_FILE, 131, random_globals);
 
 	return &random_globals->random_seed;
 }
@@ -266,65 +257,4 @@ real_vector3d *_random_vector_in_cone3d(unsigned long *seed, char const *purpose
 	}
 
 	return result;
-}
-
-/* ---------- private code */
-
-/* Checks the table against the geosphere it was made from, and writes a new one if they differ. */
-static void generate_random_direction_table(void)
-{
-	geosphere *random_direction_geosphere = geosphere_new(RANDOM_DIRECTION_TABLE_GEOSPHERE_SEGMENT_COUNT);
-	bool rebuild_random_direction_table = false;
-
-	match_assert(THIS_FILE, 372, random_direction_geosphere);
-	match_assert(THIS_FILE, 373, RANDOM_DIRECTION_TABLE_SIZE == random_direction_geosphere->vertex_count);
-
-	rebuild_random_direction_table = random_direction_geosphere->vertex_count != RANDOM_DIRECTION_TABLE_SIZE;
-	if (!rebuild_random_direction_table)
-	{
-		real const *src = (real const *)random_direction_table;
-		real const *dst = (real const *)random_direction_geosphere->vertices;
-		real max_delta = 0.0f;
-		long itr;
-
-		for (itr = 0; itr < 3 * RANDOM_DIRECTION_TABLE_SIZE; itr++)
-		{
-			max_delta = MAX(max_delta, fabs(*src - *dst));
-			src++;
-			dst++;
-		}
-
-		if (max_delta > 0.00001f)
-		{
-			rebuild_random_direction_table = true;
-		}
-	}
-
-	if (rebuild_random_direction_table)
-	{
-		FILE *stream = fopen("d:\\random_math.cpp.tables", "w");
-		long table_index;
-
-		match_vwarn(THIS_FILE, 402, false, "random direction table must be rebuilt, please use the automatically generated file");
-		fprintf(stream, "#define RANDOM_DIRECTION_TABLE_SIZE %d\n", random_direction_geosphere->vertex_count);
-		fprintf(stream, "real_vector3d random_direction_table[RANDOM_DIRECTION_TABLE_SIZE] = \n");
-		fprintf(stream, "{\n");
-		for (table_index = 0; table_index < RANDOM_DIRECTION_TABLE_SIZE; table_index++)
-		{
-			fprintf(stream, "{ %ff, %ff, %ff }",
-				random_direction_geosphere->vertices[table_index].x,
-				random_direction_geosphere->vertices[table_index].y,
-				random_direction_geosphere->vertices[table_index].z);
-			if (table_index + 1 < RANDOM_DIRECTION_TABLE_SIZE)
-			{
-				fprintf(stream, ",");
-			}
-			fprintf(stream, "\n");
-		}
-		fprintf(stream, "}\n");
-		fclose(stream);
-		match_assert(THIS_FILE, 421, !rebuild_random_direction_table);
-	}
-
-	geosphere_dispose(random_direction_geosphere);
 }

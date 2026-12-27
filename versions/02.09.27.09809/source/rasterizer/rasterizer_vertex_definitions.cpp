@@ -5,44 +5,9 @@
 #include "geometry/geometry_definitions_new.h"
 #include "math/real_math.h"
 #include "rasterizer/rasterizer_vertex_definitions.h"
+#include "rasterizer/rasterizer_vertex_types.h"
 
 /* ---------- constants */
-
-enum e_rasterizer_vertex_type
-{
-	_rasterizer_vertex_type_none = 0,
-	_rasterizer_vertex_type_rigid,
-	_rasterizer_vertex_type_rigid_compressed,
-	_rasterizer_vertex_type_skinned_1_node,
-	_rasterizer_vertex_type_skinned_1_node_compressed,
-	_rasterizer_vertex_type_skinned_2_nodes,
-	_rasterizer_vertex_type_skinned_2_nodes_compressed,
-	_rasterizer_vertex_type_skinned_3_nodes,
-	_rasterizer_vertex_type_skinned_3_nodes_compressed,
-	_rasterizer_vertex_type_skinned_4_nodes,
-	_rasterizer_vertex_type_skinned_4_nodes_compressed,
-	_rasterizer_vertex_type_skinning_1_node,
-	_rasterizer_vertex_type_skinning_2_nodes,
-	_rasterizer_vertex_type_skinning_3_nodes,
-	_rasterizer_vertex_type_skinning_4_nodes,
-	_rasterizer_vertex_type_secondary_isq_select,
-	_rasterizer_vertex_type_rigid_dsq_plane,
-	_rasterizer_vertex_type_rigid_dsq_plane_compressed,
-	_rasterizer_vertex_type_skinned_1_node_dsq_plane,
-	_rasterizer_vertex_type_skinned_1_node_dsq_plane_compressed,
-	_rasterizer_vertex_type_texcoord,
-	_rasterizer_vertex_type_texcoord_compressed,
-	_rasterizer_vertex_type_tangent_space,
-	_rasterizer_vertex_type_tangent_space_compressed,
-	_rasterizer_vertex_type_anisotropic_binormal,
-	_rasterizer_vertex_type_anisotropic_binormal_compressed,
-	_rasterizer_vertex_type_texcoord_normal,
-	_rasterizer_vertex_type_texcoord_normal_compressed,
-	_rasterizer_vertex_type_texcoord_tangent_space,
-	_rasterizer_vertex_type_texcoord_tangent_space_compressed,
-
-	NUMBER_OF_RASTERIZER_VERTEX_TYPES
-};
 
 enum
 {
@@ -80,13 +45,20 @@ enum
 
 /* ---------- types */
 
-struct geometry_vertex
+#ifndef TAG_BUILD
+struct geometry_point
 {
 	real_point3d position;
-	byte unknownc[16];
+	long node_indices_OLD[MAXIMUM_NODES_PER_GEOMETRY_VERTEX];
 	real node_weights[MAXIMUM_NODES_PER_GEOMETRY_VERTEX];
-	long node_indices[MAXIMUM_NODES_PER_GEOMETRY_VERTEX];
-	byte unknown3c[8];
+	long node_indices_NEW[MAXIMUM_NODES_PER_GEOMETRY_VERTEX];
+	long use_new_node_indices;
+	long adjusted_compound_node_index;
+};
+
+struct geometry_vertex
+{
+	geometry_point point;
 	real_point2d texcoord;
 	real_vector3d normal;
 	real_vector3d binormal;
@@ -95,6 +67,7 @@ struct geometry_vertex
 	real_point2d secondary_texcoord;
 	byte unknown84[64];
 };
+#endif
 
 /* ---------- prototypes */
 
@@ -107,17 +80,6 @@ void rasterizer_vertex_write_node_indices(rasterizer_vertex_register_mapping con
 void rasterizer_vertex_write_node_weights(rasterizer_vertex_register_mapping const *register_mapping, real const *node_weights, void **data);
 void rasterizer_vertex_write(rasterizer_vertex_declaration const *declaration, geometry_vertex const *vertex, void **data);
 bool rasterizer_vertex_type_is_always_compressed(long type);
-long rasterizer_vertex_get_declaration_from_buffer_index(long vertex_buffer_index, long geometry_classification,
-	unsigned long compression_flags, long max_nodes_per_vertex, bool transparent);
-long rasterizer_vertex_get_declaration_from_auxiliary_buffer_index(long vertex_buffer_index, long geometry_classification,
-	long geometry_subclassification, unsigned long compression_flags, bool transparent);
-long rasterizer_vertex_get_type_from_declaration_index(long declaration_index);
-byte compress_real_to_int8(real z);
-byte compress_real_to_int8_clamp(real z);
-short compress_real_to_int16(real z);
-short compress_real_to_int16_clamp(real z);
-unsigned long compress_real_vector3d_to_int32(real_vector3d const *v);
-unsigned long compress_real_vector3d_to_int32_clamp(real_vector3d const *v);
 
 /* ---------- globals */
 
@@ -456,7 +418,11 @@ static rasterizer_vertex_declaration const rasterizer_vertex_declaration_table[N
 		_rasterizer_vertex_declaration_dynamic_unlit_compressed,
 		{
 			{ _rasterizer_vertex_attribute_position, _vertex_element_type_float3 },
+#ifdef TAG_BUILD
+			{ _rasterizer_vertex_attribute_texcoord, _vertex_element_type_float2 },
+#else
 			{ _rasterizer_vertex_attribute_texcoord, _vertex_element_type_normalized_short2 },
+#endif
 			{ _rasterizer_vertex_attribute_color, _vertex_element_type_color },
 			{ _rasterizer_vertex_attribute_terminator },
 		}
@@ -897,13 +863,13 @@ void rasterizer_vertex_write(
 			switch (register_mapping->attribute)
 			{
 			case _rasterizer_vertex_attribute_position:
-				rasterizer_vertex_write_real_point3d(register_mapping, &vertex->position, data);
+				rasterizer_vertex_write_real_point3d(register_mapping, &vertex->point.position, data);
 				break;
 			case _rasterizer_vertex_attribute_node_indices:
-				rasterizer_vertex_write_node_indices(register_mapping, vertex->node_indices, data);
+				rasterizer_vertex_write_node_indices(register_mapping, vertex->point.node_indices_NEW, data);
 				break;
 			case _rasterizer_vertex_attribute_node_weights:
-				rasterizer_vertex_write_node_weights(register_mapping, vertex->node_weights, data);
+				rasterizer_vertex_write_node_weights(register_mapping, vertex->point.node_weights, data);
 				break;
 			case _rasterizer_vertex_attribute_texcoord:
 				rasterizer_vertex_write_real_point2d(register_mapping, &vertex->texcoord, data);
@@ -1195,7 +1161,7 @@ long rasterizer_vertex_get_declaration_from_buffer_index(
 		{
 			switch (geometry_classification)
 			{
-			case _geometry_classification_worldspace:
+			case _geometry_classification_world:
 			case _geometry_classification_rigid:
 				vertex_declaration_index= _rasterizer_vertex_declaration_rigid;
 				break;
@@ -1497,15 +1463,6 @@ unsigned long compress_real_vector3d_to_int32(
 	j= real_to_long_floor(v->j*1023.5f)&0x7ff;
 	k= real_to_long_floor(v->k*511.5f)&0x3ff;
 
-	{
-		real_vector3d v2;
-
-		uncompress_int32_to_real_vector3d((k<<22) | (j<<11) | i, &v2);
-		match_assert(THIS_FILE, 1443, fabs(v2.i - v->i)<0.01f);
-		match_assert(THIS_FILE, 1444, fabs(v2.j - v->j)<0.01f);
-		match_assert(THIS_FILE, 1445, fabs(v2.k - v->k)<0.01f);
-	}
-
 	return (k<<22) | (j<<11) | i;
 }
 
@@ -1521,15 +1478,6 @@ unsigned long compress_real_vector3d_to_int32_clamp(
 	i= real_to_long_floor(PIN(v->i, -1.0f, 1.0f)*1023.5f)&0x7ff;
 	j= real_to_long_floor(PIN(v->j, -1.0f, 1.0f)*1023.5f)&0x7ff;
 	k= real_to_long_floor(PIN(v->k, -1.0f, 1.0f)*511.5f)&0x3ff;
-
-	{
-		real_vector3d v2;
-
-		uncompress_int32_to_real_vector3d((k<<22) | (j<<11) | i, &v2);
-		match_assert(THIS_FILE, 1472, fabs(v2.i - v->i)<0.01f);
-		match_assert(THIS_FILE, 1473, fabs(v2.j - v->j)<0.01f);
-		match_assert(THIS_FILE, 1474, fabs(v2.k - v->k)<0.01f);
-	}
 
 	return (k<<22) | (j<<11) | i;
 }
@@ -1552,7 +1500,8 @@ void uncompress_int32_to_real_vector3d(
 {
 	match_assert(THIS_FILE, 1508, result);
 
-	result->i= ((real)(long)((i&0x7ff)<<21)/1048576.0f + 1.0f)/2047.0f;
+	real value = (real)(long)((i&0x7ff)<<21);
+	result->i= (value/1048576.0f + 1.0f)/2047.0f;
 	i>>= 11;
 	result->j= ((real)(long)((i&0x7ff)<<21)/1048576.0f + 1.0f)/2047.0f;
 	i>>= 11;

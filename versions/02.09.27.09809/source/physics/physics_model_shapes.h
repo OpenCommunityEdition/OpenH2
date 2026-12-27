@@ -17,6 +17,12 @@ inline c_capsule_shape::c_capsule_shape(bool finish) :
 	update_physics_referenced_object_to_minimum_reference_count(this);
 }
 
+inline c_capsule_shape::c_capsule_shape(hkVector4 const &vertex_a, hkVector4 const &vertex_b, hkReal radius) :
+	hkCapsuleShape(vertex_a, vertex_b, radius)
+{
+	update_physics_referenced_object_to_minimum_reference_count(this);
+}
+
 inline c_sphere_shape::c_sphere_shape(bool finish) :
 	hkSphereShape(finish)
 {
@@ -37,6 +43,12 @@ inline c_multi_sphere_shape::c_multi_sphere_shape(bool finish) :
 
 inline c_multi_sphere_shape::c_multi_sphere_shape(bool finish, void *user_data) :
 	hkMultiSphereShape(finish, user_data)
+{
+	update_physics_referenced_object_to_minimum_reference_count(this);
+}
+
+inline c_multi_sphere_shape::c_multi_sphere_shape(hkVector4 const *spheres, int sphere_count) :
+	hkMultiSphereShape(spheres, sphere_count)
 {
 	update_physics_referenced_object_to_minimum_reference_count(this);
 }

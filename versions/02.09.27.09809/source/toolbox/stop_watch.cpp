@@ -5,7 +5,7 @@
 #include "game/game_time.h"
 #include "toolbox/stop_watch.h"
 
-#include <xtl.h>
+#include "cseries/system_headers.h"
 
 /* ---------- public code */
 
@@ -28,7 +28,11 @@ __int64 c_thread_stop_watch_traits::get_absolute_time()
 	__int64 result = 0;
 	FILETIME dummy_times[3];
 
+#ifdef _XBOX
 	GetThreadTimes(GetCurrentThread(), &dummy_times[0], &dummy_times[1], (FILETIME *)&result, &dummy_times[2]);
+#else
+	GetThreadTimes(GetCurrentThread(), &dummy_times[0], &dummy_times[1], &dummy_times[2], (FILETIME *)&result);
+#endif
 
 	return result;
 }

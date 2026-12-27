@@ -99,12 +99,12 @@ enum e_shader_texture_extern
 {
 	_shader_texture_extern_none = 0,
 	_shader_texture_extern_vector_normalization,
-	_shader_texture_extern_unused2,
+	_shader_texture_extern_bump_accumulation,
 	_shader_texture_extern_target_texture_accumulate,
-	_shader_texture_extern_unused4,
+	_shader_texture_extern_utility_buffer,
 	_shader_texture_extern_target_frame_buffer,
 	_shader_texture_extern_target_z,
-	_shader_texture_extern_unused7,
+	_shader_texture_extern_front_buffer,
 	_shader_texture_extern_target_shadow,
 	_shader_texture_extern_light_falloff,
 	_shader_texture_extern_light_gel,
@@ -194,11 +194,11 @@ enum e_shader_flags
 	_shader_no_active_camo_bit
 };
 
-/* s_shader_pass_postprocess_implementation_new.flags */
+/* s_shader_pass_postprocess_implementation_new.required_texture_externs, a bit for every e_shader_texture_extern: these two are asked for */
 enum
 {
-	_shader_pass_implementation_reflection_bit = 19,
-	_shader_pass_implementation_refraction_bit
+	_shader_pass_implementation_reflection_bit = _shader_texture_extern_water_reflection,
+	_shader_pass_implementation_refraction_bit = _shader_texture_extern_water_refraction
 };
 
 /* ---------- types */
@@ -347,10 +347,10 @@ struct s_shader_pass_postprocess_implementation_new
 	s_tag_block_index ps_combiners;
 	byte unknownfc[4];
 	long vertex_shader_index;
-	unsigned long color_extern_flags[2];
-	unsigned long value_extern_flags[2];
-	unsigned long switch_extern_flags[1];
-	unsigned long flags;
+	unsigned long required_color_externs[2];
+	unsigned long required_value_externs[2];
+	unsigned long required_switch_externs[1];
+	unsigned long required_texture_externs;
 	s_tag_block_index default_render_states;
 	s_tag_block_index render_state_externs;
 	s_tag_block_index texture_state_externs;
@@ -393,7 +393,7 @@ struct s_shader_template_postprocess_remapping_new
 		struct
 		{
 			word constant_index : 4;
-			word constant_bank : 1;
+			word register_bank : 1;
 			word component_mask : 5;
 			word transform_index : 3;
 			word texture_stage_index : 3;
@@ -485,7 +485,7 @@ struct s_shader_pass_postprocess_extern_new
 		struct
 		{
 			word constant_index : 4;
-			word constant_bank : 1;
+			word register_bank : 1;
 			word component_mask : 5;
 			word pad : 3;
 			word texture_stage_index : 3;
@@ -666,7 +666,7 @@ struct s_shader_postprocess_animated_parameter_reference
 		struct
 		{
 			word constant_index : 4;
-			word constant_bank : 1;
+			word register_bank : 1;
 			word component_mask : 5;
 			word transform_index : 3;
 			word texture_stage_index : 3;
@@ -770,7 +770,7 @@ struct s_shader_postprocess_definition_new
 
 	s_shader_postprocess_animated_parameter const *get_parameter(long index) const
 	{
-		return TAG_BLOCK_GET_ELEMENT(&animated_parameters, index, s_shader_postprocess_animated_parameter);
+		return TAG_BLOCK_GET_ELEMENT(&parameters, index, s_shader_postprocess_animated_parameter);
 	}
 
 	s_shader_postprocess_animated_parameter_reference const *get_parameter_reference(long index) const
@@ -803,7 +803,7 @@ struct s_shader_postprocess_definition_new
 	tag_block implementations;
 	tag_block overlays;
 	tag_block overlay_references;
-	tag_block animated_parameters;
+	tag_block parameters;
 	tag_block animated_parameter_references;
 	tag_block bitmap_properties;
 	tag_block color_properties;

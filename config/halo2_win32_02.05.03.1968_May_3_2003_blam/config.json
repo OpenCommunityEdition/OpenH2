@@ -1,0 +1,63 @@
+{
+    // blam.exe of Halo 2 02.05.03.1968 (May 3 2003): the game itself as a Windows program.
+    // It shares its source with the game (may03) and tool.exe of that day, and links the same blamlibWin32Tag_Debug as tool.
+    // Compiler: cl 13.00.9466 (Visual C++ 7.0), with its own Windows and DirectX 8 headers.
+    // Paths are relative to build/cl, where tools/cl.py runs the compiler.
+    "name": "blam",
+    "title": "02.05.03.1968, May 3 2003, blam.exe (Windows, optimized, with asserts)",
+    "compiler": "13.00.9466",
+    // Windows and DirectX headers: those that come with the compiler, instead of the Xbox SDK's.
+    "headers": "compiler",
+    "executable": "blam",
+    "map": "blamdebug",
+    "sha256": {
+        "exe": "7eb8c9100bdb93972f4a5166a86afa03317392b793e8c8d8d715823a2e5baf1f",
+        "map": "6d1e05a0639a2b6e72be3da69ea1169d66f38146e40adfa4b1d252312c1d5512"
+    },
+    // `executable` stands for the objects that are linked without a library.
+    "libraries": [
+        "executable",
+        "blamlibWin32Tag_Debug",
+        "libtiffWin32Tag_Debug"
+    ],
+    // The linker folded functions with the same code.
+    "folded": true,
+    // The objects of the folded static functions, which the map lists under that of another function, are known from the game.
+    "homes": "halo2_xbox_02.05.03.1968_May_3_2003_symbols",
+    "progress_categories": {
+        "blam": "blam",
+        "blamlib": "blamlib",
+        "libtiff": "libtiff"
+    },
+    "extracted_data": {},
+    // The functions of these files, and only of these and physics_model_definitions.cpp (which has a pragma for it), have no frame pointer.
+    "source_cflags": {
+        "versions/02.05.03.1968/source/physics/havok.cpp": "game_havok",
+        "versions/02.05.03.1968/source/physics/havok_shapes.cpp": "game_havok",
+        "versions/02.05.03.1968/source/physics/havok_utilities.cpp": "game_havok"
+    },
+    "cflags": {
+        "common": {
+            "flags": ["/nologo", "/O2", "/Oy-", "/DWIN32", "/DTAG_BUILD", "/DDEBUG", "/DASSERTS_ENABLED", "/I..\\..\\source"]
+        },
+        "game": {
+            "base": "common",
+            "flags": ["/GF", "/Z7", "/TP", "/GX"]
+        },
+        "game_havok": {
+            "base": "game",
+            "flags": ["/Oy"]
+        },
+        "game_executable": {
+            "base": "game",
+            "flags": ["/DBLAM_BUILD"]
+        },
+        "library": {
+            "flags": ["/nologo", "/TC", "/O2", "/Oy-", "/GF", "/DWIN32"]
+        },
+        "libtiff": {
+            "base": "library",
+            "flags": ["/DMSDOS", "/Dopen=_open", "/Dclose=_close", "/Dread=_read", "/Dwrite=_write", "/Dlseek=_lseek", "/Dfstat=_fstat"]
+        }
+    }
+}

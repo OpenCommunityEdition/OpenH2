@@ -33,7 +33,7 @@ struct s_widget_animation_definition
 	tag_block outro_keyframes;
 	long idle_period_milliseconds;
 	short idle_loop_mode;
-	short unknown22;
+	short pad22;
 	tag_block idle_keyframes;
 };
 
@@ -380,7 +380,6 @@ void c_user_interface_widget::get_animation(short animation_index, e_widget_anim
 			break;
 		default:
 			match_unreachable(THIS_FILE, 453);
-			break;
 		}
 
 		animation->loop_mode = _widget_animation_loop_mode_none;

@@ -667,10 +667,10 @@ void status_line_draw(void)
 		}
 
 		{
-			long row = 0;
-			s_string_cache cache;
+			long count = 0;
+			s_string_cache string_cache;
 
-			string_cache_initialize(status_font, &cache);
+			string_cache_initialize(status_font, &string_cache);
 
 			for (s_status_line *line = g_status_line_head; line; line = line->next)
 			{
@@ -689,12 +689,12 @@ void status_line_draw(void)
 						string_to_add = line->text.get_string();
 					}
 
-					bool result = string_cache_add(&cache, string_to_add, line->alpha, line->color, justification);
+					bool result = string_cache_add(&string_cache, string_to_add, line->alpha, line->color, justification);
 
 					if (!result)
 					{
-						string_cache_render(&cache, &row);
-						string_cache_add(&cache, string_to_add, line->alpha, line->color, justification);
+						string_cache_render(&string_cache, &count);
+						string_cache_add(&string_cache, string_to_add, line->alpha, line->color, justification);
 					}
 
 					if (line->flags.test(_status_line_draw_once_bit))
@@ -704,7 +704,7 @@ void status_line_draw(void)
 				}
 			}
 
-			string_cache_render(&cache, &row);
+			string_cache_render(&string_cache, &count);
 		}
 	}
 }

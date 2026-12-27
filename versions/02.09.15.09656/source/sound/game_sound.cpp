@@ -396,16 +396,16 @@ static void update_potentially_audible_looping_sound(long sound_index);
 static void game_sound_impulses_update(void);
 static bool track_scripted_impulse_sound(long object_index, long definition_index, s_sound_attachment_data const *attachment_data, s_sound_source *source);
 static bool track_object_impulse_sound(long object_index, long definition_index, s_sound_attachment_data const *attachment_data, s_sound_source *source);
-static void object_impulse_playing_in_channel(long object_index, long definition_index, long sound_index, void *track_data);
-static void notify_object_impulse_sound(long object_index, s_sound_attachment_data const *attachment_data, long definition_index, long pitch_range_index, s_cache_file_sound_permutation const *permutation, real playing_time);
-static void update_unit_impulse_sound(long object_index, long definition_index, long pitch_range_index, long permutation_index, real playing_time);
-static bool update_impulse_sound_output(long object_index, long definition_index, s_sound_attachment_data const *attachment_data, s_sound_output_parameters *output_parameters);
+static void object_impulse_playing_in_channel(long object_index, long sound_definition_index, long sound_datum_index, void *update_data);
+static void notify_object_impulse_sound(long object_index, s_sound_attachment_data const *attachment_data, long sound_definition_index, long range_index, s_cache_file_sound_permutation const *playing_permutation, real estimated_seconds_played);
+static void update_unit_impulse_sound(long object_index, long sound_definition_index, long range_index, long permutation_index, real estimated_seconds_played);
+static bool update_impulse_sound_output(long unused_object_index, long definition_index, s_sound_attachment_data const *attachment_data, s_sound_output_parameters *in_out_output_parameters);
 static void on_stop_object_impulse_sound(long object_index, long sound_datum_index, e_sound_event_stop_reason reason);
 static void on_stop_scripted_impulse_sound(long object_index, long sound_datum_index, e_sound_event_stop_reason reason);
-static bool are_sound_attachments_equivalent(s_sound_attachment_data const *attachment_data0, s_sound_attachment_data const *attachment_data1);
-static bool object_identifiers_are_equal(long object_index0, void const *track_data0, long object_index1, void const *track_data1);
+static bool are_sound_attachments_equivalent(s_sound_attachment_data const *lhs_attachment, s_sound_attachment_data const *rhs_attachment);
+static bool object_identifiers_are_equal(long lhs_identifier, void const *lhs_track_data, long rhs_identifier, void const *rhs_track_data);
 static void game_sound_set_mouth_aperture(long object_index, real mouth_aperture);
-static void game_sound_set_lipsync_data(long object_index, long definition_index, s_cache_file_sound_permutation const *permutation, real playing_time);
+static void game_sound_set_lipsync_data(long object_index, long sound_definition_index, s_cache_file_sound_permutation const *sound_permutation, real elapsed_time);
 static word quantize_occlusion(real occlusion);
 static real dequantize_occlusion(word quantized_occlusion);
 static void compute_combined_pas(void);
@@ -417,9 +417,9 @@ static void scripted_looping_sound_reset_internal(long definition_index, long so
 static void scripted_looping_sound_stop_internal(long definition_index, e_looping_sound_fadeout_type fadeout_type);
 static bool looping_sound_definition_is_music(long definition_index);
 static void scripted_music_stop_all(void);
-static char impulse_sound_get_spatialization_mode(long definition_index, long object_index, char default_spatialization, long *out_user_index);
+static char impulse_sound_get_spatialization_mode(long definition_index, long owner_object_index, char default_spatialization, long *out_optional_user_index);
 static char looping_sound_get_spatialization_mode(long definition_index, long owner_object_index, char default_spatialization);
-static void update_spatialization_if_first_person(long object_index, char *in_out_spatialization_mode, long *out_user_index);
+static void update_spatialization_if_first_person(long owner_object_index, char *in_out_new_spatialization, long *out_optional_user_index);
 static long playback_designator_from_type_and_index(e_game_sound_platform_playback_type type, long index);
 static long sound_effect_collection_find_playback(long sound_effect_collection_index, string_id name);
 static long generate_game_looping_sound_controller_identifier(long game_looping_sound_index, long object_index);
@@ -429,7 +429,7 @@ static real game_sound_get_fixed_fadeout_time(void);
 static real background_sound_palette_get_max_speed(long palette_index, real dt);
 static real sound_environment_palette_get_max_speed(long palette_index);
 static long game_sound_get_loop_identifier(long game_loop_sound_index);
-static bool game_sound_distance_compare(long a, long b, void const *distance_array);
+static bool game_sound_distance_compare(long inA, long inB, void const *distance_array);
 void game_sound_compute_cluster_pas(long cluster_index, c_static_flags<MAXIMUM_CLUSTERS_PER_STRUCTURE> *out_sound_pas);
 template<
 	short structure_cluster::*palette_index,
@@ -662,11 +662,11 @@ void game_sound_restore(long game_state_proc_flags)
 	}
 
 	{
-		tag_iterator iterator;
+		tag_iterator the_devil;
 		long definition_index;
 
-		tag_iterator_new(&iterator, SOUND_DEFINITION_TAG);
-		while ((definition_index = tag_iterator_next(&iterator)) != NONE)
+		tag_iterator_new(&the_devil, SOUND_DEFINITION_TAG);
+		while ((definition_index = tag_iterator_next(&the_devil)) != NONE)
 		{
 			s_cache_file_sound_definition *definition = sound_definition_get(definition_index);
 			s_sound_promotion_parameters *promotion_parameters = sound_definition_try_and_get_promotion_parameters(definition);
@@ -1006,11 +1006,11 @@ long object_unattached_impulse_sound_new(long object_index, long definition_inde
 
 			match_assert(THIS_FILE, 1168, listener->valid);
 
-			real_plane3d plane;
+			real_plane3d listener_left_right_plane;
 			real distance;
 
-			plane3d_from_point_and_normal(&plane, &listener->matrix.position, &listener->matrix.left);
-			distance = plane3d_distance_to_point(&plane, &location->position);
+			plane3d_from_point_and_normal(&listener_left_right_plane, &listener->matrix.position, &listener->matrix.left);
+			distance = plane3d_distance_to_point(&listener_left_right_plane, &location->position);
 
 			if (fabs(distance) <= 0.01f)
 			{
@@ -3290,16 +3290,16 @@ void game_sound_set_lipsync_data(
 	if (dialogue_info->lipsync_data_size > 0 && game_looping_sound_data->valid && unit_try_and_get(object_index))
 	{
 		s_sound_encoded_dialogue_section *encoded_dialogue_section = sound_definition_get_encoded_dialogue_section(sound_definition_index);
-		tag_data lipsync_data;
+		tag_data fake_lipsync_data;
 
-		lipsync_data.address = TAG_DATA_GET_POINTER(
+		fake_lipsync_data.address = TAG_DATA_GET_POINTER(
 			&encoded_dialogue_section->encoded_data,
 			dialogue_info->lipsync_data_offset,
 			dialogue_info->lipsync_data_size,
 			void);
-		lipsync_data.size = dialogue_info->lipsync_data_size;
+		fake_lipsync_data.size = dialogue_info->lipsync_data_size;
 
-		unit_animation_process_lipsync_data(object_index, sound_definition_index, &lipsync_data, elapsed_time);
+		unit_animation_process_lipsync_data(object_index, sound_definition_index, &fake_lipsync_data, elapsed_time);
 	}
 }
 

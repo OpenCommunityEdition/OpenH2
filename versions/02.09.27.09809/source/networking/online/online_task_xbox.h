@@ -76,10 +76,12 @@ inline s_xuid const *online_user_get_xuid(_XONLINE_USER const *user)
 {
 	s_xuid const *result = NULL;
 
+#ifdef _XBOX
 	if (user != NULL)
 	{
 		result = &user->xuid;
 	}
+#endif
 
 	return result;
 }
@@ -88,10 +90,12 @@ inline bool online_user_is_valid(_XONLINE_USER const *user)
 {
 	bool valid = false;
 
+#ifdef _XBOX
 	if (user != NULL && user->xuid.userid != 0)
 	{
 		valid = true;
 	}
+#endif
 
 	return valid;
 }

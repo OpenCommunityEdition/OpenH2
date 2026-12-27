@@ -114,6 +114,8 @@ void c_voice_through_tv_list::setting_selected(s_event_record *const &event, lon
 		user_interface_save_edit_player_profile_nonblocking();
 	}
 
+#ifndef TAG_BUILD
 	voice_set_controller_output_preference(event->controller, profile->voice_output_setting);
+#endif
 	user_interface_go_back(get_channel(), get_render_window());
 }

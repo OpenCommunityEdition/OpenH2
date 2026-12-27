@@ -15,6 +15,7 @@
 
 /* ---------- forward declarations */
 
+enum string_id;
 class c_particle;
 class c_particle_location;
 class c_particle_state_list;
@@ -36,17 +37,92 @@ public:
 		return m_index_count;
 	}
 
+#ifdef TAG_BUILD
+	enum
+	{
+		k_maximum_count = 256
+	};
+
+	void set_index_range(unsigned short index_start, unsigned short index_count)
+	{
+		m_index_start = index_start;
+		m_index_count = index_count;
+	}
+
+	void set_name(string_id name)
+	{
+		m_name = name;
+	}
+
+	static char *format(long tag_index, tag_block *block, long element_index, char *string, long string_size);
+#endif
+
 private:
-	byte unknown0[0x4];
+	string_id m_name;
 	unsigned short m_index_start;
 	unsigned short m_index_count;
 };
+
+#ifdef TAG_BUILD
+/* What a vertex of the source geometry has. */
+struct s_particle_model_vertex
+{
+	real_point3d position;
+	real_vector3d normal;
+	real_vector3d tangent;
+	real_vector3d binormal;
+	real_point2d texcoord;
+};
+#endif
 
 class c_particle_model_definition
 {
 	friend class c_particle_model_definition_interface;
 
 public:
+#ifdef TAG_BUILD
+	enum
+	{
+		k_maximum_model_vertices = 32768,
+		k_maximum_model_indices = 32768
+	};
+
+	struct s_cached_data
+	{
+		rasterizer_vertex_buffer vertex_buffer;
+	};
+
+	c_particle_model &get_model(long model_index)
+	{
+		return *TAG_BLOCK_GET_ELEMENT(&m_models, model_index, c_particle_model);
+	}
+
+	long get_vertex_count(void) const
+	{
+		return m_vertices.count;
+	}
+
+	long get_index_count(void) const
+	{
+		return m_indices.count;
+	}
+
+	triangle_buffer const *get_triangle_buffer(void) const
+	{
+		return &m_triangle_buffer;
+	}
+
+	void add_indices(word const *indices, long count);
+	void add_vertices(s_particle_model_vertex const *vertices, long count);
+	void clear(void);
+	long new_model(string_id name);
+	void delete_model(long model_index);
+
+	static void construct(c_particle_model_definition *definition);
+	static bool postprocess(long tag_index, bool for_editing);
+	static void delete_element(tag_block *block, long element_index);
+#endif
+
 	enum
 	{
 		_orientation_screen_facing = 0,
@@ -65,6 +141,13 @@ public:
 	void render_particles(c_particle_system const *system, c_particle_location const *location, long shader_index, long layer_index, long pass_index) const;
 	bool loaded_in_cache(void) const;
 
+#ifdef TAG_BUILD
+	long get_shader_index(void) const
+	{
+		return m_shader.index;
+	}
+#endif
+
 	rasterizer_vertex_buffer const *get_vertex_buffer(void) const
 	{
 		return &get_cached_data()->vertex_buffer;
@@ -80,11 +163,31 @@ public:
 		return (unsigned short const *)m_indices.address;
 	}
 
+#ifdef TAG_BUILD
+	/* for the cache file builder */
+	static c_particle_model_definition *get_writable(long definition_index)
+	{
+		return (c_particle_model_definition *)tag_get(PARTICLE_MODEL_DEFINITION_TAG, definition_index);
+	}
+
+	tag_block &get_cache_data_block()
+	{
+		return m_cached_data;
+	}
+
+	geometry_block_info &get_geometry_block_info()
+	{
+		return m_geometry_block_info;
+	}
+#endif
+
 private:
+#ifndef TAG_BUILD
 	struct s_cached_data
 	{
 		rasterizer_vertex_buffer vertex_buffer;
 	};
+#endif
 
 	static void render_callback(c_particle const *particle, c_particle_state_list *particle_states, real_point3d const &position, real_vector3d const &direction, real scale, real_argb_color const &tint_color, void *user_data);
 	s_cached_data *get_cached_data(void) const;
@@ -106,9 +209,16 @@ private:
 	tag_block m_indices;
 	tag_block m_cached_data;
 	geometry_block_info m_geometry_block_info;
-	byte unknownC4[0x14];
+#ifdef TAG_BUILD
+	triangle_buffer m_triangle_buffer;
+#else
+	byte m_triangle_buffer[0x10];
+#endif
+	long m_unknown_flags;
 	unsigned long m_used_particle_states;
+#ifndef TAG_BUILD
 	byte unknownDC[0x4];
+#endif
 };
 
 #endif // __PARTICLE_MODEL_DEFINITIONS_H__

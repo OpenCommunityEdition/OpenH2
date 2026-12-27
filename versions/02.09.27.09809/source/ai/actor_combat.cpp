@@ -853,7 +853,7 @@ void actor_combat_update(
 				{
 					real target_distance_sq = distance_squared3d(&gun_position, &actor->control.burst_target);
 
-					if (SQR(weapon_properties->minimum_firing_range) > target_distance_sq)
+					if (target_distance_sq < SQR(weapon_properties->minimum_firing_range))
 					{
 						real_vector3d gun_to_target;
 						vector_from_points3d(&gun_position, &actor->control.burst_target, &gun_to_target);
@@ -1790,9 +1790,9 @@ bool actor_combat_check_collateral_damage(
 {
 	actor_datum *actor = actor_get(actor_index);
 	real search_radius = enemy_radius > collateral_damage_radius ? enemy_radius : collateral_damage_radius;
-	real enemy_radius_squared = enemy_radius * enemy_radius;
+	real enemy_radius_squared = SQR(enemy_radius);
 	actor_datum *current_actor;
-	real collateral_radius_squared = collateral_damage_radius * collateral_damage_radius;
+	real collateral_radius_squared = SQR(collateral_damage_radius);
 	bool safe_target = true;
 	short enemy_count = 0;
 

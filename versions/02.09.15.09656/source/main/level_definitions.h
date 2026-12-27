@@ -7,6 +7,7 @@
 #include "cseries/cseries.h"
 #include "main/levels.h"
 #include "memory/static_arrays.h"
+#include "scenario/scenario.h"
 #include "tag_files/tag_groups.h"
 
 /* ---------- constants */
@@ -28,11 +29,6 @@ enum e_multiplayer_ui_level_bit
 {
 	_multiplayer_ui_level_requires_unlock_bit = 0,
 	k_multiplayer_ui_level_bit_count
-};
-
-enum e_scenario_patch_file_type
-{
-	_scenario_patch_file_type_multiplayer = 1
 };
 
 /* ---------- types */
@@ -71,7 +67,7 @@ struct s_multiplayer_ui_level_definition
 	char scenario_file[k_level_path_length];
 	long sort_order;
 	c_multiplayer_ui_level_flags flags;
-	byte unknownC51[3];
+	byte padC51[3];
 	byte maximum_teams[k_level_game_engine_count];
 };
 
@@ -98,7 +94,7 @@ struct s_scenario_patch_file
 {
 	long version;
 	unsigned long checksum;
-	e_scenario_patch_file_type type;
+	e_scenario_type scenario_type;
 	char scenario_file[k_level_path_length];
 	e_map_id map_id;
 	byte unknown110[4];
@@ -106,7 +102,7 @@ struct s_scenario_patch_file
 	wchar_t description[k_language_count][k_level_description_length];
 	long sort_order;
 	c_multiplayer_ui_level_flags flags;
-	byte unknownC59[3];
+	byte padC59[3];
 	byte maximum_teams[k_level_game_engine_count];
 	unsigned long bitmap_pixels[k_level_bitmap_height][k_level_bitmap_width];
 };

@@ -206,7 +206,11 @@ bool screenshot_render(render_window *window)
 
 				if (movie_recording())
 				{
+#ifdef _XBOX
 					csnzprintf(filename, sizeof(filename), "d:\\movie\\frame%06d.tif", movie_globals.recording_frame_index);
+#else
+					csnzprintf(filename, sizeof(filename), "movie\\frame%06d.tif", movie_globals.recording_frame_index);
+#endif
 				}
 				else if (screenshot_globals.save_screenshot_as_tga)
 				{

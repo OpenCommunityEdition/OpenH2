@@ -28,6 +28,11 @@ enum
 	_light_volume_runtime_linear_offsets_bit
 };
 
+enum
+{
+	k_light_volume_offset_function_count = 2
+};
+
 /* ---------- types */
 
 struct s_light_volume_aspect
@@ -43,6 +48,16 @@ struct s_light_volume_runtime_offset
 {
 	real parallel;
 	real perpendicular;
+};
+
+/* What the iterations for one row of the runtime offsets came to */
+struct s_light_volume_runtime_offset_results
+{
+	byte unknown0[0x8];
+	long iterations;
+	byte unknownC[0x4];
+	real maximum_delta;
+	real maximum_error;
 };
 
 struct s_light_volume
@@ -63,18 +78,19 @@ struct s_light_volume
 	real x_step_exponent;
 	long x_buffer_length;
 	long x_buffer_spacing;
-	long x_buffer_minimum_iterations;
-	long x_buffer_maximum_iterations;
+	long x_buffer_min_iterations;
+	long x_buffer_max_iterations;
 	real x_delta_maximum_error;
 	unsigned long runtime_flags;
 
 	/* s_light_volume_runtime_offset */
 	tag_block runtime_offsets;
 
-	byte unknown68[0x30]; /* 0x68 */
+	/* one for each row of the runtime offsets */
+	s_light_volume_runtime_offset_results runtime_offset_results[k_light_volume_offset_function_count];
 };
 
-struct light_volume_definition
+struct s_light_volume_definition
 {
 	real falloff_distance_from_camera;
 	real cutoff_distance_from_camera;

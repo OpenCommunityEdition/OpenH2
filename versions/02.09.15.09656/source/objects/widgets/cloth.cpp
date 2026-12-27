@@ -352,7 +352,7 @@ static bool cloth_new_attachment(long cloth_datum_index, long object_index)
 {
 	cloth_datum *cloth = DATUM_GET(cloth_data, cloth_datum_index, cloth_datum);
 	cloth_definition const *cloth_definition = (::cloth_definition const *)tag_get(CLOTH_DEFINITION_TAG, cloth->definition_index);
-	real_point3d position;
+	real_point3d center;
 	real radius;
 
 	match_assert(THIS_FILE, 460, cloth->object_index==object_index);
@@ -362,13 +362,13 @@ static bool cloth_new_attachment(long cloth_datum_index, long object_index)
 
 	if (success)
 	{
-		object_get_bounding_sphere(object_index, &position, &radius);
+		object_get_bounding_sphere(object_index, &center, &radius);
 
 		for (long vertex_index = 0; vertex_index < cloth_definition->vertices.count; vertex_index++)
 		{
 			cloth_vertex_definition const *vertex_definition = TAG_BLOCK_GET_ELEMENT(&cloth_definition->vertices, vertex_index, cloth_vertex_definition);
 
-			point_from_line3d(&vertex_definition->initial_position, (real_vector3d *)&position, 1.0f, &cloth->dynamic_vertices[vertex_index].position);
+			point_from_line3d(&vertex_definition->initial_position, (real_vector3d *)&center, 1.0f, &cloth->dynamic_vertices[vertex_index].position);
 			BIT_VECTOR_SET_FLAG(cloth->attached_bit_vector, vertex_index, false);
 		}
 

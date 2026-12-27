@@ -28,7 +28,9 @@
 
 #define THIS_FILE "\\halo2\\source\\physics\\havok_halo_external.cpp"
 
+#ifdef _XBOX
 static long const k_tag_cache_base_address = 0x80061000;
+#endif
 
 /* ---------- prototypes */
 
@@ -47,10 +49,10 @@ void __cdecl halo_external_breakpoint()
 
 void __cdecl halo_external_message_error(char const *string)
 {
-	char temporary[1024];
+	char buffer[1024];
 
 	match_assert(THIS_FILE, 34, string);
-	match_vassert(THIS_FILE, 36, false, csnzprintf(temporary, sizeof(temporary), "havok error: %s", string));
+	match_vassert(THIS_FILE, 36, false, csnzprintf(buffer, sizeof(buffer), "havok error: %s", string));
 }
 
 void __cdecl halo_external_message_message(char const *string)
@@ -62,7 +64,7 @@ void __cdecl halo_external_message_message(char const *string)
 void __cdecl halo_external_message_assert(char const *string)
 {
 #ifdef DEBUG
-	char temporary[1024];
+	char buffer[1024];
 
 	if (strstr(string, "CI != - 1") || strstr(string, "0x57333157") || strstr(string, "0x145de132") || strstr(string, "0x10887742"))
 	{
@@ -74,7 +76,7 @@ void __cdecl halo_external_message_assert(char const *string)
 	else
 	{
 		match_assert(THIS_FILE, 72, string);
-		match_vassert(THIS_FILE, 74, false, csnzprintf(temporary, sizeof(temporary), "havok assert: %s", string));
+		match_vassert(THIS_FILE, 74, false, csnzprintf(buffer, sizeof(buffer), "havok assert: %s", string));
 	}
 #endif
 }
@@ -105,7 +107,7 @@ bool __cdecl halo_update_rigid_body_clip_velocity(hkContactPointAddedEvent *even
 		hkVector4 relative_velocity;
 		relative_velocity.setSub4(rigid_body_a->getLinearVelocity(), rigid_body_b->getLinearVelocity());
 		real relative_speed = relative_velocity.length3();
-		if (speed > relative_speed)
+		if (relative_speed < speed)
 		{
 			speed = relative_speed;
 		}
@@ -170,7 +172,7 @@ static bool should_biped_use_projected_velocity_test(hkRigidBody *rigid_body, hk
 		edge1.setSub4(*surface_shape->get_vertex(2), *surface_shape->get_vertex(0));
 		normal.setCross(edge0, edge1);
 		normal.setTransformedPos(surface_body.getTransform(), normal);
-		hkVector4 linear_velocity(rigid_body->getLinearVelocity());
+		hkVector4 vel(rigid_body->getLinearVelocity());
 		normal.normalize3();
 		if (hkMath::fabs(normal.dot3(event->m_contactPoint->getNormal())) < 0.577)
 		{
@@ -216,7 +218,11 @@ void havok_notify_rigid_bodies_backstepped(hkRigidBody const *rigid_body_a, hkRi
 
 bool __cdecl halo_managed_memory_address(hkReferencedObject const *object)
 {
+#ifdef _XBOX
 	return IN_RANGE((long)object, k_tag_cache_base_address, k_tag_cache_base_address + cache_files_get_total_tags_size());
+#else
+	return false;
+#endif
 }
 
 #ifdef DEBUG

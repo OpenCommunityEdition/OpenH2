@@ -812,9 +812,9 @@ bool unit_animation_set_ping_animation(long unit_index, long ping_type, short da
 
 		if (damage_name != _string_id_invalid)
 		{
-			c_animation_channel test_channel(*animation_manager->get_animation_channel());
+			c_animation_channel temp_channel(*animation_manager->get_animation_channel());
 
-			if (animation_manager->setup_animation_channel_by_death_or_damage(&test_channel, damage_name, damage_direction, damage_part, NULL, NULL))
+			if (animation_manager->setup_animation_channel_by_death_or_damage(&temp_channel, damage_name, damage_direction, damage_part, NULL, NULL))
 			{
 			}
 			else
@@ -919,9 +919,9 @@ bool unit_animation_set_custom_animation(long unit_index, long animation_graph_i
 
 		if (graph)
 		{
-			c_animation_id animation_id = graph->find_animation(animation_name);
+			c_animation_id desired_animation = graph->find_animation(animation_name);
 
-			if (animation_id.valid())
+			if (desired_animation.valid())
 			{
 				unit_datum *unit = unit_get(unit_index);
 				s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.animation_storage);
@@ -933,7 +933,7 @@ bool unit_animation_set_custom_animation(long unit_index, long animation_graph_i
 				if (animation_manager->compare_graph_indices(animation_graph_index) ||
 					animation_manager->reset_graph(animation_graph_index, unit_definition->object.model.index, true))
 				{
-					c_animation_id new_animation_id = animation_manager->find_animation(animation_name);
+					c_animation_id animation_id = animation_manager->find_animation(animation_name);
 					long playback_flags;
 					c_model_animation const *new_animation;
 					c_animation_channel *animation_channel;
@@ -951,18 +951,18 @@ bool unit_animation_set_custom_animation(long unit_index, long animation_graph_i
 						playback_flags &= ~FLAG(_animation_playback_loop_bit);
 					}
 
-					new_animation = animation_manager->get_animation(new_animation_id);
+					new_animation = animation_manager->get_animation(animation_id);
 					match_assert(THIS_FILE, 1139, new_animation);
 
 					if (new_animation->get_animation_type() != _animation_base)
 					{
 						animation_channel = &unit_animation->primary_impulse_channel;
 						animation_channel->reset();
-						success = animation_manager->setup_animation_channel_by_index(animation_channel, new_animation_id, playback_flags);
+						success = animation_manager->setup_animation_channel_by_index(animation_channel, animation_id, playback_flags);
 					}
 					else
 					{
-						success = animation_manager->set_custom_goal(new_animation_id, playback_flags);
+						success = animation_manager->set_custom_goal(animation_id, playback_flags);
 
 						if (success)
 						{
@@ -1812,7 +1812,7 @@ bool unit_animation_update(long unit_index, unit_animation_control_data const *c
 								if (node_index != NONE)
 								{
 									c_animation_data animation_data;
-									real_vector3d translation;
+									real_vector3d origin_translation;
 
 									state->get_animation_data(&animation_data);
 
@@ -1820,19 +1820,19 @@ bool unit_animation_update(long unit_index, unit_animation_control_data const *c
 									{
 										long adjusted_node_index = bit_vector_count_bits(animation_data.get_animated_translation_flags(), node_index + 1) - 1;
 										real_matrix4x3 world_matrix;
-										real_point3d start_point;
+										real_point3d starting_position;
 
 										object_get_world_matrix(biped_index, &world_matrix);
-										state->get_keyframe_translation(0.0f, (short)adjusted_node_index, (short)node_index, &start_point);
-										matrix4x3_transform_point(&world_matrix, &start_point, &start_point);
-										vector_from_points3d(&start_point, &object_get_node_matrix(biped_index, (short)node_index)->position, &translation);
+										state->get_keyframe_translation(0.0f, (short)adjusted_node_index, (short)node_index, &starting_position);
+										matrix4x3_transform_point(&world_matrix, &starting_position, &starting_position);
+										vector_from_points3d(&starting_position, &object_get_node_matrix(biped_index, (short)node_index)->position, &origin_translation);
 									}
 									else
 									{
-										translation = *global_zero_vector3d;
+										origin_translation = *global_zero_vector3d;
 									}
 
-									biped_sentinel_physics_translate_origin(unit_index, &translation, !(desired_state == state_name && desired_seat == seat_name));
+									biped_sentinel_physics_translate_origin(unit_index, &origin_translation, !(desired_state == state_name && desired_seat == seat_name));
 									need_new_state = desired_state != state_name;
 								}
 							}
@@ -2162,14 +2162,14 @@ void unit_animation_preprocess_node_orientations(long unit_index, c_static_flags
 			{
 				real_euler_angles2d relative_aiming_angles = *global_zero_angles2d;
 				real_euler_angles2d relative_looking_angles;
-				real_matrix4x3 unit_matrix;
+				real_matrix4x3 world_matrix;
 				real_vector3d relative_aiming_vector;
 				real_vector3d relative_looking_vector;
 
-				unit_matrix.scale = 1.0f;
-				object_get_orientation(unit_index, &unit_matrix.forward, &unit_matrix.up);
-				cross_product3d(&unit_matrix.up, &unit_matrix.forward, &unit_matrix.left);
-				unit_matrix.position = *global_origin3d;
+				world_matrix.scale = 1.0f;
+				object_get_orientation(unit_index, &world_matrix.forward, &world_matrix.up);
+				cross_product3d(&world_matrix.up, &world_matrix.forward, &world_matrix.left);
+				world_matrix.position = *global_origin3d;
 
 				bool allow_screen = false;
 				c_animation_id weapon_up_id = unit_animation->auxilary_animation_ids[_unit_auxilary_animation_aim_weapon_up];
@@ -2193,7 +2193,7 @@ void unit_animation_preprocess_node_orientations(long unit_index, c_static_flags
 					if (weapon_up_bounds || weapon_down_bounds)
 					{
 						match_assert_valid_real_normal3d(THIS_FILE, 2641, &unit->unit.aiming_vector);
-						matrix4x3_inverse_transform_normal(&unit_matrix, &unit->unit.aiming_vector, &relative_aiming_vector);
+						matrix4x3_inverse_transform_normal(&world_matrix, &unit->unit.aiming_vector, &relative_aiming_vector);
 						match_assert_valid_real_vector3d(THIS_FILE, 2645, &relative_aiming_vector);
 						euler_angles2d_from_vector3d(&relative_aiming_angles, &relative_aiming_vector);
 						match_assert_valid_real(THIS_FILE, 2647, relative_aiming_angles.pitch);
@@ -2291,20 +2291,20 @@ void unit_animation_preprocess_node_orientations(long unit_index, c_static_flags
 				}
 				else
 				{
-					c_animation_id look_id = unit_animation->auxilary_animation_ids[_unit_auxilary_animation_look];
+					c_animation_id looking_screen_id = unit_animation->auxilary_animation_ids[_unit_auxilary_animation_look];
 
-					if (look_id.valid())
+					if (looking_screen_id.valid())
 					{
-						animation_manager->setup_animation_channel_by_index(&temp_channel, look_id, 0);
+						animation_manager->setup_animation_channel_by_index(&temp_channel, looking_screen_id, 0);
 
 						if (temp_channel.valid())
 						{
-							animation_aiming_screen_bounds const *look_bounds = graph->get_blend_screen_bounds(look_id);
+							animation_aiming_screen_bounds const *look_bounds = graph->get_blend_screen_bounds(looking_screen_id);
 
 							if (look_bounds)
 							{
 								match_assert_valid_real_normal3d(THIS_FILE, 2811, &unit->unit.looking_vector);
-								matrix4x3_inverse_transform_normal(&unit_matrix, &unit->unit.looking_vector, &relative_looking_vector);
+								matrix4x3_inverse_transform_normal(&world_matrix, &unit->unit.looking_vector, &relative_looking_vector);
 								match_assert_valid_real_vector3d(THIS_FILE, 2813, &relative_looking_vector);
 								euler_angles2d_from_vector3d(&relative_looking_angles, &relative_looking_vector);
 								relative_looking_angles.yaw = relative_looking_angles.yaw - relative_aiming_angles.yaw;
@@ -3126,7 +3126,7 @@ bool unit_animation_validate_parallel_impulse(long unit_index, long impulse_name
 	unit_datum *unit = unit_get(unit_index);
 	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.animation_storage);
 	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->object.animation_manager);
-	c_animation_channel temp_channel;
+	c_animation_channel temp_player;
 	string_id weapon_class = _string_id_current;
 	string_id weapon_type = _string_id_current;
 
@@ -3141,7 +3141,7 @@ bool unit_animation_validate_parallel_impulse(long unit_index, long impulse_name
 		weapon_type = _string_id_current;
 	}
 
-	valid = animation_manager->setup_animation_channel_by_parallel_impulse(&temp_channel, weapon_class, weapon_type, (string_id)impulse_name, 0);
+	valid = animation_manager->setup_animation_channel_by_parallel_impulse(&temp_player, weapon_class, weapon_type, (string_id)impulse_name, 0);
 
 	return valid;
 }

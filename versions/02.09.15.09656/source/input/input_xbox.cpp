@@ -75,7 +75,7 @@ struct s_input_globals
 
 static void input_update_device_connections(void);
 static void input_update_gamepads(long elapsed_msec);
-static void update_threshold(byte *threshold, bool down, byte value);
+static void update_threshold(byte *threshold, bool down, byte current_value);
 static void input_update_gamepads_rumble(void);
 static void input_update_keyboard(long elapsed_msec);
 

@@ -46,6 +46,10 @@ c_xbox_live_main_menu_list::c_xbox_live_main_menu_list(short controller_mask) :
 	m_list_items(),
 	m_item_selected_slot(this, &c_xbox_live_main_menu_list::item_selected)
 {
+#ifdef TAG_BUILD
+	m_list_data = user_interface_data_new_tracked("xbox live menu list", k_number_of_xbox_live_main_menu_items, sizeof(s_list_item_datum), THIS_FILE, 44);
+	match_assert(THIS_FILE, 45, m_list_data!=NULL);
+#else
 	m_list_data = user_interface_data_new_tracked(
 		"xbox live menu list",
 		k_number_of_xbox_live_main_menu_items,
@@ -53,6 +57,7 @@ c_xbox_live_main_menu_list::c_xbox_live_main_menu_list(short controller_mask) :
 		THIS_FILE,
 		45);
 	match_assert(THIS_FILE, 46, m_list_data!=NULL);
+#endif
 	data_make_valid(m_list_data);
 
 	for (long index = 0; index < m_list_data->maximum_count; index++)
@@ -102,7 +107,7 @@ bool c_xbox_live_main_menu_list::handle_event(s_event_record *event)
 {
 	bool handled = false;
 
-	match_assert(THIS_FILE, 104, event!=NULL);
+	match_assert(THIS_FILE, 103, event!=NULL);
 
 	if (event->type == _event_type_automation)
 	{
@@ -159,7 +164,7 @@ bool c_xbox_live_main_menu_list::handle_automation_mode_matchmaking(s_event_reco
 
 void c_xbox_live_main_menu_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
 {
-	match_assert(THIS_FILE, 177, item!=NULL);
+	match_assert(THIS_FILE, 176, item!=NULL);
 
 	long datum_index = item->get_data_index();
 	if (datum_index != NONE)
@@ -282,7 +287,9 @@ void c_xbox_live_main_menu_list::item_selected(s_event_record *const &event, lon
 
 static bool confirm_enter_downloader_callback(e_controller_index controller_index)
 {
+#ifndef TAG_BUILD
 	xbox_content_download_launch();
+#endif
 	return true;
 }
 
@@ -323,7 +330,7 @@ bool c_screen_xbox_live_main_menu::handle_event(s_event_record *event)
 {
 	bool handled = false;
 
-	match_assert(THIS_FILE, 359, event!=NULL);
+	match_assert(THIS_FILE, 390, event!=NULL);
 
 	if (user_interface_controller_is_player_profile_valid(event->controller))
 	{

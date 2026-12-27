@@ -11,6 +11,7 @@
 #include "rasterizer/rasterizer.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_text.h"
+#include "rasterizer/rasterizer_vertex_definitions.h"
 #include "rasterizer/xbox/rasterizer_xbox_bitmaps.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_targets.h"
@@ -86,7 +87,7 @@ s_hardware_character *hardware_character_get(long hardware_character_index);
 
 static s_hardware_character_cache_globals hardware_character_cache_globals;
 static short magic_number = 12;
-static profile_section font_cache_changed_rect_profile = { "font_cache_changed_rect", NONE, true };
+static profile_section profile_section_font_cache_changed_rect = { "font_cache_changed_rect", NONE, true };
 
 /* ---------- code */
 
@@ -109,7 +110,9 @@ bool rasterizer_text_cache_initialize(void)
 	word bitmap_flags = 0;
 	bitmap_data *bitmap;
 
+#ifdef _XBOX
 	bitmap_flags = FLAG(_bitmap_linear_bit) | FLAG(_bitmap_preallocated_bit);
+#endif
 
 	match_assert(THIS_FILE, 150, !hardware_character_cache_globals.initialized);
 
@@ -372,12 +375,61 @@ void rasterizer_text_flush_hardware_character(long hardware_character_index)
 	}
 }
 
+#ifdef DEBUG
+static void verify_hardware_character(long hardware_character_index)
+{
+	if (hardware_character_index != NONE)
+	{
+		s_hardware_character *hardware_character = hardware_character_get(hardware_character_index);
+
+		if (hardware_character->character_data_index != _character_data_index_none)
+		{
+			for (long test_character_index = 0; test_character_index < hardware_character_cache_globals.hardware_character_data.get_count(); test_character_index++)
+			{
+				s_hardware_character *test_character = hardware_character_get(test_character_index);
+
+				if (hardware_character->character_data_index != _character_data_index_none && hardware_character_index != test_character_index)
+				{
+					/* Characters that lie apart on either axis do not overlap. */
+					if (test_character->x0 > hardware_character->x1)
+					{
+					}
+					else if (test_character->x1 < hardware_character->x0)
+					{
+					}
+					else if (test_character->y0 > hardware_character->y1)
+					{
+					}
+					else if (test_character->y1 < hardware_character->y0)
+					{
+					}
+					else
+					{
+						match_assert(THIS_FILE, 565, "two font characters overlapped");
+					}
+				}
+			}
+		}
+	}
+}
+#endif // DEBUG
+
 static void cache_hardware_format_character(e_character_data_index character_data_index)
 {
-	bool cached = false;
 	long hardware_character_index = character_data_get_hardware_block_index(character_data_index);
 
 	match_assert(THIS_FILE, 624, hardware_character_cache_globals.initialized);
+#ifdef TAG_BUILD
+	verify_hardware_character(hardware_character_index);
+
+	if (hardware_character_index != NONE)
+	{
+		return;
+	}
+	{
+#else
+	bool cached = false;
+
 	verify_hardware_character(hardware_character_index);
 
 	if (hardware_character_index != NONE)
@@ -387,6 +439,7 @@ static void cache_hardware_format_character(e_character_data_index character_dat
 
 	if (!cached)
 	{
+#endif
 		s_font_character const *font_character = character_data_get_character(character_data_index);
 		bool characters_flushed = false;
 
@@ -458,7 +511,7 @@ static void cache_hardware_format_character(e_character_data_index character_dat
 		{
 			s_hardware_character *hardware_character = &hardware_character_cache_globals.hardware_character_data[hardware_character_cache_globals.write_index];
 			bool pixels_read = false;
-			c_static_array<word, 4096> pixels;
+			c_static_array<word, 4096> buffer;
 
 			character_data_set_hardware_block_index(character_data_index, hardware_character_cache_globals.write_index);
 			hardware_character->character_data_index = character_data_index;
@@ -469,14 +522,14 @@ static void cache_hardware_format_character(e_character_data_index character_dat
 			hardware_character->y1 = hardware_character->y0 + font_character->bitmap_height - 1;
 #endif
 
-			pixels_read = font_cache_get_pixels(character_data_index, &pixels);
+			pixels_read = font_cache_get_pixels(character_data_index, &buffer);
 			match_vassert(THIS_FILE, 725, pixels_read, "failed to read character pixels from font pixels file");
 
 			{
-				c_profile_section_scoped profile(&font_cache_changed_rect_profile);
+				c_profile_section_scoped profile_scope_font_cache_changed_rect(&profile_section_font_cache_changed_rect);
 				e_rasterizer_texture_lock lock = _rasterizer_texture_lock_no_overwrite;
 				void *base_address = NULL;
-				word const *source = pixels.get_elements();
+				word const *source = buffer.get_elements();
 				long pitch;
 
 				if (!rasterizer_frame_is_software() && characters_flushed)
@@ -484,7 +537,12 @@ static void cache_hardware_format_character(e_character_data_index character_dat
 					lock = _rasterizer_texture_lock_wait;
 				}
 
+#ifdef TAG_BUILD
+				base_address = bitmap_2d_address(hardware_character_cache_globals.bitmap, 0, 0, 0);
+				pitch = hardware_character_cache_globals.bitmap->width * sizeof(word);
+#else
 				base_address = rasterizer_texture_lock(hardware_character_cache_globals.bitmap, lock, &pitch);
+#endif
 				if (base_address)
 				{
 					long source_index = 0;
@@ -521,7 +579,11 @@ static void cache_hardware_format_character(e_character_data_index character_dat
 						source_index += font_character->bitmap_width;
 					}
 
+#ifdef TAG_BUILD
+					rasterizer_bitmap_2d_changed_rect(hardware_character_cache_globals.bitmap, &dirty_rect, true);
+#else
 					rasterizer_texture_unlock(hardware_character_cache_globals.bitmap);
+#endif
 				}
 			}
 
@@ -532,44 +594,6 @@ static void cache_hardware_format_character(e_character_data_index character_dat
 	}
 }
 
-#ifdef DEBUG
-static void verify_hardware_character(long hardware_character_index)
-{
-	if (hardware_character_index != NONE)
-	{
-		s_hardware_character *hardware_character = hardware_character_get(hardware_character_index);
-
-		if (hardware_character->character_data_index != _character_data_index_none)
-		{
-			for (long test_character_index = 0; test_character_index < hardware_character_cache_globals.hardware_character_data.get_count(); test_character_index++)
-			{
-				s_hardware_character *test_character = hardware_character_get(test_character_index);
-
-				if (hardware_character->character_data_index != _character_data_index_none && hardware_character_index != test_character_index)
-				{
-					/* Characters that lie apart on either axis do not overlap. */
-					if (test_character->x0 > hardware_character->x1)
-					{
-					}
-					else if (test_character->x1 < hardware_character->x0)
-					{
-					}
-					else if (test_character->y0 > hardware_character->y1)
-					{
-					}
-					else if (test_character->y1 < hardware_character->y0)
-					{
-					}
-					else
-					{
-						match_assert(THIS_FILE, 565, "two font characters overlapped");
-					}
-				}
-			}
-		}
-	}
-}
-#endif
 
 void rasterizer_draw_string_lite(rectangle2d const *bounds, char const *string)
 {

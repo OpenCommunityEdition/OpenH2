@@ -164,7 +164,7 @@ struct effect_datum
 	real scale_a;
 	real scale_b;
 	real_point2d impact_size;
-	c_static_array<long, MAXIMUM_EFFECT_LOCATIONS> location_datum_indices;
+	c_static_array<long, k_maximum_effect_locations_count> location_datum_indices;
 	long first_particle_system_index;
 	long last_particle_system_index;
 	unsigned long lightmap_color;
@@ -202,14 +202,14 @@ static void impulse_effect_initialize(effect_datum *effect, real scale_a, real s
 static void effect_set_event(long effect_index, short event_index);
 static unsigned long *effect_get_random_seed(long effect_definition_index);
 static void effect_build_locations(long effect_index, long object_index, long first_person_user_index, s_effect_vector const *effect_vectors, long effect_vector_count, long node_index);
-static long find_string_id_from_effect_vector_list(string_id name, long effect_vector_count, s_effect_vector const *effect_vectors);
+static long find_string_id_from_effect_vector_list(string_id string, long count, s_effect_vector const *list);
 static long effect_build_location(effect_datum *effect, object_marker const *marker, short location_index, bool first_person_weapon);
 static void effect_marker_list_get_marker(object_marker *result, effect_marker_list const *marker_list, short effect_marker_index);
 static bool effect_compute_scenario_location(effect_datum *effect);
 static void effect_render(long effect_index, long user_index);
 static void effect_particle_system_cache_initialize(effect_datum *effect);
 static c_particle_system *effect_particle_system_cache_query(effect_datum *effect, c_particle_system_definition const *particle_system_definition);
-static real_matrix4x3 const *effect_get_transformed_location_world_or_local(effect_datum *effect, effect_location_datum *location, real_matrix4x3 *storage, bool local_space);
+static real_matrix4x3 const *effect_get_transformed_location_world_or_local(effect_datum *effect, effect_location_datum *location, real_matrix4x3 *storage, bool local);
 static void effect_update(long effect_index, real dt);
 #ifdef DEBUG
 static void verify_effect(effect_datum *effect);
@@ -230,7 +230,7 @@ static void effect_generate_lens_flares(effect_datum *effect, long effect_index)
 static void effect_generate_beams(effect_datum *effect);
 static void effect_generate_accelerations(effect_datum *effect);
 static void effect_generate_parts(effect_datum *effect);
-static real effect_scale(effect_datum const *effect, real upper_bound, unsigned long a_scale_flags, unsigned long b_scale_flags, short bit_index);
+static real effect_scale(effect_datum const *effect, real value, unsigned long a_scale_flags, unsigned long b_scale_flags, short bit_index);
 static bool effect_part_allowed_by_disposition(bool effect_is_nonviolent, short part_disposition);
 static void effect_generate_part(effect_datum const *effect, effect_part_definition const *part_definition, effect_location_datum *location, bool never_attached, real_point3d const *world_point, real_vector3d const *world_forward, real_vector3d const *world_up, real scale);
 static void effect_random_translational_velocity(unsigned long *seed, effect_datum const *effect, real_vector3d const *forward, real_vector3d *direction, real_vector3d *velocity, real lower_bound, real upper_bound, real cone_angle, unsigned long a_scale_flags, unsigned long b_scale_flags);
@@ -637,9 +637,9 @@ static bool effect_in_player_range(s_effect_creation_data const *creation_data)
 
 	if (creation_data->definition_index != NONE && creation_data->collision && creation_data->collision->location.cluster_index != NONE && !cinematic_in_progress())
 	{
-		effect_definition const *effect_definition = effect_definition_get(creation_data->definition_index);
-		real always_play_distance = effect_definition->always_play_distance;
-		real never_play_distance = effect_definition->never_play_distance;
+		effect_definition const *definition = effect_definition_get(creation_data->definition_index);
+		real always_play_distance = definition->always_play_distance;
+		real never_play_distance = definition->never_play_distance;
 
 		if (always_play_distance != 0.0f && never_play_distance != 0.0f)
 		{
@@ -653,7 +653,7 @@ static bool effect_in_player_range(s_effect_creation_data const *creation_data)
 				{
 					real distance_squared = distance_squared3d(&result->position, &creation_data->collision->point);
 
-					if (best_distance_squared > distance_squared)
+					if (distance_squared < best_distance_squared)
 					{
 						best_distance_squared = distance_squared;
 					}
@@ -1345,9 +1345,9 @@ bool dangerous_effects_near_player(void)
 	for (long effect_index = data_next_index(effect_data, NONE); effect_index != NONE; effect_index = data_next_index(effect_data, effect_index))
 	{
 		effect_datum *effect = effect_get(effect_index);
-		effect_definition const *effect_definition = effect_definition_get(effect->definition_index);
+		effect_definition const *definition = effect_definition_get(effect->definition_index);
 
-		if (!effect->flags.test(_effect_stopped_bit) && effect_definition->runtime_danger_radius != 0.0f)
+		if (!effect->flags.test(_effect_stopped_bit) && definition->runtime_danger_radius != 0.0f)
 		{
 			c_data_iterator<player_datum> player_iterator;
 
@@ -1378,7 +1378,7 @@ bool dangerous_effects_near_player(void)
 							world_point = location->matrix.position;
 						}
 
-						if (point_in_sphere(&object->object.bounding_sphere_center, &world_point, (object->object.bounding_sphere_radius) + effect_definition->runtime_danger_radius))
+						if (point_in_sphere(&object->object.bounding_sphere_center, &world_point, (object->object.bounding_sphere_radius) + definition->runtime_danger_radius))
 						{
 							result = true;
 							goto done;
@@ -1416,10 +1416,10 @@ static long effect_allocate(long definition_index, s_damage_owner const *damage_
 
 				if (debug_effects_allocation && effect_index == NONE && damage_owner && damage_owner->damage_owner_object_index != NONE)
 				{
-					real_point3d origin;
+					real_point3d position;
 
-					object_get_origin(damage_owner->damage_owner_object_index, &origin);
-					render_debug_string_at_point(&origin, "BLAM!", global_real_argb_red);
+					object_get_origin(damage_owner->damage_owner_object_index, &position);
+					render_debug_string_at_point(&position, "BLAM!", global_real_argb_red);
 				}
 
 				if (effect_index != NONE)
@@ -2425,10 +2425,10 @@ static void effect_generate_lens_flares(effect_datum *effect, long effect_index)
 					{
 						if (effect->event_duration != 0.0f)
 						{
-							lens_flare_definition const *lens_flare_definition = (::lens_flare_definition *)tag_get(LENS_FLARE_DEFINITION_TAG, part->reference.index);
+							s_lens_flare_definition const *s_lens_flare_definition = (::s_lens_flare_definition *)tag_get(LENS_FLARE_DEFINITION_TAG, part->reference.index);
 							real brightness = PIN(1.0f - effect->event_time / effect->event_duration, 0.0f, 1.0f);
 
-							scale *= 1.0f - transition_function_evaluate(lens_flare_definition->effect_falloff_function, 1.0f - brightness);
+							scale *= 1.0f - transition_function_evaluate(s_lens_flare_definition->effect_falloff_function, 1.0f - brightness);
 							color.red *= brightness;
 							color.green *= brightness;
 							color.blue *= brightness;
@@ -2454,7 +2454,7 @@ static void effect_generate_lens_flares(effect_datum *effect, long effect_index)
 				{
 					if (effect->event_duration != 0.0f)
 					{
-						light_volume_definition const *light_volume_definition = (::light_volume_definition *)tag_get(LIGHT_VOLUME_DEFINITION_TAG, part->reference.index);
+						s_light_volume_definition const *light_volume_definition = (s_light_volume_definition *)tag_get(LIGHT_VOLUME_DEFINITION_TAG, part->reference.index);
 
 						if (light_volume_definition->volumes.count > 0)
 						{
@@ -2462,11 +2462,11 @@ static void effect_generate_lens_flares(effect_datum *effect, long effect_index)
 
 							if (!TEST_BIT(volume->flags, _light_volume_not_scaled_by_event_duration_bit))
 							{
-								real age = PIN(1.0f - effect->event_time / effect->event_duration, 0.0f, 1.0f);
+								real event_fraction_remaining = PIN(1.0f - effect->event_time / effect->event_duration, 0.0f, 1.0f);
 
-								color.red *= age;
-								color.green *= age;
-								color.blue *= age;
+								color.red *= event_fraction_remaining;
+								color.green *= event_fraction_remaining;
+								color.blue *= event_fraction_remaining;
 							}
 						}
 					}
@@ -2506,11 +2506,11 @@ static void effect_generate_beams(effect_datum *effect)
 			if (location->node_designator != NONE)
 			{
 				real_matrix4x3 node_matrix;
-				real_matrix4x3 world_matrix;
+				real_matrix4x3 xformed_matrix;
 
 				effect_get_node_matrix(effect, location->node_designator, &node_matrix);
-				matrix4x3_multiply(&node_matrix, &location->matrix, &world_matrix);
-				beam_definition->render(age, &world_matrix);
+				matrix4x3_multiply(&node_matrix, &location->matrix, &xformed_matrix);
+				beam_definition->render(age, &xformed_matrix);
 			}
 			else
 			{
@@ -2628,7 +2628,7 @@ static void effect_generate_parts(effect_datum *effect)
 
 				if (part_definition->flags.test(_effect_part_definition_offset_sphere_bit))
 				{
-					real unobstructed_distance;
+					real obstructed_radius;
 					real radius_modifier = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 3339, part_definition->radius_modifier_lower_bound, part_definition->radius_modifier_upper_bound);
 					unsigned long collision_flags =
 						FLAG(_collision_test_structure_bit) |
@@ -2644,7 +2644,7 @@ static void effect_generate_parts(effect_datum *effect)
 						ignore_object_index = object_get_root_object(ignore_object_index);
 					}
 
-					collision_get_unobstructed_point(collision_flags, &world_point, radius_modifier, ignore_object_index, NONE, &world_point, &unobstructed_distance);
+					collision_get_unobstructed_point(collision_flags, &world_point, radius_modifier, ignore_object_index, NONE, &world_point, &obstructed_radius);
 					force_unattached = true;
 				}
 
@@ -2662,9 +2662,9 @@ static void effect_generate_parts(effect_datum *effect)
 	}
 }
 
-static real effect_scale(effect_datum const *effect, real upper_bound, unsigned long a_scale_flags, unsigned long b_scale_flags, short bit_index)
+static real effect_scale(effect_datum const *effect, real value, unsigned long a_scale_flags, unsigned long b_scale_flags, short bit_index)
 {
-	real scale = upper_bound;
+	real scale = value;
 
 	if (TEST_BIT(a_scale_flags, bit_index))
 	{
@@ -3296,6 +3296,21 @@ static bool effect_handle_deleted_object(long effect_index)
 
 void effects_handle_tag_changes(void)
 {
+#ifdef TAG_BUILD
+	for (long effect_index = data_next_index(effect_data, NONE); effect_index != NONE; effect_index = data_next_index(effect_data, effect_index))
+	{
+		effect_datum *effect = effect_get(effect_index);
+
+		if (tag_is_orphan(effect->definition_index))
+		{
+			effect_delete_particle_systems(effect);
+			if (!effect->flags.test(_effect_stopped_bit))
+			{
+				effect_start(effect_index);
+			}
+		}
+	}
+#endif
 }
 
 static bool visible_sky_effect(effect_datum *effect)

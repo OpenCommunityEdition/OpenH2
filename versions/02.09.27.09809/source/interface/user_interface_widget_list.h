@@ -46,6 +46,7 @@ struct s_list_reference
 	point2d bottom_left;
 	short animation_index;
 	short intro_animation_delay_milliseconds;
+	tag_block unused;              /* s_text_value_pair_reference_UNUSED */
 };
 
 /* What c_list_widget::format_text_item needs the items of a list to begin with. */

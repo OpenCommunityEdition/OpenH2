@@ -670,8 +670,8 @@ bool c_simulation_watcher::get_player_is_in_game(long player_index, s_player_ide
 {
 	bool player_in_game = false;
 
-	match_assert(THIS_FILE, 1000, player_index>=0 && player_index<k_maximum_players);
-	match_assert(THIS_FILE, 1001, player_identifier);
+	match_assert(THIS_FILE, 973, player_index>=0 && player_index<k_maximum_players);
+	match_assert(THIS_FILE, 974, player_identifier);
 
 	if (TEST_BIT(m_player_collection.player_valid_mask, player_index))
 	{
@@ -689,7 +689,7 @@ bool c_simulation_watcher::get_machine_is_host(s_machine_identifier const *machi
 {
 	bool is_host = false;
 
-	match_assert(THIS_FILE, 1023, machine_identifier);
+	match_assert(THIS_FILE, 996, machine_identifier);
 
 	if (m_session != NULL && get_machine_index_by_identifier(machine_identifier) != NONE)
 	{
@@ -697,8 +697,8 @@ bool c_simulation_watcher::get_machine_is_host(s_machine_identifier const *machi
 		s_network_session_membership const *membership = m_session->get_session_membership(NULL, &host_peer_index);
 		s_machine_identifier host_machine_identifier;
 
-		match_assert(THIS_FILE, 1035, membership);
-		match_assert(THIS_FILE, 1036, host_peer_index>=0 && host_peer_index<membership->peer_count);
+		match_assert(THIS_FILE, 1008, membership);
+		match_assert(THIS_FILE, 1009, host_peer_index>=0 && host_peer_index<membership->peer_count);
 
 		transport_secure_address_extract_identifier(&membership->peers[host_peer_index].secure_address, (s_transport_unique_identifier *)&host_machine_identifier);
 		if (csmemcmp(machine_identifier, &host_machine_identifier, sizeof(s_machine_identifier)) == 0)
@@ -714,7 +714,7 @@ bool c_simulation_watcher::get_machine_connectivity(s_machine_identifier const *
 {
 	bool connectivity = false;
 
-	match_assert(THIS_FILE, 1057, machine_identifier);
+	match_assert(THIS_FILE, 1030, machine_identifier);
 
 	if (m_observer != NULL && get_machine_index_by_identifier(machine_identifier) != NONE)
 	{
@@ -730,9 +730,9 @@ bool c_simulation_watcher::get_machine_connectivity(s_machine_identifier const *
 
 simulation_player_update *c_simulation_watcher::player_update_allocate(long *player_update_count, long maximum_player_update_count, simulation_player_update *player_updates) const
 {
-	match_assert(THIS_FILE, 1085, player_update_count);
-	match_assert(THIS_FILE, 1086, *player_update_count>=0 && *player_update_count<maximum_player_update_count);
-	match_assert(THIS_FILE, 1087, player_updates);
+	match_assert(THIS_FILE, 1058, player_update_count);
+	match_assert(THIS_FILE, 1059, *player_update_count>=0 && *player_update_count<maximum_player_update_count);
+	match_assert(THIS_FILE, 1060, player_updates);
 
 	(*player_update_count)++;
 	return &player_updates[*player_update_count - 1];
@@ -742,16 +742,16 @@ bool c_simulation_watcher::player_update_must_leave_game(long player_index, s_pl
 {
 	bool player_must_leave_game = true;
 
-	match_assert(THIS_FILE, 1105, player_index>=0 && player_index<k_network_maximum_players_per_session);
-	match_assert(THIS_FILE, 1106, player);
-	match_assert(THIS_FILE, 1107, !player->left_game);
-	match_assert(THIS_FILE, 1108, network_machine_identifiers);
-	match_assert(THIS_FILE, 1109, network_players);
+	match_assert(THIS_FILE, 1078, player_index>=0 && player_index<k_network_maximum_players_per_session);
+	match_assert(THIS_FILE, 1079, player);
+	match_assert(THIS_FILE, 1080, !player->left_game);
+	match_assert(THIS_FILE, 1081, network_machine_identifiers);
+	match_assert(THIS_FILE, 1082, network_players);
 
 	if (TEST_BIT(valid_network_player_mask, player_index))
 	{
 		s_network_session_player const *network_player = &network_players[player_index];
-		match_assert(THIS_FILE, 1116, network_player->peer_index>=0 && network_player->peer_index<network_machine_count);
+		match_assert(THIS_FILE, 1089, network_player->peer_index>=0 && network_player->peer_index<network_machine_count);
 
 		if (csmemcmp(&player->identifier, &network_player->player_identifier, sizeof(player->identifier)) != 0)
 		{
@@ -778,11 +778,11 @@ void c_simulation_watcher::player_update_find_swap_location(s_player_collection 
 {
 	long matching_player_absolute_index = NONE;
 
-	match_assert(THIS_FILE, 1152, players);
-	match_assert(THIS_FILE, 1153, add_player_index>=0 && add_player_index<k_network_maximum_players_per_session);
-	match_assert(THIS_FILE, 1154, add_player_identifier);
-	match_assert(THIS_FILE, 1155, swap_player_index);
-	match_assert(THIS_FILE, 1156, remove_existing_player);
+	match_assert(THIS_FILE, 1125, players);
+	match_assert(THIS_FILE, 1126, add_player_index>=0 && add_player_index<k_network_maximum_players_per_session);
+	match_assert(THIS_FILE, 1127, add_player_identifier);
+	match_assert(THIS_FILE, 1128, swap_player_index);
+	match_assert(THIS_FILE, 1129, remove_existing_player);
 
 	*remove_existing_player = TEST_BIT(players->player_valid_mask, add_player_index);
 	*swap_player_index = NONE;
@@ -794,7 +794,7 @@ void c_simulation_watcher::player_update_find_swap_location(s_player_collection 
 			s_player_collection_player const *test_player = &players->players[test_player_index];
 			if (test_player->left_game && csmemcmp(&test_player->identifier, add_player_identifier, sizeof(test_player->identifier)) == 0)
 			{
-				match_assert(THIS_FILE, 1179, matching_player_absolute_index==NONE);
+				match_assert(THIS_FILE, 1152, matching_player_absolute_index==NONE);
 				matching_player_absolute_index = test_player_index;
 			}
 		}
@@ -803,16 +803,16 @@ void c_simulation_watcher::player_update_find_swap_location(s_player_collection 
 	if (matching_player_absolute_index == add_player_index)
 	{
 		s_player_collection_player const *add_player = &players->players[add_player_index];
-		match_assert(THIS_FILE, 1191, TEST_BIT(players->player_valid_mask, add_player_index));
-		match_assert(THIS_FILE, 1192, add_player->left_game);
-		match_assert(THIS_FILE, 1193, memcmp(&add_player->identifier, add_player_identifier, sizeof(add_player->identifier))==0);
+		match_assert(THIS_FILE, 1164, TEST_BIT(players->player_valid_mask, add_player_index));
+		match_assert(THIS_FILE, 1165, add_player->left_game);
+		match_assert(THIS_FILE, 1166, memcmp(&add_player->identifier, add_player_identifier, sizeof(add_player->identifier))==0);
 		*remove_existing_player = false;
 	}
 	else if (matching_player_absolute_index != NONE)
 	{
-		match_assert(THIS_FILE, 1202, !TEST_BIT(players->player_valid_mask, add_player_index) || players->players[add_player_index].left_game);
-		match_assert(THIS_FILE, 1203, TEST_BIT(players->player_valid_mask, matching_player_absolute_index));
-		match_assert(THIS_FILE, 1204, players->players[matching_player_absolute_index].left_game);
+		match_assert(THIS_FILE, 1175, !TEST_BIT(players->player_valid_mask, add_player_index) || players->players[add_player_index].left_game);
+		match_assert(THIS_FILE, 1176, TEST_BIT(players->player_valid_mask, matching_player_absolute_index));
+		match_assert(THIS_FILE, 1177, players->players[matching_player_absolute_index].left_game);
 		*swap_player_index = matching_player_absolute_index;
 		*remove_existing_player = false;
 	}
@@ -835,11 +835,11 @@ void c_simulation_watcher::player_update_find_swap_location(s_player_collection 
 			{
 				*swap_player_index = test_player_index;
 				swap_player_left_game_time = test_player->left_game_time;
-				match_assert(THIS_FILE, 1242, swap_player_left_game_time>=0);
+				match_assert(THIS_FILE, 1215, swap_player_left_game_time>=0);
 			}
 		}
 
-		match_assert(THIS_FILE, 1249, *swap_player_index!=NONE);
+		match_assert(THIS_FILE, 1222, *swap_player_index!=NONE);
 	}
 }
 
@@ -869,8 +869,8 @@ void c_simulation_watcher::describe_status(char *buffer, long buffer_length) con
 					long host_peer_index;
 					long world_state = m_world->get_state();
 					s_network_session_membership const *membership = m_session->get_session_membership(&local_peer_index, &host_peer_index);
-					match_assert(THIS_FILE, 1288, membership);
-					match_assert(THIS_FILE, 1289, host_peer_index>=0 && host_peer_index<membership->peer_count);
+					match_assert(THIS_FILE, 1261, membership);
+					match_assert(THIS_FILE, 1262, host_peer_index>=0 && host_peer_index<membership->peer_count);
 
 					wchar_string_to_ascii_string(membership->peers[host_peer_index].properties.peer_name, host_name, NUMBEROF(host_name));
 					host_observer_channel_index = m_session->get_peer_observer_channel(host_peer_index);
@@ -893,7 +893,7 @@ void c_simulation_watcher::describe_status(char *buffer, long buffer_length) con
 							long join_time_to_failure;
 
 							m_world->get_join_status(&join_time_elapsed, &join_time_to_abort, &join_attempt_count, &join_attempt_maximum, &join_client_establishing_count, &join_client_waiting_count, &join_client_joining_count, &join_client_complete_count, &join_client_total_count, &join_time_to_failure);
-							csnzprintf(buffer, buffer_length, "Waiting for clients to join...|n(est/wait/join/comp/total %d/%d/%d/%d/%d, give-up %4.1fsec)", join_client_establishing_count, join_client_waiting_count, join_client_joining_count, join_client_complete_count, join_client_total_count, (real)join_time_to_abort / 1000.0f);
+							csnzprintf(buffer, buffer_length, "Waiting for clients to join...|n(est/wait/join/comp/total %d/%d/%d/%d/%d, give-up %4.1fsec)", join_client_establishing_count, join_client_waiting_count, join_client_joining_count, join_client_complete_count, join_client_total_count, ((real)join_time_to_abort) / 1000.0f);
 							break;
 						}
 						case _simulation_world_state_active:
@@ -1006,7 +1006,7 @@ void c_simulation_watcher::describe_status(char *buffer, long buffer_length) con
 
 							m_world->get_disconnected_status(&disconnected_msec, &timeout_msec);
 							m_session->describe_status(session_status, NUMBEROF(session_status));
-							csnzprintf(buffer, buffer_length, "Gameworld client connecting to '%s'...|n(channel %s, fail in %4.1fsec)|n%s", host_name, observer_status, (real)timeout_msec / 1000.0f, session_status);
+							csnzprintf(buffer, buffer_length, "Gameworld client connecting to '%s'...|n(channel %s, fail in %4.1fsec)|n%s", host_name, observer_status, ((real)timeout_msec) / 1000.0f, session_status);
 							break;
 						}
 						case _simulation_world_state_joining:
@@ -1023,7 +1023,7 @@ void c_simulation_watcher::describe_status(char *buffer, long buffer_length) con
 							long join_time_to_failure;
 
 							m_world->get_join_status(&join_time_elapsed, &join_time_to_abort, &join_attempt_count, &join_attempt_maximum, &join_client_establishing_count, &join_client_waiting_count, &join_client_joining_count, &join_client_complete_count, &join_client_total_count, &join_time_to_failure);
-							csnzprintf(buffer, buffer_length, "Gameworld client joining '%s'...|n(attempt %d of %d, abort %4.1fsec, fail %4.1fsec)", host_name, join_attempt_count, join_attempt_maximum, (real)join_time_to_abort / 1000.0f, (real)join_time_to_failure / 1000.0f);
+							csnzprintf(buffer, buffer_length, "Gameworld client joining '%s'...|n(attempt %d of %d, abort %4.1fsec, fail %4.1fsec)", host_name, join_attempt_count, join_attempt_maximum, ((real)join_time_to_abort) / 1000.0f, ((real)join_time_to_failure) / 1000.0f);
 							break;
 						}
 						case _simulation_world_state_active:
@@ -1153,12 +1153,14 @@ bool c_simulation_watcher::update_machines(s_transport_secure_address const *ses
 	bool success = true;
 	bool updated = false;
 
-	match_assert(THIS_FILE, 1630, session_host_address);
-	match_assert(THIS_FILE, 1608, session_update_number!=NONE);
+	match_assert(THIS_FILE, 1603, session_host_address);
+	match_assert(THIS_FILE, 1604, session_local_update_number!=NONE);
 
 #ifdef DEBUG
 	if (m_machine_last_local_membership_update_number != NONE && m_machine_last_local_membership_update_number == session_local_update_number)
 	{
+		match_assert(THIS_FILE, 1618, m_machine_last_membership_update_number==session_update_number);
+
 		s_machine_identifier peer_identifiers[k_network_maximum_machines_per_session];
 		long peer_index;
 
@@ -1169,9 +1171,9 @@ bool c_simulation_watcher::update_machines(s_transport_secure_address const *ses
 			transport_secure_address_extract_identifier(&session_peers[peer_index].secure_address, (s_transport_unique_identifier *)&peer_identifiers[peer_index]);
 		}
 
-		match_assert(THIS_FILE, 1655, MASK(session_peer_count)==(long)m_machine_valid_mask);
-		match_assert(THIS_FILE, 1656, session_peer_index==m_local_machine_index);
-		match_assert(THIS_FILE, 1657, memcmp(peer_identifiers, m_machine_identifiers, sizeof(peer_identifiers))==0);
+		match_assert(THIS_FILE, 1628, MASK(session_peer_count)==(long)m_machine_valid_mask);
+		match_assert(THIS_FILE, 1629, session_peer_index==m_local_machine_index);
+		match_assert(THIS_FILE, 1630, memcmp(peer_identifiers, m_machine_identifiers, sizeof(peer_identifiers))==0);
 	}
 #endif
 
@@ -1194,15 +1196,15 @@ bool c_simulation_watcher::update_machines(s_transport_secure_address const *ses
 		{
 			long matching_machine_index = NONE;
 
-			match_assert(THIS_FILE, 1694, m_world!=NULL);
+			match_assert(THIS_FILE, 1667, m_world!=NULL);
 
 			long current_machine_index = m_world->get_machine_index();
 			s_machine_identifier world_machine_identifier;
 			m_world->get_machine_identifier(&world_machine_identifier);
 
-			match_assert(THIS_FILE, 1699, current_machine_index>=0 && current_machine_index<k_maximum_machines);
-			match_assert(THIS_FILE, 1700, TEST_BIT(previous_machine_valid_mask, current_machine_index));
-			match_assert(THIS_FILE, 1701, memcmp(&previous_machine_identifiers[current_machine_index], &world_machine_identifier, sizeof(world_machine_identifier))==0);
+			match_assert(THIS_FILE, 1672, current_machine_index>=0 && current_machine_index<k_maximum_machines);
+			match_assert(THIS_FILE, 1673, TEST_BIT(previous_machine_valid_mask, current_machine_index));
+			match_assert(THIS_FILE, 1674, memcmp(&previous_machine_identifiers[current_machine_index], &world_machine_identifier, sizeof(world_machine_identifier))==0);
 
 			for (long test_machine_index = 0; test_machine_index < k_maximum_machines; test_machine_index++)
 			{
@@ -1235,15 +1237,15 @@ bool c_simulation_watcher::update_machines(s_transport_secure_address const *ses
 			{
 				long matching_machine_index = NONE;
 
-				match_assert(THIS_FILE, 1745, view!=NULL);
+				match_assert(THIS_FILE, 1718, view!=NULL);
 
 				s_machine_identifier view_machine_identifier;
 				view->get_machine_identifier(&view_machine_identifier);
 				long current_machine_index = view->get_machine_index();
 
-				match_assert(THIS_FILE, 1750, current_machine_index>=0 && current_machine_index<k_maximum_machines);
-				match_assert(THIS_FILE, 1751, TEST_BIT(previous_machine_valid_mask, current_machine_index));
-				match_assert(THIS_FILE, 1752, memcmp(&previous_machine_identifiers[current_machine_index], &view_machine_identifier, sizeof(view_machine_identifier))==0);
+				match_assert(THIS_FILE, 1723, current_machine_index>=0 && current_machine_index<k_maximum_machines);
+				match_assert(THIS_FILE, 1724, TEST_BIT(previous_machine_valid_mask, current_machine_index));
+				match_assert(THIS_FILE, 1725, memcmp(&previous_machine_identifiers[current_machine_index], &view_machine_identifier, sizeof(view_machine_identifier))==0);
 
 				for (long test_machine_index = 0; test_machine_index < k_maximum_machines; test_machine_index++)
 				{
@@ -1322,25 +1324,25 @@ bool c_simulation_watcher::update_machines(s_transport_secure_address const *ses
 		s_machine_identifier world_machine_identifier;
 		m_world->get_machine_identifier(&world_machine_identifier);
 
-		match_assert(THIS_FILE, 1877, world_machine_index>=0 && world_machine_index<k_network_maximum_machines_per_session);
-		match_assert(THIS_FILE, 1878, TEST_BIT(m_machine_valid_mask, world_machine_index));
-		match_assert(THIS_FILE, 1879, world_machine_index==m_local_machine_index);
-		match_assert(THIS_FILE, 1880, memcmp(&m_machine_identifiers[world_machine_index], &world_machine_identifier, sizeof(world_machine_identifier))==0);
+		match_assert(THIS_FILE, 1850, world_machine_index>=0 && world_machine_index<k_network_maximum_machines_per_session);
+		match_assert(THIS_FILE, 1851, TEST_BIT(m_machine_valid_mask, world_machine_index));
+		match_assert(THIS_FILE, 1852, world_machine_index==m_local_machine_index);
+		match_assert(THIS_FILE, 1853, memcmp(&m_machine_identifiers[world_machine_index], &world_machine_identifier, sizeof(world_machine_identifier))==0);
 
 		m_world->iterator_begin(&iterator, ULONG_MAX);
 		while (m_world->iterator_next(&iterator, &view))
 		{
-			match_assert(THIS_FILE, 1889, view!=NULL);
+			match_assert(THIS_FILE, 1862, view!=NULL);
 
 			long view_machine_index = view->get_machine_index();
 			s_machine_identifier view_machine_identifier;
 			view->get_machine_identifier(&view_machine_identifier);
 
-			match_assert(THIS_FILE, 1894, view_machine_index>=0 && view_machine_index<k_network_maximum_machines_per_session);
-			match_assert(THIS_FILE, 1895, TEST_BIT(m_machine_valid_mask, view_machine_index));
-			match_assert(THIS_FILE, 1896, memcmp(&m_machine_identifiers[view_machine_index], &view_machine_identifier, sizeof(view_machine_identifier))==0);
-			match_assert(THIS_FILE, 1899, view_machine_index!=world_machine_index);
-			match_assert(THIS_FILE, 1900, memcmp(&world_machine_identifier, &view_machine_identifier, sizeof(view_machine_identifier))!=0);
+			match_assert(THIS_FILE, 1867, view_machine_index>=0 && view_machine_index<k_network_maximum_machines_per_session);
+			match_assert(THIS_FILE, 1868, TEST_BIT(m_machine_valid_mask, view_machine_index));
+			match_assert(THIS_FILE, 1869, memcmp(&m_machine_identifiers[view_machine_index], &view_machine_identifier, sizeof(view_machine_identifier))==0);
+			match_assert(THIS_FILE, 1872, view_machine_index!=world_machine_index);
+			match_assert(THIS_FILE, 1873, memcmp(&world_machine_identifier, &view_machine_identifier, sizeof(view_machine_identifier))!=0);
 		}
 
 		for (long test_peer_index = 0; test_peer_index < session_peer_count; test_peer_index++)
@@ -1349,8 +1351,8 @@ bool c_simulation_watcher::update_machines(s_transport_secure_address const *ses
 
 			match_assert(THIS_FILE, 1911, sizeof(s_transport_unique_identifier)==sizeof(s_machine_identifier));
 			transport_secure_address_extract_identifier(&session_peers[test_peer_index].secure_address, (s_transport_unique_identifier *)&peer_identifier);
-			match_assert(THIS_FILE, 1914, TEST_BIT(m_machine_valid_mask, test_peer_index));
-			match_assert(THIS_FILE, 1915, memcmp(&m_machine_identifiers[test_peer_index], &peer_identifier, sizeof(peer_identifier))==0);
+			match_assert(THIS_FILE, 1887, TEST_BIT(m_machine_valid_mask, test_peer_index));
+			match_assert(THIS_FILE, 1888, memcmp(&m_machine_identifiers[test_peer_index], &peer_identifier, sizeof(peer_identifier))==0);
 		}
 	}
 #endif
@@ -1377,7 +1379,7 @@ void c_simulation_watcher::apply_machines_to_players()
 					break;
 				}
 			}
-			match_assert(THIS_FILE, 1957, player_machine_index!=NONE);
+			match_assert(THIS_FILE, 1930, player_machine_index!=NONE);
 #endif
 
 			for (long test_machine_index = 0; test_machine_index < k_maximum_machines; test_machine_index++)
@@ -1431,8 +1433,8 @@ void c_simulation_watcher::notify_channel_connection(long observer_channel_index
 		c_simulation_view *view = m_world->get_view_by_observer(observer_channel_index);
 		if (view != NULL)
 		{
-			match_assert(THIS_FILE, 2059, view->get_observer_channel()==observer_channel_index);
-			match_assert(THIS_FILE, 2060, view->get_connection_identifier()!=connection_identifier);
+			match_assert(THIS_FILE, 2032, view->get_observer_channel()==observer_channel_index);
+			match_assert(THIS_FILE, 2033, view->get_connection_identifier()!=connection_identifier);
 		}
 	}
 #endif
@@ -1444,7 +1446,7 @@ void c_simulation_watcher::notify_channel_died(long observer_channel_index)
 	if (m_world != NULL)
 	{
 		c_simulation_view *view = m_world->get_view_by_observer(observer_channel_index);
-		match_assert(THIS_FILE, 2083, view==NULL);
+		match_assert(THIS_FILE, 2056, view==NULL);
 	}
 #endif
 }
@@ -1461,17 +1463,17 @@ bool c_simulation_watcher::maintain_simulation_authority(c_network_session *sess
 	bool success = true;
 	unsigned long existing_view_mask;
 
-	match_assert(THIS_FILE, 2108, session);
-	match_assert(THIS_FILE, 2109, session->established());
-	match_assert(THIS_FILE, 2110, session->is_host());
-	match_assert(THIS_FILE, 2111, peer_count>0);
-	match_assert(THIS_FILE, 2112, peers);
+	match_assert(THIS_FILE, 2081, session);
+	match_assert(THIS_FILE, 2082, session->established());
+	match_assert(THIS_FILE, 2083, session->is_host());
+	match_assert(THIS_FILE, 2084, peer_count>0);
+	match_assert(THIS_FILE, 2085, peers);
 
-	match_assert(THIS_FILE, 2114, m_world!=NULL);
-	match_assert(THIS_FILE, 2115, m_world->get_machine_index()==local_peer_index);
+	match_assert(THIS_FILE, 2087, m_world!=NULL);
+	match_assert(THIS_FILE, 2088, m_world->get_machine_index()==local_peer_index);
 
-	match_assert(THIS_FILE, 2117, m_session);
-	match_assert(THIS_FILE, 2118, m_session->established());
+	match_assert(THIS_FILE, 2090, m_session);
+	match_assert(THIS_FILE, 2091, m_session->established());
 
 	existing_view_mask = 0;
 	m_world->iterator_begin(&iterator, ULONG_MAX);
@@ -1484,11 +1486,11 @@ bool c_simulation_watcher::maintain_simulation_authority(c_network_session *sess
 
 		view->get_machine_identifier(&view_machine_identifier);
 
-		match_assert(THIS_FILE, 2136, view_machine_index>=0 && view_machine_index<peer_count);
-		match_assert(THIS_FILE, 2137, view_machine_index!=m_local_machine_index);
+		match_assert(THIS_FILE, 2109, view_machine_index>=0 && view_machine_index<peer_count);
+		match_assert(THIS_FILE, 2110, view_machine_index!=m_local_machine_index);
 
-		match_assert(THIS_FILE, 2139, TEST_BIT(m_machine_valid_mask, view_machine_index));
-		match_assert(THIS_FILE, 2140, memcmp(&m_machine_identifiers[view_machine_index], &view_machine_identifier, sizeof(view_machine_identifier))==0);
+		match_assert(THIS_FILE, 2112, TEST_BIT(m_machine_valid_mask, view_machine_index));
+		match_assert(THIS_FILE, 2113, memcmp(&m_machine_identifiers[view_machine_index], &view_machine_identifier, sizeof(view_machine_identifier))==0);
 #endif
 
 		if (view->is_dead(&death_reason))
@@ -1507,7 +1509,7 @@ bool c_simulation_watcher::maintain_simulation_authority(c_network_session *sess
 		s_network_session_membership const *membership = m_session->get_session_membership(&local_peer_index, NULL);
 		long peer_index;
 
-		match_assert(THIS_FILE, 2165, membership);
+		match_assert(THIS_FILE, 2138, membership);
 
 		for (peer_index = 0; peer_index < membership->peer_count; peer_index++)
 		{
@@ -1519,8 +1521,8 @@ bool c_simulation_watcher::maintain_simulation_authority(c_network_session *sess
 				match_assert(THIS_FILE, 2175, sizeof(s_transport_unique_identifier)==sizeof(s_machine_identifier));
 				transport_secure_address_extract_identifier(&membership->peers[peer_index].secure_address, (s_transport_unique_identifier *)&peer_identifier);
 
-				match_assert(THIS_FILE, 2178, TEST_BIT(m_machine_valid_mask, peer_index));
-				match_assert(THIS_FILE, 2179, memcmp(&peer_identifier, &m_machine_identifiers[peer_index], sizeof(peer_identifier))==0);
+				match_assert(THIS_FILE, 2151, TEST_BIT(m_machine_valid_mask, peer_index));
+				match_assert(THIS_FILE, 2152, memcmp(&peer_identifier, &m_machine_identifiers[peer_index], sizeof(peer_identifier))==0);
 #endif
 
 				if (!TEST_BIT(existing_view_mask, peer_index))
@@ -1554,8 +1556,8 @@ bool c_simulation_watcher::maintain_simulation_client(long session_host_peer_ind
 {
 	bool success = true;
 
-	match_assert(THIS_FILE, 2225, m_session);
-	match_assert(THIS_FILE, 2226, m_session->established());
+	match_assert(THIS_FILE, 2198, m_session);
+	match_assert(THIS_FILE, 2199, m_session->established());
 
 	{
 		c_simulation_view *view = m_world->get_authority_view();
@@ -1567,6 +1569,10 @@ bool c_simulation_watcher::maintain_simulation_client(long session_host_peer_ind
 				NETWORK_EVENT(_network_event_level_message, ("simulation:watcher: maintain-client: view of remote authority has died (%s)", c_simulation_view::get_death_reason_string(death_reason)));
 				m_world->disconnect();
 				view = NULL;
+			}
+			else
+			{
+				long machine_index = view->get_machine_index();
 			}
 		}
 		else
@@ -1583,8 +1589,8 @@ bool c_simulation_watcher::maintain_simulation_client(long session_host_peer_ind
 			long host_peer_index;
 			s_network_session_membership const *membership = m_session->get_session_membership(&local_peer_index, &host_peer_index);
 
-			match_assert(THIS_FILE, 2285, host_peer_index>=0 && host_peer_index<membership->peer_count);
-			match_assert(THIS_FILE, 2286, host_peer_index!=local_peer_index);
+			match_assert(THIS_FILE, 2258, host_peer_index>=0 && host_peer_index<membership->peer_count);
+			match_assert(THIS_FILE, 2259, host_peer_index!=local_peer_index);
 
 			long observer_channel_index = m_session->get_peer_observer_channel(host_peer_index);
 			setup_view(host_peer_index, &membership->peers[host_peer_index], observer_channel_index);
@@ -1602,17 +1608,17 @@ bool c_simulation_watcher::setup_view(long machine_index, s_network_session_peer
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 2310, machine_index>=0 && machine_index<k_network_maximum_machines_per_session);
-	match_assert(THIS_FILE, 2311, session_peer);
-	match_assert(THIS_FILE, 2312, m_world!=NULL);
+	match_assert(THIS_FILE, 2283, machine_index>=0 && machine_index<k_network_maximum_machines_per_session);
+	match_assert(THIS_FILE, 2284, session_peer);
+	match_assert(THIS_FILE, 2285, m_world!=NULL);
 
 	if (m_world->is_authority())
 	{
-		match_assert(THIS_FILE, 2317, m_world->get_client_view_by_machine_index(machine_index)==NULL);
+		match_assert(THIS_FILE, 2290, m_world->get_client_view_by_machine_index(machine_index)==NULL);
 	}
 	else
 	{
-		match_assert(THIS_FILE, 2321, m_world->get_authority_view()==NULL);
+		match_assert(THIS_FILE, 2294, m_world->get_authority_view()==NULL);
 	}
 
 	if (m_world->attached_to_map())
@@ -1641,7 +1647,7 @@ bool c_simulation_watcher::setup_view(long machine_index, s_network_session_peer
 					view_type = _simulation_view_type_distributed_to_remote_authority;
 					break;
 				default:
-					match_unreachable(THIS_FILE, 2363);
+					match_unreachable(THIS_FILE, 2336);
 					break;
 				}
 

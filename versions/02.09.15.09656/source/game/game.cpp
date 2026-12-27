@@ -779,14 +779,14 @@ bool game_options_match(game_options const *options1, game_options const *option
 
 	if (match)
 	{
-		unsigned long local_user_masks[2];
+		unsigned long local_user_mask[2];
 		long options_index;
 
 		for (options_index = 0; options_index < 2; options_index++)
 		{
 			game_options const *options = options_index == 0 ? options1 : options2;
 
-			local_user_masks[options_index] = 0;
+			local_user_mask[options_index] = 0;
 			if (options->machines.local_machine_exists)
 			{
 				for (long player_index = 0; player_index < k_maximum_players; player_index++)
@@ -795,13 +795,13 @@ bool game_options_match(game_options const *options1, game_options const *option
 					if (player_options->valid && !player_options->player_left_game && csmemcmp(&player_options->machine_identifier, &options->machines.local_machine_identifier, sizeof(s_machine_identifier)) == 0)
 					{
 						match_assert(THIS_FILE, 1212, player_options->user_index>=0 && player_options->user_index<k_number_of_users);
-						SET_FLAG(local_user_masks[options_index], player_options->user_index, true);
+						SET_FLAG(local_user_mask[options_index], player_options->user_index, true);
 					}
 				}
 			}
 		}
 
-		match = match && local_user_masks[0] == local_user_masks[1];
+		match = match && local_user_mask[0] == local_user_mask[1];
 	}
 
 	if (match)

@@ -1,6 +1,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "bitmaps/bitmap_extract.h"
 #include "bitmaps/bitmap_macros.h"
 #include "bitmaps/bitmaps.h"
 #include "bitmaps/tiff_file.h"
@@ -59,6 +60,13 @@ char const *tiff_export(s_file_reference const *file, bitmap_data *in_bitmap)
 	short photometric;
 	short samples_per_pixel;
 	short bits_per_sample;
+
+#ifdef TAG_BUILD
+	if (TEST_BIT(in_bitmap->flags, _bitmap_swizzled_bit))
+	{
+		bitmap = bitmap_convert_to_a8r8g8b8(in_bitmap, 0);
+	}
+#endif
 
 	switch (bitmap->format)
 	{
@@ -386,7 +394,6 @@ char const *tiff_import(s_file_reference const *file, bitmap_data **bitmap_refer
 
 												default:
 													match_halt(THIS_FILE, 447);
-													break;
 												}
 											}
 											else

@@ -1015,6 +1015,7 @@ void c_base_pcr_list::format_voice_icon(c_list_item_widget *item, long index)
 
 void c_base_pcr_list::player_selected(s_event_record *const &event, long const &datum_index)
 {
+#ifdef _XBOX
 	long index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
 	_XONLINE_USER user;
 
@@ -1056,6 +1057,7 @@ void c_base_pcr_list::player_selected(s_event_record *const &event, long const &
 			error(_error_silent, "invalid player selected!");
 		}
 	}
+#endif
 }
 
 c_team_stats_list::c_team_stats_list(short controller_mask) :

@@ -75,9 +75,9 @@ public:
 
 	static void initialize_contact_description(s_contact_description *description, bool new_contact, long havok_component_index_a, long rigid_body_index_a, c_global_material_type global_material_a, long havok_component_index_b, long rigid_body_index_b, c_global_material_type global_material_b, real_point3d const *world_space_position, real_vector3d const *normal, long vehicle_friction_point_index, s_physics_model_constraint_reference const *constraint_reference)
 	{
-		match_assert(IMPACTS_H, 270, description != NULL);
-		match_assert(IMPACTS_H, 271, world_space_position != NULL);
-		match_assert(IMPACTS_H, 272, normal != NULL);
+		match_assert(IMPACTS_H, 271, description != NULL);
+		match_assert(IMPACTS_H, 272, world_space_position != NULL);
+		match_assert(IMPACTS_H, 273, normal != NULL);
 
 		description->new_contact = new_contact;
 		description->havok_component_index_a = havok_component_index_a;
@@ -124,7 +124,7 @@ public:
 
 	long get_havok_component_index_b() const
 	{
-		match_assert(IMPACTS_H, 308, get_reference_count()!=0);
+		match_assert(IMPACTS_H, 309, get_reference_count()!=0);
 		return m_havok_component_index_b;
 	}
 

@@ -46,6 +46,9 @@ enum e_cache_file_progress_type
 /* ---------- forward declarations */
 
 struct s_tag_instance_datum;
+#ifdef TAG_BUILD
+struct tag_instance_datum;
+#endif
 struct scenario_structure_bsp_reference;
 
 /* ---------- types */
@@ -64,7 +67,7 @@ struct s_cache_file_header
 	c_static_string<32> build_number;
 	short scenario_type;
 	unsigned long checksum;
-	byte unknown148[4];
+	byte compressed[4];
 	s_file_last_modification_date slot_modification_date;
 	long low_detail_texture_number;
 	long low_detail_texture_offset;
@@ -74,7 +77,7 @@ struct s_cache_file_header
 	long string_id_data_count;
 	long string_id_index_offset;
 	long string_id_data_offset;
-	c_static_array<bool, k_shared_resource_database_type_count> shared_map_usage;
+	c_static_array<bool, k_shared_resource_database_type_count> uses_shared_map;
 	byte pad177[1];
 	s_file_last_modification_date creation_date;
 	s_file_last_modification_date shared_creation_dates[k_shared_resource_database_type_count];
@@ -122,7 +125,11 @@ struct tag_iterator
 	union
 	{
 		/* What the users of the iterator ask for its index. */
+#ifdef TAG_BUILD
+		c_data_iterator<tag_instance_datum> data_iterator;
+#else
 		c_data_iterator<s_tag_instance_datum> data_iterator;
+#endif
 
 		struct
 		{
@@ -157,12 +164,24 @@ void *tag_try_and_get_unsafe(unsigned long expected_group_tag, long tag_index);
 char const *tag_get_name_safe(long tag_index);
 unsigned long tag_get_group_tag(long tag_index);
 unsigned long tag_groups_checksum(void);
+#ifdef TAG_BUILD
+inline unsigned long cache_files_get_checksum(void)
+{
+	return NONE;
+}
+#else
 unsigned long cache_files_get_checksum(void);
+#endif
 long tag_loaded(unsigned long group_tag, char const *name);
 cache_file_tags_header const *cache_file_globals_get_tags_header(void);
 long cache_file_globals_get_tag_header_size(void);
+#ifdef TAG_BUILD
+inline void cache_files_enable_writes(void) {}
+inline void cache_files_disable_writes(void) {}
+#else
 void cache_files_enable_writes(void);
 void cache_files_disable_writes(void);
+#endif
 bool valid_cache_files_address(void *address);
 void cache_files_enable_write_range(void *address, long size);
 void tag_iterator_new(tag_iterator *iterator, unsigned long key_group_tag);

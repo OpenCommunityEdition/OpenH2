@@ -172,9 +172,9 @@ void collision_features_from_line(
 			}
 
 			{
-				real_point3d swap_point = points[1];
+				real_point3d point1 = points[1];
 				points[1] = points[3];
-				points[3] = swap_point;
+				points[3] = point1;
 			}
 
 			if (features->count[_collision_feature_prism] < MAXIMUM_COLLISION_FEATURES_PER_TEST)
@@ -739,10 +739,10 @@ bool collision_cylinder_test_vector(collision_cylinder const *cylinder, real_poi
 			*t = t_in;
 
 			{
-				real_vector3d r;
+				real_vector3d r1;
 
-				point_from_line3d((real_point3d const *)&w, vector, *t, (real_point3d *)&r);
-				point_from_line3d((real_point3d const *)&r, &cylinder->height, -dot_product3d(&cylinder->height, &r) / hh, (real_point3d *)&plane->n);
+				point_from_line3d((real_point3d const *)&w, vector, *t, (real_point3d *)&r1);
+				point_from_line3d((real_point3d const *)&r1, &cylinder->height, -dot_product3d(&cylinder->height, &r1) / hh, (real_point3d *)&plane->n);
 			}
 		}
 	}

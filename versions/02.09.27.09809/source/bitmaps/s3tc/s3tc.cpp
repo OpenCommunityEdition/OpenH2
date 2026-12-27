@@ -368,7 +368,7 @@ static void HaloS3TC::ColorToFcolor(S3TC_COLOR *pcolor, FCOLOR *pfcolor)
 {
 	for (int primary = 0; primary < 3; primary++)
 	{
-		pfcolor->rgba[primary] = pcolor->rgba[primary] * wtPrimary[primary] / 255.0f;
+		pfcolor->rgba[primary] = ((float)pcolor->rgba[primary]) * wtPrimary[primary] / 255.0f;
 	}
 }
 

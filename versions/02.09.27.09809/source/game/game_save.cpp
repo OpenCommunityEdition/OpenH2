@@ -26,6 +26,8 @@
 
 /* ---------- constants */
 
+#define THIS_FILE "\\halo2\\source\\game\\game_save.cpp"
+
 enum
 {
 	_game_save_priority_none = 0,
@@ -46,7 +48,7 @@ enum
 
 struct s_game_save_game_state_globals
 {
-	long last_save_time;
+	long time_of_last_game_save;
 };
 
 /* ---------- prototypes */
@@ -84,7 +86,7 @@ void game_save_dispose(void)
 
 void game_save_initialize_for_new_map(void)
 {
-	g_game_save_game_state_globals->last_save_time = NONE;
+	g_game_save_game_state_globals->time_of_last_game_save = NONE;
 	game_save_cancel();
 }
 
@@ -285,7 +287,7 @@ void game_save_update(void)
 			game_save_priority = _game_save_priority_none;
 			restore_player_health();
 			main_save_map();
-			g_game_save_game_state_globals->last_save_time = game_time_get();
+			g_game_save_game_state_globals->time_of_last_game_save = game_time_get();
 		}
 		else if (game_save_priority != _game_save_priority_no_timeout)
 		{
@@ -342,8 +344,10 @@ static void game_save(long save_priority)
 
 static bool not_enough_time_since_last_save(void)
 {
-	bool enough_time = g_game_save_game_state_globals->last_save_time == NONE ||
-		game_time_get() > g_game_save_game_state_globals->last_save_time + game_seconds_to_ticks_round(k_minimum_time_between_saves);
+	bool enough_time = g_game_save_game_state_globals->time_of_last_game_save == NONE ||
+		game_time_get() > g_game_save_game_state_globals->time_of_last_game_save + game_seconds_to_ticks_round(k_minimum_time_between_saves);
+
+	match_assert(THIS_FILE, 436, g_game_save_game_state_globals->time_of_last_game_save==NONE || g_game_save_game_state_globals->time_of_last_game_save<=game_time_get());
 
 	return !enough_time;
 }

@@ -7,8 +7,13 @@
 
 static s_sound_preferences const default_sound_preferences =
 {
+#ifdef TAG_BUILD
+	{ 40, 41, 0 },
+	{ 36, 36, 0 },
+#else
 	{ 40, 41, 1 },
 	{ 36, 36, 1 },
+#endif
 	51
 };
 

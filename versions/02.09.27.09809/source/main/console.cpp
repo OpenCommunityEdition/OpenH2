@@ -1,6 +1,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "cache/cache_files.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"
 #include "cseries/threads.h"
@@ -30,6 +31,12 @@
 /* ---------- constants */
 
 #define THIS_FILE "\\halo2\\source\\main\\console.cpp"
+
+#ifdef _XBOX
+#define INIT_FILE_NAME "d:\\init.txt"
+#else
+#define INIT_FILE_NAME "init.txt"
+#endif
 
 #define EOL_STRING "\r\n"
 
@@ -165,13 +172,13 @@ static FILE *console_open_init(void)
 	switch (shell_application_type())
 	{
 	case _shell_application_editor:
-		init = fopen("editor_d:\\init.txt", "r");
+		init = fopen("editor_" INIT_FILE_NAME, "r");
 		break;
 	case _shell_application_tool:
-		init = fopen("tool_d:\\init.txt", "r");
+		init = fopen("tool_" INIT_FILE_NAME, "r");
 		break;
 	default:
-		init = fopen("d:\\init.txt", "r");
+		init = fopen(INIT_FILE_NAME, "r");
 		break;
 	}
 
@@ -680,10 +687,10 @@ void status_line_draw(void)
 		}
 
 		{
-			long row = 0;
-			s_string_cache cache;
+			long count = 0;
+			s_string_cache string_cache;
 
-			string_cache_initialize(status_font, &cache);
+			string_cache_initialize(status_font, &string_cache);
 
 			for (s_status_line *line = g_status_line_head; line; line = line->next)
 			{
@@ -702,12 +709,12 @@ void status_line_draw(void)
 						string_to_add = line->text.get_string();
 					}
 
-					bool result = string_cache_add(&cache, string_to_add, line->alpha, line->color, justification);
+					bool result = string_cache_add(&string_cache, string_to_add, line->alpha, line->color, justification);
 
 					if (!result)
 					{
-						string_cache_render(&cache, &row);
-						string_cache_add(&cache, string_to_add, line->alpha, line->color, justification);
+						string_cache_render(&string_cache, &count);
+						string_cache_add(&string_cache, string_to_add, line->alpha, line->color, justification);
 					}
 
 					if (line->flags.test(_status_line_draw_once_bit))
@@ -717,7 +724,7 @@ void status_line_draw(void)
 				}
 			}
 
-			string_cache_render(&cache, &row);
+			string_cache_render(&string_cache, &count);
 		}
 	}
 }

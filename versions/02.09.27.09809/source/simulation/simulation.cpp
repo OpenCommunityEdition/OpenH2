@@ -882,7 +882,7 @@ bool simulation_get_machine_active_in_game(s_machine_identifier const *machine_i
 
 bool simulation_boot_machine(s_machine_identifier const *machine_identifier)
 {
-	match_assert(THIS_FILE, 1383, machine_identifier);
+	match_assert(THIS_FILE, 1356, machine_identifier);
 
 	return simulation_globals.watcher->boot_machine(machine_identifier);
 }
@@ -891,7 +891,7 @@ void simulation_debug_render()
 {
 	if (simulation_globals.initialized)
 	{
-		match_assert(THIS_FILE, 1672, simulation_globals.world);
+		match_assert(THIS_FILE, 1645, simulation_globals.world);
 		simulation_globals.world->debug_render();
 	}
 }
@@ -900,7 +900,7 @@ void simulation_describe_status(char *buffer, long buffer_length)
 {
 	if (simulation_globals.initialized)
 	{
-		match_assert(THIS_FILE, 1686, simulation_globals.watcher);
+		match_assert(THIS_FILE, 1659, simulation_globals.watcher);
 		simulation_globals.watcher->describe_status(buffer, buffer_length);
 	}
 	else
@@ -915,7 +915,7 @@ e_simulation_status simulation_get_status()
 
 	if (simulation_globals.initialized)
 	{
-		match_assert(THIS_FILE, 1704, simulation_globals.watcher);
+		match_assert(THIS_FILE, 1677, simulation_globals.watcher);
 		status = simulation_globals.watcher->describe_status_simple();
 	}
 
@@ -926,7 +926,7 @@ bool simulation_update_player_netdebug_data(long player_index, s_simulation_play
 {
 	bool updated = false;
 
-	match_assert(THIS_FILE, 1755, netdebug_data);
+	match_assert(THIS_FILE, 1728, netdebug_data);
 
 	if (simulation_globals.initialized)
 	{
@@ -976,7 +976,7 @@ bool simulation_update_player_netdebug_data(long player_index, s_simulation_play
 						simulation_globals.world->iterator_begin(&iterator, UNSIGNED_LONG_MAX);
 						while (simulation_globals.world->iterator_next(&iterator, &client_view))
 						{
-							match_assert(THIS_FILE, 1817, client_count<k_network_maximum_machines_per_session);
+							match_assert(THIS_FILE, 1790, client_count<k_network_maximum_machines_per_session);
 							if (simulation_get_view_netdebug_data(client_view, &client_rtt_msec[client_count], &client_packet_rate[client_count], &client_bandwidth_bps[client_count], &client_packet_loss[client_count]))
 							{
 								client_count++;
@@ -1022,7 +1022,7 @@ bool simulation_format_player_netdebug_data(long player_index, s_simulation_play
 	bool display_status = false;
 	long bar_count = g_network_configuration.simulation.netdebug.bar_maximum_count;
 
-	match_assert(THIS_FILE, 1869, netdebug_data);
+	match_assert(THIS_FILE, 1842, netdebug_data);
 
 	if (simulation_globals.initialized && simulation_globals.watcher->in_online_networked_session())
 	{
@@ -1050,7 +1050,7 @@ bool simulation_format_player_netdebug_data(long player_index, s_simulation_play
 			axis_value = (real)netdebug_data->client_packet_loss;
 			break;
 		default:
-			match_unreachable(THIS_FILE, 1910);
+			match_unreachable(THIS_FILE, 1883);
 			break;
 		}
 
@@ -1089,7 +1089,7 @@ bool simulation_format_player_netdebug_data(long player_index, s_simulation_play
 		bar_count = MIN(bar_count, axis_bars);
 	}
 
-	match_assert(THIS_FILE, 1953, filled_bar_count);
+	match_assert(THIS_FILE, 1926, filled_bar_count);
 	*filled_bar_count = bar_count;
 
 	return display_status;
@@ -1099,10 +1099,10 @@ bool simulation_format_player_netdebug_data(long player_index, s_simulation_play
 
 static void simulation_abort_immediate(e_simulation_abort_reason abort_reason)
 {
-	match_assert(THIS_FILE, 1394, abort_reason>=0&&abort_reason<k_simulation_abort_reason_count);
+	match_assert(THIS_FILE, 1367, abort_reason>=0&&abort_reason<k_simulation_abort_reason_count);
 
-	match_assert(THIS_FILE, 1396, simulation_globals.initialized);
-	match_assert(THIS_FILE, 1397, simulation_globals.world);
+	match_assert(THIS_FILE, 1369, simulation_globals.initialized);
+	match_assert(THIS_FILE, 1370, simulation_globals.world);
 
 	if (simulation_globals.world->exists() && !simulation_globals.simulation_aborted)
 	{
@@ -1118,15 +1118,15 @@ static void simulation_reset_immediate()
 {
 	bool success = true;
 
-	match_assert(THIS_FILE, 1427, simulation_globals.initialized);
-	match_assert(THIS_FILE, 1428, simulation_globals.simulation_reset_pending);
-	match_assert(THIS_FILE, 1429, !simulation_globals.simulation_reset_in_progress);
+	match_assert(THIS_FILE, 1400, simulation_globals.initialized);
+	match_assert(THIS_FILE, 1401, simulation_globals.simulation_reset_pending);
+	match_assert(THIS_FILE, 1402, !simulation_globals.simulation_reset_in_progress);
 
 	simulation_globals.simulation_reset_in_progress = true;
 
 	NETWORK_EVENT(_network_event_level_message, ("simulation: resetting game world"));
 
-	match_assert(THIS_FILE, 1436, simulation_globals.world);
+	match_assert(THIS_FILE, 1409, simulation_globals.world);
 	simulation_globals.world->reset_world();
 	main_game_reset_map();
 
@@ -1146,10 +1146,10 @@ static bool simulation_get_view_netdebug_data(c_simulation_view *view, long *rtt
 	c_network_observer *observer = simulation_globals.watcher->get_observer();
 	bool retrieved_data = false;
 
-	match_assert(THIS_FILE, 1721, rtt_msec);
-	match_assert(THIS_FILE, 1722, packet_rate);
-	match_assert(THIS_FILE, 1723, bandwidth_bps);
-	match_assert(THIS_FILE, 1724, packet_loss);
+	match_assert(THIS_FILE, 1694, rtt_msec);
+	match_assert(THIS_FILE, 1695, packet_rate);
+	match_assert(THIS_FILE, 1696, bandwidth_bps);
+	match_assert(THIS_FILE, 1697, packet_loss);
 
 	if (view && observer)
 	{
@@ -1179,7 +1179,7 @@ static void simulation_status_lines_update()
 		s_status_line *line = &g_simulation_world_status_line;
 		c_simulation_world *world = simulation_globals.world;
 
-		match_assert(THIS_FILE, 1970, world);
+		match_assert(THIS_FILE, 1943, world);
 		if (world->exists())
 		{
 			long world_type = world->get_world_type();
@@ -1290,7 +1290,7 @@ static void simulation_status_lines_update()
 				s_simulation_view_statistics statistics;
 				char textbuf[256];
 
-				match_assert(THIS_FILE, 2091, view_index>=0 && view_index<k_simulation_world_maximum_views);
+				match_assert(THIS_FILE, 2064, view_index>=0 && view_index<k_simulation_world_maximum_views);
 
 				line->flags.set(_status_line_inhibit_drawing_bit, false);
 				line->flags.set(_status_line_left_justify_bit, true);

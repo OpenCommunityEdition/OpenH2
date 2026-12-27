@@ -1,8 +1,9 @@
 # M0 networking, matchmaking and social baseline
 
 **The audited retail client and sep27 agree on the tested launch rules.**
-Use [sep27](phase-1.md#m0-networking-and-social-baseline) for implementation
-and [Shipping](m0-retail.md) for behaviour. Keep downloaded rules separate.
+These 2004 results serve code verification only. Derive client behaviour
+and defaults from [TU 1.5 Debug](phase-1.md#establish-the-reference).
+Keep downloaded rules separate.
 We have no historical configuration files, service access or original Xbox.
 
 ## Run the checks
@@ -90,7 +91,7 @@ Mixed completion flags can make the comparison asymmetric. This says
 nothing about which candidates the service returns.
 
 **Sep27 only.** The remaining checks exercise isolated client decisions.
-Repeat these with Shipping and the native client before signing off parity.
+Verify these cases with TU Debug and the native client before signing off parity.
 
 | Decision | Fixed input and observed result |
 | --- | --- |
@@ -173,7 +174,7 @@ Evaluate the existing [session lifecycle](https://github.com/Blam-Network/api/bl
 [peer signalling](https://github.com/Blam-Network/api/blob/760aaf85e5c59b3ce431bbf8af77cf269ccb8f3e/src/ares_live/websockets/websockets-server.ts),
 [cleanup](https://github.com/Blam-Network/api/blob/760aaf85e5c59b3ce431bbf8af77cf269ccb8f3e/src/ares_live/sessions/session-cleanup.service.ts)
 and [stats processing](https://github.com/Blam-Network/api/blob/760aaf85e5c59b3ce431bbf8af77cf269ccb8f3e/src/ares_live/statistics/stats.service.ts).
-Trace Halo 2 formats and rules from sep27 to the retail client. Label
+Trace Halo 2 formats and rules through the TU Debug client. Label
 unverified server behaviour explicitly.
 Keep each title's sessions, permissions, leaderboards and storage isolated.
 Test existing Blam-Network clients after changes to shared services.
@@ -201,7 +202,7 @@ required local game files. No service may supply a missing game installation.
 ### Ranking and match assembly
 
 Carry the two rule versions from round registration through persistence.
-Replay [the client cases](#client-cases) against Shipping, the port and
+Replay [the client cases](#client-cases) against TU Debug, the port and
 the authorised service with identical inputs. Preserve eligible opponents,
 team placements, signed averaging, multipliers and XP limits. Score clan
 matches by opposing clan. Keep player, clan, custom and unranked results

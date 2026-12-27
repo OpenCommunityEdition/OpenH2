@@ -17,7 +17,13 @@
 
 enum
 {
-	k_hud_widget_input_count = 4
+	k_hud_widget_input_count = 4,
+#ifdef TAG_BUILD
+	k_maximum_hud_bitmap_widgets_per_tag = 256,
+	k_maximum_hud_text_widgets_per_tag = 256,
+	k_maximum_hud_screen_effect_widgets_per_tag = 4,
+	k_maximum_hud_sounds = 6
+#endif
 };
 
 enum e_hud_widget_anchor
@@ -218,11 +224,11 @@ struct s_hud_widget_state_definition
 	byte pad;
 };
 
-struct s_hud_widget_effect_input
+struct s_hud_widget_effect_function
 {
 	string_id input;
 	string_id range_input;
-	byte unknown8[0x4];
+	real time_period;
 	c_function_definition function;
 };
 
@@ -230,11 +236,11 @@ struct s_hud_widget_effect_definition
 {
 	word flags;
 	word pad;
-	s_hud_widget_effect_input horizontal_scale;
-	s_hud_widget_effect_input vertical_scale;
-	s_hud_widget_effect_input theta;
-	s_hud_widget_effect_input horizontal_offset;
-	s_hud_widget_effect_input vertical_offset;
+	s_hud_widget_effect_function horizontal_scale;
+	s_hud_widget_effect_function vertical_scale;
+	s_hud_widget_effect_function theta;
+	s_hud_widget_effect_function horizontal_offset;
+	s_hud_widget_effect_function vertical_offset;
 };
 
 struct s_hud_bitmap_widget_definition
@@ -275,7 +281,10 @@ struct s_hud_text_widget_definition
 	char fullscreen_font;
 	char halfscreen_font;
 	char quarterscreen_font;
-	byte unknown33[0xD];
+	byte pad2;
+	real fullscreen_scale;
+	real halfscreen_scale;
+	real quarterscreen_scale;
 	point2d fullscreen_offset;
 	point2d halfscreen_offset;
 	point2d quarterscreen_offset;
@@ -302,15 +311,98 @@ struct s_hud_screen_effect_widget_definition
 	point2d quarterscreen_offset;
 };
 
-struct s_new_hud_definition
+struct s_new_hud_dashlight_data
 {
-	byte unknown0[0x8];
-	tag_block bitmap_widgets;                       /* s_hud_bitmap_widget_definition */
-	tag_block text_widgets;                         /* s_hud_text_widget_definition */
 	short low_clip_cutoff;
 	short low_ammo_cutoff;
 	real low_battery_cutoff;
+};
+
+struct s_new_hud_definition
+{
+	tag_reference unused;
+	tag_block bitmap_widgets;                       /* s_hud_bitmap_widget_definition */
+	tag_block text_widgets;                         /* s_hud_text_widget_definition */
+	s_new_hud_dashlight_data dashlight_data;
 	tag_block screen_effect_widgets;                /* s_hud_screen_effect_widget_definition */
 };
+
+/* e_hud_dashlight */
+struct s_new_hud_dashlight_definition
+{
+	tag_reference bitmap;
+	tag_reference shader;
+	short sequence_index;
+	word flags;
+	tag_reference sound;
+};
+
+/* e_waypoint_arrow */
+struct s_new_hud_waypoint_arrow_definition
+{
+	tag_reference bitmap;
+	tag_reference shader;
+	short sequence_index;
+	word pad;
+	real smallest_size;
+	real smallest_distance;
+	tag_reference border_bitmap;
+};
+
+/* e_waypoint_icon */
+struct s_new_hud_waypoint_definition
+{
+	tag_reference bitmap;
+	tag_reference shader;
+	short onscreen_sequence_index;
+	short occluded_sequence_index;
+	short offscreen_sequence_index;
+	word pad;
+};
+
+struct new_hud_sound_element_definition
+{
+	tag_reference sound;
+	long type_flags;
+	real scale;
+	tag_reference elite_sound;
+};
+
+#ifdef TAG_BUILD
+struct s_new_hud_globals_constants
+{
+	tag_reference primary_message_sound;
+	tag_reference secondary_message_sound;
+	string_id boot_griefer_string;
+	string_id cannot_boot_griefer_string;
+	tag_reference training_shader;
+	tag_reference human_training_top_right;
+	tag_reference human_training_top_center;
+	tag_reference human_training_top_left;
+	tag_reference human_training_middle;
+	tag_reference elite_training_top_right;
+	tag_reference elite_training_top_center;
+	tag_reference elite_training_top_left;
+	tag_reference elite_training_middle;
+};
+
+struct s_new_hud_globals
+{
+	tag_reference hud_strings;
+	tag_block dashlights;                           /* s_new_hud_dashlight_definition */
+	tag_block waypoint_arrows;                      /* s_new_hud_waypoint_arrow_definition */
+	tag_block waypoints;                            /* s_new_hud_waypoint_definition */
+	tag_block sounds;                               /* new_hud_sound_element_definition */
+	tag_block player_training_data;                 /* s_player_training_entry_data */
+	s_new_hud_globals_constants constants;
+};
+#endif
+
+#ifdef TAG_BUILD
+/* ---------- globals */
+
+extern tag_reference_definition global_new_hud_definition_reference;
+extern tag_struct_definition global_new_hud_globals_struct;
+#endif
 
 #endif // __NEW_HUD_DEFINITIONS_H__

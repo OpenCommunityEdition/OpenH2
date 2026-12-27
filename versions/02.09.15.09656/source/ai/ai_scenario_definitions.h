@@ -29,6 +29,6 @@ struct ai_conversation
 
 /* ---------- prototypes */
 
-short ai_scenario_find_cluster_index(structure_bsp *bsp, real_point3d const *position);
+short ai_scenario_find_cluster_index(structure_bsp *structure_bsp, real_point3d const *position);
 
 #endif // __AI_SCENARIO_DEFINITIONS_H__

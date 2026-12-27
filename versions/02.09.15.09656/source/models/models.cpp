@@ -375,7 +375,7 @@ void model_adjust_node_matrices_children_recursive(render_model_definition const
 void model_get_node_orientations(render_model_definition const *render_model, long node_orientation_count, real_orientation *node_orientations)
 {
 	static profile_section profile_section_model_get_node_orientations = { "model_get_node_orientations", NONE, true };
-	c_profile_section_scoped section(&profile_section_model_get_node_orientations);
+	c_profile_section_scoped profile_scope_model_get_node_orientations(&profile_section_model_get_node_orientations);
 	long node_index;
 
 	match_assert(THIS_FILE, 452, render_model);
@@ -420,10 +420,10 @@ void model_node_matrices_from_orientations(render_model_definition const *render
 			long node_index = node_stack[read_index++];
 			render_model_node const *node = TAG_BLOCK_GET_ELEMENT(&render_model->nodes, node_index, render_model_node const);
 			real_matrix4x3 const *parent_matrix = node_index == MODEL_ROOT_NODE_INDEX ? &root_matrix : &node_matrices[node->parent_node_index];
-			real_matrix4x3 local_matrix;
+			real_matrix4x3 orientation_matrix;
 
-			matrix4x3_from_orientation(&local_matrix, &node_orientations[node_index]);
-			matrix4x3_multiply(parent_matrix, &local_matrix, &node_matrices[node_index]);
+			matrix4x3_from_orientation(&orientation_matrix, &node_orientations[node_index]);
+			matrix4x3_multiply(parent_matrix, &orientation_matrix, &node_matrices[node_index]);
 
 			if (node->next_sibling_node_index != NONE)
 			{

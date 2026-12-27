@@ -376,7 +376,7 @@ static bool havok_vehicle_physics_compute(s_havok_vehicle_physics_instance *inst
 
 							counter_acceleration_magnitude = counter_acceleration_magnitude * counter_acceleration_magnitude;
 
-							scale_vector3d(&friction_point->ground_plane, -1.0f * MIN(counter_acceleration_magnitude, MAX(k_minimum_maximum_acceleration, maximum_acceleration)) * game_tick_length(), &counter_acceleration);
+							scale_vector3d(&friction_point->ground_plane, -1.0f * MIN(counter_acceleration_magnitude, FLOOR(maximum_acceleration, k_minimum_maximum_acceleration)) * game_tick_length(), &counter_acceleration);
 							contact_havok_component->rigid_body_apply_acceleration(contact_rigid_body_index, &counter_acceleration);
 						}
 					}
@@ -689,12 +689,12 @@ static real pin_fraction(real value, real value0, real value1)
 {
 	if (ABS(value1 - value0) < 0.001f || ABS(value0 - value1) < 0.001f)
 	{
-		return value0 >= value ? 0.0f : 1.0f;
+		return value <= value0 ? 0.0f : 1.0f;
 	}
 
-	if (value1 > value0)
+	if (value0 < value1)
 	{
-		if (value0 >= value)
+		if (value <= value0)
 		{
 			return 0.0f;
 		}
@@ -708,7 +708,7 @@ static real pin_fraction(real value, real value0, real value1)
 	}
 	else
 	{
-		if (value1 >= value)
+		if (value <= value1)
 		{
 			return 1.0f;
 		}

@@ -33,5 +33,9 @@ long sector_index_from_point(pathfinding_data const *pf_data, real_point3d const
 bool sector_index_from_point_and_sector(real_point3d const *start, long sector_index, real_point3d *end, long *sector_index_out);
 bool vector_plane_intersection(real_point3d const *point, real_vector3d const *vector, real_plane3d const *plane, real *t);
 void ai_render_sector_geometry_errors(void);
+#ifdef TAG_BUILD
+bool sector_test_ray(pathfinding_data const *pf_data, real_point3d const *start, long sector_index, real_vector3d const *direction, real distance, path_collision_result *result, long *next_sector_index_ref);
+bool sector_test_ray(real_point3d const *start, long sector_index, real_vector3d const *direction, real distance, path_collision_result *result, long *next_sector_index_ref);
+#endif
 
 #endif // __SECTOR_GEOMETRY_H__

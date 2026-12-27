@@ -16,7 +16,11 @@
 enum
 {
 	k_gamertag_list_item_count = 4,
+#ifdef _XBOX
 	k_maximum_gamertag_list_items = 34,
+#else
+	k_maximum_gamertag_list_items = 4,
+#endif
 	k_displayed_gamertag_name_length = 64
 };
 

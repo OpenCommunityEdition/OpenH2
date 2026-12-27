@@ -561,7 +561,7 @@ void object_placement_create_global_objects(long game_mode, bool test_object_exi
 void object_placement_create_bsp_objects(void)
 {
 	scenario *scenario = global_scenario_get();
-	c_static_flags<k_maximum_scenario_object_datum_count> placed_objects(k_maximum_scenario_object_datum_count, 0);
+	c_static_flags<k_maximum_scenario_object_datum_count> processed_scenario_object_flags(k_maximum_scenario_object_datum_count, 0);
 	c_static_array<long, NUMBER_OF_OBJECT_TYPES> scenario_object_offsets;
 
 	{
@@ -606,7 +606,7 @@ void object_placement_create_bsp_objects(void)
 				match_assert(THIS_FILE, 974, object->object.object_identifier.is_equal(&scenario_object->object.object_identifier));
 #endif
 				match_assert(THIS_FILE, 975, scenario_flag_offset!=NONE);
-				placed_objects.set(scenario_flag_offset + placement_index, true);
+				processed_scenario_object_flags.set(scenario_flag_offset + placement_index, true);
 			}
 		}
 	}
@@ -627,7 +627,7 @@ void object_placement_create_bsp_objects(void)
 
 			for (long scenario_datum_index = 0; scenario_datum_index < scenario_datums->count; scenario_datum_index++)
 			{
-				if (!placed_objects.test(scenario_flag_offset + scenario_datum_index))
+				if (!processed_scenario_object_flags.test(scenario_flag_offset + scenario_datum_index))
 				{
 					s_scenario_object *scenario_object = (s_scenario_object *)tag_block_get_element_with_size(scenario_datums, scenario_datum_index, scenario_datum_element_size);
 
@@ -873,8 +873,8 @@ static bool valid_object_creation_position(long object_definition_index, real_po
 	if (!inside_bsp)
 	{
 		object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object_definition_index);
-		real_matrix4x3 root_node_default_matrix = *global_identity4x3;
-		real_matrix4x3 object_world_matrix;
+		real_matrix4x3 root_node_matrix = *global_identity4x3;
+		real_matrix4x3 matrix;
 		real_point3d bounding_sphere_center;
 
 		if (object_definition->object.model.index != NONE)
@@ -887,13 +887,13 @@ static bool valid_object_creation_position(long object_definition_index, real_po
 				real_orientation root_node_orientation;
 
 				render_model_definition_get_node_orientation(render_model, 0, &root_node_orientation);
-				matrix4x3_from_orientation(&root_node_default_matrix, &root_node_orientation);
+				matrix4x3_from_orientation(&root_node_matrix, &root_node_orientation);
 			}
 		}
 
-		matrix4x3_from_point_and_vectors(&object_world_matrix, position, forward, up);
-		matrix4x3_multiply(&object_world_matrix, &root_node_default_matrix, &object_world_matrix);
-		matrix4x3_transform_point(&object_world_matrix, &object_definition->object.bounding_offset, &bounding_sphere_center);
+		matrix4x3_from_point_and_vectors(&matrix, position, forward, up);
+		matrix4x3_multiply(&matrix, &root_node_matrix, &matrix);
+		matrix4x3_transform_point(&matrix, &object_definition->object.bounding_offset, &bounding_sphere_center);
 
 		if (scenario_leaf_index_from_point(&bounding_sphere_center) != NONE)
 		{

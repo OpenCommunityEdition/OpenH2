@@ -68,22 +68,22 @@ void flying_camera_update(void *camera_data, s_camera_control const *controls, s
 
 	if (controls->active && controls->button_x_pressed)
 	{
-		real_point3d flag_position;
-		real_vector3d vector;
-		real_vector3d to_flag;
+		real_point3d look_at_position;
+		real_vector3d camera_to_position;
+		real_vector3d normalized_camera_to_position;
 		real_point3d new_position;
 
-		g_current_flag_index = editor_flag_find_next_camera_flag(g_current_flag_index, &flag_position);
-		vector_from_points3d(&camera->position, &flag_position, &vector);
-		to_flag = vector;
-		normalize3d_with_default(&to_flag, global_down3d);
-		new_position = flag_position;
-		subtract_vectors3d((real_vector3d *)&flag_position, &to_flag, (real_vector3d *)&new_position);
+		g_current_flag_index = editor_flag_find_next_camera_flag(g_current_flag_index, &look_at_position);
+		vector_from_points3d(&camera->position, &look_at_position, &camera_to_position);
+		normalized_camera_to_position = camera_to_position;
+		normalize3d_with_default(&normalized_camera_to_position, global_down3d);
+		new_position = look_at_position;
+		subtract_vectors3d((real_vector3d *)&look_at_position, &normalized_camera_to_position, (real_vector3d *)&new_position);
 
 		if (valid_world_real_point3d(&new_position))
 		{
 			camera->position = new_position;
-			euler_angles2d_from_vector3d(&camera->orientation, &to_flag);
+			euler_angles2d_from_vector3d(&camera->orientation, &normalized_camera_to_position);
 		}
 	}
 
@@ -127,17 +127,17 @@ void flying_camera_update(void *camera_data, s_camera_control const *controls, s
 			if (hit)
 			{
 				real zip_distance = collision.t * k_zip_distance - distance_from_surface;
-				real_vector3d offset;
-				real_point3d final_position;
+				real_vector3d move_vector;
+				real_point3d move_result;
 
 				if (zip_distance > 0.0f)
 				{
-					scale_vector3d(&result->forward, zip_distance, &offset);
-					add_vectors3d((real_vector3d *)&new_position, &offset, (real_vector3d *)&final_position);
+					scale_vector3d(&result->forward, zip_distance, &move_vector);
+					add_vectors3d((real_vector3d *)&new_position, &move_vector, (real_vector3d *)&move_result);
 
-					if (valid_world_real_point3d(&final_position))
+					if (valid_world_real_point3d(&move_result))
 					{
-						camera->position = final_position;
+						camera->position = move_result;
 					}
 				}
 			}

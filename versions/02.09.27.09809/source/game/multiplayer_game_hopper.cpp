@@ -433,7 +433,7 @@ static void get_default_playlist(e_network_game_hopper hopper, s_game_variant_pl
 	long default_playlist_count = 0;
 	e_game_variant_type variant_type;
 
-	match_assert(THIS_FILE, 499, playlist != NULL);
+	match_assert(THIS_FILE, 497, playlist != NULL);
 
 	csmemset(playlist, 0, sizeof(s_game_variant_playlist));
 

@@ -82,6 +82,9 @@ void havok_initialize_for_new_map();
 void havok_dispose_from_old_map();
 void havok_initialize_for_new_structure_bsp();
 void havok_dispose_from_old_structure_bsp();
+#ifdef TAG_BUILD
+void havok_editor_scenery_changed();
+#endif
 void havok_save_to_game_state(long game_state_proc_flags);
 void havok_load_from_game_state(long game_state_proc_flags);
 void havok_object_new(long object_index);

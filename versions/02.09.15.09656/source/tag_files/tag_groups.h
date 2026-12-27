@@ -75,7 +75,7 @@ void *tag_block_get_element_within_range_with_size(tag_block const *block, long 
 void string_id_convert_string(char *string);
 bool string_id_load_strings(s_cache_file_header *header);
 string_id string_id_exists(char const *string);
-char *string_id_get_string(string_id id, char *text);
+char *string_id_get_string(string_id id, char *buffer);
 char const *string_id_get_string_const(string_id id);
 
 void *tag_block_get_element_with_size(tag_block const *block, long index, long element_size);

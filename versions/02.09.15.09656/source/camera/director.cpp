@@ -335,10 +335,10 @@ void director_update(real dt)
 
 			if (user_index == players_first_active_user() && debug_camera_director && controls.active)
 			{
-				s_observer_command observer_command;
+				s_observer_command debug_command;
 
-				flying_camera_update(&debug_flying_camera, &controls, &observer_command);
-				observer_build_result_from_point_and_vectors(&g_debug_camera_director_observer, &observer_command.focus_position, &observer_command.forward, &observer_command.up);
+				flying_camera_update(&debug_flying_camera, &controls, &debug_command);
+				observer_build_result_from_point_and_vectors(&g_debug_camera_director_observer, &debug_command.focus_position, &debug_command.forward, &debug_command.up);
 				csmemset(&controls, 0, sizeof(controls));
 			}
 
@@ -403,10 +403,10 @@ void director_debug_camera(bool enable)
 		flying_camera_new_from_point_and_vector(&debug_flying_camera, &director->command.focus_position, &director->command.forward);
 
 		s_camera_control controls = { 0 };
-		s_observer_command observer_command;
+		s_observer_command debug_command;
 
-		flying_camera_update(&debug_flying_camera, &controls, &observer_command);
-		observer_build_result_from_point_and_vectors(&g_debug_camera_director_observer, &observer_command.focus_position, &observer_command.forward, &observer_command.up);
+		flying_camera_update(&debug_flying_camera, &controls, &debug_command);
+		observer_build_result_from_point_and_vectors(&g_debug_camera_director_observer, &debug_command.focus_position, &debug_command.forward, &debug_command.up);
 	}
 
 	debug_camera_director = enable;

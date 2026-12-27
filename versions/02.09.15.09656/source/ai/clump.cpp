@@ -86,7 +86,7 @@ static short clump_consider_object(long object_index, clump_datum *clump, long e
 void clump_refresh_props(long clump_index);
 void clump_new_prop_init(clump_datum *clump, prop_datum *prop, short type, short importance, long object_index);
 long clump_new_prop(clump_datum *clump, long object_index);
-long clump_new_prop(clump_datum *clump, temp_prop *prop);
+long clump_new_prop(clump_datum *clump, temp_prop *tprop);
 static long clump_new_prop_internal(clump_datum *original_clump, short importance);
 static short clump_cull_props(long clump_index, short min_importance);
 long clump_new_prop(clump_datum *clump, prop_datum *original);

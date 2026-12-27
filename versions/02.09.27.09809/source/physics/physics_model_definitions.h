@@ -40,6 +40,18 @@ enum
 	k_maximum_rigid_bodies_per_physics_model = 64,
 	k_maximum_node_constraint_edges_per_physics_model = 4096,
 	k_maximum_shapes_per_physics_model = 1024,
+#ifdef TAG_BUILD
+	k_maximum_constraints_per_physics_model = 64,
+	k_maximum_phantom_types_per_physics_model = 16,
+	k_maximum_phantoms_per_physics_model = 1024,
+	k_maximum_materials_per_physics_model = 64,
+	k_maximum_four_vectors_per_physics_model = 4096,
+	k_maximum_plane_equations_per_physics_model = 1024,
+	k_maximum_inertia_tensors_per_physics_model = 256,
+	k_maximum_list_shapes_per_physics_model = 256,
+	k_maximum_mopp_codes_size = 1024 * 1024,
+	k_maximum_points_per_point_to_path_curve = 1024,
+#endif
 	k_minimum_physics_model_shape_reference_count = 128
 };
 
@@ -95,7 +107,9 @@ enum e_physics_shape_type
 	_physics_shape_type_triangle,
 	_physics_shape_type_polyhedron,
 	_physics_shape_type_multi_sphere,
-	_physics_shape_type_phantom,
+	k_physics_primitive_shape_type_count,
+
+	_physics_shape_type_phantom = k_physics_primitive_shape_type_count,
 	_physics_shape_type_list = 14,
 	_physics_shape_type_mopp,
 
@@ -104,7 +118,11 @@ enum e_physics_shape_type
 
 enum e_physics_model_primitive_flags
 {
-	_physics_model_primitive_phantom_bit = 0
+	_physics_model_primitive_does_not_collide_with_fixed_bodies_bit = 0,
+
+#ifdef TAG_BUILD
+	NUMBER_OF_PHYSICS_MODEL_PRIMITIVE_FLAGS
+#endif
 };
 
 /* There is one bit for every type of object from _physics_model_phantom_flag_ignores_first_object_type_bit on. */
@@ -186,6 +204,7 @@ class c_multi_sphere_shape :
 public:
 	c_multi_sphere_shape(bool finish);
 	c_multi_sphere_shape(bool finish, void *user_data);
+	c_multi_sphere_shape(hkVector4 const *spheres, int sphere_count);
 
 	virtual ~c_multi_sphere_shape()
 	{
@@ -199,6 +218,7 @@ class c_capsule_shape :
 public:
 	c_capsule_shape(bool finish);
 	c_capsule_shape(bool finish, void *user_data);
+	c_capsule_shape(hkVector4 const &vertex_a, hkVector4 const &vertex_b, hkReal radius);
 
 	virtual ~c_capsule_shape()
 	{
@@ -291,6 +311,9 @@ class c_mopp_bv_tree_shape :
 public:
 	c_mopp_bv_tree_shape(bool finish);
 	c_mopp_bv_tree_shape(bool finish, void *user_data, hkShapeCollection *shape_collection, hkMoppCode *mopp_code);
+#ifdef TAG_BUILD
+	c_mopp_bv_tree_shape(hkShapeCollection const *shape_collection, hkMoppCode const *mopp_code);
+#endif
 
 	virtual ~c_mopp_bv_tree_shape()
 	{
@@ -374,13 +397,21 @@ struct s_physics_model_rigid_body
 	word runtime_flags;
 };
 
+#ifdef TAG_BUILD
+enum e_physics_model_material_flags
+{
+	_physics_model_material_does_not_collide_with_fixed_bodies_bit = 0,
+
+	NUMBER_OF_PHYSICS_MODEL_MATERIAL_FLAGS
+};
+#endif
+
 struct s_physics_model_material
 {
 	string_id local_name;
 	string_id global_name;
 	short phantom_type_block_index;
-	char proxy_collision_group;
-	char pad;
+	word flags;
 };
 
 struct s_physics_model_primitive
@@ -435,6 +466,14 @@ struct s_physics_model_polyhedron :
 {
 	c_convex_vertices_shape polyhedron_shape;
 };
+
+#ifdef TAG_BUILD
+struct s_physics_model_mass_distribution
+{
+	hkVector4 center_of_mass;
+	hkMatrix3 inertia_tensor;
+};
+#endif
 
 struct s_physics_model_list
 {
@@ -542,12 +581,20 @@ struct s_physics_model_node
 	short first_child_node_index;
 };
 
+#ifdef TAG_BUILD
+struct s_physics_model_point_to_path_curve_point
+{
+	real_point3d position;
+	real t_value;
+};
+#endif
+
 struct s_physics_model_point_to_path_curve
 {
 	string_id name;
 	short node_index;
 	short pad;
-	tag_block points;
+	tag_block points;                             /* s_physics_model_point_to_path_curve_point */
 };
 
 struct s_physics_model_definition
@@ -556,7 +603,7 @@ struct s_physics_model_definition
 	real mass;
 	real high_frequency_deactivator_scale;
 	real low_frequency_deactivator_scale;
-	byte unknown10[0x18];
+	byte pad[0x18];
 	tag_block phantom_types;                      /* s_physics_model_phantom_type */
 	tag_block node_constraint_edges;              /* s_physics_model_node_constraint_edge */
 	tag_block rigid_bodies;                       /* s_physics_model_rigid_body */
@@ -569,7 +616,7 @@ struct s_physics_model_definition
 	tag_block polyhedra;                          /* s_physics_model_polyhedron */
 	tag_block polyhedron_vertices;                /* hkConvexVerticesShape::FourVectors */
 	tag_block polyhedron_planes;                  /* hkVector4 */
-	tag_block mass_distributions;
+	tag_block mass_distributions;                 /* s_physics_model_mass_distribution */
 	tag_block lists;                              /* s_physics_model_list */
 	tag_block list_shapes;                        /* hkListShape::ChildInfo */
 	tag_block mopps;                              /* s_physics_model_mopp */
@@ -615,6 +662,17 @@ void physics_model_fixup(long physics_model_definition_index, bool vtables_only)
 string_id physics_model_compute_best_material_rigid_body(long physics_model_index, long rigid_body_index, c_global_material_type *global_material_type);
 void update_physics_referenced_object_to_minimum_reference_count(hkReferencedObject const *object);
 s_physics_model_constraint_bodies *physics_model_constraint_reference_get_constraint_bodies(s_physics_model_definition *physics_model_definition, s_physics_model_constraint_reference const *reference);
+#ifdef TAG_BUILD
+tag_block *physics_model_get_primitives(s_physics_model_definition *physics_model, short shape_type);
+tag_block const *physics_model_get_primitives(s_physics_model_definition const *physics_model, short shape_type);
+s_physics_model_primitive *physics_model_get_primitive(tag_block *primitives, short primitive_index);
+s_physics_model_primitive const *physics_model_get_primitive(tag_block const *primitives, short primitive_index);
+s_physics_model_primitive *physics_model_get_primitive_from_type_and_index(s_physics_model_definition *physics_model, short shape_type, short primitive_index);
+s_physics_model_primitive const *physics_model_get_primitive_from_type_and_index(s_physics_model_definition const *physics_model, short shape_type, short primitive_index);
+char const *physics_shape_type_string(short primitive_type);
+void physics_model_breakdown_hack(long physics_model_definition_index);
+void physics_model_get_type_and_index_from_shape_hack(s_physics_model_definition const *physics_model, hkShape const *shape, short &shape_type, short &shape_index);
+#endif
 
 /* ---------- inline code */
 

@@ -127,12 +127,12 @@ void c_character_physics_mode_dead_datum::update(s_character_physics_update_outp
 
 		if (local_physics_havok_component->get_object_postion_controlling_rigid_body_index() != NONE)
 		{
-			real_vector3d current_rigid_body_linear_velocity;
+			real_vector3d current_rigid_body_linear_veloctiy;
 
-			local_physics_havok_component->get_rigid_body_linear_velocity_at_point(local_physics_havok_component->get_object_postion_controlling_rigid_body_index(), &current_rigid_body_linear_velocity, &physics_input->position);
-			subtract_vectors3d(&current_rigid_body_linear_velocity, &m_local_physics_last_velocity, &local_frame_acceleration);
+			local_physics_havok_component->get_rigid_body_linear_velocity_at_point(local_physics_havok_component->get_object_postion_controlling_rigid_body_index(), &current_rigid_body_linear_veloctiy, &physics_input->position);
+			subtract_vectors3d(&current_rigid_body_linear_veloctiy, &m_local_physics_last_velocity, &local_frame_acceleration);
 			has_local_frame_acceleration = magnitude_squared3d(&m_local_physics_last_velocity) > 0.0f;
-			m_local_physics_last_velocity = current_rigid_body_linear_velocity;
+			m_local_physics_last_velocity = current_rigid_body_linear_veloctiy;
 		}
 	}
 	else
@@ -426,10 +426,10 @@ void c_character_physics_mode_dead_datum::move(s_character_physics_move_output_d
 			}
 			else
 			{
-				real_vector3d up_component;
+				real_vector3d forward_up_component;
 
-				scale_vector3d(&world_matrix.up, dot_product3d(&world_matrix.up, &world_matrix.forward), &up_component);
-				subtract_vectors3d(&world_matrix.forward, &up_component, &world_matrix.forward);
+				scale_vector3d(&world_matrix.up, dot_product3d(&world_matrix.up, &world_matrix.forward), &forward_up_component);
+				subtract_vectors3d(&world_matrix.forward, &forward_up_component, &world_matrix.forward);
 
 				if (normalize3d(&world_matrix.up) == 0.0f)
 				{
@@ -539,7 +539,7 @@ void c_character_physics_mode_dead_datum::move(s_character_physics_move_output_d
 									{
 										real_matrix4x3 *node_matrix = object_get_node_matrix(physics_input->local_physics_space_object_index, node_index);
 										real_matrix4x3 matrix;
-										real_vector3d up_component;
+										real_vector3d forward_up_component;
 										real_matrix4x3 inverse_node_matrix;
 
 										m_resting_surface_normal = *contact_point->get_normal();
@@ -547,7 +547,7 @@ void c_character_physics_mode_dead_datum::move(s_character_physics_move_output_d
 
 										object_get_world_matrix(object_index, &matrix);
 										matrix.up = m_resting_surface_normal;
-										scale_vector3d(&matrix.up, dot_product3d(&matrix.up, &matrix.forward), &up_component);
+										scale_vector3d(&matrix.up, dot_product3d(&matrix.up, &matrix.forward), &forward_up_component);
 										/* subtracts the up vector itself, not up_component */
 										subtract_vectors3d(&matrix.forward, &matrix.up, &matrix.forward);
 

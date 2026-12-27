@@ -1,5 +1,9 @@
 # M2 physical memory and stages
 
+This check exercises the sep27 port hooks. [TU Debug](../versions/02.09.27.09809_TU1.5/source/cache/physical_memory_map.cpp#L92)
+requests read-only pages initially. During [R3](phase-1.md#tu-15-migration), trace the
+first protection change and write before migrating the native allocator.
+
 Run the [x86 toolchain](phase-1.md#run-the-x86-check-locally) from the
 repository root with `python port/build.py memory` on Windows or
 `python3 port/build.py memory` on Linux. The [driver](../port/build.py)
@@ -56,7 +60,7 @@ external calls and checks arguments and stage bounds in the retail image.
 
 | Shipping virtual address | Observed result |
 | --- | --- |
-| `0x12B400` to `0x12B43E` | Size `0x30E4000`, physical base `0x61000`, alignment 0, protection 4. Profile and the optional [2007 Debug reference](phase-1.md#2007-debug-reference) request read-only access initially. The native path uses Shipping's writable allocation. |
+| `0x12B400` to `0x12B43E` | Size `0x30E4000`, physical base `0x61000`, alignment 0, protection 4. Profile and the [2007 Debug reference](phase-1.md#2007-debug-reference) request read-only access initially. The sep27 verification path uses Shipping's writable allocation. |
 | `0x214F10`, `0x123B00` | The game-state buffer occupies `0x3FE000` bytes. The CPU and GPU regions have sizes `0x3BE000` and `0x40000` and protection values 4 and `0x404`. |
 | `0x123B59`, `0x123B6F`, `0x12096` | After supplying the allocation address and skipping file I/O, the [game state check](m2-integration.md#game-state-startup-and-shutdown) verifies the clear, allocation checksum, allocator placement, repeated initialisation and disposal of the globals. |
 | `0x122941`, `0x18ED92`, `0x18EF34` | Tags grow upward. Level unload and map reconfiguration restore parent bounds without Profile's sweep over all unused pages. |

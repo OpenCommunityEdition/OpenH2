@@ -242,7 +242,7 @@ void collision_debug_render(void)
 					structure_instanced_geometry_instance *instanced_geometry_instance = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_instances, collision.instanced_geometry_instance_index, structure_instanced_geometry_instance);
 					structure_instanced_geometry_definition *geometry_definition = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_definitions, instanced_geometry_instance->definition_block_index, structure_instanced_geometry_definition);
 
-					bsp = &geometry_definition->collision_bsp;
+					bsp = &geometry_definition->bsp;
 					matrix = &instanced_geometry_instance->world_transform;
 				}
 				else if (collision.type == _collision_result_object)
@@ -435,17 +435,17 @@ void collision_debug_render(void)
 				{
 					for (short x = 0; x < COLLISION_DEBUG_SPRAY_COLUMNS; x++)
 					{
-						collision_result result;
+						collision_result collision;
 						real_vector3d v;
 
 						v.i = x * i.i + k.i + y * row_step.i;
 						v.j = x * i.j + k.j + y * row_step.j;
 						v.k = x * i.k + k.k + y * row_step.k;
-						if (collision_test_vector(flags, &render.camera.position, &v, ignore_object_index, NONE, &result))
+						if (collision_test_vector(flags, &render.camera.position, &v, ignore_object_index, NONE, &collision))
 						{
 							BIT_VECTOR_SET_FLAG(saved_flags, y * COLLISION_DEBUG_SPRAY_COLUMNS + x, true);
-							saved_points[y][x] = result.point;
-							saved_normals[y][x] = result.plane.n;
+							saved_points[y][x] = collision.point;
+							saved_normals[y][x] = collision.plane.n;
 						}
 						else
 						{

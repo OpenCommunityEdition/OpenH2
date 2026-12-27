@@ -8,20 +8,13 @@
 #include "networking/online/online.h"
 #include "networking/online/online_account_xbox.h"
 #include "networking/online/online_bungienet_user.h"
+#include "networking/online/online_bungienet_user_file.h"
 #include "networking/online/online_task_xbox.h"
 #include "networking/online/online_xbox.h"
 
 /* ---------- constants */
 
 #define THIS_FILE "\\halo2\\source\\networking\\online\\online_bungienet_user.cpp"
-
-/* ---------- types */
-
-struct s_bungienet_user : public s_network_storage_file_header
-{
-	e_bungienet_user bungienet_user;
-	byte unknown14[0x300];
-};
 
 /* ---------- prototypes */
 
@@ -119,7 +112,11 @@ void bungienet_user_begin_download(
 		controller_index != k_no_controller;
 		controller_index = user_interface_controller_get_next_controller(controller_index))
 	{
+#ifdef _XBOX
 		long logon_result = logged_on_users[controller_index].hr;
+#else
+		long logon_result = 0;
+#endif
 		if (online_user_is_valid(&logged_on_users[controller_index]) && logon_result >= 0)
 		{
 			if (!online_user_is_guest(&logged_on_users[controller_index]))
@@ -131,12 +128,12 @@ void bungienet_user_begin_download(
 					if (xuid != NULL)
 					{
 						short current_action = g_bungienet_user_interface.get_current_action();
-						long user_data = 0;
+						long online_action_flags = 0;
 						xuid_copy = *xuid;
 						if (current_action == _network_storage_item_idle)
 						{
 							g_bungienet_user_interface.clear_ready_flag();
-							g_bungienet_user_interface.begin_download(controller_index, xuid_copy, user_data);
+							g_bungienet_user_interface.begin_download(controller_index, xuid_copy, online_action_flags);
 						}
 						else
 						{

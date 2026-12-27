@@ -220,7 +220,7 @@ static void texture_cache_verify_stolen_blocks(void);
 #else
 #define texture_cache_verify_stolen_blocks() ((void)0)
 #endif
-static void *texture_cache_malloc_internal(long size, long minimum_age, char const *file, long line, void *user_data, void (*idle_proc)(void *, void *), void (*termination_proc)(void *, void *));
+static void *texture_cache_malloc_internal(long size, long min_age, char const *file, long line, void *user_data, void (*idle_proc)(void *, void *), void (*termination_proc)(void *, void *));
 static bool stolen_block_header_in_list(s_stolen_block_info const *header);
 static bool texture_cache_start_loading_bitmap(bitmap_data *bitmap, e_texture_size texture_size, bool block, e_async_priority priority);
 static void texture_cache_initialize_hardware_format(bitmap_data *bitmap, e_texture_size texture_size, D3DBaseTexture *texture);

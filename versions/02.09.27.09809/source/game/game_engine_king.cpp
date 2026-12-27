@@ -188,14 +188,17 @@ void c_king_engine::update() const
 	if (!game_is_finished() && !game_is_predicted())
 	{
 		word new_players_in_hill = 0;
-		c_player_with_unit_iterator player_iterator;
 
-		player_iterator.begin();
-		while (player_iterator.next())
 		{
-			if (player_iterator.get_datum()->multiplayer.king_player_info.ticks_on_hill != 0)
+			c_player_with_unit_iterator player_iterator;
+
+			player_iterator.begin();
+			while (player_iterator.next())
 			{
-				SET_BIT(new_players_in_hill, DATUM_INDEX_TO_ABSOLUTE_INDEX(player_iterator.get_index()), true);
+				if (player_iterator.get_datum()->multiplayer.king_player_info.ticks_on_hill != 0)
+				{
+					SET_BIT(new_players_in_hill, DATUM_INDEX_TO_ABSOLUTE_INDEX(player_iterator.get_index()), true);
+				}
 			}
 		}
 
@@ -907,7 +910,7 @@ bool c_king_hill::player_in_hill(long player_index)
 			real_point3d position;
 
 			object_get_origin(player->unit_index, &position);
-			if (position.z >= m_bottom && m_top >= position.z &&
+			if (position.z >= m_bottom && position.z <= m_top &&
 				distance_squared2d((real_point2d const *)&position, (real_point2d const *)&m_center) < SQR(m_radius))
 			{
 				long crossing_count = 0;

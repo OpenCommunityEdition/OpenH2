@@ -6,8 +6,12 @@
 
 #include "cseries/cseries.h"
 #include "animations/animation_compute_orientations.h"
+#include "animations/animation_data.h"
+#include "animations/animation_definitions.h"
+#include "animations/codecs/animation_codecs.h"
 #include "animations/codecs/compression_tools.h"
 #include "animations/codecs/quantized_data_types.h"
+#include "memory/array.h"
 
 /* ---------- constants */
 
@@ -25,9 +29,109 @@ template<typename t_rotation, typename t_translation, typename t_scale>
 class c_fullframe_codec_template
 {
 public:
-	static bool compress_animation(byte codec_index, c_model_animation_graph const *graph, c_model_animation *animation, void *buffer)
+	static bool compress_animation(byte codec_index, c_model_animation_graph const *graph, c_model_animation *animation, animation_codec_buffer *compressed_data)
 	{
 		bool result = false;
+
+#ifdef TAG_BUILD
+		array_template<byte> *buffer = compressed_data;
+		c_animation_data animation_data;
+
+		animation->get_local_animation_data(&animation_data);
+
+		if (animation_data.contains_uncompressed_data())
+		{
+			s_animation_codec_header const *uncompressed_header = (s_animation_codec_header const *)animation_data.get_uncompressed_data();
+			real_orientation orientation;
+			real_quaternion previous_rotation;
+			long node_index;
+			long component_index;
+
+			buffer->resize(sizeof(s_fullframe_codec_header));
+			component_index = 0;
+
+			for (node_index = 0; node_index < animation->node_count; node_index++)
+			{
+				if (animation_data.node_contains_animated_rotation_data((short)node_index))
+				{
+					for (long frame_index = 0; frame_index < animation->frame_count; frame_index++)
+					{
+						t_rotation compressed_rotation;
+						real_quaternion new_rotation;
+
+						codec_system_decompress_rotation_component(uncompressed_header, component_index, frame_index, frame_index, 1.0f, 0.0f, &orientation);
+
+						if (frame_index > 0 && quaternions_dot(&previous_rotation, &orientation.rotation) < 0.0f)
+						{
+							orientation.rotation.v.i = -orientation.rotation.v.i;
+							orientation.rotation.v.j = -orientation.rotation.v.j;
+							orientation.rotation.v.k = -orientation.rotation.v.k;
+							orientation.rotation.w = -orientation.rotation.w;
+						}
+
+						previous_rotation = orientation.rotation;
+						compressed_rotation.compress(&orientation.rotation);
+						compressed_rotation.decompress(&new_rotation);
+						buffer->append(&compressed_rotation, sizeof(compressed_rotation));
+					}
+
+					component_index++;
+				}
+			}
+
+			long translation_offset = buffer->count;
+			component_index = 0;
+
+			for (node_index = 0; node_index < animation->node_count; node_index++)
+			{
+				if (animation_data.node_contains_animated_translation_data((short)node_index))
+				{
+					for (long frame_index = 0; frame_index < animation->frame_count; frame_index++)
+					{
+						t_translation compressed_translation;
+
+						codec_system_decompress_translation_component(uncompressed_header, component_index, frame_index, frame_index, 1.0f, 0.0f, &orientation);
+						compressed_translation.compress(&orientation.translation);
+						buffer->append(&compressed_translation, sizeof(compressed_translation));
+					}
+
+					component_index++;
+				}
+			}
+
+			long scale_offset = buffer->count;
+			component_index = 0;
+
+			for (node_index = 0; node_index < animation->node_count; node_index++)
+			{
+				if (animation_data.node_contains_animated_scale_data((short)node_index))
+				{
+					for (long frame_index = 0; frame_index < animation->frame_count; frame_index++)
+					{
+						t_scale compressed_scale;
+
+						codec_system_decompress_scale_component(uncompressed_header, component_index, frame_index, frame_index, 1.0f, 0.0f, &orientation);
+						compressed_scale.compress(&orientation.scale);
+						buffer->append(&compressed_scale, sizeof(compressed_scale));
+					}
+
+					component_index++;
+				}
+			}
+
+			s_fullframe_codec_header *header = (s_fullframe_codec_header *)buffer->get_elements();
+
+			csmemset(header, 0, sizeof(s_fullframe_codec_header));
+			csmemcpy(header, uncompressed_header, sizeof(s_animation_codec_header));
+			header->translation_offset = translation_offset;
+			header->scale_offset = scale_offset;
+			header->compression_type = codec_index;
+			header->rotation_stride = animation->frame_count * sizeof(t_rotation);
+			header->translation_stride = animation->frame_count * sizeof(t_translation);
+			header->scale_stride = animation->frame_count * sizeof(t_scale);
+			result = true;
+		}
+#endif
 
 		return result;
 	}
@@ -83,7 +187,7 @@ public:
 	}
 
 private:
-	static t_rotation const *get_node_rotation_list(s_animation_codec_header const *header, long node)
+	__forceinline static t_rotation const *get_node_rotation_list(s_animation_codec_header const *header, long node)
 	{
 		match_assert(FULLFRAME_CODEC_TEMPLATE_H, 44, node<header->total_rotated_nodes);
 
@@ -92,7 +196,7 @@ private:
 		return (t_rotation const *)((byte const *)(local_header + 1) + node * local_header->rotation_stride);
 	}
 
-	static t_translation const *get_node_translation_list(s_animation_codec_header const *header, long node)
+	__forceinline static t_translation const *get_node_translation_list(s_animation_codec_header const *header, long node)
 	{
 		match_assert(FULLFRAME_CODEC_TEMPLATE_H, 54, node<header->total_translated_nodes);
 
@@ -101,7 +205,7 @@ private:
 		return (t_translation const *)((byte const *)local_header + local_header->translation_offset + node * local_header->translation_stride);
 	}
 
-	static t_scale const *get_node_scale_list(s_animation_codec_header const *header, long node)
+	__forceinline static t_scale const *get_node_scale_list(s_animation_codec_header const *header, long node)
 	{
 		match_assert(FULLFRAME_CODEC_TEMPLATE_H, 64, node<header->total_scaled_nodes);
 
@@ -113,6 +217,7 @@ private:
 
 /* ---------- inline code */
 
+#ifdef _XBOX
 template<>
 inline void c_fullframe_codec_template<c_raw_data_wrapper<real_quaternion>, c_raw_data_wrapper<real_point3d>, c_raw_data_wrapper<real> >::decompress_rotation()
 {
@@ -120,5 +225,6 @@ inline void c_fullframe_codec_template<c_raw_data_wrapper<real_quaternion>, c_ra
 
 	fast_short_arc_quaternion_interpolate_and_normalize(&rotation_list[g_settings.frame_index_a], &rotation_list[g_settings.frame_index_b], g_settings.subframe_time, &g_workspace.output->rotation);
 }
+#endif
 
 #endif // __FULLFRAME_CODEC_TEMPLATE_H__

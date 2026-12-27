@@ -1,3 +1,5 @@
+#ifdef _XBOX
+
 /* ---------- headers */
 
 #include "cseries/cseries.h"
@@ -451,3 +453,29 @@ void rasterizer_screen_box_draw(rectangle2d const *box, real_argb_color const *c
 void rasterizer_screen_box_end(void)
 {
 }
+
+#else
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "math/color_math.h"
+#include "math/integer_math.h"
+#include "rasterizer/rasterizer_debug.h"
+#include "rasterizer/rasterizer_text.h"
+
+/* ---------- code */
+
+void rasterizer_screen_box_begin(void)
+{
+}
+
+void rasterizer_screen_box_draw(rectangle2d const *box, real_argb_color const *color)
+{
+}
+
+void rasterizer_screen_box_end(void)
+{
+}
+
+#endif // _XBOX

@@ -1,6 +1,6 @@
 /* ---------- headers */
 
-#include <xtl.h>
+#include "cseries/system_headers.h"
 
 #include "cseries/cseries.h"
 #include "cache/cache_files.h"
@@ -297,8 +297,8 @@ void c_voice_observer::set_local_listeners_to_incoming_remote_player_voice(
 		{
 			unsigned long local_player_mask = voice_get_local_player_mask();
 			bool valid_remote_in_game = voice_player_is_valid_in_game(remote_player_index);
-			s_remote_player_voice_destination remote_player_voice_destinations[k_maximum_voice_players] = { 0 };
-			long voice_destination_count = 0;
+			s_remote_player_voice_destination remote_player_voice_destination[k_maximum_voice_players] = { 0 };
+			long local_player_voice_destination_index = 0;
 
 			for (long local_player_index = 0; local_player_index < k_maximum_voice_players; local_player_index++)
 			{
@@ -314,7 +314,7 @@ void c_voice_observer::set_local_listeners_to_incoming_remote_player_voice(
 					}
 					if (actual_destination == _voice_destination_speakers_proximity)
 					{
-						remote_player_voice_destinations[voice_destination_count].distance = get_proximity_voice_distance(local_player_index, remote_player_index);
+						remote_player_voice_destination[local_player_voice_destination_index].distance = get_proximity_voice_distance(local_player_index, remote_player_index);
 					}
 					destination = actual_destination;
 					if (actual_destination != _voice_destination_none)
@@ -323,13 +323,13 @@ void c_voice_observer::set_local_listeners_to_incoming_remote_player_voice(
 					}
 				}
 
-				match_vassert(THIS_FILE, 380, voice_destination_count < NUMBEROF(remote_player_voice_destinations), "local_player_voice_destination_index < NUMBEROF(remote_player_voice_destination)");
-				remote_player_voice_destinations[voice_destination_count].destination = destination;
-				remote_player_voice_destinations[voice_destination_count].local_player_index = local_player_index;
-				voice_destination_count++;
+				match_assert(THIS_FILE, 380, local_player_voice_destination_index < NUMBEROF(remote_player_voice_destination));
+				remote_player_voice_destination[local_player_voice_destination_index].destination = destination;
+				remote_player_voice_destination[local_player_voice_destination_index].local_player_index = local_player_index;
+				local_player_voice_destination_index++;
 			}
 
-			set_voice_destination(remote_player_index, remote_player_voice_destinations, voice_destination_count);
+			set_voice_destination(remote_player_index, remote_player_voice_destination, local_player_voice_destination_index);
 		}
 	}
 }
@@ -793,8 +793,8 @@ void c_voice_observer::update_local_players_out_of_game_incoming_voice_status()
 			TEST_FLAG(device_connected_mask, remote_player_index) &&
 			voice_remote_player_has_voice(remote_player_index))
 		{
-			s_remote_player_voice_destination remote_player_voice_destinations[k_maximum_voice_players] = { 0 };
-			long voice_destination_count = 0;
+			s_remote_player_voice_destination remote_player_voice_destination[k_maximum_voice_players] = { 0 };
+			long local_player_voice_destination_index = 0;
 
 			for (long local_player_index = 0; local_player_index < k_maximum_voice_players; local_player_index++)
 			{
@@ -811,13 +811,13 @@ void c_voice_observer::update_local_players_out_of_game_incoming_voice_status()
 					}
 				}
 
-				match_vassert(THIS_FILE, 1003, voice_destination_count < NUMBEROF(remote_player_voice_destinations), "local_player_voice_destination_index < NUMBEROF(remote_player_voice_destination)");
-				remote_player_voice_destinations[voice_destination_count].local_player_index = local_player_index;
-				remote_player_voice_destinations[voice_destination_count].destination = voice_actual_destination;
-				voice_destination_count++;
+				match_assert(THIS_FILE, 1003, local_player_voice_destination_index < NUMBEROF(remote_player_voice_destination));
+				remote_player_voice_destination[local_player_voice_destination_index].local_player_index = local_player_index;
+				remote_player_voice_destination[local_player_voice_destination_index].destination = voice_actual_destination;
+				local_player_voice_destination_index++;
 			}
 
-			set_voice_destination(remote_player_index, remote_player_voice_destinations, voice_destination_count);
+			set_voice_destination(remote_player_index, remote_player_voice_destination, local_player_voice_destination_index);
 		}
 	}
 }
@@ -1235,7 +1235,7 @@ void c_voice_observer::set_spatialized_mix_bin_volume_pairs_by_positions(
 		real lowest_speaker_gain = 0.0f;
 		c_static_array<real, k_number_of_positional_speakers> speaker_gains;
 		long index = 0;
-		long four_speaker_index = 0;
+		long four_speaker_count = 0;
 		real distance_volume = 0.0f;
 		real remote_distance = 0.0f;
 		real_point3d temp_point;
@@ -1273,13 +1273,13 @@ void c_voice_observer::set_spatialized_mix_bin_volume_pairs_by_positions(
 		{
 			if (index != skip_index)
 			{
-				speaker_gains[four_speaker_index] = five_speaker_gains[index];
-				volume_pairs[four_speaker_index].dwMixBin = k_speaker_mix_bins[index];
-				four_speaker_index++;
+				speaker_gains[four_speaker_count] = five_speaker_gains[index];
+				volume_pairs[four_speaker_count].dwMixBin = k_speaker_mix_bins[index];
+				four_speaker_count++;
 			}
 		}
 
-		match_vassert(THIS_FILE, 1594, four_speaker_index == k_number_of_positional_speakers, "four_speaker_count == k_number_of_positional_speakers");
+		match_assert(THIS_FILE, 1594, four_speaker_count == k_number_of_positional_speakers);
 
 		for (index = 0; index < k_number_of_positional_speakers; index++)
 		{

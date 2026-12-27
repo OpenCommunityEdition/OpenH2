@@ -19,7 +19,7 @@ void physics_variable_position_update(
 {
 	*position += speed * dt;
 
-	if (definition->minimum_position > *position)
+	if (*position < definition->minimum_position)
 	{
 		if (cyclical_position)
 		{
@@ -104,7 +104,7 @@ void physics_variable_speed_update(
 			{
 				*speed -= deceleration;
 			}
-			else if (0.0f >= *speed)
+			else if (*speed <= 0.0f)
 			{
 				*speed -= acceleration;
 			}
@@ -129,7 +129,7 @@ bool physics_variable_speed_update_seek(
 	if (*speed > desired_speed)
 	{
 		physics_variable_speed_update(speed, definition, -magnitude, dt);
-		if (desired_speed >= *speed)
+		if (*speed <= desired_speed)
 		{
 			*speed = desired_speed;
 		}
@@ -138,7 +138,7 @@ bool physics_variable_speed_update_seek(
 			success = false;
 		}
 	}
-	else if (desired_speed > *speed)
+	else if (*speed < desired_speed)
 	{
 		physics_variable_speed_update(speed, definition, magnitude, dt);
 		if (*speed >= desired_speed)

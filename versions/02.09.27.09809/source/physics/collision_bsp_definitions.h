@@ -65,6 +65,21 @@ struct bsp3d_node
 	}
 };
 
+#ifdef TAG_BUILD
+struct small_bsp3d_node
+{
+	short plane_index;
+	short pad;
+	short child_indices[2];
+};
+
+struct large_bsp3d_node
+{
+	long plane_index;
+	long child_indices[2];
+};
+#endif
+
 struct bsp2d
 {
 	tag_block nodes;
@@ -75,6 +90,14 @@ struct bsp2d_node
 	real_plane2d plane;
 	short child_indices[2];
 };
+
+#ifdef TAG_BUILD
+struct large_bsp2d_node
+{
+	real_plane2d plane;
+	long child_indices[2];
+};
+#endif
 
 struct collision_bsp
 {
@@ -94,11 +117,28 @@ struct collision_leaf
 	word first_bsp2d_reference_index;
 };
 
+#ifdef TAG_BUILD
+struct large_collision_leaf
+{
+	word flags;
+	word bsp2d_reference_count;
+	long first_bsp2d_reference_index;
+};
+#endif
+
 struct bsp2d_reference
 {
 	short plane_designator;
 	short root_index;
 };
+
+#ifdef TAG_BUILD
+struct large_bsp2d_reference
+{
+	long plane_designator;
+	long root_index;
+};
+#endif
 
 struct collision_surface
 {
@@ -109,6 +149,17 @@ struct collision_surface
 	short material_index;
 };
 
+#ifdef TAG_BUILD
+struct large_collision_surface
+{
+	long plane_designator;
+	long first_edge_index;
+	byte flags;
+	byte breakable_surface_index;
+	short material_index;
+};
+#endif
+
 struct collision_edge
 {
 	word vertex_indices[2];
@@ -116,11 +167,52 @@ struct collision_edge
 	short surface_indices[2];
 };
 
+#ifdef TAG_BUILD
+struct large_collision_edge
+{
+	long vertex_indices[2];
+	long edge_indices[2];
+	long surface_indices[2];
+};
+#endif
+
 struct collision_vertex
 {
 	real_point3d point;
 	word first_edge_index;
 	short sink;
 };
+
+#ifdef TAG_BUILD
+struct large_collision_vertex
+{
+	real_point3d point;
+	long first_edge_index;
+};
+#endif
+
+/* ---------- globals */
+
+#ifdef TAG_BUILD
+extern tag_block_definition global_collision_bsp_block;
+extern tag_struct_definition global_collision_bsp_struct;
+#endif
+
+/* ---------- prototypes */
+
+#ifdef TAG_BUILD
+bool shrinkable_bsp3d(long node_count, long plane_count, long leaf_count);
+bool shrinkable_bsp2d(long reference_count, long node_count, bool node_offsets);
+bool shrinkable_geometry(long surface_count, long edge_count, long vertex_count);
+bool shrink_bsp3d_nodes(long count, bsp3d_node *nodes, large_bsp3d_node const *large_nodes);
+bool shrink_collision_leaves(long count, collision_leaf *leaves, large_collision_leaf const *large_leaves);
+bool shrink_bsp2d_references(long count, bsp2d_reference *references, large_bsp2d_reference const *large_references);
+bool shrink_bsp2d_nodes_absolute(long count, bsp2d_node *nodes, large_bsp2d_node const *large_nodes);
+bool shrink_bsp2d_nodes_node_offset(long count, bsp2d_node *nodes, large_bsp2d_node const *large_nodes);
+bool shrink_collision_surfaces(long count, collision_surface *surfaces, large_collision_surface const *large_surfaces);
+bool shrink_collision_edges(long count, collision_edge *edges, large_collision_edge const *large_edges);
+bool shrink_collision_vertices(long count, collision_vertex *vertices, large_collision_vertex const *large_vertices);
+long collision_bsp_count_bad_surfaces(collision_bsp const *bsp);
+#endif
 
 #endif // __COLLISION_BSP_DEFINITIONS_H__

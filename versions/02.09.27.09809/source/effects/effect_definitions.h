@@ -5,6 +5,9 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifdef TAG_BUILD
+#include "math/color_math.h"
+#endif
 #include "math/real_math.h"
 #include "memory/static_arrays.h"
 #include "tag_files/tag_group_tags.h"
@@ -14,8 +17,17 @@
 
 enum
 {
-	MAXIMUM_EFFECT_LOCATIONS = 32
+	k_maximum_effect_locations_count = 32
 };
+
+#ifdef TAG_BUILD
+enum
+{
+	k_maximum_effect_parts_per_event_count = 32,
+	k_maximum_effect_accelerations_per_event_count = 32,
+	k_maximum_effect_events_count = 32
+};
+#endif
 
 enum
 {
@@ -32,6 +44,42 @@ enum
 	_effect_part_type_scale_bit = NUMBER_OF_EFFECT_VELOCITY_SCALEABLE_VALUES,
 	NUMBER_OF_EFFECT_PART_SCALEABLE_VALUES
 };
+
+#ifdef TAG_BUILD
+/* The particles of 2003; the tag programs still know them. */
+enum
+{
+	_effect_particle_count_bit = NUMBER_OF_EFFECT_VELOCITY_SCALEABLE_VALUES,
+	_effect_particle_count_delta_bit,
+	_effect_particle_distribution_radius_bit,
+	_effect_particle_distribution_radius_delta_bit,
+	_effect_particle_radius_bit,
+	_effect_particle_radius_delta_bit,
+	_effect_particle_tint_bit,
+	NUMBER_OF_EFFECT_PARTICLES_SCALEABLE_VALUES
+};
+
+enum
+{
+	_effect_particle_attached_bit = 0,
+	_effect_particle_random_orientation_bit,
+	_effect_particle_tint_from_change_color_bit,
+	_effect_particle_tint_interpolate_hsv_bit,
+	_effect_particle_tint_do_it_the_hard_way_bit,
+	NUMBER_OF_EFFECT_PARTICLE_DEFINITION_FLAGS
+};
+
+enum
+{
+	_effect_particle_distribution_function_start = 0,
+	_effect_particle_distribution_function_end,
+	_effect_particle_distribution_function_constant,
+	_effect_particle_distribution_function_buildup,
+	_effect_particle_distribution_function_falloff,
+	_effect_particle_distribution_function_quadratic,
+	NUMBER_OF_EFFECT_PARTICLE_DISTRIBUTION_FUNCTIONS
+};
+#endif
 
 enum
 {
@@ -68,6 +116,14 @@ enum e_effect_part_flags
 	_effect_part_definition_draw_regardless_of_distance_bit,
 	k_effect_part_definition_flags_count
 };
+
+#ifdef TAG_BUILD
+enum e_effect_event_flags
+{
+	_effect_event_disabled_for_debugging_bit = 0,
+	k_effect_event_flags_count
+};
+#endif
 
 enum e_effect_definition_flags
 {
@@ -121,6 +177,40 @@ struct effect_acceleration_definition
 	real outer_cone_angle;
 };
 
+#ifdef TAG_BUILD
+struct effect_particles_definition
+{
+	short environment;
+	short disposition;
+	short camera_mode;
+	word pad;
+	short location_index;
+	word pad2;
+	real_euler_angles2d direction;
+	real_vector3d offset;
+	real_vector3d runtime_direction;
+	tag_reference particle;
+	unsigned long flags;
+	short distribution_function;
+	short pad3;
+	short count_lower_bound;
+	short count_upper_bound;
+	real distribution_radius_lower_bound;
+	real distribution_radius_upper_bound;
+	real velocity_lower_bound;
+	real velocity_upper_bound;
+	real velocity_cone_angle;
+	real angular_velocity_lower_bound;
+	real angular_velocity_upper_bound;
+	real radius_lower_bound;
+	real radius_upper_bound;
+	real_argb_color tint_lower_bound;
+	real_argb_color tint_upper_bound;
+	unsigned long a_scales;
+	unsigned long b_scales;
+};
+#endif
+
 struct effect_event_definition
 {
 	unsigned long flags;
@@ -156,5 +246,15 @@ struct effect_definition
 	real always_play_distance;
 	real never_play_distance;
 };
+
+/* ---------- globals */
+
+#ifdef TAG_BUILD
+extern enum_definition effect_dispositions;
+extern enum_definition effect_environments;
+extern enum_definition effect_camera_modes;
+extern tag_block_definition effect_locations_block;
+extern tag_reference_definition global_effect_reference;
+#endif
 
 #endif // __EFFECT_DEFINITIONS_H__

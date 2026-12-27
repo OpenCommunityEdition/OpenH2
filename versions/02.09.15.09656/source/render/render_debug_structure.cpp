@@ -349,15 +349,15 @@ void render_debug_structure_draw(void)
 			{
 				for (long fog_plane_index = 0; fog_plane_index < debug_info->fog_planes.count; fog_plane_index++)
 				{
-					real_argb_color cluster_argb_color;
+					real_argb_color k_super_translucent_argb_color;
 					s_render_debug_structure_color cluster_color;
 
-					cluster_argb_color.alpha = 0.25f;
-					cluster_argb_color.red = 1.0f;
-					cluster_argb_color.green = 1.0f;
-					cluster_argb_color.blue = 1.0f;
-					cluster_color.primary = &cluster_argb_color;
-					cluster_color.secondary = &cluster_argb_color;
+					k_super_translucent_argb_color.alpha = 0.25f;
+					k_super_translucent_argb_color.red = 1.0f;
+					k_super_translucent_argb_color.green = 1.0f;
+					k_super_translucent_argb_color.blue = 1.0f;
+					cluster_color.primary = &k_super_translucent_argb_color;
+					cluster_color.secondary = &k_super_translucent_argb_color;
 					render_debug_structure_draw_fog_plane(fog_plane_index, &draw_info, &k_render_debug_structure_color_cyan_blue, &cluster_color, NULL, NULL, true);
 				}
 			}
@@ -604,11 +604,11 @@ static void render_debug_structure_draw_cluster(long cluster_index, s_render_deb
 		}
 		if (global_structure_bsp != NULL && visible_cluster_color != NULL)
 		{
-			unsigned long const *cluster_pvs = structure_bsp_get_cluster_pvs(global_structure_bsp, cluster_index);
+			unsigned long const *pvs = structure_bsp_get_cluster_pvs(global_structure_bsp, cluster_index);
 
 			for (long visible_cluster_index = 0; visible_cluster_index < global_structure_bsp->clusters.count; visible_cluster_index++)
 			{
-				if (BIT_VECTOR_TEST_FLAG(cluster_pvs, visible_cluster_index)
+				if (BIT_VECTOR_TEST_FLAG(pvs, visible_cluster_index)
 					&& !BIT_VECTOR_TEST_FLAG(draw_info->cluster_bit_vector, visible_cluster_index))
 				{
 					BIT_VECTOR_SET_FLAG(draw_info->cluster_bit_vector, visible_cluster_index, true);
@@ -649,17 +649,17 @@ static void render_debug_structure_draw_cluster_bbox(long cluster_index, s_rende
 			if (render_debug_structure_globals.line_distance_range[0] != render_debug_structure_globals.line_distance_range[1])
 			{
 				real_point3d centroid;
-				real_vector3d extent;
+				real_vector3d radioid;
 				real radius;
 				real distance;
 
 				centroid.x = (cluster->bounds.x0 + cluster->bounds.x1) * 0.5f;
 				centroid.y = (cluster->bounds.y0 + cluster->bounds.y1) * 0.5f;
 				centroid.z = (cluster->bounds.z0 + cluster->bounds.z1) * 0.5f;
-				extent.i = (cluster->bounds.x0 - cluster->bounds.x1) * 0.5f;
-				extent.j = (cluster->bounds.y0 - cluster->bounds.y1) * 0.5f;
-				extent.k = (cluster->bounds.z0 - cluster->bounds.z1) * 0.5f;
-				radius = magnitude3d(&extent);
+				radioid.i = (cluster->bounds.x0 - cluster->bounds.x1) * 0.5f;
+				radioid.j = (cluster->bounds.y0 - cluster->bounds.y1) * 0.5f;
+				radioid.k = (cluster->bounds.z0 - cluster->bounds.z1) * 0.5f;
+				radius = magnitude3d(&radioid);
 				distance = FLOOR(distance3d(&render.camera.position, &centroid) - radius, 0.0f);
 				opacity = CLAMP((distance - render_debug_structure_globals.line_distance_range[1]) / (render_debug_structure_globals.line_distance_range[0] - render_debug_structure_globals.line_distance_range[1]), 0.0f, 1.0f);
 				opacity = CLAMP((render_debug_structure_globals.line_opacity_range[1] - render_debug_structure_globals.line_opacity_range[0]) * opacity + render_debug_structure_globals.line_opacity_range[0], 0.0f, 1.0f);
@@ -1041,17 +1041,17 @@ static void render_debug_structure_display_cluster_info(long cluster_index, bool
 		if (display_pvs)
 		{
 			char string[512] = "";
-			unsigned long const *cluster_pvs = structure_bsp_get_cluster_pvs(global_structure_bsp, cluster_index);
+			unsigned long const *pvs = structure_bsp_get_cluster_pvs(global_structure_bsp, cluster_index);
 			bool is_first = true;
 			long pvs_cluster_index;
 
 			for (pvs_cluster_index = 0; pvs_cluster_index < global_structure_bsp->clusters.count; pvs_cluster_index++)
 			{
-				if (BIT_VECTOR_TEST_FLAG(cluster_pvs, pvs_cluster_index))
+				if (BIT_VECTOR_TEST_FLAG(pvs, pvs_cluster_index))
 				{
-					char s[32] = "";
+					char s2[32] = "";
 
-					csnzprintf(s, sizeof(s), "%d", pvs_cluster_index);
+					csnzprintf(s2, sizeof(s2), "%d", pvs_cluster_index);
 					if (!is_first)
 					{
 						csstrnzcat(string, ",", sizeof(string));
@@ -1060,7 +1060,7 @@ static void render_debug_structure_display_cluster_info(long cluster_index, bool
 					{
 						is_first = false;
 					}
-					csstrnzcat(string, s, sizeof(string));
+					csstrnzcat(string, s2, sizeof(string));
 				}
 			}
 			error(_error_log, "    PVS cluster indices= {%s}", string);

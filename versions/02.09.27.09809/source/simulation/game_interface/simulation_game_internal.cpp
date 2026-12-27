@@ -5,6 +5,7 @@
 #include "cseries/sort.h"
 #include "game/game.h"
 #include "game/game_time.h"
+#include "game/players.h"
 #include "math/real_math.h"
 #include "memory/bitstream.h"
 #include "memory/static_arrays.h"
@@ -161,7 +162,7 @@ long simulation_evaluate_position_update(long object_index, long update_context,
 			}
 			break;
 		default:
-			match_unreachable(THIS_FILE, 194);
+			match_unreachable(THIS_FILE, 197);
 			break;
 		}
 	}
@@ -210,7 +211,7 @@ long simulation_evaluate_position_update(long object_index, long update_context,
 
 void simulation_apply_position_update(long object_index, long update_context, long update_result, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, real_vector3d const *linear_velocity, real_vector3d const *angular_velocity)
 {
-	match_assert(THIS_FILE, 258, object_get_ultimate_parent(object_index)==object_index);
+	match_assert(THIS_FILE, 262, object_get_ultimate_parent(object_index)==object_index);
 
 	switch (update_result)
 	{
@@ -282,7 +283,7 @@ void simulation_apply_position_update(long object_index, long update_context, lo
 		simulation_warp_object(object_index, position, forward, up, linear_velocity, angular_velocity);
 		break;
 	default:
-		match_unreachable(THIS_FILE, 359);
+		match_unreachable(THIS_FILE, 363);
 		break;
 	}
 }
@@ -295,8 +296,8 @@ real simulation_calculate_entity_relevance(long entity_count, long const *entity
 	real zoom_relevance_bonus = 0.0f;
 	real relevance;
 
-	match_assert(THIS_FILE, 380, telemetry_data);
-	match_assert(THIS_FILE, 381, telemetry_data->number_of_players<=NUMBEROF(telemetry_data->players));
+	match_assert(THIS_FILE, 384, telemetry_data);
+	match_assert(THIS_FILE, 385, telemetry_data->number_of_players<=NUMBEROF(telemetry_data->players));
 
 	for (long entity_num = 0; entity_num < entity_count; entity_num++)
 	{
@@ -392,13 +393,13 @@ real simulation_calculate_entity_relevance(long entity_count, long const *entity
 
 real simulation_calculate_event_relevance(c_simulation_event_definition *event_definition, c_replication_outgoing_event const *event, real zero_relevance_distance, s_simulation_view_telemetry_data const *telemetry_data, bool *out_player_in_set)
 {
-	match_assert(THIS_FILE, 491, event_definition);
-	match_assert(THIS_FILE, 492, event);
+	match_assert(THIS_FILE, 495, event_definition);
+	match_assert(THIS_FILE, 496, event);
 
 	long reference_count = event_definition->number_of_entity_references();
 	long reference_indices[k_simulation_event_maximum_entity_references];
 
-	match_assert(THIS_FILE, 495, reference_count>0 && reference_count<=NUMBEROF(reference_indices));
+	match_assert(THIS_FILE, 499, reference_count>0 && reference_count<=NUMBEROF(reference_indices));
 
 	for (long reference_num = 0; reference_num < reference_count; reference_num++)
 	{
@@ -413,7 +414,7 @@ real simulation_calculate_position_relevance(real_point3d const *position, real 
 	real best_player_relevance = 0.0f;
 	s_simulation_position_relevance const *simulation_position_relevance = &g_network_configuration.simulation.position_relevance;
 
-	match_assert(THIS_FILE, 517, telemetry_data->number_of_players<=NUMBEROF(telemetry_data->players));
+	match_assert(THIS_FILE, 521, telemetry_data->number_of_players<=NUMBEROF(telemetry_data->players));
 
 	for (long telemetry_player_index = 0; telemetry_player_index < telemetry_data->number_of_players; telemetry_player_index++)
 	{
@@ -450,13 +451,13 @@ void simulation_write_definition_index(char const *description, c_bitstream *pac
 {
 	long simulation_table_definition_index = NONE;
 
-	match_assert(THIS_FILE, 557, description);
-	match_assert(THIS_FILE, 558, packet);
+	match_assert(THIS_FILE, 561, description);
+	match_assert(THIS_FILE, 562, packet);
 
 	if (definition_index != NONE)
 	{
 		simulation_table_definition_index = definition_index_get_scenario_simulation_definition_table_index(definition_index);
-		match_assert(THIS_FILE, 563, simulation_table_definition_index != NONE);
+		match_assert(THIS_FILE, 567, simulation_table_definition_index != NONE);
 	}
 
 	packet->write_integer(description, simulation_table_definition_index + 1, simulation_definition_table_index_bits());
@@ -467,8 +468,8 @@ long simulation_read_definition_index(char const *description, c_bitstream *pack
 	long simulation_table_definition_index = NONE;
 	long definition_index = NONE;
 
-	match_assert(THIS_FILE, 578, description);
-	match_assert(THIS_FILE, 579, packet);
+	match_assert(THIS_FILE, 582, description);
+	match_assert(THIS_FILE, 583, packet);
 
 	simulation_table_definition_index = packet->read_integer(description, simulation_definition_table_index_bits()) - 1;
 	if (simulation_table_definition_index != NONE)
@@ -490,7 +491,7 @@ static bool object_is_dead_or_dying_biped(long object_index)
 {
 	bool dead_or_dying = false;
 
-	match_assert(THIS_FILE, 604, object_index != NONE);
+	match_assert(THIS_FILE, 608, object_index != NONE);
 
 	if (object_get_type(object_index) == _object_type_biped)
 	{
@@ -511,7 +512,7 @@ static long definition_index_get_scenario_simulation_definition_table_index(long
 	long table_index = NONE;
 	scenario *scenario = global_scenario_try_and_get();
 
-	match_assert(THIS_FILE, 627, definition_index != NONE);
+	match_assert(THIS_FILE, 631, definition_index != NONE);
 
 	if (scenario != NULL && scenario->simulation_definition_table.count > 0)
 	{
@@ -526,13 +527,13 @@ static long scenario_simulation_definition_table_get_definition_index(long simul
 	long definition_index = NONE;
 	scenario *scenario = global_scenario_try_and_get();
 
-	match_assert(THIS_FILE, 650, simulation_definition_table_index != NONE);
+	match_assert(THIS_FILE, 654, simulation_definition_table_index != NONE);
 
 	if (scenario != NULL && scenario->simulation_definition_table.count > 0 &&
 		PIN(simulation_definition_table_index, 0, scenario->simulation_definition_table.count - 1) == simulation_definition_table_index)
 	{
 		s_scenario_simulation_definition_table_element *table_element = TAG_BLOCK_GET_ELEMENT(&scenario->simulation_definition_table, simulation_definition_table_index, s_scenario_simulation_definition_table_element);
-		match_assert(THIS_FILE, 659, table_element->definition_index != NONE);
+		match_assert(THIS_FILE, 663, table_element->definition_index != NONE);
 		definition_index = table_element->definition_index;
 	}
 
@@ -546,7 +547,7 @@ static long simulation_definition_table_bsearch_proc(void const *inA, void const
 
 static void simulation_fixup_seat_acceleration(long object_index, real_point3d const *position, real_vector3d const *linear_velocity)
 {
-	match_assert(THIS_FILE, 681, object_index != NONE);
+	match_assert(THIS_FILE, 685, object_index != NONE);
 
 	if (object_get_type(object_index) == _object_type_vehicle)
 	{
@@ -587,7 +588,7 @@ static void simulation_warp_object(long object_index, real_point3d const *positi
 	bool allow_interpolation = true;
 	object_datum *object = object_get(object_index);
 
-	match_assert(THIS_FILE, 737, object->object.parent_object_index==NONE);
+	match_assert(THIS_FILE, 741, object->object.parent_object_index==NONE);
 
 	if (position != NULL)
 	{
@@ -630,14 +631,14 @@ static void simulation_warp_object(long object_index, real_point3d const *positi
 
 static void simulation_calculate_velocity_for_velocity_adjustment(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, real_vector3d const *linear_velocity, real_vector3d const *angular_velocity, real_vector3d *new_linear_velocity_out, real_vector3d *new_angular_velocity_out)
 {
-	match_assert(THIS_FILE, 809, object_index!=NONE);
-	match_assert(THIS_FILE, 810, position);
-	match_assert(THIS_FILE, 811, forward);
-	match_assert(THIS_FILE, 812, up);
-	match_assert(THIS_FILE, 813, linear_velocity);
-	match_assert(THIS_FILE, 814, angular_velocity);
-	match_assert(THIS_FILE, 815, new_linear_velocity_out);
-	match_assert(THIS_FILE, 816, new_angular_velocity_out);
+	match_assert(THIS_FILE, 813, object_index!=NONE);
+	match_assert(THIS_FILE, 814, position);
+	match_assert(THIS_FILE, 815, forward);
+	match_assert(THIS_FILE, 816, up);
+	match_assert(THIS_FILE, 817, linear_velocity);
+	match_assert(THIS_FILE, 818, angular_velocity);
+	match_assert(THIS_FILE, 819, new_linear_velocity_out);
+	match_assert(THIS_FILE, 820, new_angular_velocity_out);
 
 	real_matrix4x3 current_world_matrix;
 	object_get_world_matrix(object_index, &current_world_matrix);

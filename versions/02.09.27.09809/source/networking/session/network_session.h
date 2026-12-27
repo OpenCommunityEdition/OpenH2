@@ -185,31 +185,31 @@ public:
 
 	long session_index() const
 	{
-		match_assert(NETWORK_SESSION_H, 1311, m_session_index>=0 && m_session_index<k_network_maximum_sessions);
+		match_assert(NETWORK_SESSION_H, 1313, m_session_index>=0 && m_session_index<k_network_maximum_sessions);
 		return m_session_index;
 	}
 
 	e_network_observer_owner observer_owner() const
 	{
-		match_assert(NETWORK_SESSION_H, 1320, m_session_index>=0 && m_session_index<k_network_maximum_sessions);
+		match_assert(NETWORK_SESSION_H, 1322, m_session_index>=0 && m_session_index<k_network_maximum_sessions);
 		return (e_network_observer_owner)m_session_index;
 	}
 
 	e_network_session_type session_type() const
 	{
-		match_assert(NETWORK_SESSION_H, 1328, m_session_type>=0 && m_session_type<k_network_session_type_count);
+		match_assert(NETWORK_SESSION_H, 1330, m_session_type>=0 && m_session_type<k_network_session_type_count);
 		return m_session_type;
 	}
 
 	long session_class() const
 	{
-		match_assert(NETWORK_SESSION_H, 1336, m_session_class>=0 && m_session_class<k_network_session_class_count);
+		match_assert(NETWORK_SESSION_H, 1338, m_session_class>=0 && m_session_class<k_network_session_class_count);
 		return m_session_class;
 	}
 
 	long session_mode() const
 	{
-		match_assert(NETWORK_SESSION_H, 1344, m_session_parameters.session_mode>=0 && m_session_parameters.session_mode<k_network_session_mode_count);
+		match_assert(NETWORK_SESSION_H, 1346, m_session_parameters.session_mode>=0 && m_session_parameters.session_mode<k_network_session_mode_count);
 		return m_session_parameters.session_mode;
 	}
 
@@ -220,7 +220,7 @@ public:
 
 	long current_local_state() const
 	{
-		match_assert(NETWORK_SESSION_H, 1359, m_local_state>=0 && m_local_state<k_network_session_state_count);
+		match_assert(NETWORK_SESSION_H, 1361, m_local_state>=0 && m_local_state<k_network_session_state_count);
 		return m_local_state;
 	}
 
@@ -235,11 +235,11 @@ public:
 			local_state == _network_session_state_host_reestablish)
 		{
 			is_host = true;
-			match_assert(NETWORK_SESSION_H, 1379, m_local_peer_index==m_session_host_peer_index);
+			match_assert(NETWORK_SESSION_H, 1381, m_local_peer_index==m_session_host_peer_index);
 		}
 		else if (established())
 		{
-			match_assert(NETWORK_SESSION_H, 1384, m_local_peer_index!=m_session_host_peer_index);
+			match_assert(NETWORK_SESSION_H, 1386, m_local_peer_index!=m_session_host_peer_index);
 		}
 
 		return is_host;
@@ -279,7 +279,7 @@ public:
 			established = true;
 			break;
 		default:
-			match_unreachable(NETWORK_SESSION_H, 1437);
+			match_unreachable(NETWORK_SESSION_H, 1439);
 			break;
 		}
 
@@ -694,7 +694,7 @@ private:
 	struct s_local_state_data_host_handoff
 	{
 		bool host_leaving;
-		dword handoff_eligible_peer_mask;
+		dword handoff_eligable_peer_mask;
 		dword handoff_selection_timestamp;
 		long handoff_peer_index;
 		bool handoff_initiated;

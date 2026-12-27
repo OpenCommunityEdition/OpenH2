@@ -33,6 +33,9 @@ bool game_sound_deterministic_reset_timer(long sound_definition_index, real dela
 bool game_sound_deterministic_sound_delayed(long sound_definition_index);
 bool game_sound_deterministic_permutation_valid(s_game_sound_deterministic_permutation const *permutation);
 void game_sound_deterministic_update_timers(void);
+#ifdef TAG_BUILD
+void game_sound_deterministic_handle_tag_reload(void);
+#endif
 
 /* ---------- globals */
 

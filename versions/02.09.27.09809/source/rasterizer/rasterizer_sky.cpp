@@ -1,6 +1,6 @@
 /* ---------- headers */
 
-#include <xtl.h>
+#include "cseries/system_headers.h"
 
 #include "cseries/cseries.h"
 #include "cache/cache_files.h"
@@ -103,7 +103,7 @@ void rasterizer_sky_draw(long render_model_index, real_matrix4x3 const *node_mat
 								}
 
 								s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, material->shader.index);
-								s_shader_template const *shader_template = (s_shader_template const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, shader->shader_template.index);
+								s_shader_template_definition const *shader_template = (s_shader_template_definition const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, shader->shader_template.index);
 								s_shader_template_postprocess_definition_new const *template_postprocess = TAG_BLOCK_GET_ELEMENT(&shader_template->postprocess_definition, 0, s_shader_template_postprocess_definition_new);
 								s_shader_template_postprocess_level_of_detail_new const *template_lod = template_postprocess->get_level_of_detail(0);
 
@@ -124,7 +124,7 @@ void rasterizer_sky_draw(long render_model_index, real_matrix4x3 const *node_mat
 										else
 										{
 											s_shader_template_postprocess_pass_new const *template_pass = template_postprocess->get_pass(layer->start_index + pass_index);
-											s_shader_pass const *shader_pass = (s_shader_pass const *)tag_get(SHADER_PASS_DEFINITION_TAG, template_pass->pass.index);
+											s_shader_pass_definition const *shader_pass = (s_shader_pass_definition const *)tag_get(SHADER_PASS_DEFINITION_TAG, template_pass->pass.index);
 											s_shader_pass_postprocess_definition_new const *pass_postprocess = TAG_BLOCK_GET_ELEMENT(&shader_pass->postprocess_definition, 0, s_shader_pass_postprocess_definition_new);
 											s_shader_pass_postprocess_implementation_new const *shader_pass_implementation = pass_postprocess->get_implementation(0);
 
@@ -148,9 +148,9 @@ void rasterizer_sky_draw(long render_model_index, real_matrix4x3 const *node_mat
 											rasterizer_shader_submit(material->shader.index, 0, _render_layer_transparent, pass_index, 0, 1024.0f);
 											rasterizer_solid_color_conspiracy();
 											D3DDevice::SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
-											rasterizer_submit_indices(D3DPT_TRIANGLESTRIP, TAG_BLOCK_GET_ELEMENT(&geometry_data->section.indices, part->strip_start_index, word), part->strip_length, material->shader.index);
+											rasterizer_submit_indices(D3DPT_TRIANGLESTRIP, TAG_BLOCK_GET_ELEMENT(&geometry_data->section.indices, part->indices_start_index, word), part->indices_length, material->shader.index);
 											render_submit_profile_increment(_render_submit_profile_type_visible, _render_submit_geometry_type_sky, _render_submit_attribute_calls);
-											render_submit_profile_add(_render_submit_profile_type_visible, _render_submit_geometry_type_sky, _render_submit_attribute_indices, part->strip_length);
+											render_submit_profile_add(_render_submit_profile_type_visible, _render_submit_geometry_type_sky, _render_submit_attribute_indices, part->indices_length);
 										}
 									}
 								}

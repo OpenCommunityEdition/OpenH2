@@ -20,22 +20,23 @@ toolchain, file structure, supported data formats or network protocol.
 
 ## Phase 1 scope and references
 
-- Use `sep27` as the sole game source for all three platforms. Reserve the
-  September 15 `symbols` and `profile` builds for code verification.
-  Keep native implementations under [`port/`](docs/phase-1.md#native-port-layout),
-  outside the matching source trees.
-- The [original Xbox retail ISO](docs/phase-1.md#establish-the-reference)
-  defines native behaviour. Use its unpatched `default.xbe` and game data
-  together. Where Shipping differs from sep27 Profile, follow the
-  [parity audit](docs/phase-1.md#m0-profile-vs-shipping-parity-audit).
-  Reproduce confirmed retail behaviour in the owning native module and
-  preserve the matching Xbox code for each configuration.
+- Use March 20, 2007 TU 1.5 Debug (`tu15_debug`) as the sole game source
+  and behavioural authority on every platform. Verify expected results
+  against its matching `halo2debug.xbe`. Keep native implementations under
+  [`port/`](docs/phase-1.md#native-port-layout), outside matching source trees.
+- Reserve September 15 `symbols` and `profile` and September 27 `sep27`
+  for code verification only. Keep the existing sep27 checks separate
+  from TU builds and parity results. Never mix revisions in the game target.
+- Use the [original retail ISO](docs/phase-1.md#establish-the-reference)
+  for game data. Keep the disc unchanged. The Shipping executable identifies
+  the disc and supports historical comparisons. Where results differ, follow
+  TU Debug. Record missing TU evidence in the [R3 audit](docs/phase-1.md#tu-15-migration).
 - Preserve the [full launch feature set](docs/phase-1.md#day-one-player-experience).
   Support native mouse and keyboard alongside controllers.
 - Finish every M0–M6 parity check and the [release rehearsal](docs/phase-1.md#m6-release-rehearsal)
   on both desktops before starting [desktop enhancements](docs/phase-1.md#m7-essential-desktop-enhancements).
   In M7 support player-supplied MCC data first, then Vista, then desktop
-  options. Verify each source independently against the Xbox reference.
+  options. Verify each source independently against TU 1.5 Debug.
   Keep desktop settings outside the original menus. Do not inject menu tags.
 - Start [Android ARM64](docs/phase-1.md#m8-android-arm64) only after M7
   passes. Keep 32-bit guest addresses separate from 64-bit host pointers.
@@ -51,11 +52,13 @@ files map to original objects and what the comparison covers.
 | --- | --- | --- |
 | `02.09.15.09656` | `symbols` and `profile` | `versions/02.09.15.09656/source` |
 | `02.09.27.09809` | `sep27` | `versions/02.09.27.09809/source` |
+| `02.09.27.09809_TU1.5` | `tu15_debug` | `versions/02.09.27.09809_TU1.5/source` |
 
 - Check both September 15 configurations when changing their shared
-  source. Check September 27 separately when affected. Preserve differences
-  between revisions. Evidence from another build can explain a discrepancy
-  but does not justify importing its behaviour.
+  source. Check September 27 and TU 1.5 separately when affected. Use the
+  [pinned reconstructed map](docs/setup.md#xbox-tu-15-debug) for TU 1.5.
+  Preserve differences between revisions. Evidence from another build can
+  explain a discrepancy but does not justify importing its behaviour.
 - When a port hook is necessary, keep it out of the Xbox compilation path and
   verify that the affected objects still match. Preserve compiler flags,
   object lists and symbol mappings. Never mask a regression by excluding
@@ -63,16 +66,16 @@ files map to original objects and what the comparison covers.
 - Require [fresh local Xbox object matching](docs/phase-1.md#matching-dependencies-and-native-builds)
   before and after changes that can affect Xbox output, including header
   and build changes. Follow the [matching guide](docs/matching.md) for each
-  affected unit and compare `ninja progress`. If the full build is blocked,
-  run all supported unit checks and report the missing coverage separately.
+  affected unit and compare all four totals from `ninja progress`. If the full
+  build is blocked, run all supported unit checks and report the gaps.
 
-For example, after setup, these commands check the same source file
-under both September 15 configurations. Use `-v sep27` to check the
-corresponding file in the September 27 tree.
+After setup, check the corresponding math unit in each configuration.
 
 ```sh
 python tools/match.py -v symbols math/integer_math.cpp
 python tools/match.py -v profile math/integer_math.cpp
+python tools/match.py -v sep27 math/integer_math.cpp
+python tools/match.py -v tu15_debug math/integer_math.cpp
 ```
 
 ## Engine preservation and module ownership
@@ -102,7 +105,7 @@ differs from what the game expects.
   accommodate a port feature. Follow the [readability rules](CODINGSTANDARDS.md#readability).
 - Preserve original gameplay, including original bugs. Confirm intentional
   gameplay changes with the user before implementing them. Fix port
-  regressions against the Xbox reference. Verify that a visual correction
+  regressions against TU 1.5 Debug. Verify that a visual correction
   leaves gameplay unchanged.
 - Before calling a defect an original Xbox bug, record the build, input,
   reproduction steps and hardware or emulator used. Seek a reproduction

@@ -34,6 +34,17 @@ enum
 	k_number_of_structure_cluster_flags
 };
 
+#ifdef TAG_BUILD
+/* s_structure_fog_plane.flags */
+enum
+{
+	_structure_fog_plane_extend_infinitely_while_visible_bit = 0,
+	_structure_fog_plane_do_not_floodfill_bit,
+	_structure_fog_plane_aggressive_floodfill_bit,
+	k_number_of_structure_fog_plane_flags
+};
+#endif
+
 enum
 {
 	_structure_cluster_debug_info_error_multiple_fog_plane_bit = 0,
@@ -163,7 +174,11 @@ struct structure_bsp
 	tag_block background_sound_palette;
 	tag_block sound_environment_palette;
 	tag_data sound_cluster_data;
+#ifdef TAG_BUILD
+	tag_block markers;                            /* structure_marker */
+#else
 	tag_block markers;
+#endif
 	tag_block runtime_decals;
 	tag_block environment_object_palette;
 	tag_block environment_objects;
@@ -221,7 +236,7 @@ struct cluster_portal
 	tag_block vertices;
 };
 
-struct structure_fog_plane
+struct s_structure_fog_plane
 {
 	short scenario_planar_fog_index;
 	c_global_material_type runtime_global_material_type;
@@ -304,7 +319,7 @@ struct structure_cluster
 	geometry_block_info block_info;
 	tag_block cluster_data;
 	real_rectangle3d bounds;
-	char scenario_sky_index;
+	char scenario_sky_palette_index;
 	char media_index;
 	char scenario_visible_sky_index;
 	char scenario_atmospheric_fog_index;
@@ -342,7 +357,7 @@ struct structure_instanced_geometry_definition
 	long geometry_checksum;
 	real_point3d bounding_sphere_center;
 	real bounding_sphere_radius;
-	struct collision_bsp collision_bsp;
+	struct collision_bsp bsp;
 	tag_block bsp_physics;
 	tag_block render_leaves;
 	tag_block surface_references;
@@ -362,6 +377,34 @@ struct structure_instanced_geometry_instance
 	short pathfinding_policy;
 	short lightmapping_policy;
 };
+
+#ifdef TAG_BUILD
+struct structure_marker
+{
+	char name[32];
+	real_quaternion rotation;
+	real_point3d position;
+};
+
+struct structure_environment_object_palette_entry
+{
+	tag_reference definition;
+	tag_reference model;
+	unsigned long runtime_object_type_flags;
+};
+
+struct structure_environment_object
+{
+	char name[32];
+	real_quaternion rotation;
+	real_point3d position;
+	short palette_index;
+	word pad;
+	long unique_id;
+	unsigned long exported_object_type;
+	char scenario_object_name[32];
+};
+#endif
 
 struct structure_weather_polyhedron
 {
@@ -427,6 +470,77 @@ struct s_structure_portal_device_map
 	tag_block game_portal_to_portal_map;          /* short */
 };
 
+#ifdef TAG_BUILD
+
+struct structure_indices_segment
+{
+	word strip_start_index;
+};
+
+struct structure_indices_segment_reference
+{
+	word strip_segment_index;
+	byte part_index;
+	byte lightmap_fragment_index;
+};
+
+struct structure_subcluster
+{
+	real_rectangle3d bounds;
+	word first_strip_reference_index;
+	word strip_reference_count;
+	word first_explicit_edge_index;
+	word explicit_edge_count;
+};
+
+struct structure_shared_edge
+{
+	short vertex_indices[2];
+	short triangle_index;
+	short adjacent_cluster_shared_edge_index;
+};
+
+struct structure_shared_edge_group
+{
+	short first_shared_edge_index;
+	short shared_edge_count;
+	short adjacent_cluster_index;
+	short subcluster_index;
+};
+
+struct structure_subcluster_boundary
+{
+	short lower_subcluster_index;
+	short upper_subcluster_index;
+	short first_explicit_edge_index;
+	short explicit_edge_count;
+};
+
+/* what the silhouettes of shadow volumes needed */
+struct structure_cluster_isq_info
+{
+	byte geometry[92];
+	tag_block forward_edges;                      /* structure_shared_edge */
+	tag_block forward_edge_groups;                /* structure_shared_edge_group */
+	tag_block backward_edges;                     /* structure_shared_edge */
+	tag_block backward_edge_groups;               /* structure_shared_edge_group */
+	tag_block subcluster_boundaries;              /* structure_subcluster_boundary */
+	tag_block first_triangle_indices;             /* word */
+};
+
+struct structure_cluster_data_old
+{
+	geometry_section section;
+	tag_block strip_segments;                     /* structure_indices_segment */
+	tag_block strip_segment_references;           /* structure_indices_segment_reference */
+	structure_cluster_isq_info isq_info;
+	void *runtime_index_buffer;
+};
+
+class c_tag_file_cache_writer;
+
+#endif
+
 /* ---------- prototypes */
 
 void structure_bsp_compute_cluster_active_pvs(structure_bsp const *structure_bsp, short cluster_index, unsigned long *destination_pvs, short destination_size_in_bytes);
@@ -439,5 +553,15 @@ structure_cluster_data const *structure_bsp_cluster_get_cached_data(structure_cl
 void structure_bsp_fixup(long structure_bsp_definition_index);
 char const *structure_bsp_cluster_debug_info_get_error_string_const(long flag_index);
 char const *structure_bsp_cluster_debug_info_get_warning_string_const(long flag_index);
+
+#ifdef TAG_BUILD
+bool structure_bsp_prepare_for_cache(long tag_index, c_tag_file_cache_writer *cache_interface);
+long structure_bsp_count_bad_surfaces(long tag_index);
+bool structure_bsp_build_geometry(long tag_index, c_tag_file_cache_writer *cache_interface);
+void geometry_section_sort_subparts(tag_block *subparts, tag_block *parts);
+void geometry_section_build_subparts_from_subclusters(geometry_section *section, structure_cluster_data_old *old_cluster_data, tag_block *subclusters, tag_block *index_reorder_table);
+void geometry_section_build_visibility_mopp(geometry_section *geometry_section, geometry_section_info const *section_info);
+bool structure_instanced_geometry_definition_postprocess(long tag_index, structure_instanced_geometry_definition *definition, bool for_editing);
+#endif
 
 #endif // __STRUCTURE_BSP_DEFINITIONS_H__

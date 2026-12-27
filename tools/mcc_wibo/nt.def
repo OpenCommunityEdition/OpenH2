@@ -1,0 +1,6 @@
+EXPORTS
+_beginthreadex=start_thread
+_endthreadex=end_thread
+GetFileInformationByHandleEx=query_file_info@16
+QueryDepthSList=query_depth@4
+InterlockedFlushSList=flush_list@4

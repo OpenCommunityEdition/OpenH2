@@ -456,15 +456,15 @@ static void accumulate_avoidance_force(c_particle const *particle, real avoidanc
 	if (collision_test_vector(collision_flags, &particle->m_position, &displacement, NONE, NONE, &collision))
 	{
 		real push_out_distance = 0.1f;
+		real_point3d new_pos;
 		real_point3d target_location;
-		real_point3d new_position;
 
-		target_location.x = particle->m_position.x + particle->m_velocity.i;
-		target_location.y = particle->m_position.y + particle->m_velocity.j;
-		target_location.z = particle->m_position.z + particle->m_velocity.k;
-		new_position.x = push_out_distance * collision.plane.n.i + collision.point.x;
-		new_position.y = push_out_distance * collision.plane.n.j + collision.point.y;
-		new_position.z = push_out_distance * collision.plane.n.k + collision.point.z;
+		new_pos.x = particle->m_position.x + particle->m_velocity.i;
+		new_pos.y = particle->m_position.y + particle->m_velocity.j;
+		new_pos.z = particle->m_position.z + particle->m_velocity.k;
+		target_location.x = push_out_distance * collision.plane.n.i + collision.point.x;
+		target_location.y = push_out_distance * collision.plane.n.j + collision.point.y;
+		target_location.z = push_out_distance * collision.plane.n.k + collision.point.z;
 
 		acceleration->i += collision.plane.n.i;
 		acceleration->j += collision.plane.n.j;

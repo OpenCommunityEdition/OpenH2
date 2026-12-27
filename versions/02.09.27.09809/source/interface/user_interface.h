@@ -283,6 +283,10 @@ enum e_screen_id
 {
 	_screen_none = NONE,
 
+#ifdef TAG_BUILD
+	_screen_test = 1,
+#endif
+
 	_screen_gameshell_background_pane = 5,
 	_screen_main_menu,
 	_screen_error_dialog_ok_cancel,
@@ -410,8 +414,7 @@ enum e_screen_widget_setup_flags
 {
 	_screen_widget_setup_going_backward_bit = 0,
 	_screen_widget_setup_no_history_bit,
-	_screen_widget_setup_clear_history_bit,
-	k_screen_widget_setup_flags_count
+	_screen_widget_setup_clear_history_bit
 };
 
 /* The help text at the bottom of a screen. */
@@ -498,7 +501,8 @@ typedef e_saved_game_dialog_result (*t_saved_game_dialog_update_callback)(unsign
 
 struct s_user_interface_shared_globals
 {
-	byte unknown0[0x48];
+	byte pad0[0x44];
+	real overlayed_screen_alpha_mod;
 	short incremental_text_update_period_milliseconds;
 	short incremental_text_block_character;
 	real callout_text_scale;
@@ -507,7 +511,7 @@ struct s_user_interface_shared_globals
 	real projection_plane_distance;
 	real far_clip_plane_distance;
 	real_argb_color overlayed_interface_color;
-	byte unknown7C[0xC];
+	byte pad7C[0xC];
 	/* s_ui_error_category */
 	tag_block error_categories;
 	tag_reference sounds[16];
@@ -517,12 +521,13 @@ struct s_user_interface_shared_globals
 	tag_block screen_animations;
 	/* s_shape_group_reference */
 	tag_block shape_groups;
-	byte unknown130[0x8];
+	/* s_persistant_animation_reference */
+	tag_block background_animations;
 	/* tag_reference */
 	tag_block list_item_skins;
 	tag_reference button_key_type_strings;
 	tag_reference game_type_strings;
-	byte unknown150[0x8];
+	tag_reference unused_strings;
 	/* s_skill_level_rank_definition */
 	tag_block skill_level_ranks;
 	short full_screen_header_text_font;
@@ -644,6 +649,7 @@ void debug_render_title_safe_bounds(bool enable);
 void set_debug_frame_element_bounds(bool enable);
 bool get_debug_frame_element_bounds();
 void user_interface_debug_set_display_screen_tag_path(bool enable);
+bool user_interface_debug_display_screen_tag_path();
 void user_interface_debug_show_current_screen_tag(char const *channel_name);
 bool user_interface_beta_version();
 void user_interface_set_beta_version(bool beta_version);

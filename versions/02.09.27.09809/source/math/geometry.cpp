@@ -111,7 +111,7 @@ void geometry_compute_points_bounding_box_sphere(real_point3d *input_points, lon
 		{
 			real dist = distance3d(&input_points[index], sphere_center);
 
-			if (dist > *sphere_radius && dist > farthest_distance)
+			if (dist > *sphere_radius && farthest_distance < dist)
 			{
 				farthest_distance = dist;
 			}

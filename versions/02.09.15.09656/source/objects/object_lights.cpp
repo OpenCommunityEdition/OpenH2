@@ -148,7 +148,7 @@ static rasterizer_vertex_buffer *structure_lightmap_group_get_bucket_color_vb(st
 static bool sample_instance_vert_color(geometry_section const *section, rasterizer_vertex_buffer const *vertex_buffer, long triangle_index, real s, real t, real_rgb_color *lightmap_color);
 static void real_vector3d_exclude_from_up_by_angle(real_vector3d *vector, real angle, real_vector3d *result);
 static real light_attenuation(real radius, real distance);
-inline bool sample_lightmap(geometry_lightmap_lookup const &geometry, real_rgb_color *lightmap_sample, real *lightmap_accuracy);
+inline bool sample_lightmap(geometry_lightmap_lookup const &geometry, real_rgb_color *lightmap_sample, real *fake_sun);
 
 /* ---------- globals */
 
@@ -352,8 +352,8 @@ static long lights_flying_lighting_at_point(long flags, long object_index, real_
 
 		if (sky)
 		{
-			real_vector3d direction = *global_zero_vector3d;
-			real_rgb_color light_color = *global_real_rgb_black;
+			real_vector3d to_sun = *global_zero_vector3d;
+			real_rgb_color sun_color = *global_real_rgb_black;
 			bool hit_sky = false;
 			real intensity = 0.0f;
 
@@ -369,33 +369,33 @@ static long lights_flying_lighting_at_point(long flags, long object_index, real_
 						real_vector3d light_vector;
 
 						vector3d_from_euler_angles2d(&light_vector, &sky_light->direction);
-						point_from_line3d((real_point3d *)&direction, &light_vector, 1.0f, (real_point3d *)&direction);
+						point_from_line3d((real_point3d *)&to_sun, &light_vector, 1.0f, (real_point3d *)&to_sun);
 
 						if (sky_light_index == 0)
 						{
-							light_color = sky_light_radiosity->color;
+							sun_color = sky_light_radiosity->color;
 							intensity = sky_light_radiosity->power;
 						}
 						else if (sky_light_radiosity->power > 0.0f)
 						{
 							real interpolation = PIN(1.0f - intensity / sky_light_radiosity->power / ((real)sky_light_index + 2.0f), 0.0f, 1.0f);
 
-							rgb_colors_interpolate(&light_color, 0, &light_color, &sky_light_radiosity->color, interpolation);
+							rgb_colors_interpolate(&sun_color, 0, &sun_color, &sky_light_radiosity->color, interpolation);
 							intensity = intensity + sky_light_radiosity->power;
 						}
 					}
 				}
 
-				normalize3d(&direction);
+				normalize3d(&to_sun);
 
 				collision_log_begin_user(THIS_FILE, 572, _collision_user_structure_lighting);
 
 				{
-					real_vector3d vector;
+					real_vector3d long_to_sun;
 					bool hit;
 
-					scale_vector3d(&direction, 100.0f, &vector);
-					hit = collision_test_vector(collision_flags, position, &vector, object_index, NONE, &collision);
+					scale_vector3d(&to_sun, 100.0f, &long_to_sun);
+					hit = collision_test_vector(collision_flags, position, &long_to_sun, object_index, NONE, &collision);
 
 					if (hit)
 					{
@@ -407,20 +407,20 @@ static long lights_flying_lighting_at_point(long flags, long object_index, real_
 
 				if (!hit_sky)
 				{
-					light_color = sky->outdoor_ambient_color;
+					sun_color = sky->outdoor_ambient_color;
 				}
 			}
 			else
 			{
-				light_color = sky->outdoor_ambient_color;
-				direction.i = direction.j = direction.k = -1.0f;
-				normalize3d(&direction);
+				sun_color = sky->outdoor_ambient_color;
+				to_sun.i = to_sun.j = to_sun.k = -1.0f;
+				normalize3d(&to_sun);
 			}
 
 			radiosity->diffuse_color = 0xFF555555;
-			radiosity->incident_radiosity_vector = direction;
-			PIN_REAL_RGB_COLOR(light_color);
-			radiosity->lightmap_color = real_rgb_color_to_pixel32(&light_color);
+			radiosity->incident_radiosity_vector = to_sun;
+			PIN_REAL_RGB_COLOR(sun_color);
+			radiosity->lightmap_color = real_rgb_color_to_pixel32(&sun_color);
 			result = _distant_lighting_result_success;
 		}
 	}
@@ -473,11 +473,11 @@ void object_lights_setup_fake_lightprobe(long object_index, s_object_fake_lightp
 			{
 				if (render_debug_fake_lightprobes)
 				{
-					real_argb_color color;
+					real_argb_color col;
 
-					pixel32_to_real_argb_color(samples[sample_count].lightmap_color, &color);
-					color.alpha = 1.0f;
-					render_debug_vector(true, &center, &ray_direction, 1.0f, &color);
+					pixel32_to_real_argb_color(samples[sample_count].lightmap_color, &col);
+					col.alpha = 1.0f;
+					render_debug_vector(true, &center, &ray_direction, 1.0f, &col);
 				}
 
 				sample_count++;
@@ -503,7 +503,7 @@ void object_lights_setup_fake_lightprobe(long object_index, s_object_fake_lightp
 		real total_accuracy = 0.0f;
 		real shadow_opacity = 0.0f;
 		real axis_weights[k_number_of_fake_lightprobe_axes] = { 0.0f, 0.0f, 0.0f, 0.0f };
-		real_vector3d axis_directions[k_number_of_fake_lightprobe_axes] = { *global_forward3d, *global_backward3d, *global_left3d, *global_right3d };
+		real_vector3d directions[k_number_of_fake_lightprobe_axes] = { *global_forward3d, *global_backward3d, *global_left3d, *global_right3d };
 
 		ambient.red = ambient.green = ambient.blue = 0.0f;
 		primary_color.red = primary_color.green = primary_color.blue = 0.0f;
@@ -653,7 +653,7 @@ long lights_distant_lighting_from_geometry(geometry_lightmap_lookup &geometry, r
 				real_vector3d radiosity_vector;
 				real_rgb_color diffuse_color;
 				real_rgb_color lightmap_color;
-				real accuracy;
+				real fake_sun_value;
 				bool diffuse_sampled;
 
 				lu = lv = du = dv = 0.0f;
@@ -700,7 +700,7 @@ long lights_distant_lighting_from_geometry(geometry_lightmap_lookup &geometry, r
 				if (!per_vertex_lighting)
 				{
 					calculate_lightmap_uv(&cluster_data->section, geometry.triangle_index, geometry.s, geometry.t, &lu, &lv);
-					result = sample_lightmap_color(flags, lightmap_bitmap_index, color_palette_index, lu, lv, &lightmap_color, &accuracy);
+					result = sample_lightmap_color(flags, lightmap_bitmap_index, color_palette_index, lu, lv, &lightmap_color, &fake_sun_value);
 				}
 				else
 				{
@@ -746,10 +746,10 @@ long lights_distant_lighting_from_geometry(geometry_lightmap_lookup &geometry, r
 		bool lightmap_sampled;
 		real_vector3d prt_radiosity;
 		real_rgb_color prt_color;
-		real_vector3d lightmap_radiosity;
+		real_vector3d lightmap_dir;
 		real_rgb_color lightmap_color;
-		real interpolated_texture_coordinate_u;
-		real interpolated_texture_coordinate_v;
+		real lu;
+		real lv;
 		geometry_part *part;
 		geometry_material *material;
 		long diffuse_map_index;
@@ -823,7 +823,7 @@ long lights_distant_lighting_from_geometry(geometry_lightmap_lookup &geometry, r
 
 		lightmap_sampled = false;
 		lightmap_sampled = sample_lightmap_vert_color(section, geometry.triangle_index, geometry.s, geometry.t, &lightmap_color);
-		lightmap_sampled = lightmap_sampled && sample_radiosity(section, geometry.triangle_index, geometry.s, geometry.t, &lightmap_radiosity);
+		lightmap_sampled = lightmap_sampled && sample_radiosity(section, geometry.triangle_index, geometry.s, geometry.t, &lightmap_dir);
 
 		if (prt_sampled && lightmap_sampled)
 		{
@@ -842,11 +842,11 @@ long lights_distant_lighting_from_geometry(geometry_lightmap_lookup &geometry, r
 				PIN_REAL_RGB_COLOR(result_color);
 				radiosity->lightmap_color = real_rgb_color_to_pixel32(&result_color);
 
-				lightmap_radiosity_magnitude = magnitude3d(&lightmap_radiosity);
+				lightmap_radiosity_magnitude = magnitude3d(&lightmap_dir);
 
 				if (lightmap_radiosity_magnitude > k_real_epsilon)
 				{
-					scale_vector3d(&lightmap_radiosity, 1.0f / lightmap_radiosity_magnitude, &lightmap_radiosity);
+					scale_vector3d(&lightmap_dir, 1.0f / lightmap_radiosity_magnitude, &lightmap_dir);
 				}
 
 				prt_radiosity_magnitude = magnitude3d(&prt_radiosity);
@@ -856,9 +856,9 @@ long lights_distant_lighting_from_geometry(geometry_lightmap_lookup &geometry, r
 					scale_vector3d(&prt_radiosity, 1.0f / prt_radiosity_magnitude, &prt_radiosity);
 				}
 
-				scale_vector3d(&lightmap_radiosity, lightmap_intensity, &lightmap_radiosity);
+				scale_vector3d(&lightmap_dir, lightmap_intensity, &lightmap_dir);
 				scale_vector3d(&prt_radiosity, prt_intensity, &prt_radiosity);
-				add_vectors3d(&prt_radiosity, &lightmap_radiosity, &radiosity->incident_radiosity_vector);
+				add_vectors3d(&prt_radiosity, &lightmap_dir, &radiosity->incident_radiosity_vector);
 				normalize3d(&radiosity->incident_radiosity_vector);
 				scale_vector3d(&radiosity->incident_radiosity_vector, MAX(prt_radiosity_magnitude, lightmap_radiosity_magnitude), &radiosity->incident_radiosity_vector);
 			}
@@ -872,7 +872,7 @@ long lights_distant_lighting_from_geometry(geometry_lightmap_lookup &geometry, r
 			{
 				PIN_REAL_RGB_COLOR(lightmap_color);
 				radiosity->lightmap_color = real_rgb_color_to_pixel32(&lightmap_color);
-				radiosity->incident_radiosity_vector = lightmap_radiosity;
+				radiosity->incident_radiosity_vector = lightmap_dir;
 			}
 		}
 		else if (prt_sampled)
@@ -885,7 +885,7 @@ long lights_distant_lighting_from_geometry(geometry_lightmap_lookup &geometry, r
 		{
 			PIN_REAL_RGB_COLOR(lightmap_color);
 			radiosity->lightmap_color = real_rgb_color_to_pixel32(&lightmap_color);
-			radiosity->incident_radiosity_vector = lightmap_radiosity;
+			radiosity->incident_radiosity_vector = lightmap_dir;
 		}
 		else
 		{
@@ -894,11 +894,11 @@ long lights_distant_lighting_from_geometry(geometry_lightmap_lookup &geometry, r
 			radiosity->incident_radiosity_vector = *global_up3d;
 		}
 
-		calculate_diffuse_uv(section, geometry.triangle_index, geometry.s, geometry.t, &interpolated_texture_coordinate_u, &interpolated_texture_coordinate_v);
+		calculate_diffuse_uv(section, geometry.triangle_index, geometry.s, geometry.t, &lu, &lv);
 		part = TAG_BLOCK_GET_ELEMENT(&section->parts, geometry.part_index, geometry_part);
 		material = TAG_BLOCK_GET_ELEMENT(&render_model->materials, part->material_index, geometry_material);
 		diffuse_map_index = geometry_material_get_diffuse_map_index(material);
-		diffuse_available = sample_diffuse_color(0, diffuse_map_index, interpolated_texture_coordinate_u, interpolated_texture_coordinate_v, &diffuse_color);
+		diffuse_available = sample_diffuse_color(0, diffuse_map_index, lu, lv, &diffuse_color);
 
 		if (diffuse_available)
 		{
@@ -918,7 +918,7 @@ static bool lights_get_cluster_data(structure_cluster_data const **cluster_data,
 {
 	bool result = false;
 	structure_bsp *structure = global_structure_bsp_get();
-	structure_instanced_geometry_definition *definition = NULL;
+	structure_instanced_geometry_definition *instance_definition = NULL;
 	structure_instanced_geometry_instance *instance = NULL;
 
 	match_assert(THIS_FILE, 621, cluster_data);
@@ -926,12 +926,12 @@ static bool lights_get_cluster_data(structure_cluster_data const **cluster_data,
 	if (geometry->instance_index != NONE)
 	{
 		instance = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_instances, geometry->instance_index, structure_instanced_geometry_instance);
-		definition = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_definitions, instance->definition_block_index, structure_instanced_geometry_definition);
+		instance_definition = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_definitions, instance->definition_block_index, structure_instanced_geometry_definition);
 
-		if (geometry_cache_block_load(&definition->block_info))
+		if (geometry_cache_block_load(&instance_definition->block_info))
 		{
 			result = true;
-			*cluster_data = TAG_BLOCK_GET_ELEMENT(&definition->render_data, 0, structure_cluster_data);
+			*cluster_data = TAG_BLOCK_GET_ELEMENT(&instance_definition->render_data, 0, structure_cluster_data);
 		}
 	}
 	else if (geometry->object_index != NONE)
@@ -1013,7 +1013,7 @@ long lights_distant_lighting_at_point(long flags, long object_index, bool ignore
 inline bool sample_lightmap(
 	geometry_lightmap_lookup const &geometry,
 	real_rgb_color *lightmap_sample,
-	real *lightmap_accuracy)
+	real *fake_sun)
 {
 	bool result = false;
 
@@ -1036,7 +1036,7 @@ inline bool sample_lightmap(
 			geometry_part const *part;
 			geometry_material const *material;
 			real_rgb_color lightmap_color;
-			real accuracy;
+			real fake_sun_value;
 			long lightmap_result;
 
 			lu = lv = du = dv = 0.0f;
@@ -1068,12 +1068,12 @@ inline bool sample_lightmap(
 
 			lightmap_color = *global_real_rgb_grey;
 			calculate_lightmap_uv(&cluster_data->section, geometry.triangle_index, geometry.s, geometry.t, &lu, &lv);
-			lightmap_result = sample_lightmap_color(0, lightmap_bitmap_index, lightmap_page_index, lu, lv, &lightmap_color, &accuracy);
+			lightmap_result = sample_lightmap_color(0, lightmap_bitmap_index, lightmap_page_index, lu, lv, &lightmap_color, &fake_sun_value);
 
 			if (lightmap_result == _distant_lighting_result_success)
 			{
 				result = true;
-				*lightmap_accuracy = accuracy;
+				*fake_sun = fake_sun_value;
 				PIN_REAL_RGB_COLOR(lightmap_color);
 				*lightmap_sample = lightmap_color;
 			}
@@ -1128,32 +1128,32 @@ void calculate_lightmap_uv(
 
 	if (vertex_buffer)
 	{
-		word const *indices = TAG_BLOCK_GET_ELEMENT(&section->indices, triangle_index * 3, word);
+		word const *triangle_indices = TAG_BLOCK_GET_ELEMENT(&section->indices, triangle_index * 3, word);
 
 		if (!compressed)
 		{
-			real_point2d const *uv0 = &((real_point2d const *)vertex_buffer->base_address)[indices[0]];
-			real_point2d const *uv1 = &((real_point2d const *)vertex_buffer->base_address)[indices[1]];
-			real_point2d const *uv2 = &((real_point2d const *)vertex_buffer->base_address)[indices[2]];
+			real_point2d const *uv0 = &((real_point2d const *)vertex_buffer->base_address)[triangle_indices[0]];
+			real_point2d const *uv1 = &((real_point2d const *)vertex_buffer->base_address)[triangle_indices[1]];
+			real_point2d const *uv2 = &((real_point2d const *)vertex_buffer->base_address)[triangle_indices[2]];
 
 			*u = shade_scalar(uv0->x, uv1->x, uv2->x, s, t);
 			*v = shade_scalar(uv0->y, uv1->y, uv2->y, s, t);
 		}
 		else
 		{
-			real_point2d real_uv0;
-			real_point2d real_uv1;
-			real_point2d real_uv2;
+			real_point2d uv0;
+			real_point2d uv1;
+			real_point2d uv2;
 
-			real_uv0.x = uncompress_int16_to_real(((compressed_uv const *)vertex_buffer->base_address)[indices[0]].u);
-			real_uv0.y = uncompress_int16_to_real(((compressed_uv const *)vertex_buffer->base_address)[indices[0]].v);
-			real_uv1.x = uncompress_int16_to_real(((compressed_uv const *)vertex_buffer->base_address)[indices[1]].u);
-			real_uv1.y = uncompress_int16_to_real(((compressed_uv const *)vertex_buffer->base_address)[indices[1]].v);
-			real_uv2.x = uncompress_int16_to_real(((compressed_uv const *)vertex_buffer->base_address)[indices[2]].u);
-			real_uv2.y = uncompress_int16_to_real(((compressed_uv const *)vertex_buffer->base_address)[indices[2]].v);
+			uv0.x = uncompress_int16_to_real(((compressed_uv const *)vertex_buffer->base_address)[triangle_indices[0]].u);
+			uv0.y = uncompress_int16_to_real(((compressed_uv const *)vertex_buffer->base_address)[triangle_indices[0]].v);
+			uv1.x = uncompress_int16_to_real(((compressed_uv const *)vertex_buffer->base_address)[triangle_indices[1]].u);
+			uv1.y = uncompress_int16_to_real(((compressed_uv const *)vertex_buffer->base_address)[triangle_indices[1]].v);
+			uv2.x = uncompress_int16_to_real(((compressed_uv const *)vertex_buffer->base_address)[triangle_indices[2]].u);
+			uv2.y = uncompress_int16_to_real(((compressed_uv const *)vertex_buffer->base_address)[triangle_indices[2]].v);
 
-			*u = shade_scalar(real_uv0.x, real_uv1.x, real_uv2.x, s, t);
-			*v = shade_scalar(real_uv0.y, real_uv1.y, real_uv2.y, s, t);
+			*u = shade_scalar(uv0.x, uv1.x, uv2.x, s, t);
+			*v = shade_scalar(uv0.y, uv1.y, uv2.y, s, t);
 		}
 	}
 }
@@ -1167,36 +1167,36 @@ void calculate_diffuse_uv(
 	real *v)
 {
 	rasterizer_vertex_buffer const *diffuse_vb = TAG_BLOCK_GET_ELEMENT(&section->vertex_buffers, 1, rasterizer_vertex_buffer);
-	word const *indices = TAG_BLOCK_GET_ELEMENT(&section->indices, triangle_index * 3, word);
+	word const *triangle_indices = TAG_BLOCK_GET_ELEMENT(&section->indices, triangle_index * 3, word);
 	byte const *vertices = (byte const *)diffuse_vb->base_address + diffuse_vb->default_vertex_offset_bytes;
 
 	if (diffuse_vb->type == _rasterizer_vertex_declaration_texcoord)
 	{
-		real_point2d const *uv0 = &((real_point2d const *)vertices)[indices[0]];
-		real_point2d const *uv1 = &((real_point2d const *)vertices)[indices[1]];
-		real_point2d const *uv2 = &((real_point2d const *)vertices)[indices[2]];
+		real_point2d const *uv0 = &((real_point2d const *)vertices)[triangle_indices[0]];
+		real_point2d const *uv1 = &((real_point2d const *)vertices)[triangle_indices[1]];
+		real_point2d const *uv2 = &((real_point2d const *)vertices)[triangle_indices[2]];
 
 		*u = shade_scalar(uv0->x, uv1->x, uv2->x, s, t);
 		*v = shade_scalar(uv0->y, uv1->y, uv2->y, s, t);
 	}
 	else
 	{
-		real_point2d real_uv0;
-		real_point2d real_uv1;
-		real_point2d real_uv2;
-		compressed_uv const *uv0 = &((compressed_uv const *)vertices)[indices[0]];
-		compressed_uv const *uv1 = &((compressed_uv const *)vertices)[indices[1]];
-		compressed_uv const *uv2 = &((compressed_uv const *)vertices)[indices[2]];
+		real_point2d temp0;
+		real_point2d temp1;
+		real_point2d temp2;
+		compressed_uv const *uv0 = &((compressed_uv const *)vertices)[triangle_indices[0]];
+		compressed_uv const *uv1 = &((compressed_uv const *)vertices)[triangle_indices[1]];
+		compressed_uv const *uv2 = &((compressed_uv const *)vertices)[triangle_indices[2]];
 
-		real_uv0.x = uncompress_int16_to_real(uv0->u);
-		real_uv0.y = uncompress_int16_to_real(uv0->v);
-		real_uv1.x = uncompress_int16_to_real(uv1->u);
-		real_uv1.y = uncompress_int16_to_real(uv1->v);
-		real_uv2.x = uncompress_int16_to_real(uv2->u);
-		real_uv2.y = uncompress_int16_to_real(uv2->v);
+		temp0.x = uncompress_int16_to_real(uv0->u);
+		temp0.y = uncompress_int16_to_real(uv0->v);
+		temp1.x = uncompress_int16_to_real(uv1->u);
+		temp1.y = uncompress_int16_to_real(uv1->v);
+		temp2.x = uncompress_int16_to_real(uv2->u);
+		temp2.y = uncompress_int16_to_real(uv2->v);
 
-		*u = shade_scalar(real_uv0.x, real_uv1.x, real_uv2.x, s, t);
-		*v = shade_scalar(real_uv0.y, real_uv1.y, real_uv2.y, s, t);
+		*u = shade_scalar(temp0.x, temp1.x, temp2.x, s, t);
+		*v = shade_scalar(temp0.y, temp1.y, temp2.y, s, t);
 	}
 
 	*u = PIN(*u, -1000.0f, 1000.0f);
@@ -1220,7 +1220,7 @@ long sample_lightmap_color(
 
 		if (lightmap_group->bitmap_group.index != NONE)
 		{
-			bitmap_data fake_bitmap;
+			bitmap_data fake_lightmap_bitmap;
 			bitmap_data *bitmap = bitmap_group_try_and_get_bitmap(lightmap_group->bitmap_group.index, (short)bitmap_index);
 			bitmap_data *source = NULL;
 
@@ -1253,10 +1253,10 @@ long sample_lightmap_color(
 				{
 					texture_cache_bitmap_high_resolution_precache(bitmap);
 
-					if (rasterizer_build_fake_bitmap_from_texture(texture_cache_bitmap_loaded(bitmap, 0.0f), &fake_bitmap))
+					if (rasterizer_build_fake_bitmap_from_texture(texture_cache_bitmap_loaded(bitmap, 0.0f), &fake_lightmap_bitmap))
 					{
 						result = _distant_lighting_result_hit_but_failure;
-						source = &fake_bitmap;
+						source = &fake_lightmap_bitmap;
 					}
 				}
 			}
@@ -1295,7 +1295,7 @@ bool sample_diffuse_color(
 	real_rgb_color *diffuse_color)
 {
 	bool success = true;
-	bitmap_data low_resolution_bitmap;
+	bitmap_data fake_diffuse_bitmap;
 	bitmap_data *bitmap = bitmap_group_index != NONE ? bitmap_group_try_and_get_bitmap(bitmap_group_index, 0) : NULL;
 	bitmap_data *source = NULL;
 
@@ -1317,19 +1317,19 @@ bool sample_diffuse_color(
 	}
 	else if (bitmap)
 	{
-		if (rasterizer_build_fake_bitmap_from_texture(texture_cache_bitmap_loaded(bitmap, 0.0f), &low_resolution_bitmap))
+		if (rasterizer_build_fake_bitmap_from_texture(texture_cache_bitmap_loaded(bitmap, 0.0f), &fake_diffuse_bitmap))
 		{
-			source = &low_resolution_bitmap;
+			source = &fake_diffuse_bitmap;
 		}
 	}
 
 	if (source)
 	{
-		real_point2d point;
+		real_point2d diffuse_uv;
 
-		point.x = u;
-		point.y = v;
-		pixel32_to_real_rgb_color(bitmap_2d_get_pixel(source, &point, 1.0f), diffuse_color);
+		diffuse_uv.x = u;
+		diffuse_uv.y = v;
+		pixel32_to_real_rgb_color(bitmap_2d_get_pixel(source, &diffuse_uv, 1.0f), diffuse_color);
 	}
 	else
 	{
@@ -1364,16 +1364,16 @@ bool sample_radiosity(
 	{
 		real_vector3d vector0;
 		real_vector3d vector1;
-		real_vector3d vector2;
-		word const *indices = TAG_BLOCK_GET_ELEMENT(&section->indices, triangle_index * 3, word);
-		unsigned long compressed_radiosity_0 = ((unsigned long const *)vertex_buffer->base_address)[indices[0]];
-		unsigned long compressed_radiosity_1 = ((unsigned long const *)vertex_buffer->base_address)[indices[1]];
-		unsigned long compressed_radiosity_2 = ((unsigned long const *)vertex_buffer->base_address)[indices[2]];
+		real_vector3d r2;
+		word const *triangle_indices = TAG_BLOCK_GET_ELEMENT(&section->indices, triangle_index * 3, word);
+		unsigned long compressed_radiosity_0 = ((unsigned long const *)vertex_buffer->base_address)[triangle_indices[0]];
+		unsigned long compressed_radiosity_1 = ((unsigned long const *)vertex_buffer->base_address)[triangle_indices[1]];
+		unsigned long compressed_radiosity_2 = ((unsigned long const *)vertex_buffer->base_address)[triangle_indices[2]];
 
 		uncompress_int32_to_real_vector3d(compressed_radiosity_0, &vector0);
 		uncompress_int32_to_real_vector3d(compressed_radiosity_1, &vector1);
-		uncompress_int32_to_real_vector3d(compressed_radiosity_2, &vector2);
-		shade_vector3d(&vector0, &vector1, &vector2, s, t, radiosity);
+		uncompress_int32_to_real_vector3d(compressed_radiosity_2, &r2);
+		shade_vector3d(&vector0, &vector1, &r2, s, t, radiosity);
 		success = true;
 	}
 
@@ -1408,41 +1408,41 @@ bool sample_lightmap_vert_color(
 
 	if (vertex_buffer)
 	{
-		word const *indices = TAG_BLOCK_GET_ELEMENT(&section->indices, triangle_index * 3, word);
-		real_rgb_color color0;
-		real_rgb_color color1;
-		real_rgb_color color2;
+		word const *triangle_indices = TAG_BLOCK_GET_ELEMENT(&section->indices, triangle_index * 3, word);
+		real_rgb_color rgb0;
+		real_rgb_color rgb1;
+		real_rgb_color rgb2;
 
 		if (!color_compressed)
 		{
-			pixel32 pixel_color0 = ((pixel32 const *)vertex_buffer->base_address)[indices[0]];
-			pixel32 pixel_color1 = ((pixel32 const *)vertex_buffer->base_address)[indices[1]];
-			pixel32 pixel_color2 = ((pixel32 const *)vertex_buffer->base_address)[indices[2]];
+			pixel32 pixel_color0 = ((pixel32 const *)vertex_buffer->base_address)[triangle_indices[0]];
+			pixel32 pixel_color1 = ((pixel32 const *)vertex_buffer->base_address)[triangle_indices[1]];
+			pixel32 pixel_color2 = ((pixel32 const *)vertex_buffer->base_address)[triangle_indices[2]];
 
-			pixel32_to_real_rgb_color(pixel_color0, &color0);
-			pixel32_to_real_rgb_color(pixel_color1, &color1);
-			pixel32_to_real_rgb_color(pixel_color2, &color2);
+			pixel32_to_real_rgb_color(pixel_color0, &rgb0);
+			pixel32_to_real_rgb_color(pixel_color1, &rgb1);
+			pixel32_to_real_rgb_color(pixel_color2, &rgb2);
 		}
 		else
 		{
-			compressed_vertex_color pixel_color0 = ((compressed_vertex_color const *)vertex_buffer->base_address)[indices[0]];
-			compressed_vertex_color pixel_color1 = ((compressed_vertex_color const *)vertex_buffer->base_address)[indices[1]];
-			compressed_vertex_color pixel_color2 = ((compressed_vertex_color const *)vertex_buffer->base_address)[indices[2]];
+			compressed_vertex_color pixel_color0 = ((compressed_vertex_color const *)vertex_buffer->base_address)[triangle_indices[0]];
+			compressed_vertex_color pixel_color1 = ((compressed_vertex_color const *)vertex_buffer->base_address)[triangle_indices[1]];
+			compressed_vertex_color pixel_color2 = ((compressed_vertex_color const *)vertex_buffer->base_address)[triangle_indices[2]];
 
-			color0.red = pixel_color0.red / 255.0f;
-			color0.green = pixel_color0.green / 255.0f;
-			color0.blue = pixel_color0.blue / 255.0f;
-			color1.red = pixel_color1.red / 255.0f;
-			color1.green = pixel_color1.green / 255.0f;
-			color1.blue = pixel_color1.blue / 255.0f;
-			color2.red = pixel_color2.red / 255.0f;
-			color2.green = pixel_color2.green / 255.0f;
-			color2.blue = pixel_color2.blue / 255.0f;
+			rgb0.red = pixel_color0.red / 255.0f;
+			rgb0.green = pixel_color0.green / 255.0f;
+			rgb0.blue = pixel_color0.blue / 255.0f;
+			rgb1.red = pixel_color1.red / 255.0f;
+			rgb1.green = pixel_color1.green / 255.0f;
+			rgb1.blue = pixel_color1.blue / 255.0f;
+			rgb2.red = pixel_color2.red / 255.0f;
+			rgb2.green = pixel_color2.green / 255.0f;
+			rgb2.blue = pixel_color2.blue / 255.0f;
 		}
 
-		lightmap_color->red = shade_scalar(color0.red, color1.red, color2.red, s, t);
-		lightmap_color->green = shade_scalar(color0.green, color1.green, color2.green, s, t);
-		lightmap_color->blue = shade_scalar(color0.blue, color1.blue, color2.blue, s, t);
+		lightmap_color->red = shade_scalar(rgb0.red, rgb1.red, rgb2.red, s, t);
+		lightmap_color->green = shade_scalar(rgb0.green, rgb1.green, rgb2.green, s, t);
+		lightmap_color->blue = shade_scalar(rgb0.blue, rgb1.blue, rgb2.blue, s, t);
 		success = true;
 	}
 
@@ -1514,9 +1514,9 @@ bool sample_instance_vert_color(
 	{
 		word const *indices = TAG_BLOCK_GET_ELEMENT(&section->indices, triangle_index * 3, word);
 		byte const *color_data = (byte const *)vertex_buffer->base_address + vertex_buffer->actual_vertex_offset_bytes;
-		real_rgb_color color0;
-		real_rgb_color color1;
-		real_rgb_color color2;
+		real_rgb_color rgb0;
+		real_rgb_color rgb1;
+		real_rgb_color rgb2;
 
 		if (vertex_buffer->type == _rasterizer_vertex_declaration_color)
 		{
@@ -1524,9 +1524,9 @@ bool sample_instance_vert_color(
 			pixel32 pixel_color1 = ((pixel32 const *)color_data)[indices[1]];
 			pixel32 pixel_color2 = ((pixel32 const *)color_data)[indices[2]];
 
-			pixel32_to_real_rgb_color(pixel_color0, &color0);
-			pixel32_to_real_rgb_color(pixel_color1, &color1);
-			pixel32_to_real_rgb_color(pixel_color2, &color2);
+			pixel32_to_real_rgb_color(pixel_color0, &rgb0);
+			pixel32_to_real_rgb_color(pixel_color1, &rgb1);
+			pixel32_to_real_rgb_color(pixel_color2, &rgb2);
 		}
 		else
 		{
@@ -1534,20 +1534,20 @@ bool sample_instance_vert_color(
 			compressed_vertex_color pixel_color1 = ((compressed_vertex_color const *)color_data)[indices[1]];
 			compressed_vertex_color pixel_color2 = ((compressed_vertex_color const *)color_data)[indices[2]];
 
-			color0.red = pixel_color0.red / 255.0f;
-			color0.green = pixel_color0.green / 255.0f;
-			color0.blue = pixel_color0.blue / 255.0f;
-			color1.red = pixel_color1.red / 255.0f;
-			color1.green = pixel_color1.green / 255.0f;
-			color1.blue = pixel_color1.blue / 255.0f;
-			color2.red = pixel_color2.red / 255.0f;
-			color2.green = pixel_color2.green / 255.0f;
-			color2.blue = pixel_color2.blue / 255.0f;
+			rgb0.red = pixel_color0.red / 255.0f;
+			rgb0.green = pixel_color0.green / 255.0f;
+			rgb0.blue = pixel_color0.blue / 255.0f;
+			rgb1.red = pixel_color1.red / 255.0f;
+			rgb1.green = pixel_color1.green / 255.0f;
+			rgb1.blue = pixel_color1.blue / 255.0f;
+			rgb2.red = pixel_color2.red / 255.0f;
+			rgb2.green = pixel_color2.green / 255.0f;
+			rgb2.blue = pixel_color2.blue / 255.0f;
 		}
 
-		lightmap_color->red = shade_scalar(color0.red, color1.red, color2.red, s, t);
-		lightmap_color->green = shade_scalar(color0.green, color1.green, color2.green, s, t);
-		lightmap_color->blue = shade_scalar(color0.blue, color1.blue, color2.blue, s, t);
+		lightmap_color->red = shade_scalar(rgb0.red, rgb1.red, rgb2.red, s, t);
+		lightmap_color->green = shade_scalar(rgb0.green, rgb1.green, rgb2.green, s, t);
+		lightmap_color->blue = shade_scalar(rgb0.blue, rgb1.blue, rgb2.blue, s, t);
 		success = true;
 	}
 
@@ -1582,26 +1582,26 @@ bool get_chocolate_mountain_lighting(
 
 	if (lighting_model)
 	{
-		real_rgb_color light_color = *lightmap_color;
-		real_vector3d radiosity_vector = radiosity->incident_radiosity_vector;
+		real_rgb_color local_lightmap_color = *lightmap_color;
+		real_vector3d radiosity_normal = radiosity->incident_radiosity_vector;
 		real radiosity_accuracy = magnitude3d(&radiosity->incident_radiosity_vector);
 		real lightmap_offset = lighting_model->lightmap_brightness_offset;
 
 		lighting->radiosity_accuracy = radiosity_accuracy;
-		normalize3d(&radiosity_vector);
-		light_color.red += lightmap_offset;
-		light_color.green += lightmap_offset;
-		light_color.blue += lightmap_offset;
+		normalize3d(&radiosity_normal);
+		local_lightmap_color.red += lightmap_offset;
+		local_lightmap_color.green += lightmap_offset;
+		local_lightmap_color.blue += lightmap_offset;
 
 		/* primary light */
 		{
-			real_rgb_color primary_color;
+			real_rgb_color primary_lightmap_color;
 
-			primary_color.red = PIN(light_color.red, lighting_model->primary_light.minimum_lightmap_color.red, lighting_model->primary_light.maximum_lightmap_color.red);
-			primary_color.green = PIN(light_color.green, lighting_model->primary_light.minimum_lightmap_color.green, lighting_model->primary_light.maximum_lightmap_color.green);
-			primary_color.blue = PIN(light_color.blue, lighting_model->primary_light.minimum_lightmap_color.blue, lighting_model->primary_light.maximum_lightmap_color.blue);
-			lighting->distant_lights[0].color = primary_color;
-			real_vector3d_exclude_from_up_by_angle(&radiosity_vector, k_degrees_to_radians * lighting_model->primary_light.exclusion_angle_from_up, &lighting->distant_lights[0].direction);
+			primary_lightmap_color.red = PIN(local_lightmap_color.red, lighting_model->primary_light.minimum_lightmap_color.red, lighting_model->primary_light.maximum_lightmap_color.red);
+			primary_lightmap_color.green = PIN(local_lightmap_color.green, lighting_model->primary_light.minimum_lightmap_color.green, lighting_model->primary_light.maximum_lightmap_color.green);
+			primary_lightmap_color.blue = PIN(local_lightmap_color.blue, lighting_model->primary_light.minimum_lightmap_color.blue, lighting_model->primary_light.maximum_lightmap_color.blue);
+			lighting->distant_lights[0].color = primary_lightmap_color;
+			real_vector3d_exclude_from_up_by_angle(&radiosity_normal, k_degrees_to_radians * lighting_model->primary_light.exclusion_angle_from_up, &lighting->distant_lights[0].direction);
 			negate_vector3d(&lighting->distant_lights[0].direction, &lighting->distant_lights[0].direction);
 		}
 
@@ -1610,18 +1610,18 @@ bool get_chocolate_mountain_lighting(
 			real secondary_brightness = 2.0f;
 			real squared_accuracy = radiosity_accuracy * radiosity_accuracy;
 			real_rgb_color secondary_lightmap_color;
-			real_rgb_color clamped_diffuse_color;
+			real_rgb_color diffuse_modified;
 
-			secondary_lightmap_color.red = PIN(light_color.red, lighting_model->secondary_light.minimum_lightmap_color.red, lighting_model->secondary_light.maximum_lightmap_color.red);
-			secondary_lightmap_color.green = PIN(light_color.green, lighting_model->secondary_light.minimum_lightmap_color.green, lighting_model->secondary_light.maximum_lightmap_color.green);
-			secondary_lightmap_color.blue = PIN(light_color.blue, lighting_model->secondary_light.minimum_lightmap_color.blue, lighting_model->secondary_light.maximum_lightmap_color.blue);
-			clamped_diffuse_color.red = PIN(diffuse_color->red, lighting_model->secondary_light.minimum_diffuse_color.red, lighting_model->secondary_light.maximum_diffuse_color.red);
-			clamped_diffuse_color.green = PIN(diffuse_color->green, lighting_model->secondary_light.minimum_diffuse_color.green, lighting_model->secondary_light.maximum_diffuse_color.green);
-			clamped_diffuse_color.blue = PIN(diffuse_color->blue, lighting_model->secondary_light.minimum_diffuse_color.blue, lighting_model->secondary_light.maximum_diffuse_color.blue);
+			secondary_lightmap_color.red = PIN(local_lightmap_color.red, lighting_model->secondary_light.minimum_lightmap_color.red, lighting_model->secondary_light.maximum_lightmap_color.red);
+			secondary_lightmap_color.green = PIN(local_lightmap_color.green, lighting_model->secondary_light.minimum_lightmap_color.green, lighting_model->secondary_light.maximum_lightmap_color.green);
+			secondary_lightmap_color.blue = PIN(local_lightmap_color.blue, lighting_model->secondary_light.minimum_lightmap_color.blue, lighting_model->secondary_light.maximum_lightmap_color.blue);
+			diffuse_modified.red = PIN(diffuse_color->red, lighting_model->secondary_light.minimum_diffuse_color.red, lighting_model->secondary_light.maximum_diffuse_color.red);
+			diffuse_modified.green = PIN(diffuse_color->green, lighting_model->secondary_light.minimum_diffuse_color.green, lighting_model->secondary_light.maximum_diffuse_color.green);
+			diffuse_modified.blue = PIN(diffuse_color->blue, lighting_model->secondary_light.minimum_diffuse_color.blue, lighting_model->secondary_light.maximum_diffuse_color.blue);
 
-			lighting->distant_lights[1].color.red = secondary_brightness * secondary_lightmap_color.red * clamped_diffuse_color.red;
-			lighting->distant_lights[1].color.green = secondary_brightness * secondary_lightmap_color.green * clamped_diffuse_color.green;
-			lighting->distant_lights[1].color.blue = secondary_brightness * secondary_lightmap_color.blue * clamped_diffuse_color.blue;
+			lighting->distant_lights[1].color.red = secondary_brightness * secondary_lightmap_color.red * diffuse_modified.red;
+			lighting->distant_lights[1].color.green = secondary_brightness * secondary_lightmap_color.green * diffuse_modified.green;
+			lighting->distant_lights[1].color.blue = secondary_brightness * secondary_lightmap_color.blue * diffuse_modified.blue;
 			lighting->distant_lights[1].color.red = lighting->distant_lights[1].color.red * squared_accuracy;
 			lighting->distant_lights[1].color.green = lighting->distant_lights[1].color.green * squared_accuracy;
 			lighting->distant_lights[1].color.blue = lighting->distant_lights[1].color.blue * squared_accuracy;
@@ -1637,9 +1637,9 @@ bool get_chocolate_mountain_lighting(
 				cosine(k_degrees_to_radians * lighting_model->secondary_light.z_axis_rotation));
 		}
 
-		lighting->ambient_color.red = PIN(light_color.red, lighting_model->ambient_light.minimum_lightmap_color.red, lighting_model->ambient_light.maximum_lightmap_color.red);
-		lighting->ambient_color.green = PIN(light_color.green, lighting_model->ambient_light.minimum_lightmap_color.green, lighting_model->ambient_light.maximum_lightmap_color.green);
-		lighting->ambient_color.blue = PIN(light_color.blue, lighting_model->ambient_light.minimum_lightmap_color.blue, lighting_model->ambient_light.maximum_lightmap_color.blue);
+		lighting->ambient_color.red = PIN(local_lightmap_color.red, lighting_model->ambient_light.minimum_lightmap_color.red, lighting_model->ambient_light.maximum_lightmap_color.red);
+		lighting->ambient_color.green = PIN(local_lightmap_color.green, lighting_model->ambient_light.minimum_lightmap_color.green, lighting_model->ambient_light.maximum_lightmap_color.green);
+		lighting->ambient_color.blue = PIN(local_lightmap_color.blue, lighting_model->ambient_light.minimum_lightmap_color.blue, lighting_model->ambient_light.maximum_lightmap_color.blue);
 
 		/* shadow */
 		{
@@ -1648,7 +1648,7 @@ bool get_chocolate_mountain_lighting(
 			real primary_scale;
 			real secondary_scale;
 
-			negate_vector3d(&radiosity_vector, &lighting->shadow_vector);
+			negate_vector3d(&radiosity_normal, &lighting->shadow_vector);
 			if (lighting->shadow_vector.k > shadow_k)
 			{
 				lighting->shadow_vector.k = PIN(lighting->shadow_vector.k, -1.0f, shadow_k);
@@ -1667,7 +1667,7 @@ bool get_chocolate_mountain_lighting(
 
 		/* ambient light */
 		{
-			real brightness = real_rgb_color_brightness(&light_color);
+			real brightness = real_rgb_color_brightness(&local_lightmap_color);
 			real ambient_maximum = 1.4f;
 			real multiplier = 1.0f - (radiosity_accuracy * 0.1f + 0.6f);
 			real ambient_scale = lighting_model->ambient_light.function.map_to_output_range(lighting_model->ambient_light.function.evaluate(brightness, 1.0f));
@@ -1721,15 +1721,15 @@ void build_distant_lights(
 	scenario *scenario = global_scenario_get();
 	bool used_global_lighting = false;
 	s_global_lighting_variables *global_lighting = NULL;
-	real_vector3d radiosity_vector;
+	real_vector3d radiosity_normal;
 
 	if (object_type == _object_type_biped || object_type == _object_type_vehicle || object_type == _object_type_weapon)
 	{
 		character_or_weapon = true;
 	}
 
-	radiosity_vector = radiosity->incident_radiosity_vector;
-	lighting->radiosity_accuracy = normalize3d(&radiosity_vector);
+	radiosity_normal = radiosity->incident_radiosity_vector;
+	lighting->radiosity_accuracy = normalize3d(&radiosity_normal);
 	pixel32_to_real_rgb_color(radiosity->diffuse_color, &diffuse_color);
 	pixel32_to_real_rgb_color(radiosity->lightmap_color, &lightmap_color);
 
@@ -1751,7 +1751,7 @@ void build_distant_lights(
 	{
 		lighting->distant_lights[0].color = lightmap_color;
 		/* an original bug: the angle is in degrees, the function takes radians; the cosine is negative and the light always gets the same slope, turned upside down */
-		real_vector3d_exclude_from_up_by_angle(&radiosity_vector, object_light_primary_exclusion_cone_lower_bound, &lighting->distant_lights[0].direction);
+		real_vector3d_exclude_from_up_by_angle(&radiosity_normal, object_light_primary_exclusion_cone_lower_bound, &lighting->distant_lights[0].direction);
 		negate_vector3d(&lighting->distant_lights[0].direction, &lighting->distant_lights[0].direction);
 
 		/* secondary light */
@@ -1759,15 +1759,15 @@ void build_distant_lights(
 			real secondary_brightness = 2.0f;
 			real intensity = 1.0f;
 			real squared_accuracy = radiosity_accuracy * radiosity_accuracy;
-			real_rgb_color clamped_diffuse_color = diffuse_color;
+			real_rgb_color diffuse_modified = diffuse_color;
 
-			clamped_diffuse_color.red = PIN(clamped_diffuse_color.red, 0.25, 0.75);
-			clamped_diffuse_color.green = PIN(clamped_diffuse_color.green, 0.25, 0.75);
-			clamped_diffuse_color.blue = PIN(clamped_diffuse_color.blue, 0.25, 0.75);
+			diffuse_modified.red = PIN(diffuse_modified.red, 0.25, 0.75);
+			diffuse_modified.green = PIN(diffuse_modified.green, 0.25, 0.75);
+			diffuse_modified.blue = PIN(diffuse_modified.blue, 0.25, 0.75);
 
-			lighting->distant_lights[1].color.red = PIN(intensity * secondary_brightness * lightmap_color.red * clamped_diffuse_color.red, 0.0f, 1.0f);
-			lighting->distant_lights[1].color.green = PIN(intensity * secondary_brightness * lightmap_color.green * clamped_diffuse_color.green, 0.0f, 1.0f);
-			lighting->distant_lights[1].color.blue = PIN(intensity * secondary_brightness * lightmap_color.blue * clamped_diffuse_color.blue, 0.0f, 1.0f);
+			lighting->distant_lights[1].color.red = PIN(intensity * secondary_brightness * lightmap_color.red * diffuse_modified.red, 0.0f, 1.0f);
+			lighting->distant_lights[1].color.green = PIN(intensity * secondary_brightness * lightmap_color.green * diffuse_modified.green, 0.0f, 1.0f);
+			lighting->distant_lights[1].color.blue = PIN(intensity * secondary_brightness * lightmap_color.blue * diffuse_modified.blue, 0.0f, 1.0f);
 			lighting->distant_lights[1].color.red = MAX(lighting->distant_lights[1].color.red, minimum_color.red);
 			lighting->distant_lights[1].color.green = MAX(lighting->distant_lights[1].color.green, minimum_color.green);
 			lighting->distant_lights[1].color.blue = MAX(lighting->distant_lights[1].color.blue, minimum_color.blue);
@@ -1787,7 +1787,7 @@ void build_distant_lights(
 		}
 
 		lighting->ambient_color = lightmap_color;
-		negate_vector3d(&radiosity_vector, &lighting->shadow_vector);
+		negate_vector3d(&radiosity_normal, &lighting->shadow_vector);
 		lighting->shadow_vector.k = lighting->shadow_vector.k * 2.0f;
 		normalize3d(&lighting->shadow_vector);
 
@@ -1833,11 +1833,11 @@ void find_lights_for_object_in_cluster(
 	long maximum_count)
 {
 	long light_index;
-	long iterator;
+	long state;
 
-	for (light_index = cluster_get_first_light(&iterator, cluster_index);
+	for (light_index = cluster_get_first_light(&state, cluster_index);
 		light_index != NONE;
-		light_index = cluster_get_next_light(&iterator))
+		light_index = cluster_get_next_light(&state))
 	{
 		if (light_unmarked(light_index))
 		{
@@ -1923,19 +1923,19 @@ void lightmap_sample_debug_spray_proc(
 	if (global_structure_lightmap_get() && structure_test_vector(&point, &lightmap_sample_raycast_down, &collision_point, NONE, true, true, &geometry))
 	{
 		real_rgb_color color;
-		real radiosity_accuracy;
-		real_argb_color point_color;
+		real fake_sun;
+		real_argb_color lightmap_color;
 		real distance;
 		real scale;
 
-		sample_lightmap(geometry, &color, &radiosity_accuracy);
-		point_color.alpha = 1.0f;
-		point_color.red = color.red;
-		point_color.green = color.green;
-		point_color.blue = color.blue;
+		sample_lightmap(geometry, &color, &fake_sun);
+		lightmap_color.alpha = 1.0f;
+		lightmap_color.red = color.red;
+		lightmap_color.green = color.green;
+		lightmap_color.blue = color.blue;
 		distance = distance3d(&render.camera.position, &collision->point);
 		scale = distance * 0.01;
-		render_debug_point(true, &collision->point, scale, &point_color);
+		render_debug_point(true, &collision->point, scale, &lightmap_color);
 	}
 }
 
@@ -1945,18 +1945,18 @@ bool lightmap_sample_at_collision(
 {
 	bool success = false;
 	geometry_lightmap_lookup geometry;
-	real radiosity_accuracy;
+	real fake_sun;
 
 	match_assert(THIS_FILE, 2531, collision);
 	match_assert(THIS_FILE, 2532, lightmap_color);
 
 	*lightmap_color = global_real_argb_black->rgb;
-	radiosity_accuracy = 0.0f;
+	fake_sun = 0.0f;
 
 	if (global_structure_lightmap_get() && structure_render_surface_from_point_and_leaf(collision, &geometry, false))
 	{
 		/* an original bug: the result is not kept, so the function always returns false and decals never take the brightness of the lightmap */
-		sample_lightmap(geometry, lightmap_color, &radiosity_accuracy);
+		sample_lightmap(geometry, lightmap_color, &fake_sun);
 	}
 
 	return success;

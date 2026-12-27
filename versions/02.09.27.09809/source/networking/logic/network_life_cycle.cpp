@@ -752,7 +752,7 @@ static bool network_life_cycle_create_local_squad(
 		{
 			s_transport_secure_nonce nonce;
 			csmemset(&nonce, 0, sizeof(nonce));
-			if (squad_session->create_session(squad_session_class, _transport_platform_xbox, session_id, key, 0, NULL, NULL, &nonce, 0))
+			if (squad_session->create_session(squad_session_class, k_transport_platform_local, session_id, key, 0, NULL, NULL, &nonce, 0))
 			{
 				created_squad = true;
 				network_session_update_properties(squad_session);

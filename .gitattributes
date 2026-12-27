@@ -1,0 +1,5 @@
+# Everyone adds names at the end: keep the lines of both sides.
+config/*/symbols.txt merge=union
+
+# The TU map's SHA-256 includes its CRLF line endings.
+config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/map.txt -text whitespace=cr-at-eol

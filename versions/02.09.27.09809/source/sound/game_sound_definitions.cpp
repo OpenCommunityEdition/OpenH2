@@ -3,10 +3,26 @@
 #include "cseries/cseries.h"
 #include "math/random_math.h"
 #include "sound/game_sound_definitions.h"
+#ifdef TAG_BUILD
+#include "tag_files/tag_groups.h"
+#endif
 
 /* ---------- constants */
 
 #define THIS_FILE "\\halo2\\source\\sound\\game_sound_definitions.cpp"
+
+/* ---------- globals */
+
+#ifdef TAG_BUILD
+
+GLOBAL_TAG_STRUCT(sound_playback_parameter_definition, 'spl1', "", sizeof(s_sound_playback_parameter))
+{
+	{ _field_real_bounds, "scale bounds" },
+	{ _field_real_bounds, "random base and variance" },
+	FIELD_TERMINATOR
+};
+
+#endif // TAG_BUILD
 
 /* ---------- public code */
 
@@ -43,7 +59,7 @@ real_decibel real_decibel_interpolate(e_sound_gain_scale_type scale_type, real_d
 	{
 		real start_amplitude = real_decibels_to_gain(start_gain);
 		real end_amplitude = real_decibels_to_gain(end_gain);
-		real scale = end_amplitude > start_amplitude ? square_root(t) : 1.0f - square_root(1.0f - t);
+		real scale = start_amplitude < end_amplitude ? square_root(t) : 1.0f - square_root(1.0f - t);
 		real gain = interpolate_linear(start_amplitude, end_amplitude, scale);
 
 		scaled_gain_db = real_gain_to_decibels(gain);

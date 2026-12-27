@@ -9,6 +9,7 @@
 #include "sound/game_sound_definitions.h"
 #include "sound/looping_sound_manager.h"
 #include "sound/platform_sound_effect_definitions.h"
+#include "sound/sound_classes.h"
 #include "sound/sound_definitions.h"
 #include "sound/sound_effect_definitions.h"
 #include "sound/sound_effect_manager.h"
@@ -115,7 +116,7 @@ static void sound_effect_update_components_internal(long sound_effect_index, e_s
 static bool sound_effect_track_component_sound(long source_identifier, long unused_definition_index, void const *track_data, s_sound_source *source);
 static bool sound_effect_track_origin_sound(long source_identifier, long unused_definition_index, void const *track_data, s_sound_source *source);
 static void sound_effect_notify_origin_in_channel(long source_identifier, long definition_index, long sound_datum_index, void *update_data);
-static void sound_effect_notify_origin_sound(long source_identifier, void const *update_data, long sound_definition_index, long pitch_range_index, s_cache_file_sound_permutation const *playing_permutation, real estimated_seconds_playing);
+static void sound_effect_notify_origin_sound(long source_identifier, void const *update_data, long sound_definition_index, long pitch_range_index, s_sound_permutation const *playing_permutation, real estimated_seconds_playing);
 static bool sound_effect_update_origin_sound_output_properties(long source_identifier, long definition_index, void const *update_data, s_sound_output_parameters *output_parameters);
 static void sound_effect_on_origin_sound_stop(long source_identifier, long sound_datum_index, e_sound_event_stop_reason reason);
 static void sound_effect_on_origin_sound_scripted_stop(long source_identifier, long sound_datum_index);
@@ -539,7 +540,7 @@ static void sound_effect_notify_origin_in_channel(long source_identifier, long d
 	}
 }
 
-static void sound_effect_notify_origin_sound(long source_identifier, void const *update_data, long sound_definition_index, long pitch_range_index, s_cache_file_sound_permutation const *playing_permutation, real estimated_seconds_playing)
+static void sound_effect_notify_origin_sound(long source_identifier, void const *update_data, long sound_definition_index, long pitch_range_index, s_sound_permutation const *playing_permutation, real estimated_seconds_playing)
 {
 	s_sound_effect_track_data const *effect_track_data = sound_effect_get_track_data_const(update_data);
 

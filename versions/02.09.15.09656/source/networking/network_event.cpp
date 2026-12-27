@@ -43,6 +43,8 @@ enum
 
 /* ---------- macros */
 
+#define strnlen csstrnlen
+
 #define THIS_FILE "\\halo2\\source\\networking\\network_event.cpp"
 
 /* ---------- types */
@@ -594,11 +596,7 @@ static long network_event_find_category_recursive(long parent_category_index, bo
 	long category_index = NONE;
 
 	match_assert(THIS_FILE, 717, category_count>0);
-	match_vassert(
-		THIS_FILE,
-		718,
-		csstrnlen(category_names[0], NUMBEROF(category_names[0])) > 0,
-		"strnlen(category_names[0], NUMBEROF(category_names[0]))>0");
+	match_assert(THIS_FILE, 718, strnlen(category_names[0], NUMBEROF(category_names[0]))>0);
 
 	for (long child_index = parent_category->first_child_index; child_index != NONE; )
 	{

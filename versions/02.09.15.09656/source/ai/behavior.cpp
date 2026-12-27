@@ -202,7 +202,7 @@ static void generate_style_vector(long actor_index, c_static_flags<k_behavior_na
 short behavior_find_layer(actor_datum *actor, short cur_layer, short child);
 void verify_behavior_hierarchy(void);
 #ifdef DEBUG
-void behavior_log_enter(char *type, short index, bool is_error);
+void behavior_log_enter(char *message, short index, bool is_error);
 #else
 #define behavior_log_enter(type, index, is_error) ((void)0)
 #endif
@@ -1757,13 +1757,13 @@ void verify_behavior_hierarchy(void)
 }
 
 #ifdef DEBUG
-void behavior_log_enter(char *type, short index, bool is_error)
+void behavior_log_enter(char *message, short index, bool is_error)
 {
 	if (current_log_entry >= k_max_behavior_log_entries)
 	{
 		match_vwarn(THIS_FILE, 0x804, false, "AI WARNING: Ran out of behavior log space: this is almost certainly an action selection error");
 	}
-	csstrnzcpy(behavior_log[current_log_entry].message, type, k_behavior_log_string_length);
+	csstrnzcpy(behavior_log[current_log_entry].message, message, k_behavior_log_string_length);
 	behavior_log[current_log_entry].behavior_index = index;
 	current_log_entry++;
 }
@@ -9471,7 +9471,7 @@ bool behavior_pursuit_activate(long actor_index, behavior_state *data)
 	return result;
 }
 
-bool find_pursuit_position(long actor_index, long prop_ref_index, uncover_state_data *out_state, uncover_state_data *in_state)
+bool find_pursuit_position(long actor_index, long prop_ref_index, uncover_state_data *state_data, uncover_state_data *new_state_data)
 {
 	firing_position_evaluation_context evaluation_context;
 	firing_position new_firing_position;

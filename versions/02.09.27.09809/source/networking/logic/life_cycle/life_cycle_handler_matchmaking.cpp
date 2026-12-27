@@ -680,15 +680,15 @@ bool c_life_cycle_state_handler_matchmaking::update_searching()
 	c_network_session *squad_session = manager->get_active_squad_session();
 	c_network_session *group_session = manager->get_group_session();
 
-	match_assert(THIS_FILE, 762, squad_session->session_mode()==_network_session_mode_matchmaking_searching);
+	match_assert(THIS_FILE, 740, squad_session->session_mode()==_network_session_mode_matchmaking_searching);
 
 	check_leave_group();
 
 	if (squad_session->is_host() && squad_session->session_mode() == _network_session_mode_matchmaking_searching)
 	{
-		match_assert(THIS_FILE, 769, m_squad_host);
-		match_assert(THIS_FILE, 770, m_squad_host_state.initialized);
-		match_assert(THIS_FILE, 771, network_squad_can_play_in_hopper(squad_session, m_squad_host_state.hopper)==_network_squad_can_play_in_hopper_result_success);
+		match_assert(THIS_FILE, 747, m_squad_host);
+		match_assert(THIS_FILE, 748, m_squad_host_state.initialized);
+		match_assert(THIS_FILE, 749, network_squad_can_play_in_hopper(squad_session, m_squad_host_state.hopper)==_network_squad_can_play_in_hopper_result_success);
 
 		if (!m_matchmaking_seeker.search_active())
 		{
@@ -833,7 +833,7 @@ bool c_life_cycle_state_handler_matchmaking::update_joining()
 	c_network_session *squad_session = manager->get_active_squad_session();
 	c_network_session *group_session = manager->get_group_session();
 
-	match_assert(THIS_FILE, 943, squad_session->session_mode()==_network_session_mode_matchmaking_joining);
+	match_assert(THIS_FILE, 921, squad_session->session_mode()==_network_session_mode_matchmaking_joining);
 
 	if (squad_session->is_host() && squad_session->session_mode() == _network_session_mode_matchmaking_joining)
 	{
@@ -866,7 +866,7 @@ bool c_life_cycle_state_handler_matchmaking::update_waiting()
 	c_network_session *squad_session = manager->get_active_squad_session();
 	c_network_session *group_session = manager->get_group_session();
 
-	match_assert(THIS_FILE, 986, squad_session->session_mode()==_network_session_mode_matchmaking_waiting);
+	match_assert(THIS_FILE, 964, squad_session->session_mode()==_network_session_mode_matchmaking_waiting);
 
 	if (squad_session->session_mode() == _network_session_mode_matchmaking_waiting)
 	{
@@ -919,7 +919,7 @@ bool c_life_cycle_state_handler_matchmaking::update_slave()
 	c_network_session *squad_session = manager->get_active_squad_session();
 	c_network_session *group_session = manager->get_group_session();
 
-	match_assert(THIS_FILE, 1048, squad_session->session_mode()==_network_session_mode_matchmaking_slave);
+	match_assert(THIS_FILE, 1026, squad_session->session_mode()==_network_session_mode_matchmaking_slave);
 
 	if (squad_session->session_mode() == _network_session_mode_matchmaking_slave)
 	{
@@ -974,7 +974,7 @@ bool c_life_cycle_state_handler_matchmaking::update_creating()
 	c_network_session *squad_session = manager->get_active_squad_session();
 	c_network_session *group_session = manager->get_group_session();
 
-	match_assert(THIS_FILE, 1122, squad_session->session_mode()==_network_session_mode_matchmaking_creating);
+	match_assert(THIS_FILE, 1100, squad_session->session_mode()==_network_session_mode_matchmaking_creating);
 
 	if (squad_session->session_mode() == _network_session_mode_matchmaking_creating)
 	{
@@ -985,14 +985,14 @@ bool c_life_cycle_state_handler_matchmaking::update_creating()
 			s_multiplayer_ui_level_definition const *level = NULL;
 			bool check_nat = g_network_configuration.life_cycle.matchmaking.perform_nat_check;
 
-			match_assert(THIS_FILE, 1137, m_squad_host);
-			match_assert(THIS_FILE, 1138, m_squad_host_state.initialized);
+			match_assert(THIS_FILE, 1115, m_squad_host);
+			match_assert(THIS_FILE, 1116, m_squad_host_state.initialized);
 
 			if (network_globals.matchmaking_nat_check_enabled)
 			{
 				check_nat = true;
 			}
-			match_assert(THIS_FILE, 1146, !check_nat || online_get_nat_type()!=_online_nat_type_strict);
+			match_assert(THIS_FILE, 1124, !check_nat || online_get_nat_type()!=_online_nat_type_strict);
 
 			e_map_id map_id;
 			s_game_variant game_variant;
@@ -1023,7 +1023,11 @@ bool c_life_cycle_state_handler_matchmaking::update_creating()
 				long simulation_protocol = game_engine_variant_get_simulation_protocol(&game_variant);
 				s_network_session_remote_session_join_data join_data;
 				csmemset(&join_data, 0, sizeof(join_data));
+#ifdef _XBOX
 				join_data.platform = _transport_platform_xbox;
+#else // _XBOX
+				join_data.platform = _transport_platform_pc;
+#endif // _XBOX
 				join_data.session_class = _network_session_class_xbox_live;
 
 				match_assert(THIS_FILE, 1189, sizeof(s_transport_secure_nonce)==sizeof(s_transport_secure_identifier));
@@ -1087,7 +1091,7 @@ bool c_life_cycle_state_handler_matchmaking::update_gathering()
 	c_network_session *squad_session = manager->get_active_squad_session();
 	c_network_session *group_session = manager->get_group_session();
 
-	match_assert(THIS_FILE, 1280, squad_session->session_mode()==_network_session_mode_matchmaking_gathering);
+	match_assert(THIS_FILE, 1258, squad_session->session_mode()==_network_session_mode_matchmaking_gathering);
 
 	if (squad_session->session_mode() == _network_session_mode_matchmaking_gathering)
 	{
@@ -1167,7 +1171,7 @@ bool c_life_cycle_state_handler_matchmaking::update_gathering()
 
 					match_assert(
 						THIS_FILE,
-						1387,
+						1365,
 						g_network_configuration.life_cycle.matchmaking.join_request_wait_seconds*k_milliseconds_per_second<hopper_configuration->get_give_up_timeout_msec());
 
 					if (request_handler->get_join_request_mode() == c_group_session_request_handler::_join_request_mode_enqueue &&
@@ -1241,8 +1245,8 @@ bool c_life_cycle_state_handler_matchmaking::update_gathering()
 					}
 					if (start_game && hopper_configuration->is_team_based())
 					{
-						match_assert(THIS_FILE, 1479, squad_composition.squad_count<=k_network_maximum_squads_per_group_session);
-						match_assert(THIS_FILE, 1480, hopper_configuration->get_team_count()>0);
+						match_assert(THIS_FILE, 1457, squad_composition.squad_count<=k_network_maximum_squads_per_group_session);
+						match_assert(THIS_FILE, 1458, hopper_configuration->get_team_count()>0);
 
 						if (squad_composition.team_imbalance > hopper_configuration->get_maximum_team_imbalance())
 						{
@@ -1397,7 +1401,7 @@ bool c_life_cycle_state_handler_matchmaking::update_gathering()
 
 				if (start_game)
 				{
-					match_assert(THIS_FILE, 1675, !go_back_to_start);
+					match_assert(THIS_FILE, 1653, !go_back_to_start);
 					squad_session->session_mode_transition(_network_session_mode_matchmaking_ready);
 					NETWORK_EVENT(_network_event_level_message, (
 						"logic:matchmaking: group session is ready to go, number of players=%d (gathered for %d msecs)",
@@ -1407,7 +1411,7 @@ bool c_life_cycle_state_handler_matchmaking::update_gathering()
 				}
 				if (go_back_to_start)
 				{
-					match_assert(THIS_FILE, 1686, !start_game);
+					match_assert(THIS_FILE, 1664, !start_game);
 					request_handler->set_join_request_mode(c_group_session_request_handler::_join_request_mode_accept_existing);
 					squad_session->session_mode_transition(_network_session_mode_matchmaking_start);
 					handled = true;
@@ -1436,7 +1440,7 @@ bool c_life_cycle_state_handler_matchmaking::update_ready()
 	c_network_session *squad_session = manager->get_active_squad_session();
 	c_network_session *group_session = manager->get_group_session();
 
-	match_assert(THIS_FILE, 1721, squad_session->session_mode()==_network_session_mode_matchmaking_ready);
+	match_assert(THIS_FILE, 1699, squad_session->session_mode()==_network_session_mode_matchmaking_ready);
 
 	handled = check_group_session_mode();
 	if (!handled && !manager->is_state_change_pending())
@@ -1445,7 +1449,7 @@ bool c_life_cycle_state_handler_matchmaking::update_ready()
 		{
 			if (group_session->is_host())
 			{
-				match_assert(THIS_FILE, 1731, group_session->session_mode()!=_network_session_mode_setup);
+				match_assert(THIS_FILE, 1709, group_session->session_mode()!=_network_session_mode_setup);
 				group_session->session_mode_transition(_network_session_mode_setup);
 				handled = true;
 			}
@@ -1498,7 +1502,7 @@ void c_life_cycle_state_handler_matchmaking::check_join_remote_group()
 					if (TEST_BIT(squad_membership->player_valid_flags, player_index) &&
 						squad_membership->players[player_index].peer_index == local_peer_index)
 					{
-						match_assert(THIS_FILE, 1794, local_player_count<k_number_of_users);
+						match_assert(THIS_FILE, 1772, local_player_count<k_number_of_users);
 						local_player_ids[local_player_count] = squad_membership->players[player_index].player_identifier;
 						local_player_skill_levels[local_player_count] = NONE;
 						local_player_experience[local_player_count] = NONE;
@@ -1629,7 +1633,7 @@ bool c_life_cycle_state_handler_matchmaking::is_match_arbitrated()
 	s_network_session_membership const *session_membership = group_session->get_session_membership(NULL, NULL);
 	bool result = true;
 
-	match_assert(THIS_FILE, 1949, group_session->is_host());
+	match_assert(THIS_FILE, 1927, group_session->is_host());
 
 	for (long peer_index = 0; peer_index < session_membership->peer_count && result; peer_index++)
 	{
@@ -1656,7 +1660,7 @@ void c_life_cycle_state_handler_matchmaking::check_arbitration_registration()
 			if (status == _arbitration_status_none)
 			{
 				s_game_variant const *game_variant = group_session->get_game_variant();
-				match_assert(THIS_FILE, 1981, game_variant!=NULL);
+				match_assert(THIS_FILE, 1959, game_variant!=NULL);
 				bool teams_enabled = game_variant->game_engine_flags.test(_game_engine_teams_enabled_bit);
 				network_leaderboard_initiate_arbitration(
 					group_session->get_session_id(),
@@ -1680,10 +1684,10 @@ void c_life_cycle_state_handler_matchmaking::squad_host_check_arbitration()
 	bool registering = false;
 	bool error = false;
 
-	match_assert(THIS_FILE, 2011, squad_session->is_host());
-	match_assert(THIS_FILE, 2012, m_matchmaking_result==_life_cycle_matchmaking_result_in_progress);
-	match_assert(THIS_FILE, 2013, m_squad_host);
-	match_assert(THIS_FILE, 2014, m_squad_host_state.initialized);
+	match_assert(THIS_FILE, 1989, squad_session->is_host());
+	match_assert(THIS_FILE, 1990, m_matchmaking_result==_life_cycle_matchmaking_result_in_progress);
+	match_assert(THIS_FILE, 1991, m_squad_host);
+	match_assert(THIS_FILE, 1992, m_squad_host_state.initialized);
 
 	if (group_session->established())
 	{
@@ -1734,9 +1738,9 @@ void c_life_cycle_state_handler_matchmaking::squad_host_initialize_state()
 	long host_peer_index;
 	s_network_session_membership const *squad_membership = squad_session->get_session_membership(NULL, &host_peer_index);
 
-	match_assert(THIS_FILE, 2086, m_squad_host);
-	match_assert(THIS_FILE, 2087, !m_squad_host_state.initialized);
-	match_assert(THIS_FILE, 2088, m_matchmaking_result==_life_cycle_matchmaking_result_in_progress);
+	match_assert(THIS_FILE, 2064, m_squad_host);
+	match_assert(THIS_FILE, 2065, !m_squad_host_state.initialized);
+	match_assert(THIS_FILE, 2066, m_matchmaking_result==_life_cycle_matchmaking_result_in_progress);
 
 	squad_session->host_parameters_clear_matchmaking_abort();
 
@@ -1746,7 +1750,7 @@ void c_life_cycle_state_handler_matchmaking::squad_host_initialize_state()
 		if (composition != NULL)
 		{
 			m_squad_host_state.matchmaking_composition = *composition;
-			match_assert(THIS_FILE, 2101, m_squad_host_state.matchmaking_composition.valid());
+			match_assert(THIS_FILE, 2079, m_squad_host_state.matchmaking_composition.valid());
 			if (m_squad_host_state.matchmaking_composition.m_player_count == 0)
 			{
 				NETWORK_EVENT(_network_event_level_error, ("logic:matchmaking: squad matchmaking composition has zero players, exiting matchmaking"));
@@ -1795,8 +1799,8 @@ void c_life_cycle_state_handler_matchmaking::squad_host_initialize_state()
 		m_squad_host_state.target_player_count = NONE;
 		if (m_squad_host_state.hopper_configuration.is_team_based())
 		{
-			match_assert(THIS_FILE, 2157, m_squad_host_state.hopper_configuration.get_team_count());
-			match_assert(THIS_FILE, 2158, m_squad_host_state.hopper_configuration.get_minimum_team_size());
+			match_assert(THIS_FILE, 2135, m_squad_host_state.hopper_configuration.get_team_count());
+			match_assert(THIS_FILE, 2136, m_squad_host_state.hopper_configuration.get_minimum_team_size());
 			if (m_squad_host_state.hopper_configuration.get_team_count() > 0 &&
 				m_squad_host_state.hopper_configuration.get_minimum_team_size() > 0)
 			{
@@ -1843,10 +1847,10 @@ void c_life_cycle_state_handler_matchmaking::squad_host_check_membership()
 	c_network_session *squad_session = manager->get_active_squad_session();
 	s_network_session_membership const *squad_membership = squad_session->get_session_membership(NULL, NULL);
 
-	match_assert(THIS_FILE, 2220, squad_session->is_host());
-	match_assert(THIS_FILE, 2221, m_squad_host);
-	match_assert(THIS_FILE, 2222, m_squad_host_state.initialized);
-	match_assert(THIS_FILE, 2223, m_matchmaking_result==_life_cycle_matchmaking_result_in_progress);
+	match_assert(THIS_FILE, 2198, squad_session->is_host());
+	match_assert(THIS_FILE, 2199, m_squad_host);
+	match_assert(THIS_FILE, 2200, m_squad_host_state.initialized);
+	match_assert(THIS_FILE, 2201, m_matchmaking_result==_life_cycle_matchmaking_result_in_progress);
 
 	if (m_matchmaking_result == _life_cycle_matchmaking_result_in_progress)
 	{
@@ -1906,7 +1910,7 @@ void c_life_cycle_state_handler_matchmaking::squad_host_check_membership()
 
 	if (m_matchmaking_result == _life_cycle_matchmaking_result_in_progress)
 	{
-		match_assert(THIS_FILE, 2292, m_squad_host_state.hopper!=_network_game_hopper_none);
+		match_assert(THIS_FILE, 2270, m_squad_host_state.hopper!=_network_game_hopper_none);
 		for (long peer_index = 0; peer_index < squad_membership->peer_count; peer_index++)
 		{
 			long hopper_status = squad_membership->peers[peer_index].properties.peer_hopper_status[m_squad_host_state.hopper];

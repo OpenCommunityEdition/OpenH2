@@ -579,20 +579,20 @@ file_reference_info *file_reference_get_info(s_file_reference *reference)
 void file_create_parent_directories_if_not_present(s_file_reference *reference)
 {
 	s_file_reference directory_reference;
-	char original_directory[k_maximum_filename_length];
-	csstrtok_data strtok_state;
+	char buffer[k_maximum_filename_length];
+	csstrtok_data data;
 	char *subdirectory;
 
 	file_reference_create_from_path(&directory_reference, "", true);
-	file_reference_get_name(reference, FLAG(_name_directory_bit), original_directory);
+	file_reference_get_name(reference, FLAG(_name_directory_bit), buffer);
 
-	for (subdirectory = csstrtok(original_directory, "\\", true, &strtok_state); subdirectory && *subdirectory; subdirectory = csstrtok(NULL, "\\", true, &strtok_state))
+	for (subdirectory = csstrtok(buffer, "\\", true, &data); subdirectory && *subdirectory; subdirectory = csstrtok(NULL, "\\", true, &data))
 	{
-		char creation_directory[k_maximum_filename_length];
+		char directory_buffer[k_maximum_filename_length];
 
-		csstrnzcpy(creation_directory, subdirectory, sizeof(creation_directory));
-		csstrnzcat(creation_directory, "\\", sizeof(creation_directory));
-		file_reference_add_directory(&directory_reference, creation_directory);
+		csstrnzcpy(directory_buffer, subdirectory, sizeof(directory_buffer));
+		csstrnzcat(directory_buffer, "\\", sizeof(directory_buffer));
+		file_reference_add_directory(&directory_reference, directory_buffer);
 
 		if (!file_exists(&directory_reference))
 		{

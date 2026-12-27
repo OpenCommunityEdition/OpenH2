@@ -91,18 +91,18 @@ static void platform_sound_effect_dump_effect_data(s_platform_sound_effect_templ
 		dsp_effect_data->high_level.effect_type = platform_sound_effect_dsp_type_from_name(sfx_template->dsp_effect_name);
 	}
 
-	for (long component_index = 0; component_index < sfx_template->components.count; component_index++)
+	for (long template_parameter_index = 0; template_parameter_index < sfx_template->components.count; template_parameter_index++)
 	{
-		s_platform_sound_effect_component *component = TAG_BLOCK_GET_ELEMENT(&sfx_template->components, component_index, s_platform_sound_effect_component);
+		s_platform_sound_effect_component *component = TAG_BLOCK_GET_ELEMENT(&sfx_template->components, template_parameter_index, s_platform_sound_effect_component);
 		real value = component->default_value;
 
-		if (platform_sound_effect && platform_sound_effect->input_overrides.test(component_index))
+		if (platform_sound_effect && platform_sound_effect->input_overrides.test(template_parameter_index))
 		{
-			s_platform_sound_effect_override_descriptor *descriptor = TAG_BLOCK_GET_ELEMENT(&platform_sound_effect->overrides, override_index, s_platform_sound_effect_override_descriptor);
+			s_platform_sound_effect_override_descriptor *sfx_component = TAG_BLOCK_GET_ELEMENT(&platform_sound_effect->overrides, override_index, s_platform_sound_effect_override_descriptor);
 
-			if (descriptor->function_input)
+			if (sfx_component->function_input)
 			{
-				s_platform_sound_effect_function_input *function_input = TAG_BLOCK_GET_ELEMENT(&platform_sound_effect->function_inputs, descriptor->input_index, s_platform_sound_effect_function_input);
+				s_platform_sound_effect_function_input *function_input = TAG_BLOCK_GET_ELEMENT(&platform_sound_effect->function_inputs, sfx_component->input_index, s_platform_sound_effect_function_input);
 				real input = input_parameters->inputs[function_input->input];
 				real range_input = function_input->function.get_ranged() ? input_parameters->inputs[function_input->range_input] : 0.0f;
 
@@ -130,7 +130,7 @@ static void platform_sound_effect_dump_effect_data(s_platform_sound_effect_templ
 			}
 			else
 			{
-				value = *TAG_BLOCK_GET_ELEMENT(&platform_sound_effect->constant_inputs, descriptor->input_index, real);
+				value = *TAG_BLOCK_GET_ELEMENT(&platform_sound_effect->constant_inputs, sfx_component->input_index, real);
 			}
 
 			override_index++;
@@ -143,10 +143,10 @@ static void platform_sound_effect_dump_effect_data(s_platform_sound_effect_templ
 			switch (component->type)
 			{
 			case _platform_sound_effect_component_real:
-				dsp_effect_data->high_level.parameters[component_index].real_value = value;
+				dsp_effect_data->high_level.parameters[template_parameter_index].real_value = value;
 				break;
 			case _platform_sound_effect_component_integer:
-				dsp_effect_data->high_level.parameters[component_index].integer_value = real_to_long_round(value);
+				dsp_effect_data->high_level.parameters[template_parameter_index].integer_value = real_to_long_round(value);
 				break;
 			}
 		}
@@ -155,10 +155,10 @@ static void platform_sound_effect_dump_effect_data(s_platform_sound_effect_templ
 			switch (component->type)
 			{
 			case _platform_sound_effect_component_real:
-				dsp_effect_data->effect_state[component_index] = dsound_dsp_float_to_dword(value);
+				dsp_effect_data->effect_state[template_parameter_index] = dsound_dsp_float_to_dword(value);
 				break;
 			case _platform_sound_effect_component_integer:
-				dsp_effect_data->effect_state[component_index] = real_to_long_round(value);
+				dsp_effect_data->effect_state[template_parameter_index] = real_to_long_round(value);
 				break;
 			}
 		}
@@ -171,10 +171,10 @@ static real calculate_speaker_volume(real_point3d const *local_position, e_platf
 
 	if (IN_RANGE(speaker, _platform_sound_effect_speaker_front_left, k_number_of_platform_sound_effect_speakers))
 	{
-		real_vector3d direction = *(real_vector3d const *)local_position;
+		real_vector3d normalized_position = *(real_vector3d const *)local_position;
 
-		normalize3d(&direction);
-		volume = calculate_individual_positional_speaker_gain(&direction, (e_sound_speaker)speaker, true);
+		normalize3d(&normalized_position);
+		volume = calculate_individual_positional_speaker_gain(&normalized_position, (e_sound_speaker)speaker, true);
 	}
 
 	return PIN(volume, 0.0f, 1.0f);

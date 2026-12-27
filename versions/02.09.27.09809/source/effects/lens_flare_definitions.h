@@ -77,7 +77,7 @@ enum e_lens_flare_reflection_flags
 
 /* ---------- types */
 
-struct lens_flare_reflection
+struct s_lens_flare_reflection
 {
 	word flags;
 	word pad;
@@ -93,7 +93,7 @@ struct lens_flare_reflection
 	real_rgb_color tint_color;
 };
 
-struct lens_flare_definition
+struct s_lens_flare_definition
 {
 	real falloff_angle;
 	real cutoff_angle;
@@ -114,7 +114,7 @@ struct lens_flare_definition
 	short effect_falloff_function;
 	word effect_pad;
 
-	/* lens_flare_reflection */
+	/* s_lens_flare_reflection */
 	tag_block reflections;
 
 	word animation_flags;

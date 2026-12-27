@@ -221,14 +221,14 @@ void network_storage_queue_update()
 							short type = member->item_instance->get_type();
 							if (type == _network_storage_item_package_file)
 							{
-								match_assert(THIS_FILE, 293, definition->local_directory != NULL);
+								match_assert(THIS_FILE, 284, definition->local_directory != NULL);
 								result = online_storage_start_package_download(controller_index, online_location, source_id, filename, definition->local_directory, &task);
 							}
 							else
 							{
 								if (type == _network_storage_item_temp_buffer)
 								{
-									match_assert(THIS_FILE, 302, member->buffer == NULL);
+									match_assert(THIS_FILE, 291, member->buffer == NULL);
 									if (!member->item_instance->allocate_temp_buffer(&member->buffer, &member->buffer_size))
 									{
 										download_skipped = true;
@@ -237,8 +237,8 @@ void network_storage_queue_update()
 								}
 								if (!download_skipped)
 								{
-									match_assert(THIS_FILE, 321, member->buffer != NULL);
-									match_assert(THIS_FILE, 322, member->buffer_size != 0);
+									match_assert(THIS_FILE, 303, member->buffer != NULL);
+									match_assert(THIS_FILE, 304, member->buffer_size != 0);
 									result = online_storage_start_buffer_download(controller_index, online_location, source_id, filename, (byte *)member->buffer, member->buffer_size, &task);
 								}
 							}
@@ -250,7 +250,7 @@ void network_storage_queue_update()
 					{
 						if (result == _online_storage_request_success)
 						{
-							match_assert(THIS_FILE, 336, task!=NONE);
+							match_assert(THIS_FILE, 317, task!=NONE);
 							member->online_task_index = task;
 							result = _online_storage_request_unknown_error;
 							active_members++;
@@ -294,23 +294,23 @@ void network_storage_queue_update()
 long network_storage_queue_upload_item(c_network_storage_item_interface *item, s_network_storage_file_header *buffer, long buffer_size)
 {
 	long member_index = find_available_slot_in_member_list();
-	match_assert(THIS_FILE, 394, member_index!=NONE);
+	match_assert(THIS_FILE, 375, member_index!=NONE);
 
 	long queue_entry_index = find_available_slot_in_queue(_network_storage_upload_queue);
-	match_assert(THIS_FILE, 398, queue_entry_index!=NONE);
+	match_assert(THIS_FILE, 379, queue_entry_index!=NONE);
 
 	if (item->get_type() == _network_storage_item_read_only_buffer ||
 		item->get_type() == _network_storage_item_read_write_buffer)
 	{
-		match_assert(THIS_FILE, 403, buffer);
-		match_assert(THIS_FILE, 404, buffer_size);
+		match_assert(THIS_FILE, 384, buffer);
+		match_assert(THIS_FILE, 385, buffer_size);
 		crc_new(&buffer->network_storage_crc_value);
 		crc_checksum_buffer(&buffer->network_storage_crc_value, buffer, buffer_size);
 	}
 	else
 	{
-		match_assert(THIS_FILE, 412, buffer==NULL);
-		match_assert(THIS_FILE, 413, buffer_size==0);
+		match_assert(THIS_FILE, 393, buffer==NULL);
+		match_assert(THIS_FILE, 394, buffer_size==0);
 	}
 
 	g_network_storage_queue_members[member_index].item_instance = item;
@@ -358,10 +358,10 @@ static long find_available_slot_in_queue(long queue_index)
 long network_storage_queue_download_item(c_network_storage_item_interface *item, s_network_storage_file_header *buffer, long buffer_size)
 {
 	long member_index = find_available_slot_in_member_list();
-	match_assert(THIS_FILE, 434, member_index!=NONE);
+	match_assert(THIS_FILE, 415, member_index!=NONE);
 
 	long queue_entry_index = find_available_slot_in_queue(_network_storage_download_queue);
-	match_assert(THIS_FILE, 438, queue_entry_index!=NONE);
+	match_assert(THIS_FILE, 419, queue_entry_index!=NONE);
 
 	g_network_storage_queue_members[member_index].item_instance = item;
 	g_network_storage_queue_members[member_index].online_task_index = NONE;
@@ -394,11 +394,11 @@ e_network_storage_queue_task_status network_storage_queue_get_item_status(long q
 
 bool network_storage_queue_get_item_progress(long queue_id, real *progress_ratio)
 {
-	match_assert(THIS_FILE, 476, progress_ratio);
+	match_assert(THIS_FILE, 457, progress_ratio);
 
 	bool result = false;
 	s_network_storage_queue_member const *member = get_queue_member(queue_id);
-	match_assert(THIS_FILE, 480, member->item_instance != NULL);
+	match_assert(THIS_FILE, 461, member->item_instance != NULL);
 
 	if (member->online_task_index != NONE)
 	{
@@ -427,7 +427,7 @@ void network_storage_handle_task_result(long task, e_online_storage_request_resu
 		}
 	}
 
-	match_assert(THIS_FILE, 515, member_index>=0 && member_index<k_max_queue_member_count);
+	match_assert(THIS_FILE, 496, member_index>=0 && member_index<k_max_queue_member_count);
 
 	s_network_storage_queue_member *member = &g_network_storage_queue_members[member_index];
 	e_online_task_type online_task_type = online_task_get_type(member->online_task_index);
@@ -480,7 +480,7 @@ void network_storage_handle_task_result(long task, e_online_storage_request_resu
 		}
 		else
 		{
-			match_assert(THIS_FILE, 584, bytes_recieved <= member->buffer_size);
+			match_assert(THIS_FILE, 565, bytes_recieved <= member->buffer_size);
 			result_code = member->item_instance->validate_buffer_contents(member->buffer, bytes_recieved);
 		}
 	}

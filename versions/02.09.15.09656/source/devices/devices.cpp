@@ -936,7 +936,7 @@ static bool update_device_animation_control(long device_index, s_device_animatio
 		real step_size = control->exit_position - control->current_position;
 		real distance_traveled = fabs(control->current_position - control->start_position);
 
-		if (!realcmp_epsilon(step_size, 0.0f, k_device_position_epsilon))
+		if (!_realcmp(step_size, 0.0f, k_device_position_epsilon))
 		{
 			real cruising_time = game_tick_length();
 
@@ -946,7 +946,7 @@ static bool update_device_animation_control(long device_index, s_device_animatio
 				real current_velocity_squared = control->current_velocity * control->current_velocity;
 				real cruise_velocity_squared = control->cruise_velocity * control->cruise_velocity;
 
-				if (!realcmp_epsilon(remaining_distance, 0.0f, k_device_position_epsilon))
+				if (!_realcmp(remaining_distance, 0.0f, k_device_position_epsilon))
 				{
 					real acceleration = (cruise_velocity_squared - current_velocity_squared) / (2.0f * remaining_distance);
 
@@ -957,7 +957,7 @@ static bool update_device_animation_control(long device_index, s_device_animatio
 			{
 				real remaining_distance = fabs(step_size);
 
-				if (!realcmp_epsilon(remaining_distance, 0.0f, k_device_position_epsilon))
+				if (!_realcmp(remaining_distance, 0.0f, k_device_position_epsilon))
 				{
 					real acceleration = -(control->current_velocity * control->current_velocity) / (2.0f * remaining_distance);
 
@@ -1256,7 +1256,7 @@ static void setup_device_animation_control(s_device_animation_control *control, 
 	control->cruise_velocity = 0.0f;
 	control->total_time = total_time;
 
-	if (!realcmp(total_time, 0.0f) && !realcmp_epsilon(total_displacement, 0.0f, k_device_position_epsilon))
+	if (!realcmp(total_time, 0.0f) && !_realcmp(total_displacement, 0.0f, k_device_position_epsilon))
 	{
 		control->current_position = start_pos;
 		control->start_position = start_pos;

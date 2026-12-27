@@ -21,7 +21,8 @@ void c_network_time_statistics::initialize(
 
 	m_period_duration_msec = period_duration_msec;
 	m_interval_duration_msec = m_period_duration_msec / k_network_statistics_interval_count;
-	m_period_inverse_seconds = 1000.0f / (real)m_period_duration_msec;
+	real period_duration = (real)m_period_duration_msec;
+	m_period_inverse_seconds = 1000.0f / period_duration;
 	reset();
 }
 
@@ -187,5 +188,6 @@ real c_network_window_statistics::average_values_in_window(
 	void)
 {
 	match_assert(THIS_FILE, 242, m_window_size>0);
-	return (real)m_window_total_values / (real)m_window_size;
+	real total_values = (real)m_window_total_values;
+	return total_values / m_window_size;
 }

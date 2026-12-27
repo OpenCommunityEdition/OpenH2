@@ -1,6 +1,6 @@
 /* ---------- headers */
 
-#include <xtl.h>
+#include "cseries/system_headers.h"
 
 #include "cseries/cseries.h"
 #include "cache/cache_files.h"
@@ -95,12 +95,98 @@ static void cloth_update_wind(long cloth_datum_index, real_vector3d *wind_accele
 static void real_vector3d_exclude_from_pole_by_angle(real_vector3d *repulsive_vector, real angle, real_vector3d *result);
 static void cloth_reset_flag_to_default_positions(long cloth_datum_index);
 
+#ifdef TAG_BUILD
+short cloth_find_link(long definition_index, short vertex_index1, short vertex_index2);
+long cloth_add_link(long definition_index, long vertex_index1, long vertex_index2, real_argb_color const *color);
+void cloth_add_rod(long definition_index, long vertex_index1, long vertex_index2, real inverse_default_distance);
+short cloth_find_opposite_vertex(long definition_index, short vertex_index1, short vertex_index2, short known_vertex_index);
+void cloth_add_rods_around_vertex(long definition_index, short vertex_index1, short vertex_index2, real default_distance);
+void cloth_build_links(long definition_index);
+void cloth_build_grid(long definition_index);
+bool cloth_postprocess(long definition_index, bool for_editing);
+#endif
+
 /* ---------- globals */
 
 s_data_array *cloth_data;
 bool render_debug_cloth;
 
 static profile_section cloth_section = { "cloth", NONE, true };
+
+/* ---------- tag definitions */
+
+#ifdef TAG_BUILD
+
+extern tag_reference_definition global_shader_reference;
+
+TAG_FLAGS(cloth_flags, 2)
+{
+	"Doesn't use wind",
+	"Uses grid attach top"
+};
+
+TAG_ENUM(cloth_properties_integration_type_enum, 1)
+{
+	"verlet"
+};
+
+TAG_STRUCT(cloth_properties, 'clpr', "cloth properties", sizeof(struct cloth_properties))
+{
+	{ _field_enum, "Integration type*", &cloth_properties_integration_type_enum },
+	{ _field_short_integer, "Number iterations#[1-8] sug 1" },
+	{ _field_real, "weight#[-10.0 - 10.0] sug 1.0" },
+	{ _field_real, "drag#[0.0 - 0.5] sug 0.07" },
+	{ _field_real, "wind_scale#[0.0 - 3.0] sug 1.0" },
+	{ _field_real, "wind_flappiness_scale#[0.0 - 1.0] sug 0.75" },
+	{ _field_real, "longest_rod#[1.0 - 10.0] sug 3.5" },
+	FIELD_PAD(24),
+	FIELD_TERMINATOR
+};
+
+TAG_BLOCK(cloth_vertices_block, k_maximum_vertices_per_cloth, sizeof(cloth_vertex_definition), NULL, NULL, NULL)
+{
+	{ _field_real_point3d, "initial position*" },
+	{ _field_real_vector2d, "uv*" },
+	FIELD_TERMINATOR
+};
+
+TAG_BLOCK(cloth_indices_block, k_maximum_indices_per_cloth, sizeof(cloth_index_definition), NULL, NULL, NULL)
+{
+	{ _field_short_integer, "index*" },
+	FIELD_TERMINATOR
+};
+
+TAG_BLOCK(cloth_links_block, k_maximum_links_per_cloth, sizeof(cloth_link_definition), NULL, NULL, NULL)
+{
+	{ _field_long_integer, "attachment bits*" },
+	{ _field_short_integer, "index1*" },
+	{ _field_short_integer, "index2*" },
+	{ _field_real, "default_distance*" },
+	{ _field_real, "damping_multiplier*" },
+	FIELD_TERMINATOR
+};
+
+TAG_GROUP(cloth, CLOTH_DEFINITION_TAG, 0, sizeof(cloth_definition), FLAG(_tag_group_can_be_reloaded_bit), NONE, cloth_postprocess)
+{
+	{ _field_long_flags, "flags", &cloth_flags },
+	{ _field_string_id, "marker attachment name" },
+	{ _field_tag_reference, "Shader", &global_shader_reference },
+	FIELD_EXPLANATION("Default cloth vertices", "if not importing from a render model, type a grid size"),
+	{ _field_short_integer, "grid x dimension" },
+	{ _field_short_integer, "grid y dimension" },
+	{ _field_real, "grid spacing x" },
+	{ _field_real, "grid spacing y" },
+	FIELD_EXPLANATION("Cloth Properties", ""),
+	{ _field_struct, "properties", &cloth_properties },
+	FIELD_EXPLANATION("Import or grid data", ""),
+	{ _field_block, "vertices*", &cloth_vertices_block },
+	{ _field_block, "indices*", &cloth_indices_block },
+	{ _field_block, "strip indices*", &cloth_indices_block },
+	{ _field_block, "links*", &cloth_links_block },
+	FIELD_TERMINATOR
+};
+
+#endif // TAG_BUILD
 
 /* ---------- public code */
 
@@ -201,6 +287,7 @@ void cloth_render_opaque(long shader_index, short list_index, long level_of_deta
 
 	if (cloth_should_render(cloth_datum_index))
 	{
+#ifdef _XBOX
 		cloth = DATUM_GET(cloth_data, cloth_datum_index, cloth_datum const);
 		cloth_definition = (::cloth_definition const *)tag_get(CLOTH_DEFINITION_TAG, cloth->definition_index);
 
@@ -264,6 +351,7 @@ void cloth_render_opaque(long shader_index, short list_index, long level_of_deta
 		}
 
 		D3DDevice::SetRenderState(D3DRS_CULLMODE, previous_cull_mode);
+#endif
 	}
 }
 
@@ -352,7 +440,7 @@ static bool cloth_new_attachment(long cloth_datum_index, long object_index)
 {
 	cloth_datum *cloth = DATUM_GET(cloth_data, cloth_datum_index, cloth_datum);
 	cloth_definition const *cloth_definition = (::cloth_definition const *)tag_get(CLOTH_DEFINITION_TAG, cloth->definition_index);
-	real_point3d position;
+	real_point3d center;
 	real radius;
 
 	match_assert(THIS_FILE, 460, cloth->object_index==object_index);
@@ -362,13 +450,13 @@ static bool cloth_new_attachment(long cloth_datum_index, long object_index)
 
 	if (success)
 	{
-		object_get_bounding_sphere(object_index, &position, &radius);
+		object_get_bounding_sphere(object_index, &center, &radius);
 
 		for (long vertex_index = 0; vertex_index < cloth_definition->vertices.count; vertex_index++)
 		{
 			cloth_vertex_definition const *vertex_definition = TAG_BLOCK_GET_ELEMENT(&cloth_definition->vertices, vertex_index, cloth_vertex_definition);
 
-			point_from_line3d(&vertex_definition->initial_position, (real_vector3d *)&position, 1.0f, &cloth->dynamic_vertices[vertex_index].position);
+			point_from_line3d(&vertex_definition->initial_position, (real_vector3d *)&center, 1.0f, &cloth->dynamic_vertices[vertex_index].position);
 			BIT_VECTOR_SET_FLAG(cloth->attached_bit_vector, vertex_index, false);
 		}
 
@@ -754,3 +842,301 @@ static void cloth_reset_flag_to_default_positions(long cloth_datum_index)
 	cloth->last_attached_object_position = *global_origin3d;
 	cloth_enforce_attachments(cloth_datum_index);
 }
+
+#ifdef TAG_BUILD
+
+short cloth_find_link(long definition_index, short vertex_index1, short vertex_index2)
+{
+	cloth_definition const *definition = (cloth_definition const *)tag_get(CLOTH_DEFINITION_TAG, definition_index);
+
+	for (long link_index = 0; link_index < definition->links.count; link_index++)
+	{
+		cloth_link_definition const *link = TAG_BLOCK_GET_ELEMENT(&definition->links, link_index, cloth_link_definition);
+
+		if ((link->indices[0] == vertex_index1 && link->indices[1] == vertex_index2) ||
+			(link->indices[1] == vertex_index1 && link->indices[0] == vertex_index2))
+		{
+			return (short)link_index;
+		}
+	}
+
+	return NONE;
+}
+
+long cloth_add_link(long definition_index, long vertex_index1, long vertex_index2, real_argb_color const *color)
+{
+	cloth_definition *definition = (cloth_definition *)tag_get(CLOTH_DEFINITION_TAG, definition_index);
+
+	match_assert(THIS_FILE, 946, vertex_index1!=vertex_index2);
+
+	long link_index = tag_block_add_element(&definition->links);
+	cloth_link_definition *link = TAG_BLOCK_GET_ELEMENT(&definition->links, link_index, cloth_link_definition);
+	cloth_vertex_definition const *vertex1 = TAG_BLOCK_GET_ELEMENT(&definition->vertices, vertex_index1, cloth_vertex_definition);
+	cloth_vertex_definition const *vertex2 = TAG_BLOCK_GET_ELEMENT(&definition->vertices, vertex_index2, cloth_vertex_definition);
+
+	link->indices[0] = (short)vertex_index1;
+	link->indices[1] = (short)vertex_index2;
+	link->default_distance = distance3d(&vertex1->initial_position, &vertex2->initial_position);
+	link->damping_multiplier = 1.0f;
+
+	return link_index;
+}
+
+/* a longer link that keeps the cloth from folding: its length is relative to the link it goes along with */
+void cloth_add_rod(long definition_index, long vertex_index1, long vertex_index2, real inverse_default_distance)
+{
+	if (vertex_index1 != vertex_index2 && cloth_find_link(definition_index, (short)vertex_index1, (short)vertex_index2) == NONE)
+	{
+		cloth_definition *definition = (cloth_definition *)tag_get(CLOTH_DEFINITION_TAG, definition_index);
+		cloth_vertex_definition const *vertex1 = TAG_BLOCK_GET_ELEMENT(&definition->vertices, vertex_index1, cloth_vertex_definition);
+		cloth_vertex_definition const *vertex2 = TAG_BLOCK_GET_ELEMENT(&definition->vertices, vertex_index2, cloth_vertex_definition);
+		real relative_length = distance3d(&vertex1->initial_position, &vertex2->initial_position) * inverse_default_distance;
+
+		if (relative_length <= definition->properties.longest_relative_rod)
+		{
+			long link_index = cloth_add_link(definition_index, vertex_index1, vertex_index2, global_real_argb_green);
+			cloth_link_definition *link = TAG_BLOCK_GET_ELEMENT(&definition->links, link_index, cloth_link_definition);
+
+			link->damping_multiplier = link->default_distance * inverse_default_distance;
+		}
+	}
+}
+
+/* the third vertex of the other triangle at an edge */
+short cloth_find_opposite_vertex(long definition_index, short vertex_index1, short vertex_index2, short known_vertex_index)
+{
+	cloth_definition const *cloth = (cloth_definition const *)tag_get(CLOTH_DEFINITION_TAG, definition_index);
+
+	for (long triangle_index = 0; triangle_index < cloth->indices.count; triangle_index += 3)
+	{
+		cloth_index_definition const *triangle = TAG_BLOCK_GET_ELEMENT(&cloth->indices, triangle_index, cloth_index_definition);
+
+		for (long edge_index = 0; edge_index < 3; edge_index++)
+		{
+			short edge_vertex_index1 = triangle[edge_index].index;
+			short edge_vertex_index2 = triangle[(edge_index + 1) % 3].index;
+
+			if ((edge_vertex_index1 == vertex_index1 && edge_vertex_index2 == vertex_index2) ||
+				(edge_vertex_index1 == vertex_index2 && edge_vertex_index2 == vertex_index1))
+			{
+				if (triangle[(edge_index + 2) % 3].index != known_vertex_index)
+				{
+					return triangle[(edge_index + 2) % 3].index;
+				}
+			}
+		}
+	}
+
+	return NONE;
+}
+
+void cloth_add_rods_around_vertex(long definition_index, short vertex_index1, short vertex_index2, real default_distance)
+{
+	if (vertex_index1 != vertex_index2)
+	{
+		cloth_definition const *cloth = (cloth_definition const *)tag_get(CLOTH_DEFINITION_TAG, definition_index);
+
+		match_assert(THIS_FILE, 1033, default_distance!=0.f);
+
+		real inverse_default_distance = 1.0f / default_distance;
+
+		for (long triangle_index = 0; triangle_index < cloth->indices.count; triangle_index += 3)
+		{
+			cloth_index_definition const *triangle = TAG_BLOCK_GET_ELEMENT(&cloth->indices, triangle_index, cloth_index_definition);
+			short index0 = triangle[0].index;
+			short index1 = triangle[1].index;
+			short index2 = triangle[2].index;
+
+			if ((index0 == vertex_index1 || index1 == vertex_index1 || index2 == vertex_index1) &&
+				index0 != vertex_index2 && index1 != vertex_index2 && index2 != vertex_index2)
+			{
+				cloth_add_rod(definition_index, vertex_index1, index0, inverse_default_distance);
+				cloth_add_rod(definition_index, vertex_index1, index1, inverse_default_distance);
+				cloth_add_rod(definition_index, vertex_index1, index2, inverse_default_distance);
+			}
+		}
+	}
+}
+
+void cloth_build_links(long definition_index)
+{
+	cloth_definition *cloth = (cloth_definition *)tag_get(CLOTH_DEFINITION_TAG, definition_index);
+
+	for (long triangle_index = 0; triangle_index < cloth->indices.count; triangle_index += 3)
+	{
+		cloth_index_definition const *triangle = TAG_BLOCK_GET_ELEMENT(&cloth->indices, triangle_index, cloth_index_definition);
+
+		for (long edge_index = 0; edge_index < 3; edge_index++)
+		{
+			long next_index = edge_index + 1;
+			cloth_index_definition const *index1 = &triangle[edge_index];
+			cloth_index_definition const *index2 = &triangle[next_index % 3];
+			long link_index = cloth_find_link(definition_index, index1->index, index2->index);
+
+			if (link_index == NONE)
+			{
+				cloth_add_link(definition_index, triangle[edge_index].index, triangle[(edge_index + 1) % 3].index, global_real_argb_yellow);
+			}
+			else
+			{
+				short vertex_index3 = triangle[(next_index + 1) % 3].index;
+
+				if (vertex_index3 != NONE)
+				{
+					cloth_link_definition const *link = TAG_BLOCK_GET_ELEMENT(&cloth->links, link_index, cloth_link_definition);
+					short opposite_vertex_index = cloth_find_opposite_vertex(definition_index, link->indices[0], link->indices[1], vertex_index3);
+
+					if (opposite_vertex_index != NONE)
+					{
+						cloth_add_rod(definition_index, vertex_index3, opposite_vertex_index, 1.0f / link->default_distance);
+					}
+				}
+			}
+		}
+	}
+
+	/* the loop adds links: only those that were there before */
+	long link_count = cloth->links.count;
+
+	for (long link_index = 0; link_index < link_count; link_index++)
+	{
+		cloth_link_definition const *link = TAG_BLOCK_GET_ELEMENT(&cloth->links, link_index, cloth_link_definition);
+
+		cloth_add_rods_around_vertex(definition_index, link->indices[0], link->indices[1], link->default_distance);
+		cloth_add_rods_around_vertex(definition_index, link->indices[1], link->indices[0], link->default_distance);
+	}
+}
+
+void cloth_build_grid(long definition_index)
+{
+	cloth_definition *cloth_definition = (struct cloth_definition *)tag_get(CLOTH_DEFINITION_TAG, definition_index);
+
+	if (cloth_definition->grid[0] * cloth_definition->grid[1] > k_maximum_vertices_per_cloth)
+	{
+		long longer_axis = cloth_definition->grid[1] > cloth_definition->grid[0];
+
+		cloth_definition->grid[longer_axis] = k_maximum_vertices_per_cloth / cloth_definition->grid[1 - longer_axis];
+		error(_error_silent, "Created a flag with too many vertices (>%d)", k_maximum_vertices_per_cloth);
+	}
+
+	long number_vertices = cloth_definition->grid[0] * cloth_definition->grid[1];
+	long number_triangles = (cloth_definition->grid[0] - 1) * (2 * cloth_definition->grid[1] - 2);
+	long number_strip_indices =
+		(cloth_definition->grid[0] - 2) * (2 * cloth_definition->grid[1] - 2) + 6 * cloth_definition->grid[1] - 7;
+
+	tag_block_resize(&cloth_definition->vertices, number_vertices);
+	tag_block_resize(&cloth_definition->indices, 3 * number_triangles);
+	tag_block_resize(&cloth_definition->strip_indices, number_strip_indices);
+
+	real texture_scale = 1.0f / (real)MAX(cloth_definition->grid[0] - 1, cloth_definition->grid[1] - 1);
+
+	if (cloth_definition->grid[0] > 1 && cloth_definition->grid[1] > 1)
+	{
+		for (long y = 0; y < cloth_definition->grid[1]; y++)
+		{
+			for (long x = 0; x < cloth_definition->grid[0]; x++)
+			{
+				long vertex_index = x + y * cloth_definition->grid[0];
+				real v_offset = ((real)cloth_definition->grid[1] - 1.0f) * texture_scale;
+				cloth_vertex_definition *vertex = TAG_BLOCK_GET_ELEMENT(&cloth_definition->vertices, vertex_index, cloth_vertex_definition);
+
+				vertex->initial_position.x = (real)x * cloth_definition->grid_spacing[0];
+				vertex->initial_position.y = 0.0f;
+				vertex->initial_position.z = (real)-y * cloth_definition->grid_spacing[1];
+				vertex->uvs.x = (real)x * texture_scale;
+				vertex->uvs.y = v_offset - (real)y * texture_scale;
+			}
+		}
+
+		long index_index = 0;
+		for (long y = 0; y < cloth_definition->grid[1] - 1; y++)
+		{
+			for (long x = 0; x < cloth_definition->grid[0] - 1; x++)
+			{
+				cloth_index_definition *triangle = TAG_BLOCK_GET_ELEMENT(&cloth_definition->indices, index_index, cloth_index_definition);
+				long vertex_index = x + y * cloth_definition->grid[0];
+
+				triangle[0].index = vertex_index;
+				triangle[1].index = vertex_index + cloth_definition->grid[0];
+				triangle[2].index = vertex_index + 1;
+				triangle[3].index = vertex_index + 1;
+				triangle[4].index = vertex_index + cloth_definition->grid[0];
+				triangle[5].index = vertex_index + cloth_definition->grid[0] + 1;
+				index_index += 6;
+			}
+		}
+
+		long strip_index_index = 0;
+		for (long y = 0; y < cloth_definition->grid[1] - 1; y++)
+		{
+			for (long x = 0; x < cloth_definition->grid[0] - 1; x++)
+			{
+				long vertex_index = x + y * cloth_definition->grid[0];
+
+				cloth_index_definition *strip_index;
+
+				if (x == 0)
+				{
+					/* degenerate triangles lead from the end of one row to the start of the next */
+					if (y != 0)
+					{
+						strip_index = TAG_BLOCK_GET_ELEMENT(&cloth_definition->strip_indices, strip_index_index++, cloth_index_definition);
+						strip_index->index = vertex_index;
+					}
+
+					strip_index = TAG_BLOCK_GET_ELEMENT(&cloth_definition->strip_indices, strip_index_index++, cloth_index_definition);
+					strip_index->index = vertex_index;
+					strip_index = TAG_BLOCK_GET_ELEMENT(&cloth_definition->strip_indices, strip_index_index++, cloth_index_definition);
+					strip_index->index = vertex_index + cloth_definition->grid[0];
+					strip_index = TAG_BLOCK_GET_ELEMENT(&cloth_definition->strip_indices, strip_index_index++, cloth_index_definition);
+					strip_index->index = vertex_index + 1;
+				}
+				else
+				{
+					strip_index = TAG_BLOCK_GET_ELEMENT(&cloth_definition->strip_indices, strip_index_index++, cloth_index_definition);
+					strip_index->index = vertex_index + cloth_definition->grid[0];
+					strip_index = TAG_BLOCK_GET_ELEMENT(&cloth_definition->strip_indices, strip_index_index++, cloth_index_definition);
+					strip_index->index = vertex_index + 1;
+
+					if (x == cloth_definition->grid[0] - 2)
+					{
+						strip_index = TAG_BLOCK_GET_ELEMENT(&cloth_definition->strip_indices, strip_index_index++, cloth_index_definition);
+						strip_index->index = vertex_index + cloth_definition->grid[0] + 1;
+						strip_index = TAG_BLOCK_GET_ELEMENT(&cloth_definition->strip_indices, strip_index_index++, cloth_index_definition);
+						strip_index->index = vertex_index + cloth_definition->grid[0] + 1;
+					}
+				}
+			}
+		}
+
+		match_assert(THIS_FILE, 1355, strip_index_index==number_strip_indices);
+		cloth_build_links(definition_index);
+	}
+}
+
+bool cloth_postprocess(long definition_index, bool for_editing)
+{
+	cloth_definition *definition = (cloth_definition *)tag_get(CLOTH_DEFINITION_TAG, definition_index);
+
+	if (!for_editing)
+	{
+		if (definition->vertices.count == 0)
+		{
+			definition->grid[0] = PIN(definition->grid[0], 2, 32);
+			definition->grid[1] = PIN(definition->grid[1], 2, 32);
+			cloth_build_grid(definition_index);
+		}
+
+		definition->properties.drag = PIN(definition->properties.drag, 0.0f, 0.5f);
+		definition->properties.number_iterations = PIN(definition->properties.number_iterations, 1, 8);
+		definition->properties.gravity_multiplier = PIN(definition->properties.gravity_multiplier, -10.0f, 10.0f);
+		definition->properties.wind_scale = PIN(definition->properties.wind_scale, 0.0f, 3.0f);
+		definition->properties.longest_relative_rod = PIN(definition->properties.longest_relative_rod, 1.0f, 10.0f);
+		definition->grid[0] = PIN(definition->grid[0], 0, 32);
+		definition->grid[1] = PIN(definition->grid[1], 0, 32);
+	}
+
+	return true;
+}
+
+#endif // TAG_BUILD

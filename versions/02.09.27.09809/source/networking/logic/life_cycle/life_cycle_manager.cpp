@@ -74,6 +74,7 @@ void c_life_cycle_state_manager::update()
 
 void c_life_cycle_state_manager::terminate()
 {
+	m_state_change_active = false;
 	m_update_active = false;
 	set_current_state(_life_cycle_state_none, 0, NULL);
 }

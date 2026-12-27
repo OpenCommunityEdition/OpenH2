@@ -130,14 +130,37 @@ enum string_id
 	_string_id_s_kill = 0x0600008d,
 	_string_id_h_kill = 0x0600008e,
 	_string_id_front = 0x0500008f,
+#ifdef TAG_BUILD
+	_string_id_left = 0x04000090,
+	_string_id_right = 0x05000091,
+	_string_id_back = 0x04000092,
+	_string_id_gut = 0x03000093,
+	_string_id_chest = 0x05000094,
+#endif
 	_string_id_head = 0x04000095,
+#ifdef TAG_BUILD
+	_string_id_l_arm = 0x05000096,
+	_string_id_l_hand = 0x06000097,
+	_string_id_l_leg = 0x05000098,
+	_string_id_l_foot = 0x06000099,
+	_string_id_r_arm = 0x0500009a,
+	_string_id_r_hand = 0x0600009b,
+	_string_id_r_leg = 0x0500009c,
+	_string_id_r_foot = 0x0600009d,
+#endif
 	_string_id_soft_terrain_dirt = 0x110000b5,
 	_string_id_flashlight = 0x0a0000b6,
+#ifdef TAG_BUILD
+	_string_id_incident = 0x080000b7,
+#endif
 	_string_id_normal = 0x060000b8,
 	_string_id_midpoint = 0x080000ba,
 	_string_id_hover_thrusters = 0x0f0000bb,
 	_string_id_jet_thrusters = 0x0d0000bc,
 	_string_id_body = 0x040000bd,
+#ifdef TAG_BUILD
+	_string_id_negative_incident = 0x110000be,
+#endif
 	_string_id_reflection = 0x0a0000bf,
 	_string_id_gravity = 0x070000c0,
 	_string_id_ground_point = 0x0c0000c1,
@@ -150,12 +173,25 @@ enum string_id
 	_string_id_climb = 0x050000cb,
 	_string_id_attach = 0x060000cc,
 	_string_id_detach = 0x060000cd,
+#ifdef TAG_BUILD
+	_string_id_weapon = 0x060000ce,
+	_string_id_vehicle = 0x070000cf,
+	_string_id_suspension = 0x0a0000d0,
+	_string_id_device = 0x060000d1,
+	_string_id_object = 0x060000d2,
+#endif
 	_string_id_sprint = 0x060000d8,
 	_string_id_any = 0x030000d9,
+#ifdef TAG_BUILD
+	_string_id_first_person = 0x0c0000da,
+#endif
 	_string_id_primary_trigger = 0x0f0000db,
 	_string_id_secondary_trigger = 0x110000dc,
 	_string_id_fp_body_cam = 0x0b0000dd,
 	_string_id_pitch_and_turn = 0x0e0000de,
+#ifdef TAG_BUILD
+	_string_id_tread = 0x050000df,
+#endif
 	_string_id_camera_control = 0x0e0000e0,
 	_string_id_mp_1st_place = 0x0c0000ec,
 	_string_id_mp_2nd_place = 0x0c0000ed,
@@ -750,6 +786,9 @@ enum string_id
 	_string_id_south_paw = 0x090003e4,
 	_string_id_boxer = 0x050003e5,
 	_string_id_green_thumb = 0x0b0003e6,
+#ifdef TAG_BUILD
+	_string_id_never = 0x050003ea,
+#endif
 	_string_id_quickmatch = 0x0a00041f,
 	_string_id_optimatch = 0x09000420,
 	_string_id_custom_game = 0x0b000421,
@@ -997,6 +1036,9 @@ enum string_id
 	_string_id_walk_back = 0x09000522,
 	_string_id_walk_left = 0x09000523,
 	_string_id_walk_right = 0x0a000524,
+#ifdef TAG_BUILD
+	_string_id_default_material = 0x10000525,
+#endif
 	_string_id_hint_vault_step = 0x0f000526,
 	_string_id_hint_vault_crouch = 0x11000527,
 	_string_id_hint_mount_step = 0x0f00052a,
@@ -1314,6 +1356,10 @@ enum string_id
 	_string_id_overheating_left = 0x1000067e,
 	_string_id_overheated_left = 0x0f00067f,
 	_string_id_o_h_exit_left = 0x0d000680,
+#ifdef TAG_BUILD
+	_string_id_name = 0x04000681,
+	_string_id_description = 0x0b000682,
+#endif
 	_string_id_eye_trigger = 0x0b000683,
 	_string_id_needler_trigger = 0x0f000684,
 	_string_id_rocket_trigger = 0x0e000685,
@@ -1429,6 +1475,13 @@ enum string_id
 	_string_id_unlocked_extra_12 = 0x11000701,
 	_string_id_unlocked_extra_13 = 0x11000702,
 	_string_id_unlocked_extra_14 = 0x11000703,
+#ifdef TAG_BUILD
+	_string_id_almost_never = 0x0c00070d,
+	_string_id_rarely = 0x0600070e,
+	_string_id_somewhat = 0x0800070f,
+	_string_id_often = 0x05000710,
+	_string_id_always = 0x06000711,
+#endif
 	_string_id_tread_grind = 0x0b000713,
 	_string_id_saving_game_variant = 0x13000714,
 	_string_id_saving_player_profile = 0x15000715,

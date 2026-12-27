@@ -31,9 +31,10 @@
 
 enum
 {
-	k_maximum_friend_entries = 100,
+	k_maximum_friend_entries = MAX_FRIENDS,
+	k_maximum_clan_members = 100,
 	k_maximum_clan_entries = 120,
-	k_maximum_clan_display_cache_entries = 300,
+	k_maximum_clan_display_cache_entries = k_maximum_friend_entries + 200,
 	k_maximum_received_clan_invites = 20,
 	k_maximum_player_clans = 8,
 	k_presence_group_friends = 'frnd',
@@ -141,7 +142,7 @@ void online_menu_initialize_friends_and_clan_data(e_controller_index controller)
 
 	g_online_player_data_globals.has_clan = user_interface_controller_get_xbox_live_clan(controller, &g_online_player_data_globals.driver_clan);
 
-	match_assert(THIS_FILE, 152, g_online_player_data_globals.presence_task_index==NONE && g_online_player_data_globals.friend_enumeration_task_index==NONE && g_online_player_data_globals.clan_enumeration_task_index==NONE && g_online_player_data_globals.friend_list_single_player_clan_search_task==NONE && g_online_player_data_globals.clan_list_single_player_clan_search_task==NONE && g_online_player_data_globals.recent_player_list_single_player_clan_search_task==NONE);
+	match_assert(THIS_FILE, 150, g_online_player_data_globals.presence_task_index==NONE && g_online_player_data_globals.friend_enumeration_task_index==NONE && g_online_player_data_globals.clan_enumeration_task_index==NONE && g_online_player_data_globals.friend_list_single_player_clan_search_task==NONE && g_online_player_data_globals.clan_list_single_player_clan_search_task==NONE && g_online_player_data_globals.recent_player_list_single_player_clan_search_task==NONE);
 
 	g_online_player_data_globals.controller = controller;
 
@@ -261,7 +262,7 @@ void online_menu_initialize_friends_and_clan_data(e_controller_index controller)
 	while (iterator.get_next_recent_player(&configuration))
 	{
 		s_xuid const *xuid = (s_xuid const *)&configuration.identifier;
-		if (ONLINE_XUID_VALID((s_xuid const *)&configuration.identifier) &&
+		if (XUID_VALID(*(s_xuid const *)&configuration.identifier) &&
 			!online_xuid_is_guest_account((s_xuid const *)&configuration.identifier) &&
 			!online_xuid_is_team(xuid) &&
 			configuration.player_name[0] != L'\0')
@@ -527,6 +528,7 @@ void online_menu_friend_datum_to_online_friend(s_online_menu_friend_datum const 
 	match_assert(THIS_FILE, 581, datum!=NULL);
 	match_assert(THIS_FILE, 582, out_friend!=NULL);
 
+#ifdef _XBOX
 	csmemset(out_friend, 0, sizeof(_XONLINE_FRIEND));
 	csmemcpy(&out_friend->xuid, &datum->xuid, sizeof(s_xuid));
 	csstrnzcpy(out_friend->szGamertag, datum->gamertag, sizeof(out_friend->szGamertag));
@@ -535,6 +537,7 @@ void online_menu_friend_datum_to_online_friend(s_online_menu_friend_datum const 
 	out_friend->dwTitleID = datum->title_id;
 	out_friend->StateDataSize = (byte)MIN(datum->state_data_size, k_online_menu_state_data_size);
 	csmemcpy(out_friend->StateData, datum->state_data, k_online_menu_state_data_size);
+#endif
 }
 
 void online_menu_force_data_refresh()
@@ -556,27 +559,27 @@ static void online_menu_dispose_friends_and_clan_data_internal(bool dispose_data
 	{
 		if (g_online_player_data_globals.friend_data != NULL)
 		{
-			data_dispose(g_online_player_data_globals.friend_data, THIS_FILE, 659);
+			data_dispose(g_online_player_data_globals.friend_data, THIS_FILE, 631);
 			g_online_player_data_globals.friend_data = NULL;
 		}
 		if (g_online_player_data_globals.clan_member_data != NULL)
 		{
-			data_dispose(g_online_player_data_globals.clan_member_data, THIS_FILE, 665);
+			data_dispose(g_online_player_data_globals.clan_member_data, THIS_FILE, 637);
 			g_online_player_data_globals.clan_member_data = NULL;
 		}
 		if (g_online_player_data_globals.clan_member_display_order != NULL)
 		{
-			data_dispose(g_online_player_data_globals.clan_member_display_order, THIS_FILE, 671);
+			data_dispose(g_online_player_data_globals.clan_member_display_order, THIS_FILE, 643);
 			g_online_player_data_globals.clan_member_display_order = NULL;
 		}
 		if (g_online_player_data_globals.player_xuid_clan_xuid_data != NULL)
 		{
-			data_dispose(g_online_player_data_globals.player_xuid_clan_xuid_data, THIS_FILE, 677);
+			data_dispose(g_online_player_data_globals.player_xuid_clan_xuid_data, THIS_FILE, 649);
 			g_online_player_data_globals.player_xuid_clan_xuid_data = NULL;
 		}
 		if (g_online_player_data_globals.clan_display_data != NULL)
 		{
-			data_dispose(g_online_player_data_globals.clan_display_data, THIS_FILE, 683);
+			data_dispose(g_online_player_data_globals.clan_display_data, THIS_FILE, 655);
 			g_online_player_data_globals.clan_display_data = NULL;
 			g_online_player_data_globals.clan_list_enumerated = false;
 		}
@@ -710,9 +713,9 @@ static void update_clan()
 			e_online_task_status status = online_task_get_status(g_online_player_data_globals.clan_enumeration_task_index);
 			if (status == _online_task_partial_results_available || status == _online_task_complete_success)
 			{
-				long member_count = k_maximum_friend_entries;
+				long member_count = k_maximum_clan_members;
 				_XONLINE_USER user;
-				s_xuid member_xuids[k_maximum_friend_entries];
+				s_xuid member_xuids[k_maximum_clan_members];
 
 				user_interface_controller_get_xbox_live_account(g_online_player_data_globals.controller, &user);
 				online_clan_members_enumerate(g_online_player_data_globals.clan_enumeration_task_index, &member_count, member_xuids);
@@ -1176,7 +1179,7 @@ static void resubmit_presence_groups()
 				submit = true;
 			}
 
-			if (g_online_player_data_globals.current_friend_clan_lookup_xuid.userid == 0)
+			if (!XUID_VALID(g_online_player_data_globals.current_friend_clan_lookup_xuid))
 			{
 				s_online_menu_friend_datum *first_valid = NULL;
 				c_data_iterator<s_online_menu_friend_datum> lookup_iterator;
@@ -1219,7 +1222,7 @@ static void resubmit_presence_groups()
 				submit = true;
 			}
 
-			if (g_online_player_data_globals.current_clanmate_clan_lookup_xuid.userid == 0)
+			if (!XUID_VALID(g_online_player_data_globals.current_clanmate_clan_lookup_xuid))
 			{
 				s_online_menu_clan_member_datum *first_valid = NULL;
 				c_data_iterator<s_online_menu_clan_member_datum> lookup_iterator;
@@ -1358,7 +1361,7 @@ static bool get_player_clan_xuid(s_xuid const *player_xuid, s_xuid *clan_xuid)
 {
 	bool result = false;
 
-	if (player_xuid != NULL && ONLINE_XUID_VALID(player_xuid) && clan_xuid != NULL &&
+	if (player_xuid != NULL && XUID_VALID(*player_xuid) && clan_xuid != NULL &&
 		g_online_player_data_globals.player_xuid_clan_xuid_data != NULL)
 	{
 		s_player_xuid_clan_xuid_mapping_data *datum;
@@ -1387,7 +1390,7 @@ static bool get_clan_display_name(s_xuid const *clan_xuid, wchar_t clan_name[k_m
 {
 	bool result = false;
 
-	if (clan_xuid != NULL && ONLINE_XUID_VALID(clan_xuid) &&
+	if (clan_xuid != NULL && XUID_VALID(*clan_xuid) &&
 		g_online_player_data_globals.clan_display_data != NULL)
 	{
 		s_clan_display_data *datum;

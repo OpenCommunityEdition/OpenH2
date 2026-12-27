@@ -37,7 +37,7 @@ struct s_biquad_filter
 void calculate_biquad_filter(s_biquad_filter *out_biquad_filter, e_iir_filter_type filter_type, real frequency, real q);
 
 /* The frequency is a fraction of half the sample rate. */
-real calculate_biquad_frequency_response(s_biquad_filter const *biquad_filter, real frequency);
+real calculate_biquad_frequency_response(s_biquad_filter const *biquad_filter, real normalized_frequency);
 void calculate_biquad_frequency_response_spectrum(s_biquad_filter const *biquad_filter, real *out_frequency_response, long frequency_response_length);
 
 #endif // __DSP_FILTER_HELPERS_H__

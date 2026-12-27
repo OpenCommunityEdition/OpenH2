@@ -367,7 +367,7 @@ struct weapon_trigger_definition
 	s_charging_fields charging;
 };
 
-struct s_melee_aim_assist_parameters
+struct melee_aim_assist_parameters
 {
 	real magnetism_angle;
 	real magnetism_distance;
@@ -396,7 +396,7 @@ struct weapon_first_person_interface_definition
 	tag_reference animations;
 };
 
-struct weapon_interface_definition
+struct weapon_interface_definition_new
 {
 	long unused[4];
 	tag_block first_person;                         /* weapon_first_person_interface_definition, by e_player_character_type */
@@ -426,7 +426,7 @@ struct _weapon_definition
 	tag_reference detonation_damage_effect;
 	tag_reference melee_attack_damage;
 	tag_reference melee_attack_response;
-	s_melee_aim_assist_parameters melee_aim_assist_parameters;
+	::melee_aim_assist_parameters melee_aim_assist_parameters;
 	s_melee_damage_parameters melee_damage_parameters;
 	byte melee_damage_reporting_type;
 	byte damage_reporting_unused;
@@ -459,7 +459,7 @@ struct _weapon_definition
 	short weapon_type;
 	short weapon_tracking_type;
 	short pad2;
-	weapon_interface_definition interface_definition;
+	weapon_interface_definition_new interface_definition;
 	tag_block predicted_resources;
 	tag_block magazines;                            /* weapon_magazine_definition */
 	tag_block triggers;                             /* weapon_trigger_definition */
@@ -487,5 +487,11 @@ struct weapon_definition
 /* ---------- macros */
 
 #define weapon_definition_get(index) ((struct weapon_definition *)tag_get(WEAPON_DEFINITION_TAG, index))
+
+#ifdef TAG_BUILD
+/* ---------- tag definitions */
+
+extern tag_reference_definition global_weapon_reference;
+#endif
 
 #endif // __WEAPON_DEFINITIONS_H__

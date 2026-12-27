@@ -46,9 +46,9 @@ c_network_storage_item_interface g_network_configuration_storage_interface(
 
 bool network_configuration_set_default_callback(c_network_storage_item_interface *interface_item)
 {
-	match_assert(THIS_FILE, 34, interface_item);
+	match_assert(THIS_FILE, 33, interface_item);
 	match_assert(THIS_FILE, 34, interface_item->get_total_size() == sizeof(s_network_configuration));
-	match_assert(THIS_FILE, 36, interface_item->get_file_header() == &g_network_configuration);
+	match_assert(THIS_FILE, 35, interface_item->get_file_header() == &g_network_configuration);
 
 	network_configuration_initialize_private();
 
@@ -111,7 +111,7 @@ static void network_configuration_initialize_private(void)
 					real maximum_required = static_cast<real>(k_16_player_required_bandwidth_per_channel_bps);
 					real maximum_desirable = static_cast<real>(k_16_player_desirable_bandwidth_per_channel_bps);
 					real time = static_cast<real>(player_count - 4) / 12.0f;
-					match_assert(THIS_FILE, 147, time>=0.0f&&time<=1.0f);
+					match_assert(THIS_FILE, 146, time>=0.0f&&time<=1.0f);
 					required_bandwidth_per_channel_bps = real_to_long_round(interpolate_linear(minimum_required, maximum_required, time));
 					desirable_bandwidth_per_channel_bps = real_to_long_round(interpolate_linear(minimum_desirable, maximum_desirable, time));
 				}
@@ -546,7 +546,7 @@ s_simulation_event_configuration const *network_configuration_get_event_configur
 {
 	s_simulation_event_configuration const *event_configuration = NULL;
 
-	match_assert(THIS_FILE, 864, IN_RANGE(event_type, 0, k_simulation_event_type_count-1));
+	match_assert(THIS_FILE, 763, IN_RANGE(event_type, 0, k_simulation_event_type_count-1));
 
 	event_configuration = &g_network_configuration.simulation.events[event_type];
 
@@ -555,7 +555,7 @@ s_simulation_event_configuration const *network_configuration_get_event_configur
 
 real network_configuration_get_event_zero_relevance_distance(long event_type)
 {
-	match_assert(THIS_FILE, 874, IN_RANGE(event_type, 0, k_simulation_event_type_count-1));
+	match_assert(THIS_FILE, 773, IN_RANGE(event_type, 0, k_simulation_event_type_count-1));
 
 	return g_network_configuration.simulation.events[event_type].zero_relevance_distance;
 }
@@ -564,7 +564,7 @@ s_simulation_entity_configuration const *network_configuration_get_entity_config
 {
 	s_simulation_entity_configuration const *entity_configuration = NULL;
 
-	match_assert(THIS_FILE, 884, IN_RANGE(entity_type, 0, k_simulation_entity_type_count-1));
+	match_assert(THIS_FILE, 783, IN_RANGE(entity_type, 0, k_simulation_entity_type_count-1));
 
 	entity_configuration = &g_network_configuration.simulation.entities[entity_type];
 
@@ -575,7 +575,7 @@ s_simulation_entity_creation_configuration const *network_configuration_get_enti
 {
 	s_simulation_entity_creation_configuration const *entity_creation_configuration = NULL;
 
-	match_assert(THIS_FILE, 896, IN_RANGE(entity_type, 0, k_simulation_entity_type_count-1));
+	match_assert(THIS_FILE, 795, IN_RANGE(entity_type, 0, k_simulation_entity_type_count-1));
 
 	entity_creation_configuration = &g_network_configuration.simulation.entities[entity_type].creation_configuration;
 
@@ -586,7 +586,7 @@ s_simulation_entity_update_configuration const *network_configuration_get_entity
 {
 	s_simulation_entity_update_configuration const *entity_update_configuration = NULL;
 
-	match_assert(THIS_FILE, 908, IN_RANGE(entity_type, 0, k_simulation_entity_type_count-1));
+	match_assert(THIS_FILE, 807, IN_RANGE(entity_type, 0, k_simulation_entity_type_count-1));
 
 	entity_update_configuration = &g_network_configuration.simulation.entities[entity_type].update_configuration;
 
@@ -747,7 +747,7 @@ static void network_configuration_initialize_simulation_event_constants(void)
 		s_simulation_event_configuration zero_simulation_event_configuration = { 0 };
 		for (long event_index = 0; event_index < k_simulation_event_type_count; event_index++)
 		{
-			match_assert(THIS_FILE, 1043, memcmp(&simulation_event_configuration[event_index], &zero_simulation_event_configuration, sizeof(zero_simulation_event_configuration)) != 0);
+			match_assert(THIS_FILE, 942, memcmp(&simulation_event_configuration[event_index], &zero_simulation_event_configuration, sizeof(zero_simulation_event_configuration)) != 0);
 		}
 	}
 }
@@ -814,7 +814,7 @@ static void network_configuration_initialize_simulation_entity_creation_constant
 		s_simulation_entity_creation_configuration zero_simulation_entity_creation_configuration = { 0 };
 		for (long entity_index = 0; entity_index < k_simulation_entity_type_count; entity_index++)
 		{
-			match_assert(THIS_FILE, 1111, memcmp(&simulation_entity_configuration[entity_index].creation_configuration, &zero_simulation_entity_creation_configuration, sizeof(zero_simulation_entity_creation_configuration)) != 0);
+			match_assert(THIS_FILE, 1010, memcmp(&simulation_entity_configuration[entity_index].creation_configuration, &zero_simulation_entity_creation_configuration, sizeof(zero_simulation_entity_creation_configuration)) != 0);
 		}
 	}
 }
@@ -1034,7 +1034,7 @@ static void network_configuration_initialize_simulation_entity_update_constants(
 		s_simulation_entity_update_configuration zero_simulation_entity_update_configuration = { 0 };
 		for (long entity_index = 0; entity_index < k_simulation_entity_type_count; entity_index++)
 		{
-			match_assert(THIS_FILE, 1340, memcmp(&simulation_entity_configuration[entity_index].update_configuration, &zero_simulation_entity_update_configuration, sizeof(zero_simulation_entity_update_configuration)) != 0);
+			match_assert(THIS_FILE, 1239, memcmp(&simulation_entity_configuration[entity_index].update_configuration, &zero_simulation_entity_update_configuration, sizeof(zero_simulation_entity_update_configuration)) != 0);
 		}
 	}
 }

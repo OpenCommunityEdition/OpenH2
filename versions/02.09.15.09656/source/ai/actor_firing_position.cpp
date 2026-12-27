@@ -204,11 +204,7 @@ static void pre_evaluator_global(long actor_index, firing_position_evaluation_co
 
 		if (evaluation_context->avoid_danger_zones)
 		{
-			match_vassert(
-				THIS_FILE,
-				275,
-				(actor->danger_zone.danger_type > _actor_danger_zone_none) && (PROP_REF_GET(actor->danger_zone.pref_index))->status >= _prop_status_acknowledged,
-				"(actor->danger_zone.danger_type > _actor_danger_zone_none) && prop_acknowledged(prop_ref_get(actor->danger_zone.pref_index))");
+			match_assert(THIS_FILE, 275, (actor->danger_zone.danger_type > _actor_danger_zone_none) && prop_acknowledged(prop_ref_get(actor->danger_zone.pref_index)));
 
 			real_vector3d danger_vector;
 			vector_from_points3d(&actor->danger_zone.position, &actor->danger_zone.predict_danger_position, &danger_vector);

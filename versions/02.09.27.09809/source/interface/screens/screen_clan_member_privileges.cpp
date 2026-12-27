@@ -67,7 +67,7 @@ void c_clan_member_privileges_list::try_setting_list_to_target_player_clan_privi
 	s_clan_member member;
 	user_interface_get_target_player_clan(&clan, &member);
 
-	bool valid = member.xuid.userid != 0;
+	bool valid = XUID_VALID(member.xuid);
 	if (valid)
 	{
 		switch (member.properties.privilege_level)

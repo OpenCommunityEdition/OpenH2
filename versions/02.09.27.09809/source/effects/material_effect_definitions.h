@@ -70,7 +70,7 @@ struct s_material_effect_material
 
 struct s_material_effect
 {
-	tag_block old_materials;
+	tag_block old_materials;                      /* s_material_effect_material_old */
 	tag_block sounds;                             /* s_material_effect_material */
 	tag_block effects;                            /* s_material_effect_material */
 };
@@ -80,8 +80,62 @@ struct s_material_effects_definition
 	tag_block effects;                            /* s_material_effect */
 };
 
+#ifdef TAG_BUILD
+
+struct s_material_effect_material_v1
+{
+	tag_reference effect_or_sound;
+	string_id material_name;
+	c_global_material_type runtime_material_type;
+	byte sweetener_mode;
+	byte pad;
+};
+
+struct s_material_effect_material_old
+{
+	tag_reference effect;
+	tag_reference sound;
+	string_id material_name;
+	c_global_material_type runtime_material_type;
+	word unused;
+	byte sweetener_mode;
+	byte pad[3];
+};
+
+struct s_material_effect_material_old_v1
+{
+	tag_reference effect;
+	tag_reference sound;
+	string_id material_name;
+	c_global_material_type runtime_material_type;
+	word unused;
+	byte sweetener_mode;
+	byte pad[3];
+	long unused1;
+};
+
+struct s_material_effect_v1
+{
+	tag_block materials;                          /* s_material_effect_material_old_v1 */
+	long unused[4];
+};
+
+struct s_material_effects_definition_v1
+{
+	tag_block effects;                            /* s_material_effect_v1 */
+	long unused[32];
+};
+
+#endif
+
 /* ---------- prototypes */
 
 e_effect_type get_collision_material_effect_type_from_sweetener_size(long sweetener_size);
+
+/* ---------- globals */
+
+#ifdef TAG_BUILD
+extern tag_reference_definition global_material_effects_reference;
+#endif
 
 #endif // __MATERIAL_EFFECT_DEFINITIONS_H__

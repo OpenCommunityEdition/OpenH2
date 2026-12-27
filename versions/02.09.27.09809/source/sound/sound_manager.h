@@ -149,7 +149,11 @@ union real_argb_color;
 struct real_decibel;
 union real_point3d;
 union real_vector3d;
-struct s_cache_file_sound_permutation;
+#ifdef TAG_BUILD
+struct s_sound_permutation;
+#else
+typedef struct s_cache_file_sound_permutation s_sound_permutation;
+#endif
 struct s_sound_channel_properties;
 struct s_sound_global_environment_parameters;
 struct s_sound_impulse_definition;
@@ -196,7 +200,7 @@ struct s_sound_tracker
 {
 	bool (*track_proc)(long source_identifier, long definition_index, void const *track_data, s_sound_source *source);
 	void (*notify_channel_proc)(long source_identifier, long definition_index, long sound_index, void *track_data);
-	void (*notify_proc)(long source_identifier, void const *track_data, long definition_index, long pitch_range_index, s_cache_file_sound_permutation const *permutation, real playing_time);
+	void (*notify_proc)(long source_identifier, void const *track_data, long definition_index, long pitch_range_index, s_sound_permutation const *permutation, real playing_time);
 	bool (*update_output_proc)(long source_identifier, long definition_index, void const *track_data, s_sound_output_parameters *output_parameters);
 	void (*on_stop_proc)(long source_identifier, long sound_index, e_sound_event_stop_reason reason);
 	void (*on_scripted_stop_proc)(long source_identifier, long sound_index);
@@ -296,7 +300,7 @@ void sound_set_playing_permutation(long sound_index, long new_definition_index, 
 bool sound_update_readiness(long sound_index);
 short sound_find_like_channel(long sound_index, short *channel_indices, short channel_count);
 unsigned char sound_manager_get_flip_flop(void);
-void channel_queue_sound(short channel_index, s_cache_file_sound_permutation *permutation, short chunk_index);
+void channel_queue_sound(short channel_index, s_sound_permutation *permutation, short chunk_index);
 void channel_properties_initialize_from_sound(short channel_index, sound_datum const *sound, s_sound_output_parameters const *channel_output_parameters, s_sound_channel_properties *channel_properties);
 void channel_initialize(short channel_index, s_sound_channel_properties const *channel_properties);
 void channel_update_properties(short channel_index, s_sound_channel_properties const *channel_properties, bool gain_only);

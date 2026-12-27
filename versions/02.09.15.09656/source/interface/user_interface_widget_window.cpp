@@ -43,7 +43,7 @@ enum
 
 struct s_shape_group_reference
 {
-	tag_block unknown0;
+	tag_block shapes;
 	tag_block model_scenes;
 	tag_block bitmaps;
 };

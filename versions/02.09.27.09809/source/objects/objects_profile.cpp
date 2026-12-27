@@ -204,25 +204,25 @@ void object_profile_record_animation_timing(long object_index, c_model_animation
 			}
 			else
 			{
-				unsigned long used_node_flags[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_NODES_PER_MODEL)];
+				unsigned long animated_node_flags[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_NODES_PER_MODEL)];
 
-				csmemset(used_node_flags, 0, BIT_VECTOR_SIZE_IN_LONGS(animation->node_count) * sizeof(unsigned long));
+				csmemset(animated_node_flags, 0, BIT_VECTOR_SIZE_IN_LONGS(animation->node_count) * sizeof(unsigned long));
 
 				if (animation_data.contains_static_node_flags_data())
 				{
-					bit_vector_or(animation->node_count, used_node_flags, animation_data.get_static_rotation_flags(), used_node_flags);
-					bit_vector_or(animation->node_count, used_node_flags, animation_data.get_static_translation_flags(), used_node_flags);
-					bit_vector_or(animation->node_count, used_node_flags, animation_data.get_static_scale_flags(), used_node_flags);
+					bit_vector_or(animation->node_count, animated_node_flags, animation_data.get_static_rotation_flags(), animated_node_flags);
+					bit_vector_or(animation->node_count, animated_node_flags, animation_data.get_static_translation_flags(), animated_node_flags);
+					bit_vector_or(animation->node_count, animated_node_flags, animation_data.get_static_scale_flags(), animated_node_flags);
 				}
 
 				if (animation_data.contains_animated_node_flags_data())
 				{
-					bit_vector_or(animation->node_count, used_node_flags, animation_data.get_animated_rotation_flags(), used_node_flags);
-					bit_vector_or(animation->node_count, used_node_flags, animation_data.get_animated_translation_flags(), used_node_flags);
-					bit_vector_or(animation->node_count, used_node_flags, animation_data.get_animated_scale_flags(), used_node_flags);
+					bit_vector_or(animation->node_count, animated_node_flags, animation_data.get_animated_rotation_flags(), animated_node_flags);
+					bit_vector_or(animation->node_count, animated_node_flags, animation_data.get_animated_translation_flags(), animated_node_flags);
+					bit_vector_or(animation->node_count, animated_node_flags, animation_data.get_animated_scale_flags(), animated_node_flags);
 				}
 
-				node_count = bit_vector_count_bits(used_node_flags, animation->node_count);
+				node_count = bit_vector_count_bits(animated_node_flags, animation->node_count);
 			}
 
 			if (animation->contains_compressed_data())

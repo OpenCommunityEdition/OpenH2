@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from boot_roots import roots
-from boot_symbols import (ENTRY, ROOT, TARGET, WINDOWS, check_machine, diagnostic, enum_headers,
+from boot_symbols import (CONFIGURATION, ENTRY, ROOT, TARGET, WINDOWS, check_machine, diagnostic, enum_headers,
                           function_name, inputs, read_symbols, source_index)
 from check_x86 import check_image, compiler, sep27_cpp_flags
 from libraries import BUILD, make
@@ -160,7 +160,7 @@ def compile_game(directory, units, files, sdl, vulkan):
     (directory / "unicode.inc").write_text(unicode_strings(), encoding="utf-8")
     common = ["-O1", "-msse2", "-DOPENH2_NATIVE", "-ftrivial-auto-var-init=zero",
               "-fno-color-diagnostics", "-I", PORT / "include"]
-    game = [*common, "-fms-extensions", "-fasm-blocks", "-fshort-wchar", "-ffunction-sections",
+    game = [*common, "-D_XBOX", "-fms-extensions", "-fasm-blocks", "-fshort-wchar", "-ffunction-sections",
             "-fdata-sections", "-Wno-microsoft-enum-forward-reference", "-I", SOURCE]
     if not WINDOWS:
         game += ["-malign-double", "-mlong-double-64", "-fno-pic", "-fno-pie"]
@@ -177,6 +177,10 @@ def compile_game(directory, units, files, sdl, vulkan):
              "c": [*compiler(), *game, "-x", "c", "-std=gnu89", "-Werror=implicit-function-declaration"],
              "native": native, "queue": [*native, "-I", directory, "-fms-extensions", "-fasm-blocks",
                                           *sep27_cpp_flags()]}
+    # Read the host declarations before libtiff's compatibility header redefines const.
+    flags["tiff"] = [*flags["c"], "-include", "stdio.h", "-include", "io.h"]
+    if not WINDOWS:
+        flags["tiff"] += ["-I", PORT / "include/linux"]
     check_abi(directory, flags)
 
     def compile_one(job):
@@ -185,6 +189,8 @@ def compile_game(directory, units, files, sdl, vulkan):
         if path in units:
             source = SOURCE / path
             kind = "c" if path.endswith(".c") else "cpp"
+            if path.startswith("libtiff/"):
+                kind = "tiff"
         else:
             source = PORT / path
             kind = {ASYNC: "queue", SHELL: "queue", INPUT: "queue", FILE_REFERENCES: "queue", FONT_FILES: "queue",
@@ -667,6 +673,8 @@ def check_regressions(report):
 
 
 def changes(before, after):
+    if before.get("configuration") != after["configuration"] or before["units"].keys() != after["units"].keys():
+        raise ValueError("Expected the same Xbox configuration and source list")
     if any(before[key] != after[key] for key in ("target", "compiler", "linker", "stdlib", "flags", "schema")):
         raise ValueError("Expected a report from the same target and toolchain with identical flags")
     result = {"revision": before["revision"]}
@@ -698,12 +706,16 @@ def accept_build(report, report_only):
         raise SystemExit("Previously compiled units are blocked")
     if report_only:
         return False
+    if report.get("configuration") != "tu15_debug":
+        raise SystemExit("Only TU 1.5 Debug can be installed as the game")
     if blocked or link["status"] != "linked":
         raise SystemExit("Incomplete game")
     return True
 
 
 def build_game(report_only, previous, test_vulkan=False):
+    if not report_only and CONFIGURATION != "tu15_debug":
+        raise SystemExit("TU 1.5 Debug integration pending. Use game --report-only for sep27 code verification.")
     units, host = inputs()
     files = select_sources(units, host)
     sdl, vulkan, library, runtime = make(OUTPUT)
@@ -725,7 +737,7 @@ def build_game(report_only, previous, test_vulkan=False):
         extra = link_evidence(directory, objects, units, link)
         causes = Counter(b["header"] or b["reason"] for b in blocked.values())
         print("First failures:", causes.most_common(12))
-        report = dict(schema=1, target=TARGET + "-x86", revision=subprocess.check_output(
+        report = dict(schema=1, configuration=CONFIGURATION, target=TARGET + "-x86", revision=subprocess.check_output(
                           ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                       compiler=version(compiler()), stdlib=standard_library(),
                       linker=version(["lld-link" if WINDOWS else "ld.lld"]),

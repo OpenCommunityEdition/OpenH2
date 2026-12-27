@@ -55,7 +55,11 @@ static void add_widgets_to_render_list_recursive(
 	s_depth_sorted_widget render_list[],
 	long *render_count);
 static int __cdecl widget_depth_sort_proc(void const *a, void const *b);
+#ifdef _XBOX
 static void supablur(real amount);
+#else
+void supablur(real amount);
+#endif
 
 /* ---------- public code */
 
@@ -233,10 +237,12 @@ void c_user_interface_channel::render(rectangle2d const *bounds)
 	{
 		user_interface_render_quad_in_viewport(bounds, tint_color);
 	}
+#ifdef _XBOX
 	if (apply_blur)
 	{
 		supablur(overlay_alpha);
 	}
+#endif
 
 	if (m_outgoing_screen != NULL)
 	{
@@ -504,7 +510,9 @@ void c_user_interface_channel::transition_out()
 
 void c_user_interface_channel::user_interface_channel_render_internal(rectangle2d const *bounds, c_screen_widget *screen)
 {
+#ifdef _XBOX
 	if (!rasterizer_ui_progress_running())
+#endif
 	{
 		long count = 0;
 		s_depth_sorted_widget render_list[k_maximum_rendered_widgets_per_window];
@@ -522,7 +530,7 @@ void c_user_interface_channel::user_interface_channel_render_internal(rectangle2
 
 		for (long i = 0; i < count; i++)
 		{
-			if (render_list[i].depth >= near_clip && render_list[i].depth <= far_clip)
+			if (near_clip <= render_list[i].depth && render_list[i].depth <= far_clip)
 			{
 				render_list[i].widget->render(bounds);
 			}
@@ -798,6 +806,7 @@ static int __cdecl widget_depth_sort_proc(void const *a, void const *b)
 	return result;
 }
 
+#ifdef _XBOX
 static void supablur(real amount)
 {
 	real blur_amount = 3.75f * amount;
@@ -822,3 +831,8 @@ static void supablur(real amount)
 		0.0f);
 	output_target = output_target;
 }
+#else
+void supablur(real amount)
+{
+}
+#endif

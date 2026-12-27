@@ -1,5 +1,7 @@
 /* ---------- headers */
 
+#ifdef _XBOX
+
 #include <xtl.h>
 #include "cseries/cseries.h"
 #include "cseries/profile.h"
@@ -385,3 +387,5 @@ void c_default_dsound_mixbin_config::setup_speaker_mixbins(s_platform_sound_sour
 
 	profile_exit(profile_section_platform_sound_build_mixbins);
 }
+
+#endif // _XBOX

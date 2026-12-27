@@ -266,7 +266,7 @@ long constant_pool_string_size_function(void const *data)
 	char const *string = (char const *)data;
 	long length = strlen_debug(string) + 1;
 
-	match_vassert(THIS_FILE, 311, strlen_debug("") == 0, "strlen(\"\") == 0");
+	match_assert(THIS_FILE, 311, strlen("") == 0);
 
 	return length;
 }

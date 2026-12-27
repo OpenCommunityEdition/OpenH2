@@ -2,6 +2,9 @@
 
 #include "cseries/cseries.h"
 #include "bink/bink_playback.h"
+
+#ifdef _XBOX
+
 #include "bink/bink_sdk.h"
 #include "bitmaps/bitmaps.h"
 #include "cache/texture_cache.h"
@@ -351,7 +354,7 @@ void bink_playback_start(char const *full_pathname, unsigned long flags)
 					bink_globals.screen_geometry_parameters.point_sampled = false;
 					bink_globals.screen_geometry_parameters.framebuffer_blend_function = _shader_framebuffer_blend_function_alpha_multiply_add;
 
-					bink_bitmap.signature = BITMAP_SIGNATURE;
+					bink_bitmap.signature = k_bitmap_signature;
 					bink_bitmap.width = bink_globals.bink_frame_width;
 					bink_bitmap.height = bink_globals.bink_frame_height;
 					bink_bitmap.depth = 1;
@@ -782,3 +785,79 @@ void play_bink_movie(char const *name)
 		bink_playback_start(fullpath, FLAG(_bink_playback_button_click_stops_movie_bit) | FLAG(_bink_playback_prevent_events_to_ui_bit) | FLAG(_bink_playback_dont_render_ui_bit));
 	}
 }
+
+#else // !_XBOX
+
+/* the programs for Windows play no movies */
+
+/* ---------- globals */
+
+bool debug_bink;
+
+/* ---------- public code */
+
+void bink_playback_initialize(void)
+{
+}
+
+void bink_playback_dispose(void)
+{
+}
+
+void bink_playback_prepare_for_game_state_load(long game_state_flags)
+{
+}
+
+bool bink_playback_active(void)
+{
+	return false;
+}
+
+bool bink_playback_ui_rendering_inhibited(void)
+{
+	return false;
+}
+
+void bink_playback_update(void)
+{
+}
+
+void bink_playback_render(void)
+{
+}
+
+void bink_playback_start(char const *full_pathname, unsigned long flags)
+{
+}
+
+bool bink_playback_in_progress(void)
+{
+	return false;
+}
+
+long bink_playback_time_left_hs_ticks(void)
+{
+	return 0;
+}
+
+void bink_playback_stop(void)
+{
+}
+
+void bink_notify_load_masking_complete(void)
+{
+}
+
+void play_credits_movie(void)
+{
+}
+
+void play_bink_movie(char const *name)
+{
+}
+
+void bink_playback_stop_due_to_input_device_change(void)
+{
+}
+
+#endif // !_XBOX

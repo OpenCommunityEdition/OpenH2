@@ -312,19 +312,19 @@ void render_objects_cache_first_person_models(void)
 			if (material->shader.index != NONE)
 			{
 				s_shader_definition const *shader = (s_shader_definition *)tag_get(SHADER_DEFINITION_TAG, material->shader.index);
-				s_shader_postprocess_definition_new const *shader_postprocess_definition = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, 0, s_shader_postprocess_definition_new);
+				s_shader_postprocess_definition_new const *postprocess_def = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, 0, s_shader_postprocess_definition_new);
 
-				for (long postprocess_bitmap_index = 0; postprocess_bitmap_index < shader_postprocess_definition->bitmaps.count; postprocess_bitmap_index++)
+				for (long postprocess_bitmap_index = 0; postprocess_bitmap_index < postprocess_def->bitmaps.count; postprocess_bitmap_index++)
 				{
-					s_shader_postprocess_bitmap_new const *postprocess_bitmap = shader_postprocess_definition->get_bitmap(postprocess_bitmap_index);
+					s_shader_postprocess_bitmap_new const *postprocess_bitmap = postprocess_def->get_bitmap(postprocess_bitmap_index);
 
 					if (postprocess_bitmap->bitmap_group_index != NONE)
 					{
-						bitmap_group const *group = bitmap_group_get(postprocess_bitmap->bitmap_group_index);
+						bitmap_group const *bitmap_group = bitmap_group_get(postprocess_bitmap->bitmap_group_index);
 
-						for (long bitmap_index = 0; bitmap_index < group->bitmaps.count; bitmap_index++)
+						for (long bitmap_index = 0; bitmap_index < bitmap_group->bitmaps.count; bitmap_index++)
 						{
-							bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
+							bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, bitmap_index, bitmap_data);
 
 							if (bitmap)
 							{
@@ -427,14 +427,14 @@ bool render_object_should_cast_lightmap_shadows(long object_index, real *out_lig
 		case _object_lightmap_shadow_mode_default:
 			if (object_type == _object_type_biped || object_type == _object_type_vehicle)
 			{
-				real_point3d bounding_center;
+				real_point3d object_center;
 				real radius;
 				real lod_distance;
 				byte model_alpha;
 				byte shadow_alpha;
 
-				object_get_bounding_sphere(object_index, &bounding_center, &radius);
-				lod_distance = distance3d(&render.camera.position, &bounding_center);
+				object_get_bounding_sphere(object_index, &object_center, &radius);
+				lod_distance = distance3d(&render.camera.position, &object_center);
 				lod_distance *= render.camera.field_of_view_scale;
 				render_lod_new_compute_alpha_and_shadow_alpha(object_index, lod_distance, &model_alpha, &shadow_alpha);
 				lightmap_shadow_alpha = shadow_alpha / 255.0f;
@@ -476,11 +476,11 @@ bool render_object_should_cast_lightmap_shadows(long object_index, real *out_lig
 	if (TEST_MASK(FLAG(object_get_type(object_index)), _object_mask_unit))
 	{
 		bool active = false;
-		real active_camouflage = 0.0f;
+		real active_camo_amount = 0.0f;
 
-		if (unit_compute_function_value(object_index, _string_id_active_camouflage, &active_camouflage, &active))
+		if (unit_compute_function_value(object_index, _string_id_active_camouflage, &active_camo_amount, &active))
 		{
-			lightmap_shadow_alpha = (1.0f - active_camouflage) * lightmap_shadow_alpha;
+			lightmap_shadow_alpha = (1.0f - active_camo_amount) * lightmap_shadow_alpha;
 
 			if (lightmap_shadow_alpha <= 0.0f)
 			{
@@ -568,7 +568,7 @@ render_lighting *object_update_cached_render_lighting(long object_index, real le
 			object_datum const *parent_object = object_get(ultimate_parent_index);
 			object_definition const *definition = object_definition_get(parent_object->definition_index);
 			unsigned long flags = 0;
-			render_radiosity radiosity;
+			render_radiosity radiosity_storage;
 
 			if (parent_object->object.flags.test(_object_static_lighting_raycast_sideways_bit))
 			{
@@ -580,8 +580,8 @@ render_lighting *object_update_cached_render_lighting(long object_index, real le
 				SET_FLAG(flags, _distant_lighting_raycast_sideways_bit, true);
 			}
 
-			lights_prepare_for_object_static(ultimate_parent_index, true, &radiosity);
-			build_distant_lights(flags, definition->object.type, &radiosity, &lighting_storage);
+			lights_prepare_for_object_static(ultimate_parent_index, true, &radiosity_storage);
+			build_distant_lights(flags, definition->object.type, &radiosity_storage, &lighting_storage);
 			lighting = &lighting_storage;
 		}
 	}

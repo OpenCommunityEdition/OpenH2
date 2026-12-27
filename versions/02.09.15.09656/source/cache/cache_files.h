@@ -64,7 +64,7 @@ struct s_cache_file_header
 	c_static_string<32> build_number;
 	short scenario_type;
 	unsigned long checksum;
-	byte unknown148[4];
+	byte compressed[4];
 	s_file_last_modification_date slot_modification_date;
 	long low_detail_texture_number;
 	long low_detail_texture_offset;

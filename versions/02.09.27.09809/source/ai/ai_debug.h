@@ -555,6 +555,11 @@ real_point3d *ai_debug_drawstack(void);
 void ai_debug_drawstack_setup(real_point3d const *drawstack_base);
 void ai_debug_select_squad(long squad_index);
 void ai_debug_select_actor(long squad_index, long actor_index);
+#ifdef TAG_BUILD
+long ai_debug_get_selected_squad(void);
+long ai_debug_get_selected_actor(void);
+void ai_debug_select_actor_by_object(long object_index);
+#endif
 void ai_scripting_break_on_vocalization(string_id vocalization_name_id);
 
 #ifdef DEBUG

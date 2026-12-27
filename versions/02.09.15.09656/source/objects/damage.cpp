@@ -1078,11 +1078,11 @@ static bool area_effect_damage_test_obstruction(long object_index, real_point3d 
 		obstructed = true;
 
 		{
-			real_vector3d core_axis;
+			real_vector3d axis;
 
-			vector_from_points3d(&damage_data->epicenter, closest_point, &core_axis);
-			normalize3d(perpendicular3d(&core_axis, &x_axis));
-			normalize3d(cross_product3d(&core_axis, &x_axis, &y_axis));
+			vector_from_points3d(&damage_data->epicenter, closest_point, &axis);
+			normalize3d(perpendicular3d(&axis, &x_axis));
+			normalize3d(cross_product3d(&axis, &x_axis, &y_axis));
 		}
 
 		for (long core_index = 0; core_index < NUMBER_OF_AREA_OF_EFFECT_CORE_RAYS; core_index++)
@@ -1265,26 +1265,26 @@ static void area_of_effect_cause_damage_to_object(s_damage_data *damage_data, lo
 		}
 		else
 		{
-			real const distance_epsilon = 0.05f * 0.05f;
+			real const distance_squared_epsilon = 0.05f * 0.05f;
 			c_havok_component *havok_component = NULL;
-			real_point3d center_of_mass;
+			real_point3d object_center;
 
 			if (object->object.havok_component_index != NONE
 				&& (havok_component = havok_component_get(object->object.havok_component_index)) != NULL
 				&& havok_component->get_rigid_body_count() != 0
 				&& !havok_component_has_any_fixed_rigid_bodies(havok_component))
 			{
-				havok_component->get_rigid_body_world_center_of_mass(0, &center_of_mass);
+				havok_component->get_rigid_body_world_center_of_mass(0, &object_center);
 			}
 			else
 			{
-				center_of_mass = object->object.bounding_sphere_center;
+				object_center = object->object.bounding_sphere_center;
 			}
 
-			vector_from_points3d(&damage_data->epicenter, &center_of_mass, &damage_data->aoe_force_direction);
+			vector_from_points3d(&damage_data->epicenter, &object_center, &damage_data->aoe_force_direction);
 			normalize3d(&damage_data->aoe_force_direction);
 
-			if (distance_squared3d(&closest_point_on_object, &damage_data->epicenter) < distance_epsilon)
+			if (distance_squared3d(&closest_point_on_object, &damage_data->epicenter) < distance_squared_epsilon)
 			{
 				negate_vector3d(&closest_normal_on_object, &closest_normal_on_object);
 				add_vectors3d(&damage_data->aoe_force_direction, &closest_normal_on_object, &damage_data->aoe_force_direction);
@@ -2985,11 +2985,11 @@ static void damage_spawn_damage_effect_from_marker_name(long definition_index, l
 static void destroy_child_objects_from_marker_name(long object_index, string_id marker_name)
 {
 	object_datum const *object = object_get(object_index);
-	object_definition const *object_definition = object_definition_get(object->definition_index);
+	object_definition const *definition = object_definition_get(object->definition_index);
 
-	if (object_definition->object.model.index != NONE)
+	if (definition->object.model.index != NONE)
 	{
-		s_model_definition const *model = model_definition_get(object_definition->object.model.index);
+		s_model_definition const *model = model_definition_get(definition->object.model.index);
 		long variant_count = model->variants.count;
 		long variant_index;
 

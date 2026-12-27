@@ -5,7 +5,7 @@
 #include "interface/terminal.h"
 #include "math/color_math.h"
 
-#include <xtl.h>
+#include "cseries/system_headers.h"
 #include <xbdm.h>
 
 /* ---------- globals */

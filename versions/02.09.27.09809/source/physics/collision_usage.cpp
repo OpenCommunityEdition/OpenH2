@@ -11,11 +11,12 @@
 #include "math/integer_math.h"
 #include "physics/collision_bsp_definitions.h"
 #include "physics/collision_usage.h"
+#include "physics/collisions.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_text.h"
-#include "scenario/scenario.h"
 #include "structures/structure_bsp_definitions.h"
 #include "text/draw_string.h"
+#include "text/font_cache.h"
 #include "text/font_group.h"
 
 #include <stdlib.h>
@@ -244,11 +245,10 @@ static void collision_log_store_period(short collision_period)
 		if (collision_period != NONE)
 		{
 			bool first_period[2];
-			long pass_index;
 
 			match_assert(THIS_FILE, 298, (collision_period >= 0) && (collision_period < NUMBER_OF_COLLISION_TIME_PERIODS));
 
-			for (pass_index = 0; pass_index < (long)NUMBEROF(first_period); pass_index++)
+			for (long pass_index = 0; pass_index < (long)NUMBEROF(first_period); pass_index++)
 			{
 				struct collision_period *period = pass_index == 0 ? &collision_usage_this_frame_buffer[collision_period] : &collision_usage_this_frame_buffer[k_collision_period_total];
 
@@ -301,11 +301,11 @@ void collision_log_render(void)
 	{
 		char linebuf[2048];
 		short function_index;
-		rectangle2d frame_bounds;
+		rectangle2d screen_bounds;
 		short debug_string_position;
 
-		rasterizer_get_frame_bounds(&frame_bounds);
-		debug_string_position = frame_bounds.y1 - 50;
+		rasterizer_get_frame_bounds(&screen_bounds);
+		debug_string_position = screen_bounds.y1 - 50;
 
 		for (function_index = NUMBER_OF_COLLISION_FUNCTION_TYPES - 1; function_index >= 0; function_index--)
 		{
@@ -428,7 +428,7 @@ void collision_log_render(void)
 					rectangle2d bounds;
 					point2d cursor;
 
-					bounds.x0 = frame_bounds.x0;
+					bounds.x0 = screen_bounds.x0;
 					bounds.y0 = debug_string_position;
 					bounds.x1 = SHORT_MAX;
 					bounds.y1 = SHORT_MAX;

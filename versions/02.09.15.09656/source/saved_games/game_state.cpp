@@ -260,13 +260,13 @@ void *game_state_malloc(char const *name, char const *type, long unaligned_size)
 	return address;
 }
 
-void *game_state_malloc_aligned(char const *name, char const *type, long size, long alignment_bits)
+void *game_state_malloc_aligned(char const *name, char const *type, long in_size, long alignment_bits)
 {
 	match_vassert(THIS_FILE, 393, alignment_bits > 2, "trying to align by hand on boundries of 4 bytes or less is unnessesary");
 	match_vassert(THIS_FILE, 394, alignment_bits < 6, "trying to align by hand on boundries greater than 32bytes is silly");
 
-	long padded_size = size + FLAG(alignment_bits);
-	void *address = game_state_malloc(name, type, padded_size);
+	long request_size = in_size + FLAG(alignment_bits);
+	void *address = game_state_malloc(name, type, request_size);
 
 	address = (void *)align_address((unsigned int)address, alignment_bits);
 

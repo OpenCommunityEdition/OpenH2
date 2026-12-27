@@ -22,6 +22,9 @@ enum e_decal_definition_flags
 	_decal_definition_SAPIEN_ONLY_incremental_counter_bit,
 	_decal_definition_animation_loop_bit,
 	_decal_definition_preserve_aspect_bit,
+#ifdef TAG_BUILD
+	_decal_definition_unused_bit,
+#endif
 	NUMBER_OF_DECAL_DEFINITION_FLAGS
 };
 
@@ -68,7 +71,14 @@ struct decal_definition
 	byte unknown44[0x28];
 	_shader_decal shader;
 	real runtime_maximum_sprite_extent;
-	byte unknownA8[0x4];
+	word runtime_incremental_counter;
+	word pad;
 };
+
+/* ---------- globals */
+
+#ifdef TAG_BUILD
+extern tag_reference_definition global_decal_reference;
+#endif
 
 #endif // __DECAL_DEFINITIONS_H__

@@ -1397,10 +1397,10 @@ void squad_group_update_status(long squad_group_index)
 
 void squads_update_orders(void)
 {
-	squad_group_iterator iterator;
-	squad_group_iterator_new(&iterator);
+	squad_group_iterator sg_iterator;
+	squad_group_iterator_new(&sg_iterator);
 	squad_group_datum *squad_group;
-	while ((squad_group = squad_group_iterator_next(&iterator)) != NULL)
+	while ((squad_group = squad_group_iterator_next(&sg_iterator)) != NULL)
 	{
 		if (squad_group->next_order_timer > 0)
 		{
@@ -1408,10 +1408,10 @@ void squads_update_orders(void)
 		}
 	}
 
-	squad_iterator squad_iterator;
-	squad_iterator_new(&squad_iterator);
+	squad_iterator s_iterator;
+	squad_iterator_new(&s_iterator);
 	squad_datum *squad;
-	while ((squad = squad_iterator_next(&squad_iterator)) != NULL)
+	while ((squad = squad_iterator_next(&s_iterator)) != NULL)
 	{
 		if (squad->next_order_timer > 0)
 		{
@@ -1419,21 +1419,21 @@ void squads_update_orders(void)
 		}
 	}
 
-	squad_group_iterator_new(&iterator);
-	while ((squad_group = squad_group_iterator_next(&iterator)) != NULL)
+	squad_group_iterator_new(&sg_iterator);
+	while ((squad_group = squad_group_iterator_next(&sg_iterator)) != NULL)
 	{
 		if (squad_group->parent_index == NONE)
 		{
-			squad_group_update_orders(iterator.index, NONE);
+			squad_group_update_orders(sg_iterator.index, NONE);
 		}
 	}
 
-	squad_iterator_new(&squad_iterator);
-	while ((squad = squad_iterator_next(&squad_iterator)) != NULL)
+	squad_iterator_new(&s_iterator);
+	while ((squad = squad_iterator_next(&s_iterator)) != NULL)
 	{
 		if (squad->parent_index == NONE)
 		{
-			squad_update_orders(squad_iterator.index, NONE);
+			squad_update_orders(s_iterator.index, NONE);
 		}
 	}
 }

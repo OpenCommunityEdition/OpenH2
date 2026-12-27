@@ -20,6 +20,7 @@
 #include "interface/user_interface_widget_list.h"
 #include "interface/user_interface_widget_tab_view.h"
 #include "interface/user_interface_widget_window.h"
+#include "main/console.h"
 #include "math/color_math.h"
 #include "math/integer_math.h"
 #include "memory/data.h"
@@ -43,10 +44,38 @@ enum
 
 struct s_shape_group_reference
 {
-	tag_block unknown0;
+	tag_block shapes;
 	tag_block model_scenes;
 	tag_block bitmaps;
 };
+
+#ifdef DEBUG
+
+/* A tab of the screen that ui_debug_screen_tag loads, whose code knows nothing of the panes of the tag. */
+class c_screen_test_tab : public c_screen_widget
+{
+public:
+	c_screen_test_tab() :
+		c_screen_widget(_screen_test, _user_interface_channel_gameshell_screen, _console_window, NONE)
+	{
+	}
+
+	virtual void initialize(c_screen_widget_setup_parameters *parameters)
+	{
+		c_user_interface_widget::initialize();
+	}
+
+	virtual c_screen_widget *(*get_load_function())(c_screen_widget_setup_parameters *)
+	{
+		return NULL;
+	}
+};
+
+/* ---------- prototypes */
+
+static void add_test_tab(c_screen_widget *screen, c_tab_view_widget *tab_view);
+
+#endif
 
 /* ---------- public code */
 
@@ -77,6 +106,19 @@ void c_screen_widget::pre_initialize()
 void c_screen_widget::post_initialize()
 {
 	m_initialized = true;
+
+#ifdef DEBUG
+	if (user_interface_debug_display_screen_tag_path())
+	{
+		long tag_index = user_interface_locate_tag(get_id());
+
+		if (tag_index != NONE)
+		{
+			console_printf(tag_get_name(tag_index));
+		}
+	}
+#endif
+
 	s_user_interface_screen_widget_definition const *definition = get_screen_definition();
 	if (definition != NULL)
 	{
@@ -224,6 +266,20 @@ s_window_pane_reference const *c_screen_widget::get_primary_pane_definition()
 	return result;
 }
 
+#ifdef DEBUG
+static void add_test_tab(c_screen_widget *screen, c_tab_view_widget *tab_view)
+{
+	c_screen_test_tab *tab = UI_NEW(THIS_FILE, 349) c_screen_test_tab();
+
+	if (tab != NULL)
+	{
+		tab->set_id(screen->get_id());
+		tab->set_allocated(true);
+		tab_view->add_child_widget(tab);
+	}
+}
+#endif
+
 void c_screen_widget::setup_from_tag(long tag_index, s_screen_layout_map *expected_layout)
 {
 	s_user_interface_screen_widget_definition const *definition = get_screen_definition();
@@ -256,6 +312,16 @@ void c_screen_widget::setup_from_tag(long tag_index, s_screen_layout_map *expect
 
 				for (short i = 0; i < definition->panes.count; i++)
 				{
+#ifdef DEBUG
+					if (pane == NULL && is_tabbed)
+					{
+						for (long tab_index = 0; tab_index < definition->panes.count; tab_index++)
+						{
+							add_test_tab(this, expected_layout->tab_view);
+						}
+						pane = expected_layout->tab_view->get_children();
+					}
+#endif
 					match_vassert(THIS_FILE, 428, pane!=NULL, "not enough tabbed view panes in code for what the screen tag specified");
 					match_assert(THIS_FILE, 429, pane->get_type()==_widget_type_screen);
 

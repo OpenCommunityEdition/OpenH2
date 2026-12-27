@@ -67,7 +67,7 @@ jobs:
         run: ${{ matrix.python }} port/build.py host
       - name: Inventory sep27 compile blockers and x86 boot symbols
         run: ${{ matrix.python }} port/tools/boot_symbols.py
-      - name: Select LLVM 23 for the Windows file checks and game with the MSVC standard library
+      - name: Select LLVM 23 for Windows sep27 checks with the MSVC standard library
         if: runner.os == 'Windows'
         shell: bash
         run: |
@@ -84,10 +84,10 @@ jobs:
           cygpath -aw "$(dirname "$compiler")" >> "$GITHUB_PATH"
       - name: Exercise sep27 file reads, threaded copies and utility drive recovery
         run: ${{ matrix.python }} port/tests/check_file_reads.py
-      - name: Check the Windows game link and entry after device failure
+      - name: Verify the sep27 Windows link inventory and entry after device failure
         if: runner.os == 'Windows'
         run: ${{ matrix.python }} port/build.py game --report-only
-      - name: Check the Linux game link and entry with and without Vulkan
+      - name: Verify the sep27 Linux link inventory and entry with and without Vulkan
         if: runner.os == 'Linux'
         env:
           SDL_VIDEO_DRIVER: x11

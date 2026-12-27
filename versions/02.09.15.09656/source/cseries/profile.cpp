@@ -399,13 +399,13 @@ bool profile_active(void)
 void profile_set_mode_by_name(char const *name)
 {
 	e_profile_mode mode = _profile_mode_none;
-	e_profile_mode mode_index;
+	e_profile_mode profile_index;
 
-	for (mode_index = _profile_mode_cpu; mode_index < k_profile_mode_count; mode_index++)
+	for (profile_index = _profile_mode_cpu; profile_index < k_profile_mode_count; profile_index++)
 	{
-		if (strcmp(name, k_profile_mode_names[mode_index]) == 0)
+		if (strcmp(name, k_profile_mode_names[profile_index]) == 0)
 		{
-			mode = mode_index;
+			mode = profile_index;
 			break;
 		}
 	}
@@ -414,9 +414,9 @@ void profile_set_mode_by_name(char const *name)
 	{
 		console_printf("unknown profile mode '%s', valid modes are:", name);
 
-		for (mode_index = _profile_mode_cpu; mode_index < k_profile_mode_count; mode_index++)
+		for (profile_index = _profile_mode_cpu; profile_index < k_profile_mode_count; profile_index++)
 		{
-			console_printf("    %s", k_profile_mode_names[mode_index]);
+			console_printf("    %s", k_profile_mode_names[profile_index]);
 		}
 	}
 
@@ -927,18 +927,18 @@ void profile_generate_dump_file_reference(s_file_reference *reference, char cons
 
 	do
 	{
-		char name[256];
+		char dump_name[256];
 		char *dash;
 
-		csnzprintf(name, sizeof(name), "%s_%08x%s", k_profile_mode_names[profile_globals.current_profile_mode], dump_index, suffix == NULL ? "" : suffix);
+		csnzprintf(dump_name, sizeof(dump_name), "%s_%08x%s", k_profile_mode_names[profile_globals.current_profile_mode], dump_index, suffix == NULL ? "" : suffix);
 		dump_index++;
 
-		while ((dash = strchr(name, '-')) != NULL)
+		while ((dash = strchr(dump_name, '-')) != NULL)
 		{
 			*dash = '_';
 		}
 
-		file_reference_set_name(reference, name);
+		file_reference_set_name(reference, dump_name);
 	} while (file_exists(reference));
 }
 
@@ -1280,12 +1280,12 @@ static void profile_interval_begin(void)
 
 	if (profile_globals.fastcap_enabled)
 	{
-		s_file_reference reference;
-		char path[k_maximum_filename_length];
+		s_file_reference dump_file;
+		char profile_file_name[k_maximum_filename_length];
 
-		profile_generate_dump_file_reference(&reference, NULL);
-		file_reference_get_fullpath(&reference, path);
-		profile_fastcap_start_profiling(path, profile_fastcap_profile_buffer_size_bytes);
+		profile_generate_dump_file_reference(&dump_file, NULL);
+		file_reference_get_fullpath(&dump_file, profile_file_name);
+		profile_fastcap_start_profiling(profile_file_name, profile_fastcap_profile_buffer_size_bytes);
 		profile_globals.fastcap_active = true;
 	}
 
@@ -1333,9 +1333,9 @@ static void profile_interval_end(void)
 	if (profile_globals.attribution_system == _profile_system_frame)
 	{
 		long gpu_samples;
-		long stall_count;
+		long stall_occurence;
 		real gpu_msec = rasterizer_profile_query_gpu_time(_rasterizer_profile_all, &gpu_samples);
-		real stall_msec = rasterizer_profile_query_stall_total(NONE, &stall_count);
+		real stall_msec = rasterizer_profile_query_stall_total(NONE, &stall_occurence);
 		long pushbuffer = rasterizer_profile_query_pushbuffer(_rasterizer_profile_all);
 
 		profile_attribute_direct(profile_globals.attribution_system, _profile_frame_subsystem_gpu, gpu_msec);
@@ -1393,7 +1393,7 @@ static void profile_interval_end(void)
 	}
 	else if (profile_globals.cpu_profile_enabled)
 	{
-		profile_section *sections[MAXIMUM_PROFILE_SECTIONS];
+		profile_section *available_sections[MAXIMUM_PROFILE_SECTIONS];
 		real time_scale = k_profile_cpu_scale_msec;
 		short active_section_count = 0;
 
@@ -1403,16 +1403,16 @@ static void profile_interval_end(void)
 
 			if (section->active && section->total_calls > 0)
 			{
-				sections[active_section_count] = profile_globals.sections[index];
+				available_sections[active_section_count] = profile_globals.sections[index];
 				active_section_count++;
 			}
 		}
 
-		qsort(sections, active_section_count, sizeof(*sections), compare_profile_sections);
+		qsort(available_sections, active_section_count, sizeof(*available_sections), compare_profile_sections);
 
 		for (index = 0; index < active_section_count; index++)
 		{
-			profile_section *section = sections[index];
+			profile_section *section = available_sections[index];
 			real_rgb_color const *color = &k_profile_colors[section->cookie % k_profile_color_count];
 			real current_value = (real)((double)(section->interval_time * 1000) / profile_globals.timer_frequency);
 			long calls = section->interval_calls;
@@ -1428,9 +1428,9 @@ static void profile_interval_end(void)
 		real time_scale = k_profile_cpu_scale_msec;
 		long const k_maximum_count = 100;
 		long object_indices[k_maximum_count];
-		real definition_msec[k_maximum_count];
-		long definition_counts[k_maximum_count];
-		long count = object_profile_query_object_definition_cpu_times(k_maximum_count, object_indices, definition_msec, definition_counts);
+		real object_cpu_times[k_maximum_count];
+		long occurrences[k_maximum_count];
+		long count = object_profile_query_object_definition_cpu_times(k_maximum_count, object_indices, object_cpu_times, occurrences);
 
 		for (index = 0; index < count; index++)
 		{
@@ -1448,36 +1448,36 @@ static void profile_interval_end(void)
 				display_name = "<NONE>";
 			}
 
-			profile_render_submit_value(object_indices[index], display_name, _profile_display_type_time, &k_profile_colors[((byte)object_indices[index] + 1) % k_profile_color_count], NONE, definition_msec[index], definition_counts[index], time_scale);
+			profile_render_submit_value(object_indices[index], display_name, _profile_display_type_time, &k_profile_colors[((byte)object_indices[index] + 1) % k_profile_color_count], NONE, object_cpu_times[index], occurrences[index], time_scale);
 		}
 
 		profile_render_submit_legend("30fps", global_real_rgb_white, k_profile_30fps_msec, time_scale);
 	}
 	else if (profile_globals.current_profile_mode == _profile_mode_collision)
 	{
-		char const **function_names;
-		real function_times[NUMBER_OF_COLLISION_FUNCTION_TYPES];
-		long function_counts[NUMBER_OF_COLLISION_FUNCTION_TYPES];
+		char const **names;
+		real cpu_times[NUMBER_OF_COLLISION_FUNCTION_TYPES];
+		long calls[NUMBER_OF_COLLISION_FUNCTION_TYPES];
 
-		if (collision_log_query_functions(&function_names, function_times, function_counts))
+		if (collision_log_query_functions(&names, cpu_times, calls))
 		{
 			for (index = 0; index < NUMBER_OF_COLLISION_FUNCTION_TYPES; index++)
 			{
-				profile_render_submit_value(index, function_names[index], _profile_display_type_time, &k_profile_colors[index % k_profile_color_count], NONE, function_times[index], function_counts[index], k_profile_cpu_scale_msec);
+				profile_render_submit_value(index, names[index], _profile_display_type_time, &k_profile_colors[index % k_profile_color_count], NONE, cpu_times[index], calls[index], k_profile_cpu_scale_msec);
 			}
 		}
 	}
 	else if (profile_globals.current_profile_mode == _profile_mode_collision_vector)
 	{
 		char const **names;
-		real user_times[NUMBER_OF_COLLISION_USER_TYPES];
-		long user_calls[NUMBER_OF_COLLISION_USER_TYPES];
+		real cpu_times[NUMBER_OF_COLLISION_USER_TYPES];
+		long calls[NUMBER_OF_COLLISION_USER_TYPES];
 
-		if (collision_log_query_users(0, &names, user_times, user_calls))
+		if (collision_log_query_users(0, &names, cpu_times, calls))
 		{
 			for (index = 0; index < NUMBER_OF_COLLISION_USER_TYPES; index++)
 			{
-				profile_render_submit_value(index, names[index], _profile_display_type_time, &k_profile_colors[index % k_profile_color_count], NONE, user_times[index], user_calls[index], k_profile_cpu_scale_msec);
+				profile_render_submit_value(index, names[index], _profile_display_type_time, &k_profile_colors[index % k_profile_color_count], NONE, cpu_times[index], calls[index], k_profile_cpu_scale_msec);
 			}
 		}
 	}
@@ -1542,15 +1542,15 @@ static void profile_interval_end(void)
 	}
 	else if (profile_globals.current_profile_mode == _profile_mode_io)
 	{
-		c_static_array<long, k_async_category_count> requested;
+		c_static_array<long, k_async_category_count> requested_io;
 		real value_scale = 100.0f;
 
 		async_categories_update_requested();
-		async_categories_get_requested(&requested);
+		async_categories_get_requested(&requested_io);
 
 		for (e_async_category category = _async_category_none; category < k_async_category_count; category++)
 		{
-			profile_render_submit_value(category, async_category_get_name(category), _profile_display_type_time, &k_profile_colors[category % k_profile_color_count], NONE, (real)requested[category], 0, value_scale);
+			profile_render_submit_value(category, async_category_get_name(category), _profile_display_type_time, &k_profile_colors[category % k_profile_color_count], NONE, (real)requested_io[category], 0, value_scale);
 		}
 
 		/* an original bug: the line is drawn at 33.3 instead of 100 */

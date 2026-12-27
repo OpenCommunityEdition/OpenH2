@@ -12,11 +12,35 @@
 
 #define VERTEX_SHADER_DEFINITION_TAG 'vrtx'
 
+/* ---------- constants */
+
+#ifdef TAG_BUILD
+enum e_vertex_shader_platform
+{
+	_vertex_shader_platform_pc = 0,
+	_vertex_shader_platform_xbox,
+	k_vertex_shader_platform_count
+};
+#endif
+
 /* ---------- classes */
 
 class c_vertex_shader_classification
 {
 public:
+#ifdef TAG_BUILD
+	enum
+	{
+		k_register_count = 16,
+		k_maximum_vertex_shader_size = 2048
+	};
+
+	void delete_vertex_attributes(void);
+	void add_vertex_attribute(word vertex_attribute);
+	void set_shader(void const *shader, unsigned long size_in_bytes, char const *code, long code_size);
+	void clear(void);
+
+#endif
 	unsigned long const *get_compiled_shader(void) const
 	{
 		return (unsigned long const *)m_compiled_shader.address;
@@ -55,16 +79,24 @@ public:
 		return register_index;
 	}
 
-private:
-	byte unknown0[4];
+	long unknown0;
 	tag_block m_vertex_attributes;
 	tag_data m_compiled_shader;
-	byte unknown14[8];
+	tag_data m_code; // the source, which only the tag files have
 };
 
 class c_vertex_shader_definition
 {
 public:
+#ifdef TAG_BUILD
+	enum
+	{
+		k_vertex_shader_classification_count = 12
+	};
+
+	void set_classification_count(unsigned long count);
+
+#endif
 	static c_vertex_shader_definition const *get(long definition_index)
 	{
 		return (c_vertex_shader_definition const *)tag_get(VERTEX_SHADER_DEFINITION_TAG, definition_index);
@@ -85,8 +117,23 @@ public:
 		return classification_index < m_classifications.count && get_classification(classification_index)->get_instruction_count() > 0;
 	}
 
+#ifdef TAG_BUILD
+	c_vertex_shader_classification *get_classification(unsigned long classification_index)
+	{
+		return TAG_BLOCK_GET_ELEMENT(&m_classifications, classification_index, c_vertex_shader_classification);
+	}
+
+	void set_platform(word platform)
+	{
+		match_assert("..\\..\\source\\rasterizer\\rasterizer_vertex_shader_definitions.h", 202, platform<k_vertex_shader_platform_count);
+
+		m_platform = platform;
+	}
+#endif
+
 private:
-	byte unknown0[4];
+	word m_platform;
+	byte unknown2[2];
 	tag_block m_classifications;
 };
 

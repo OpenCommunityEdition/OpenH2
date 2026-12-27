@@ -783,13 +783,13 @@ static unsigned long bitmap_get_pixel_internal(void const *base_address, long pi
 
 		if (TEST_BIT(flags, _bitmap_swizzled_in_cache_bit))
 		{
-			long offsets[2];
+			long result[2];
 
 			match_assert(THIS_FILE, 777, x>=0 && x<4096);
 			match_assert(THIS_FILE, 778, y>=0 && y<4096);
 
-			bitmap_swizzle_vector2d(mipmap_width, mipmap_height, x, y, offsets);
-			pixel_index = offsets[0] | offsets[1];
+			bitmap_swizzle_vector2d(mipmap_width, mipmap_height, x, y, result);
+			pixel_index = result[0] | result[1];
 		}
 		else
 		{

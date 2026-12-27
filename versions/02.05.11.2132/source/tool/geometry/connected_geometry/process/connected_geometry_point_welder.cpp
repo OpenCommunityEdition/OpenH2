@@ -1,0 +1,857 @@
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "cseries/cseries_errors.h"
+#include "cseries/progress.h"
+#include "errors/error_report.h"
+#include "geometry/geometry_definitions_new.h"
+#include "tool/geometry/connected_geometry/utilities/connected_geometry_centroid_builder.h"
+#include "tool/geometry/connected_geometry/process/connected_geometry_point_welder.h"
+
+#include <stdio.h>
+
+/* ---------- constants */
+
+#define THIS_FILE "geometry\\connected_geometry\\process\\connected_geometry_point_welder.cpp"
+
+/* ---------- code */
+
+connected_point_welder::connected_point_welder(connected_geometry *geometry, error_report_state *errors)
+{
+	match_assert(THIS_FILE, 54, geometry);
+
+	this->geometry = geometry;
+	this->errors = errors;
+	this->verbose = TEST_FLAG(geometry->parameter_flags, _connected_geometry_parameter_verbose_bit);
+}
+
+connected_point_welder::~connected_point_welder(void)
+{
+}
+
+bool connected_point_welder::weld(real position_tolerance, real node_weight_tolerance)
+{
+	bool success = true;
+	unsigned long smallest_real = 1;
+	long pass;
+
+	match_assert(THIS_FILE, 83, position_tolerance>=0.0f);
+	match_assert(THIS_FILE, 84, node_weight_tolerance>=0.0f);
+
+	position_epsilon = MAX(*(real *)&smallest_real, position_tolerance);
+	position_epsilon_squared = MAX(*(real *)&smallest_real, position_tolerance * position_tolerance);
+	node_weight_epsilon = MAX(*(real *)&smallest_real, node_weight_tolerance);
+
+	for (pass = 0; success && pass < MAXIMUM_CONNECTED_POINT_WELDER_PASSES; pass++)
+	{
+		begin(pass);
+
+		diagnostics[pass].position_tolerance = position_tolerance;
+		diagnostics[pass].node_weight_tolerance = node_weight_tolerance;
+		diagnostics[pass].initial_point_count = geometry->points.count;
+		diagnostics[pass].initial_vertex_count = geometry->vertices.count;
+		diagnostics[pass].initial_edge_count = geometry->edges.count;
+		diagnostics[pass].initial_triangle_count = geometry->triangles.count;
+
+		if (geometry->points.count > 0)
+		{
+			build_points();
+			build_slice_groups();
+
+			progress_new("sorting point references");
+			point_references.sort(compare_point_references_by_slice_index, this);
+			progress_done();
+
+			build_point_groups();
+			build_point_group_neighbor_connectivity();
+
+			point_slice_groups[_x].clear();
+			point_slice_groups[_y].clear();
+			point_slice_groups[_z].clear();
+
+			build_point_references();
+			build_point_neighborhoods();
+			weld_point_positions();
+			weld_point_skinning();
+			weld_points();
+
+			point_groups.clear();
+			point_references.clear();
+			point_neighborhoods.clear();
+		}
+
+		end();
+
+		if (diagnostics[current_pass].points_welded_count == 0)
+		{
+			break;
+		}
+
+		if (current_pass == MAXIMUM_CONNECTED_POINT_WELDER_PASSES - 1)
+		{
+			match_report_error(THIS_FILE, 137)(errors, "unable to weld points", "points still not welded after maximum number of passes (%d)", MAXIMUM_CONNECTED_POINT_WELDER_PASSES);
+			error(_error_silent, "### FATAL ERROR unable to weld points, aborting import");
+			success = false;
+		}
+	}
+
+	if (success)
+	{
+		match_assert(THIS_FILE, 147, check_triangles());
+	}
+
+	return success;
+}
+
+void connected_point_welder::begin(long current_pass)
+{
+	match_assert(THIS_FILE, 158, geometry);
+
+	match_assert(THIS_FILE, 160, TEST_FLAG(geometry->status_flags, _connected_geometry_status_built_geometry_bit));
+
+	match_assert(THIS_FILE, 162, !TEST_FLAG(geometry->status_flags, _connected_geometry_status_built_edges_bit));
+
+	match_assert(THIS_FILE, 164, current_pass>=0 && current_pass<MAXIMUM_CONNECTED_POINT_WELDER_PASSES);
+
+	this->current_pass = current_pass;
+	geometry->remove_section_status_relation(
+		FLAG(_connected_geometry_status_points_separated_by_section_bit) |
+		FLAG(_connected_geometry_status_points_sorted_by_section_bit) |
+		FLAG(_connected_geometry_status_vertices_sorted_by_section_bit) |
+		FLAG(_connected_geometry_status_edges_separated_by_section_bit) |
+		FLAG(_connected_geometry_status_edges_sorted_by_section_bit) |
+		FLAG(_connected_geometry_status_triangles_sorted_by_section_bit));
+	csmemset(&diagnostics[current_pass], 0, sizeof(diagnostics[current_pass]));
+}
+
+void connected_point_welder::build_points(void)
+{
+	long point_index;
+
+	progress_new("setting up point references");
+
+	point_references.resize_fill(geometry->points.count, NONE);
+
+	for (point_index = 0; point_index < geometry->points.count; point_index++)
+	{
+		point_reference *reference = point_references.get_element(point_index);
+
+		progress_update(point_index, geometry->points.count);
+
+		reference->point_index = point_index;
+	}
+
+	progress_done();
+}
+
+void connected_point_welder::build_slice_groups(void)
+{
+	progress_new("building slice groups");
+
+	for (axis = _x; axis <= _z; axis++)
+	{
+		array_template<long> slice_point_counts;
+		point_slice_group *slice;
+		long slice_index;
+		long reference_index;
+
+		progress_update(axis, 3);
+
+		point_references.sort(compare_point_references_by_position_component, this);
+		slice_point_counts.clear();
+
+		for (reference_index = 0; reference_index < point_references.count; reference_index++)
+		{
+			point_reference *reference = point_references.get_element(reference_index);
+			real_point3d const *position = &geometry->points.get_element(reference->point_index)->position;
+
+			if (reference_index == 0 || position->n[axis] - slice->range_min >= position_epsilon)
+			{
+				slice_index = point_slice_groups[axis].new_element_index();
+				slice = point_slice_groups[axis].get_element(slice_index);
+				slice->range_min = position->n[axis];
+				slice_point_counts.new_element() = 0;
+			}
+
+			match_assert(THIS_FILE, 234, position->n[axis]>=slice->range_min);
+			match_assert(THIS_FILE, 235, reference->slice_indices[axis]==NONE);
+
+			slice->range_max = position->n[axis];
+			reference->slice_indices[axis] = slice_index;
+			(*slice_point_counts.get_element(slice_point_counts.count - 1))++;
+		}
+
+		for (slice_index = 0; slice_index < point_slice_groups[axis].count; slice_index++)
+		{
+			point_slice_group const *this_slice = point_slice_groups[axis].get_element(slice_index);
+			long point_count;
+
+			match_assert(THIS_FILE, 250, this_slice->range_max - this_slice->range_min>=0.0f);
+			match_assert(THIS_FILE, 251, this_slice->range_max - this_slice->range_min<position_epsilon);
+
+			if (slice_index > 0)
+			{
+				point_slice_group const *prev_slice = point_slice_groups[axis].get_element(slice_index - 1);
+
+				match_assert(THIS_FILE, 259, this_slice->range_min - prev_slice->range_max>0.0f);
+				match_assert(THIS_FILE, 260, this_slice->range_min - prev_slice->range_min>=position_epsilon);
+			}
+
+			point_count = *slice_point_counts.get_element(slice_index);
+			diagnostics[current_pass].slice_counts[axis]++;
+			diagnostics[current_pass].maximum_points_per_slice[axis] = MAX(point_count, diagnostics[current_pass].maximum_points_per_slice[axis]);
+		}
+	}
+
+	progress_done();
+}
+
+void connected_point_welder::build_point_groups(void)
+{
+	point_group *group = NULL;
+	long reference_index;
+	long group_index;
+
+	progress_new("building point groups");
+
+	for (reference_index = 0; reference_index < point_references.count; reference_index++)
+	{
+		point_reference const *last_reference = reference_index > 0 ? point_references.get_element(reference_index - 1) : NULL;
+		point_reference const *this_reference = point_references.get_element(reference_index);
+		real_point3d const *position = &geometry->points.get_element(this_reference->point_index)->position;
+
+		progress_update(reference_index, point_references.count);
+
+		if (!last_reference || compare_point_references_by_slice_index(this_reference, last_reference, NULL))
+		{
+			group = point_groups.get_new_element();
+
+			match_assert(THIS_FILE, 354, this_reference->slice_indices[_x]>=0 && this_reference->slice_indices[_x]<point_slice_groups[_x].count);
+			match_assert(THIS_FILE, 355, this_reference->slice_indices[_y]>=0 && this_reference->slice_indices[_y]<point_slice_groups[_y].count);
+			match_assert(THIS_FILE, 356, this_reference->slice_indices[_z]>=0 && this_reference->slice_indices[_z]<point_slice_groups[_z].count);
+
+			group->slice_indices[_x] = this_reference->slice_indices[_x];
+			group->slice_indices[_y] = this_reference->slice_indices[_y];
+			group->slice_indices[_z] = this_reference->slice_indices[_z];
+			group->bounds.x0 = group->bounds.x1 = position->x;
+			group->bounds.y0 = group->bounds.y1 = position->y;
+			group->bounds.z0 = group->bounds.z1 = position->z;
+		}
+		else
+		{
+			group->bounds.x0 = MIN(position->x, group->bounds.x0);
+			group->bounds.x1 = MAX(position->x, group->bounds.x1);
+			group->bounds.y0 = MIN(position->y, group->bounds.y0);
+			group->bounds.y1 = MAX(position->y, group->bounds.y1);
+			group->bounds.z0 = MIN(position->z, group->bounds.z0);
+			group->bounds.z1 = MAX(position->z, group->bounds.z1);
+		}
+
+		match_assert(THIS_FILE, 374, group->bounds.x1 - group->bounds.x0>=0.0f && group->bounds.x1 - group->bounds.x0<position_epsilon);
+		match_assert(THIS_FILE, 375, group->bounds.y1 - group->bounds.y0>=0.0f && group->bounds.y1 - group->bounds.y0<position_epsilon);
+		match_assert(THIS_FILE, 376, group->bounds.z1 - group->bounds.z0>=0.0f && group->bounds.z1 - group->bounds.z0<position_epsilon);
+
+		match_assert(THIS_FILE, 379, group->bounds.x0>=point_slice_groups[_x].get_element(group->slice_indices[_x])->range_min && group->bounds.x1<=point_slice_groups[_x].get_element(group->slice_indices[_x])->range_max);
+		match_assert(THIS_FILE, 380, group->bounds.y0>=point_slice_groups[_y].get_element(group->slice_indices[_y])->range_min && group->bounds.y1<=point_slice_groups[_y].get_element(group->slice_indices[_y])->range_max);
+		match_assert(THIS_FILE, 381, group->bounds.z0>=point_slice_groups[_z].get_element(group->slice_indices[_z])->range_min && group->bounds.z1<=point_slice_groups[_z].get_element(group->slice_indices[_z])->range_max);
+
+		group->point_reference_indices.new_element() = reference_index;
+	}
+
+	for (group_index = 0; group_index < point_groups.count; group_index++)
+	{
+		point_group const *group = point_groups.get_element(group_index);
+
+		diagnostics[current_pass].group_count++;
+		diagnostics[current_pass].maximum_points_per_group = MAX(group->point_reference_indices.count, diagnostics[current_pass].maximum_points_per_group);
+
+		if (group->point_reference_indices.count > 1)
+		{
+			diagnostics[current_pass].nontrivial_group_count++;
+		}
+	}
+
+	progress_done();
+}
+
+void connected_point_welder::build_point_group_neighbor_connectivity(void)
+{
+	long group_index;
+
+	progress_new("finding group neighbors");
+
+	for (group_index = 0; group_index < point_groups.count; group_index++)
+	{
+		point_group *group = point_groups.get_element(group_index);
+		long neighbor_group_count = 0;
+		long slice_offsets[3];
+
+		progress_update(group_index, point_groups.count);
+
+		group->neighbor_group_indices.resize(3*3*3);
+
+		for (slice_offsets[_z] = -1; slice_offsets[_z] <= 1; slice_offsets[_z]++)
+		{
+			point_slice_group const *slice_z = point_slice_groups[_z].try_and_get_element(group->slice_indices[_z] + slice_offsets[_z]);
+
+			if (slice_z && slice_z->range_min - group->bounds.z1 < position_epsilon && group->bounds.z0 - slice_z->range_max < position_epsilon)
+			{
+				for (slice_offsets[_y] = -1; slice_offsets[_y] <= 1; slice_offsets[_y]++)
+				{
+					point_slice_group const *slice_y = point_slice_groups[_y].try_and_get_element(group->slice_indices[_y] + slice_offsets[_y]);
+
+					if (slice_y && slice_y->range_min - group->bounds.y1 < position_epsilon && group->bounds.y0 - slice_y->range_max < position_epsilon)
+					{
+						for (slice_offsets[_x] = -1; slice_offsets[_x] <= 1; slice_offsets[_x]++)
+						{
+							point_slice_group const *slice_x = point_slice_groups[_x].try_and_get_element(group->slice_indices[_x] + slice_offsets[_x]);
+
+							if (slice_x && slice_x->range_min - group->bounds.x1 < position_epsilon && group->bounds.x0 - slice_x->range_max < position_epsilon)
+							{
+								if (slice_offsets[_x] || slice_offsets[_y] || slice_offsets[_z])
+								{
+									long slice_indices[3];
+									long neighbor_group_index;
+
+									slice_indices[_x] = group->slice_indices[_x] + slice_offsets[_x];
+									slice_indices[_y] = group->slice_indices[_y] + slice_offsets[_y];
+									slice_indices[_z] = group->slice_indices[_z] + slice_offsets[_z];
+
+									neighbor_group_index = point_groups.search(slice_indices, find_point_group_by_slice_index, this);
+
+									if (neighbor_group_index != NONE)
+									{
+										point_group const *neighbor_group = point_groups.get_element(neighbor_group_index);
+
+										match_assert(THIS_FILE, 559, neighbor_group->slice_indices[_x]==slice_indices[_x]);
+										match_assert(THIS_FILE, 560, neighbor_group->slice_indices[_y]==slice_indices[_y]);
+										match_assert(THIS_FILE, 561, neighbor_group->slice_indices[_z]==slice_indices[_z]);
+
+										if (neighbor_group->bounds.x0 - group->bounds.x1 < position_epsilon &&
+											group->bounds.x0 - neighbor_group->bounds.x1 < position_epsilon &&
+											neighbor_group->bounds.y0 - group->bounds.y1 < position_epsilon &&
+											group->bounds.y0 - neighbor_group->bounds.y1 < position_epsilon &&
+											neighbor_group->bounds.z0 - group->bounds.z1 < position_epsilon &&
+											group->bounds.z0 - neighbor_group->bounds.z1 < position_epsilon)
+										{
+											group->neighbor_group_indices.element(neighbor_group_count++) = neighbor_group_index;
+										}
+									}
+								}
+								else
+								{
+									group->neighbor_group_indices.element(neighbor_group_count++) = group_index;
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+
+		match_assert(THIS_FILE, 583, neighbor_group_count>=1 && neighbor_group_count<3*3*3);
+
+		group->neighbor_group_indices.resize(neighbor_group_count);
+
+		if (neighbor_group_count > 1)
+		{
+			diagnostics[current_pass].groups_with_multiple_neighbors_count++;
+			diagnostics[current_pass].group_adjacency_count += neighbor_group_count - 1;
+			diagnostics[current_pass].maximum_neighbors_per_group = MAX(neighbor_group_count - 1, diagnostics[current_pass].maximum_neighbors_per_group);
+		}
+	}
+
+	progress_done();
+}
+
+void connected_point_welder::build_point_references(void)
+{
+	long group_index;
+
+	progress_new("building point references");
+
+	for (group_index = 0; group_index < point_groups.count; group_index++)
+	{
+		point_group const *group = point_groups.get_element(group_index);
+		long i;
+
+		progress_update(group_index, point_groups.count);
+
+		for (i = 0; i < group->point_reference_indices.count; i++)
+		{
+			point_reference *reference = point_references.get_element(*group->point_reference_indices.get_element(i));
+
+			match_assert(THIS_FILE, 674, reference->group_index==NONE);
+			match_assert(THIS_FILE, 675, reference->neighborhood_index==NONE);
+
+			reference->group_index = group_index;
+		}
+	}
+
+	progress_done();
+}
+
+void connected_point_welder::build_point_neighborhoods(void)
+{
+	long reference_index;
+
+	progress_new("finding point neighborhoods");
+
+	for (reference_index = 0; reference_index < point_references.count; reference_index++)
+	{
+		point_reference *reference = point_references.get_element(reference_index);
+
+		progress_update(reference_index, point_references.count);
+
+		if (reference->neighborhood_index == NONE)
+		{
+			long neighborhood_index = point_neighborhoods.new_element_index();
+			point_neighborhood *neighborhood = point_neighborhoods.get_element(neighborhood_index);
+			long i = 0;
+
+			reference->neighborhood_index = neighborhood_index;
+			neighborhood->point_reference_indices.new_element() = reference_index;
+
+			while (i < neighborhood->point_reference_indices.count)
+			{
+				long reference2_index = *neighborhood->point_reference_indices.get_element(i++);
+				point_reference const *reference2 = point_references.get_element(reference2_index);
+				point_group const *group = point_groups.get_element(reference2->group_index);
+				long j;
+
+				match_assert(THIS_FILE, 736, reference2->neighborhood_index==neighborhood_index);
+
+				for (j = 0; j < group->neighbor_group_indices.count; j++)
+				{
+					point_group const *neighbor_group = point_groups.get_element(*group->neighbor_group_indices.get_element(j));
+					long k;
+
+					for (k = 0; k < neighbor_group->point_reference_indices.count; k++)
+					{
+						long neighbor_reference_index = *neighbor_group->point_reference_indices.get_element(k);
+						point_reference *neighbor_reference = point_references.get_element(neighbor_reference_index);
+
+						if (points_are_within_epsilon(reference2->point_index, neighbor_reference->point_index))
+						{
+							if (neighbor_reference->neighborhood_index == NONE)
+							{
+								neighbor_reference->neighborhood_index = neighborhood_index;
+								neighborhood->point_reference_indices.new_element() = neighbor_reference_index;
+							}
+							else
+							{
+								match_assert(THIS_FILE, 759, neighbor_reference->neighborhood_index==neighborhood_index);
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	progress_done();
+}
+
+void connected_point_welder::weld_point_positions(void)
+{
+	long neighborhood_index;
+
+	progress_new("welding point positions");
+
+	for (neighborhood_index = 0; neighborhood_index < point_neighborhoods.count; neighborhood_index++)
+	{
+		point_neighborhood const *neighborhood = point_neighborhoods.get_element(neighborhood_index);
+		real_point3d position_sum = {0.0f, 0.0f, 0.0f};
+		real_rectangle3d bounds;
+		long first_point_index;
+		long i;
+
+		progress_update(neighborhood_index, point_neighborhoods.count);
+
+		match_assert(THIS_FILE, 832, neighborhood->point_reference_indices.count>0);
+
+		for (i = 0; i < neighborhood->point_reference_indices.count; i++)
+		{
+			long point_index = point_references.get_element(*neighborhood->point_reference_indices.get_element(i))->point_index;
+			connected_point const *point = geometry->points.get_element(point_index);
+
+			if (i == 0)
+			{
+				first_point_index = point_index;
+				bounds.x0 = bounds.x1 = point->position.x;
+				bounds.y0 = bounds.y1 = point->position.y;
+				bounds.z0 = bounds.z1 = point->position.z;
+			}
+			else
+			{
+				bounds.x0 = MIN(point->position.x, bounds.x0);
+				bounds.x1 = MAX(point->position.x, bounds.x1);
+				bounds.y0 = MIN(point->position.y, bounds.y0);
+				bounds.y1 = MAX(point->position.y, bounds.y1);
+				bounds.z0 = MIN(point->position.z, bounds.z0);
+				bounds.z1 = MAX(point->position.z, bounds.z1);
+			}
+
+			position_sum.x += point->position.x;
+			position_sum.y += point->position.y;
+			position_sum.z += point->position.z;
+		}
+
+		{
+			connected_point *point = geometry->points.get_element(first_point_index);
+			real dx, dy, dz;
+
+			point->position.x = position_sum.x / neighborhood->point_reference_indices.count;
+			point->position.y = position_sum.y / neighborhood->point_reference_indices.count;
+			point->position.z = position_sum.z / neighborhood->point_reference_indices.count;
+
+			dx = bounds.x1 - bounds.x0;
+			dy = bounds.y1 - bounds.y0;
+			dz = bounds.z1 - bounds.z0;
+
+			diagnostics[current_pass].total_neighborhood_position_error += (dx + dy + dz) / 3.0f;
+			diagnostics[current_pass].maximum_neighborhood_position_error = MAX(MAX(dx, MAX(dy, dz)), diagnostics[current_pass].maximum_neighborhood_position_error);
+		}
+
+		{
+			array_template<long> point_subneighborhood_indices;
+			long subneighborhood_count = 0;
+			long i;
+
+			point_subneighborhood_indices.resize_fill(geometry->points.count, NONE);
+
+			for (i = 0; i < neighborhood->point_reference_indices.count; i++)
+			{
+				long point_index1 = point_references.get_element(*neighborhood->point_reference_indices.get_element(i))->point_index;
+				connected_point const *point1 = geometry->points.get_element(point_index1);
+
+				long subneighborhood_index = *point_subneighborhood_indices.get_element(point_index1);
+
+				if (subneighborhood_index == NONE)
+				{
+					long subneighborhood_point_count = 1;
+					long j;
+
+					subneighborhood_index = subneighborhood_count++;
+					*point_subneighborhood_indices.get_element(point_index1) = subneighborhood_index;
+
+					for (j = i + 1; j < neighborhood->point_reference_indices.count; j++)
+					{
+						long point_index2 = point_references.get_element(*neighborhood->point_reference_indices.get_element(j))->point_index;
+						connected_point const *point2 = geometry->points.get_element(point_index2);
+
+						if (csmemcmp(&point1->position, &point2->position, sizeof(point1->position)) == 0 &&
+							csmemcmp(point1->node_indices, point2->node_indices, sizeof(point1->node_indices)) == 0 &&
+							csmemcmp(point1->node_weights, point2->node_weights, sizeof(point1->node_weights)) == 0)
+						{
+							long subneighborhood_index2 = *point_subneighborhood_indices.get_element(point_index2);
+
+							match_assert(THIS_FILE, 914, subneighborhood_index2==NONE);
+
+							*point_subneighborhood_indices.get_element(point_index2) = subneighborhood_index;
+							subneighborhood_point_count++;
+						}
+					}
+
+					diagnostics[current_pass].nontrivial_subneighborhood_count += subneighborhood_point_count > 1;
+					diagnostics[current_pass].maximum_points_per_subneighborhood = MAX(subneighborhood_point_count, diagnostics[current_pass].maximum_points_per_subneighborhood);
+				}
+			}
+
+			match_assert(THIS_FILE, 925, subneighborhood_count>0 && subneighborhood_count<=neighborhood->point_reference_indices.count);
+
+			diagnostics[current_pass].subneighborhood_count += subneighborhood_count;
+			diagnostics[current_pass].nontrivial_neighborhood_count += subneighborhood_count > 1;
+			diagnostics[current_pass].maximum_subneighborhoods_per_neighborhood = MAX(subneighborhood_count, diagnostics[current_pass].maximum_subneighborhoods_per_neighborhood);
+		}
+	}
+
+	diagnostics[current_pass].neighborhood_count = point_neighborhoods.count;
+
+	progress_done();
+}
+
+void connected_point_welder::weld_point_skinning(void)
+{
+	if (geometry->forced_geometry_classification != _geometry_classification_world)
+	{
+		long neighborhood_index;
+
+		progress_new("welding point skinning");
+
+		for (neighborhood_index = 0; neighborhood_index < point_neighborhoods.count; neighborhood_index++)
+		{
+			point_neighborhood const *neighborhood = point_neighborhoods.get_element(neighborhood_index);
+			array_template<long> point_indices;
+			long i;
+
+			progress_update(neighborhood_index, point_neighborhoods.count);
+
+			match_assert(THIS_FILE, 960, neighborhood->point_reference_indices.count>0);
+
+			point_indices.resize(neighborhood->point_reference_indices.count);
+
+			for (i = 0; i < neighborhood->point_reference_indices.count; i++)
+			{
+				long point_index = point_references.get_element(*neighborhood->point_reference_indices.get_element(i))->point_index;
+
+				*point_indices.get_element(i) = point_index;
+			}
+
+			{
+				connected_centroid_builder centroid_builder;
+				connected_point *point = geometry->points.get_element(point_references.get_element(*neighborhood->point_reference_indices.get_element(0))->point_index);
+
+				centroid_builder.build(&geometry->points, &point_indices, MAXIMUM_NODE_INDICES_PER_CONNECTED_POINT, NULL, NULL, point->node_indices, point->node_weights);
+			}
+		}
+
+		progress_done();
+	}
+}
+
+void connected_point_welder::weld_points(void)
+{
+	long neighborhood_index;
+
+	progress_new("welding points");
+
+	for (neighborhood_index = 0; neighborhood_index < point_neighborhoods.count; neighborhood_index++)
+	{
+		point_neighborhood const *neighborhood = point_neighborhoods.get_element(neighborhood_index);
+		long welded_point_index = NONE;
+		long i;
+
+		progress_update(neighborhood_index, point_neighborhoods.count);
+
+		for (i = 0; i < neighborhood->point_reference_indices.count; i++)
+		{
+			long point_index = point_references.get_element(*neighborhood->point_reference_indices.get_element(i))->point_index;
+
+			if (welded_point_index == NONE)
+			{
+				welded_point_index = point_index;
+			}
+			else
+			{
+				welded_point_index = geometry->weld_point(point_index, welded_point_index);
+			}
+		}
+	}
+
+	progress_done();
+}
+
+void connected_point_welder::end(void)
+{
+	match_assert(THIS_FILE, 1036, geometry);
+
+	SET_FLAG(geometry->status_flags, _connected_geometry_status_welded_points_bit, true);
+
+	geometry->flush_discarded_geometry();
+	geometry->reapply_geometry_classifications();
+
+	diagnostics[current_pass].points_welded_count = diagnostics[current_pass].initial_point_count - geometry->points.count;
+
+	if (verbose && (current_pass == 0 || diagnostics[current_pass].points_welded_count > 0))
+	{
+		print_diagnostics();
+	}
+}
+
+bool connected_point_welder::check_triangles(void)
+{
+	long triangle_index;
+
+	match_assert(THIS_FILE, 1058, geometry);
+	match_assert(THIS_FILE, 1059, TEST_FLAG(geometry->status_flags, _connected_geometry_status_welded_points_bit));
+
+	for (triangle_index = 0; triangle_index < geometry->triangles.count; triangle_index++)
+	{
+		connected_triangle const *triangle = geometry->triangles.get_element(triangle_index);
+		long edge_num;
+
+		for (edge_num = 0; edge_num < k_edges_per_triangle_count; edge_num++)
+		{
+			connected_vertex const *vertex1 = geometry->vertices.get_element(triangle->vertex_indices[edge_num]);
+			connected_vertex const *vertex2 = geometry->vertices.get_element(triangle->vertex_indices[(edge_num + 1) % k_vertices_per_triangle_count]);
+
+			match_assert(THIS_FILE, 1071, !points_are_within_epsilon(vertex1->point_index, vertex2->point_index));
+		}
+	}
+
+	return true;
+}
+
+void connected_point_welder::print_diagnostics(void)
+{
+	char const *num_strings[MAXIMUM_CONNECTED_POINT_WELDER_PASSES] = {"first", "second", "third"};
+
+	match_assert(THIS_FILE, 1089, geometry);
+	match_assert(THIS_FILE, 1090, TEST_FLAG(geometry->status_flags, _connected_geometry_status_welded_points_bit));
+
+	printf(
+		"point welder diagnostics (%s pass):\r\n"
+		"\tposition tolerance......................%f\r\n"
+		"\tnode weight tolerance...................%f\r\n"
+		"\tinitial point count.....................%d\r\n",
+		num_strings[current_pass],
+		diagnostics[current_pass].position_tolerance,
+		diagnostics[current_pass].node_weight_tolerance,
+		diagnostics[current_pass].initial_point_count);
+
+	printf(
+		"\tneighborhood count (non-trivial)........%d\r\n"
+		"\tneighborhood count (total)..............%d\r\n"
+		"\tsubneighborhood count (non-trivial).....%d\r\n"
+		"\tsubneighborhood count (total)...........%d\r\n"
+		"\tsubneighborhoods/neighborhood (avg).....%f\r\n"
+		"\tsubneighborhoods/neighborhood (max).....%d\r\n"
+		"\tpoints/subneighborhood (avg)............%f\r\n"
+		"\tpoints/subneighborhood (max)............%d\r\n",
+		diagnostics[current_pass].nontrivial_neighborhood_count,
+		diagnostics[current_pass].neighborhood_count,
+		diagnostics[current_pass].nontrivial_subneighborhood_count,
+		diagnostics[current_pass].subneighborhood_count,
+		(real)diagnostics[current_pass].subneighborhood_count / (real)diagnostics[current_pass].neighborhood_count,
+		diagnostics[current_pass].maximum_subneighborhoods_per_neighborhood,
+		(real)diagnostics[current_pass].initial_point_count / (real)diagnostics[current_pass].subneighborhood_count,
+		diagnostics[current_pass].maximum_points_per_subneighborhood);
+
+	printf(
+		"\tneighborhood position error (avg).......%f\r\n"
+		"\tneighborhood position error (max).......%f\r\n",
+		diagnostics[current_pass].total_neighborhood_position_error / (real)diagnostics[current_pass].neighborhood_count,
+		diagnostics[current_pass].maximum_neighborhood_position_error);
+
+	printf(
+		"\tgroup count (total).....................%d\r\n"
+		"\tgroup count (non-trivial)...............%d\r\n"
+		"\tpoints per group (avg)..................%f\r\n"
+		"\tpoints per group (max)..................%d\r\n"
+		"\tgroup count with multiple neighbors.....%d\r\n"
+		"\tgroup-group adjacencies.................%d\r\n"
+		"\tgroup neighbors/group (avg).............%f\r\n"
+		"\tgroup neighbors/group (max).............%d\r\n"
+		"\tslice count (x).........................%d\r\n"
+		"\tslice count (y).........................%d\r\n"
+		"\tslice count (z).........................%d\r\n"
+		"\tpoints per slice (avg, x)...............%f\r\n"
+		"\tpoints per slice (avg, y)...............%f\r\n"
+		"\tpoints per slice (avg, z)...............%f\r\n"
+		"\tpoints per slice (max, x)...............%d\r\n"
+		"\tpoints per slice (max, y)...............%d\r\n"
+		"\tpoints per slice (max, z)...............%d\r\n",
+		diagnostics[current_pass].group_count,
+		diagnostics[current_pass].nontrivial_group_count,
+		(real)diagnostics[current_pass].initial_point_count / (real)diagnostics[current_pass].group_count,
+		diagnostics[current_pass].maximum_points_per_group,
+		diagnostics[current_pass].groups_with_multiple_neighbors_count,
+		diagnostics[current_pass].group_adjacency_count / 2,
+		(real)diagnostics[current_pass].group_adjacency_count / (real)diagnostics[current_pass].group_count,
+		diagnostics[current_pass].maximum_neighbors_per_group,
+		diagnostics[current_pass].slice_counts[_x],
+		diagnostics[current_pass].slice_counts[_y],
+		diagnostics[current_pass].slice_counts[_z],
+		(real)diagnostics[current_pass].initial_point_count / (real)diagnostics[current_pass].slice_counts[_x],
+		(real)diagnostics[current_pass].initial_point_count / (real)diagnostics[current_pass].slice_counts[_y],
+		(real)diagnostics[current_pass].initial_point_count / (real)diagnostics[current_pass].slice_counts[_z],
+		diagnostics[current_pass].maximum_points_per_slice[_x],
+		diagnostics[current_pass].maximum_points_per_slice[_y],
+		diagnostics[current_pass].maximum_points_per_slice[_z]);
+
+	printf("\tpoints welded...........................%d\r\n", diagnostics[current_pass].initial_point_count - geometry->points.count);
+	printf("\tvertices destroyed......................%d\r\n", diagnostics[current_pass].initial_vertex_count - geometry->vertices.count);
+	printf("\tedges collapsed.........................%d\r\n", diagnostics[current_pass].initial_edge_count - geometry->edges.count);
+	printf("\ttriangles collapsed.....................%d\r\n", diagnostics[current_pass].initial_triangle_count - geometry->triangles.count);
+}
+
+bool connected_point_welder::points_are_within_epsilon(long point_index0, long point_index1) const
+{
+	connected_point const *point0 = geometry->points.get_element(point_index0);
+	connected_point const *point1 = geometry->points.get_element(point_index1);
+
+	if (distance_squared3d(&point0->position, &point1->position) < position_epsilon_squared)
+	{
+		return geometry->compare_node_weighting(point0->node_indices, point0->node_weights, point1->node_indices, point1->node_weights, node_weight_epsilon);
+	}
+
+	return false;
+}
+
+bool connected_point_welder::compare_point_references_by_position_component(point_reference const *a, point_reference const *b, void const *data)
+{
+	connected_point_welder const *_this = (connected_point_welder const *)data;
+	connected_point const *point_a;
+	connected_point const *point_b;
+
+	match_assert(THIS_FILE, 1226, _this);
+
+	point_a = _this->geometry->points.get_element(a->point_index);
+	point_b = _this->geometry->points.get_element(b->point_index);
+
+	return point_a->position.n[_this->axis] > point_b->position.n[_this->axis];
+}
+
+bool connected_point_welder::compare_point_references_by_slice_index(point_reference const *a, point_reference const *b, void const *data)
+{
+	if (a->slice_indices[_z] > b->slice_indices[_z])
+	{
+		return true;
+	}
+	else if (a->slice_indices[_z] < b->slice_indices[_z])
+	{
+		return false;
+	}
+	else if (a->slice_indices[_y] > b->slice_indices[_y])
+	{
+		return true;
+	}
+	else if (a->slice_indices[_y] < b->slice_indices[_y])
+	{
+		return false;
+	}
+	else if (a->slice_indices[_x] > b->slice_indices[_x])
+	{
+		return true;
+	}
+	else if (a->slice_indices[_x] < b->slice_indices[_x])
+	{
+		return false;
+	}
+
+	return false;
+}
+
+long connected_point_welder::find_point_group_by_slice_index(void const *key, void const *element, void const *data)
+{
+	long const *slice_indices = (long const *)key;
+	point_group const *group = (point_group const *)element;
+
+	if (slice_indices[_z] > group->slice_indices[_z])
+	{
+		return 1;
+	}
+	else if (slice_indices[_z] < group->slice_indices[_z])
+	{
+		return -1;
+	}
+	else if (slice_indices[_y] > group->slice_indices[_y])
+	{
+		return 1;
+	}
+	else if (slice_indices[_y] < group->slice_indices[_y])
+	{
+		return -1;
+	}
+	else if (slice_indices[_x] > group->slice_indices[_x])
+	{
+		return 1;
+	}
+	else if (slice_indices[_x] < group->slice_indices[_x])
+	{
+		return -1;
+	}
+
+	return 0;
+}

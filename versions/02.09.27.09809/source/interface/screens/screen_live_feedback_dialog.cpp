@@ -147,10 +147,13 @@ bool c_live_feedback_list::confirm_send_negative_feedback_callback(e_controller_
 		s_target_online_player target_player;
 		user_interface_get_target_player(&target_player);
 		s_xuid const *target_xuid = user_interface_get_target_player_xuid(&target_player);
+		e_online_player_feedback feedback = m_feedback_list->get_feedback();
+#ifdef _XBOX
 		if (target_xuid != NULL && target_xuid->userid != 0)
 		{
-			online_user_feedback(controller_index, target_xuid, m_feedback_list->get_feedback());
+			online_user_feedback(controller_index, target_xuid, feedback);
 		}
+#endif
 		user_interface_go_back(m_feedback_list->get_channel(), m_feedback_list->get_render_window());
 	}
 
@@ -168,6 +171,7 @@ void c_live_feedback_list::feedback_selected(s_event_record * const &event, long
 		user_interface_get_target_player(&target_player);
 		s_xuid const *target_xuid = user_interface_get_target_player_xuid(&target_player);
 
+#ifdef _XBOX
 		if (target_xuid != NULL && target_xuid->userid != 0)
 		{
 			if (m_feedback > _online_player_feedback_good_session)
@@ -189,6 +193,7 @@ void c_live_feedback_list::feedback_selected(s_event_record * const &event, long
 			}
 		}
 		else
+#endif
 		{
 			error(_error_silent, "target player xuid invalid");
 			user_interface_go_back(get_channel(), get_render_window());

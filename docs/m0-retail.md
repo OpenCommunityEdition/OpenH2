@@ -1,11 +1,30 @@
 # M0 retail reference and Profile vs Shipping audit
 
-**Keep sep27 Profile as the source baseline and the unpatched retail ISO
-as the behavioural authority.** The disc executable matches
+**TU 1.5 Debug defines the game code and behaviour. The unpatched retail
+ISO supplies game data.** The 2004 checks below document the earlier
+implementation. Keep all three September builds for code verification only.
+
+The disc executable matches
 [Kirk's pinned retail target](https://github.com/kirklandsig/halo2-decompiled/blob/75c48a9959e816cf8410e22a317778d2ecd3c321/README.md#L240-L250).
 The M2 audit at `9689689` also verified every section against the original
 2004 Shipping executable. Use the Shipping map for retail addresses and
 the Profile map for [sep27 object matching](#fresh-xbox-object-matching).
+
+## R3 · TU behaviour with retail data
+
+[The migration](phase-1.md#tu-15-migration) keeps the March 20, 2007
+`halo2debug.xbe` authoritative. Start with the TU readers and the retail
+disc inventory. Trace the first incompatible field through its consumer.
+For each case, record the TU input and result, native result, responsible
+module and next test. Keep the disc unchanged. If TU evidence is missing,
+leave the case open. No 2004 result establishes TU parity.
+
+| Owner | First pending check |
+| --- | --- |
+| Files and tags | Verify retail map headers, shared resources and tag layouts through TU readers. |
+| Storage | Check TU save and profile layouts, failed writes and restart with isolated data. |
+| Simulation, rendering and audio | Replay fixed TU inputs and compare tick state, draw order and spatial audio. |
+| Networking | Establish TU admission, playlist defaults and ranking from the TU client. Verify server decisions separately. |
 
 ## Disc inventory
 
@@ -72,6 +91,56 @@ Check the caller and callee before interpreting a name, particularly
 where several symbols share one address.
 
 ## Fresh Xbox object matching
+
+### R0 baseline and R2 verification
+
+At `6d441e32`, all three 2004 configurations reproduced the function and
+file totals below. The 17 sep27 C++ files with OpenH2 hooks also matched
+individually. After the merge of `20548485`, all three 2004 source lists
+still contain exactly the same paths. The Windows tools share the sep27
+directory. Count only the Xbox objects in the corresponding manifests.
+
+The fourth target pairs the March 20, 2007 Debug executable with the
+[reconstructed map](setup.md#xbox-tu-15-debug) pinned by upstream. The
+private executable and local map both matched the configured SHA-256
+values. Bootstrap reads the tracked reconstruction. Its provisional names
+and boundaries limit [what can be verified](../versions/02.09.27.09809_TU1.5/source/README.md#coverage-limits).
+The split reported 33 unresolved calls. Keep that separate from the
+native link and from retail evidence.
+
+Require these counts in the full project report. A missing configuration
+or a missing object blocks the check even if all other rows say 100%.
+
+| Configuration | Functions | Files | Code bytes |
+| --- | ---: | ---: | ---: |
+| September 15 `symbols` | 26,951 | 800 | 7,095,207 |
+| September 15 `profile` | 19,288 | 787 | 3,398,024 |
+| September 27 `sep27` | 19,368 | 788 | 3,403,492 |
+| March 2007 `tu15_debug` | 26,662 | 810 | 5,363,444 |
+| **Total** | **92,269** | **3,185** | **19,260,167** |
+
+At `12b70616` on Windows, strict TU verification checked all 26,662
+identified functions and 319,964 compiler relocations against the XBE.
+All 1,499 C++ handlers and 3,228 cleanup routines matched. The named
+data check found zero differences across 32,466 definitions. It checked
+12,536,174 of 12,537,168 bytes. The [994 trailing bytes](../versions/02.09.27.09809_TU1.5/source/README.md#checking-the-build)
+remain outside that comparison. The broader object report still flags
+data differences in 101 files. Keep both results visible.
+
+The September 15 object reports flag 164 Symbols files and 166 Profile
+files with data differences. Compared with R0, `main/console.cpp` drops
+out of both sets and `rasterizer/rasterizer_text.cpp` enters the Profile
+set. The original map names `font_cache_changed_rect_profile` where the
+merged source names `profile_section_font_cache_changed_rect`. The legacy
+data check compared 12 variables across these two units in each build,
+with zero differences and 47 unmatched entries per build.
+
+All 17 sep27 implementation units with native hooks matched individually
+again. The [standalone checks](#standalone-checks) still report 31/33 for
+async, 39/40 for matrix math, 78/79 for the Xbox rasterizer and 10/11 for
+input abstraction. Preserve these diagnostics alongside the project totals.
+
+### Original three configurations
 
 At `1a09b55` on Windows, all three original executable and linker map pairs
 passed [bootstrap](../bootstrap.py). XDK 5849 supplied VC++ 13.10.3077. The
@@ -178,7 +247,7 @@ the private inputs and all three SDKs. In PowerShell, run from the root.
 
 ```powershell
 python -m pip install -r requirements.txt
-python bootstrap.py
+python bootstrap.py --orig orig/references/tu-1.5-debug
 $env:HALO2_CACHE = "0"
 ninja -j 12 -k 0 progress
 ```
@@ -194,6 +263,10 @@ These [per-unit checks](matching.md) illustrate how to test affected files.
 python tools/match.py -v symbols math/integer_math.cpp
 python tools/match.py -v profile math/integer_math.cpp
 python tools/match.py -v sep27 cache/physical_memory_map.cpp
+python tools/match.py -v tu15_debug math/integer_math.cpp
+python tools/progress.py --built tu15_debug --verify
+python tools/check_data.py -v tu15_debug --all-symbols
+python tools/check_unwind.py -v tu15_debug
 ```
 
 ## Repeat the checks

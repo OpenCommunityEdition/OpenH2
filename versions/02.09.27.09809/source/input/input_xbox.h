@@ -31,6 +31,10 @@ bool input_peek_key(key_stroke *key);
 bool input_get_key(key_stroke *key);
 mouse_state const *input_get_mouse_state(void);
 void input_suppress(void);
+#ifndef _XBOX
+void input_acquire_mouse(void);
+void input_unacquire_mouse(void);
+#endif
 void input_feedback_suppress(bool suppress);
 byte input_mouse_button_ticks_down(short button_index);
 word input_mouse_button_msec_down(short button_index);
@@ -47,6 +51,11 @@ void input_get_raw_data_string(char *buffer, short size);
 /* ---------- globals */
 
 extern bool g_display_rumble_status_lines;
+#ifdef TAG_BUILD
+#ifndef _XBOX
+extern long g_simulated_controller_index;
+#endif
+#endif
 extern s_status_line g_rumble_status_lines[];
 
 /* ---------- public code */

@@ -102,25 +102,194 @@ enum e_looping_sound_flags
 
 enum
 {
-	MAXIMUM_PITCH_RANGES_PER_SOUND = 9
+	MAXIMUM_PITCH_RANGES_PER_SOUND = 9,
+#ifdef TAG_BUILD
+	MAXIMUM_PERMUTATIONS_PER_PITCH_RANGE = 32,
+	MAXIMUM_CHUNKS_PER_PERMUTATION = SHORT_MAX,
+	MAXIMUM_MARKERS_PER_PERMUTATION = UNSIGNED_SHORT_MAX,
+	MAXIMUM_SOUND_DATA_SIZE = 16 * MEG,
+	MAXIMUM_SOUND_MOUTH_DATA_SIZE = 8 * 1024,
+	MAXIMUM_SOUND_LIPSYNC_DATA_SIZE = 1 * MEG,
+	k_maximum_promotion_rules_per_sound = MAXIMUM_PITCH_RANGES_PER_SOUND
+#endif
+};
+
+#ifdef TAG_BUILD
+enum
+{
+	MAXIMUM_TRACKS_PER_LOOPING_SOUND = 3,
+	MAXIMUM_DETAIL_SOUNDS_PER_LOOPING_SOUND = 12
+};
+#endif
+
+#ifdef TAG_BUILD
+enum e_sound_output_effect
+{
+	_sound_output_effect_none = 0,
+	_sound_output_effect_front_speakers,
+	_sound_output_effect_rear_speakers,
+	_sound_output_effect_center_speakers,
+	k_number_of_sound_output_effects
+};
+
+enum e_sound_import_type
+{
+	_sound_import_type_unknown = 0,
+	_sound_import_type_single_shot,
+	_sound_import_type_single_layer,
+	_sound_import_type_multi_layer,
+	k_number_of_sound_import_types
+};
+#endif
+
+enum e_sound_chunk_flag_bit
+{
+	_sound_chunk_address_valid_bit = 0,
+	_sound_chunk_can_transition_bit,
+	k_number_of_sound_chunk_flags
 };
 
 /* ---------- macros */
 
+#define MAX_INDEX_WITH_BITS(bits) MASK(bits)
+#define LONG_DESIGNATOR_PRIMARY_INDEX_BITS(secondary_index_bits, has_flag) (LONG_BITS - (secondary_index_bits) - (has_flag))
+
 #define SOUND_MIX_DEFINITION_TAG 'snmx'
 
-#define sound_definition_get(index) ((s_cache_file_sound_definition *)tag_get(SOUND_DEFINITION_TAG, index))
+#define sound_definition_get(index) ((sound_definition *)tag_get(SOUND_DEFINITION_TAG, index))
 
 #define looping_sound_definition_get(index) ((looping_sound_definition *)tag_get(LOOPING_SOUND_DEFINITION_TAG, index))
 
 /* ---------- forward declarations */
 
-struct s_cache_file_sound_definition;
-struct s_cache_file_sound_permutation;
-struct s_cache_file_sound_pitch_range;
-struct s_sound_permutation_chunk;
-
 /* ---------- types */
+
+/* A long made of a primary index, a secondary index and a flag. */
+template<long k_secondary_index_bits, long k_has_flag>
+class c_long_designator
+{
+public:
+	enum
+	{
+		k_primary_index_bits = LONG_DESIGNATOR_PRIMARY_INDEX_BITS(k_secondary_index_bits, k_has_flag)
+	};
+
+	void set(long primary_index, long secondary_index, bool flag)
+	{
+		m_designator = (primary_index & MASK(k_primary_index_bits)) | (secondary_index << k_primary_index_bits);
+	}
+
+	long get_primary_index() const
+	{
+		return m_designator & MASK(k_primary_index_bits);
+	}
+
+	long get_secondary_index() const
+	{
+		return get_secondary_index_internal();
+	}
+
+	bool get_flag() const
+	{
+		return TEST_BIT(m_designator, LONG_BITS - 1);
+	}
+
+	void set_primary_index(long new_primary_index)
+	{
+		match_assert(SOUND_DEFINITIONS_H, 66, IN_RANGE(new_primary_index, 0, MAX_INDEX_WITH_BITS(LONG_DESIGNATOR_PRIMARY_INDEX_BITS(k_secondary_index_bits, k_has_flag))));
+
+		m_designator = (m_designator & ~MASK(k_primary_index_bits)) | (new_primary_index & MASK(k_primary_index_bits));
+	}
+
+	void set_secondary_index(long new_secondary_index)
+	{
+		match_assert(SOUND_DEFINITIONS_H, 75, IN_RANGE(new_secondary_index, 0, MAX_INDEX_WITH_BITS(LONG_DESIGNATOR_PRIMARY_INDEX_BITS(k_secondary_index_bits, k_has_flag))));
+
+		set(get_primary_index(), new_secondary_index, get_flag());
+	}
+
+private:
+	long get_secondary_index_internal() const
+	{
+		return (m_designator & ((unsigned long)MASK(k_secondary_index_bits) << k_primary_index_bits)) >> k_primary_index_bits;
+	}
+
+	long m_designator;
+};
+
+class c_sound_chunk_flags_and_sample_size : private c_long_designator<2, 0>
+{
+public:
+	long get_sample_size() const
+	{
+		return get_primary_index();
+	}
+
+	long get_flags() const
+	{
+		return get_secondary_index();
+	}
+
+	void set_sample_size(long new_sample_size)
+	{
+		set_primary_index(new_sample_size);
+	}
+
+	void set_flags(long new_flags)
+	{
+		set_secondary_index(new_flags);
+	}
+
+	void clear_flags()
+	{
+		set(get_primary_index(), 0, false);
+	}
+};
+
+struct s_sound_permutation_chunk
+{
+	long get_sample_size() const
+	{
+		return chunk_size_and_flags.get_sample_size();
+	}
+
+	long get_flags() const
+	{
+		return chunk_size_and_flags.get_flags();
+	}
+
+	bool test_flag(e_sound_chunk_flag_bit flag) const
+	{
+		return TEST_BIT(get_flags(), flag);
+	}
+
+	void set_sample_size(long new_sample_size)
+	{
+		chunk_size_and_flags.set_sample_size(new_sample_size);
+	}
+
+	void set_flags(long new_flags)
+	{
+		chunk_size_and_flags.set_flags(new_flags);
+	}
+
+	void clear_flags()
+	{
+		chunk_size_and_flags.clear_flags();
+	}
+
+	void set_flag(e_sound_chunk_flag_bit flag, bool value)
+	{
+		long flags = get_flags();
+
+		SET_BIT(flags, flag, value);
+		set_flags(flags);
+	}
+
+	long file_offset;
+	c_sound_chunk_flags_and_sample_size chunk_size_and_flags;
+	long cache_block_index;
+};
 
 struct s_sound_globals_definition
 {
@@ -191,14 +360,36 @@ struct s_sound_promotion_parameters
 	long runtime_suppression_timeout;
 };
 
+#ifndef TAG_BUILD
 /* Only the start. */
+#endif
 struct s_sound_permutation_raw_info
 {
 	string_id skip_fraction_name;
 	tag_data samples;
 	tag_data mouth_data;
 	tag_data lipsync_data;
+#ifdef TAG_BUILD
+	tag_block markers;                            /* s_sound_permutation_marker */
+	short compression;
+	c_enum<e_language, char, 0, k_language_count> language;
+	char pad;
+#endif
 };
+
+#ifdef TAG_BUILD
+struct s_sound_permutation_marker
+{
+	long marker_id;
+	string_id name;
+	long sample_offset;
+};
+
+struct s_sound_definition_language_permutation_info
+{
+	tag_block raw_infos;                          /* s_sound_permutation_raw_info */
+};
+#endif
 
 struct s_sound_permutation_dialogue_info
 {
@@ -213,6 +404,73 @@ struct s_sound_encoded_dialogue_section
 	tag_data encoded_data;
 	tag_block permutation_dialogue_info;
 };
+
+#ifdef TAG_BUILD
+/* What the sounds of the tag files are made of; the cache files have the short ones of sound_cache_file_definitions.h. */
+struct s_sound_definition_extra_info
+{
+	tag_block language_permutation_infos;         /* s_sound_definition_language_permutation_info */
+	tag_block encoded_dialogue_section;           /* s_sound_encoded_dialogue_section */
+	geometry_block_info block_info;
+};
+
+struct s_sound_permutation
+{
+	string_id import_name;
+	real skip_fraction;
+	real_decibel gain_db;
+	long sample_size;
+	short permutation_info_index;
+	unsigned short language_neutral_milliseconds;
+	tag_block chunks;                             /* s_sound_permutation_chunk */
+};
+
+struct s_sound_pitch_range
+{
+	void set_first_deterministic_flag_index(sound_definition *owning_sound, long new_first_deterministic_flag_index);
+	void set_last_permutation_index(sound_definition *owning_sound, short new_last_permutation_index);
+	void set_discarded_permutation_index(sound_definition *owning_sound, short new_discarded_permutation_index);
+	short get_last_permutation_index(sound_definition *owning_sound) const;
+	short get_discarded_permutation_index(sound_definition *owning_sound) const;
+	long get_first_deterministic_flag_index(sound_definition *owning_sound) const;
+
+	string_id name;
+	short natural_pitch;
+	union
+	{
+		struct
+		{
+			char internal_runtime_last_permutation_index;
+			char internal_runtime_discarded_permutation_index;
+		};
+		unsigned short internal_first_flag_index;
+	};
+	s_sound_parameter_range_shorts bend;
+	s_sound_parameter_range_shorts runtime_bend;
+	unsigned long internal_runtime_permutation_flags;
+	tag_block permutations;                       /* s_sound_permutation */
+};
+
+struct sound_definition
+{
+	unsigned long flags;
+	char class_index;
+	c_enum<e_sound_sample_rate, char, 0, 3> sample_rate;
+	char output_effect;
+	char import_type;
+	s_sound_definition_playback_parameters playback;
+	s_sound_definition_scale_modifiers scale;
+	short pad0;
+	c_enum<e_sound_encoding, char, 0, 3> encoding;
+	c_enum<e_sound_compression, char, 0, 5> compression;
+	s_sound_promotion_parameters promotion;
+	long maximum_play_milliseconds;
+	long unknown80[2];
+	tag_block pitch_ranges;                       /* s_sound_pitch_range */
+	tag_block platform_parameters;                /* s_sound_definition_custom_playback_definition */
+	tag_block extra_infos;                        /* s_sound_definition_extra_info */
+};
+#endif
 
 struct looping_sound_track
 {
@@ -287,24 +545,24 @@ struct s_sound_mix_configuration_definition
 s_sound_encoded_dialogue_section *sound_definition_get_encoded_dialogue_section(long sound_definition_index);
 s_sound_permutation_dialogue_info const *sound_definition_get_permutation_dialogue_info(long sound_definition_index, long permutation_info_index);
 real tag_convert_to_pitch_from_cents(real cents);
-long sound_get_byte_offset_from_chunk_index(s_cache_file_sound_permutation *permutation, long current_chunk_index);
+long sound_get_byte_offset_from_chunk_index(s_sound_permutation *permutation, long current_chunk_index);
 long sound_get_byte_offset_from_time_offset(e_sound_compression compression, e_sound_encoding encoding, e_sound_sample_rate sample_rate, real time_offset);
-real sound_pitch_range_get_default_sample_time(s_cache_file_sound_definition *sound, s_cache_file_sound_pitch_range *range, long uncompressed_sample_count);
+real sound_pitch_range_get_default_sample_time(sound_definition *sound, s_sound_pitch_range *range, long uncompressed_sample_count);
 real sound_definition_get_permutation_language_neutral_play_time(long sound_definition_index, long pitch_range_index, long permutation_index);
 real sound_definition_get_permutation_play_time(long sound_definition_index, long pitch_range_index, long permutation_index, real playback_pitch);
 real sound_definition_get_maximum_distance(long sound_definition_index);
 real sound_definition_get_minimum_distance(long sound_definition_index);
-real_decibel sound_definition_get_scale_gain_lower_bound(s_cache_file_sound_definition const *definition);
-real_decibel sound_definition_get_scale_gain_upper_bound(s_cache_file_sound_definition const *definition);
+real_decibel sound_definition_get_scale_gain_lower_bound(sound_definition const *definition);
+real_decibel sound_definition_get_scale_gain_upper_bound(sound_definition const *definition);
 real sound_permutation_get_real_mouth_aperture(long sound_definition_index, short range_index, short permutation_index, short estimated_tick_index);
 byte const *sound_permutation_dialogue_info_get_mouth_aperture(long sound_definition_index, s_sound_permutation_dialogue_info const *dialogue_info, short tick_index);
 byte *sound_permutation_get_mouth_aperture(s_sound_permutation_raw_info const *permutation_info, short tick_index);
-short sound_definition_get_pitch_range_from_promotion_index(s_cache_file_sound_definition *sound, long promotion_rule_index);
-short sound_definition_find_pitch_range_by_pitch(s_cache_file_sound_definition *sound, real pitch, short old_range_index);
-s_sound_override_playback_location const *sound_definition_try_and_get_override_location(s_cache_file_sound_definition *sound);
-short sound_definition_next_permutation(s_cache_file_sound_definition *sound, short pitch_range_index);
-short sound_definition_next_permutation_deterministic(s_cache_file_sound_definition *sound, short pitch_range_index, short looping_last_permutation_index, unsigned long *range_permutation_flags, unsigned long *in_out_random_seed, bool *exhausted_permutations, bool invert_skip_fractions);
-short sound_permutation_get_next_chunk_index(s_cache_file_sound_permutation const *permutation, short current_chunk_index);
+short sound_definition_get_pitch_range_from_promotion_index(sound_definition *sound, long promotion_rule_index);
+short sound_definition_find_pitch_range_by_pitch(sound_definition *sound, real pitch, short old_range_index);
+s_sound_override_playback_location const *sound_definition_try_and_get_override_location(sound_definition *sound);
+short sound_definition_next_permutation(sound_definition *sound, short pitch_range_index);
+short sound_definition_next_permutation_deterministic(sound_definition *sound, short pitch_range_index, short looping_last_permutation_index, unsigned long *range_permutation_flags, unsigned long *in_out_random_seed, bool *exhausted_permutations, bool invert_skip_fractions);
+short sound_permutation_get_next_chunk_index(s_sound_permutation const *permutation, short current_chunk_index);
 void sound_definition_handle_parameter_update(long tag_index, long parameter_type, long parameter_index, long parameter_sub_index, real value1, real value2, real value3);
 char const *sound_permutation_chunk_get_debug_name(s_sound_permutation_chunk *chunk);
 long sound_permutation_chunk_get_debug_index(s_sound_permutation_chunk *chunk);
@@ -313,11 +571,66 @@ long sound_permutation_chunk_get_debug_index(s_sound_permutation_chunk *chunk);
 inline long sound_samples_per_second(short sample_rate);
 #endif
 
+#ifdef TAG_BUILD
+void sound_byte_swap_samples(short compression, void *samples, long size);
+real_decibel tag_convert_to_real_decibel(real gain);
+s_sound_permutation_raw_info *sound_definition_try_and_get_permutation_raw_info(long sound_definition_index, long permutation_info_index, e_language language);
+s_sound_permutation_raw_info *sound_definition_get_permutation_raw_info(long sound_definition_index, long permutation_info_index, e_language language);
+s_sound_permutation_raw_info *sound_definition_get_current_permutation_raw_info(long sound_definition_index, long permutation_info_index);
+s_sound_permutation_raw_info *sound_definition_get_default_permutation_raw_info(sound_definition *sound, long permutation_info_index);
+long sound_definition_add_permutation_info(sound_definition *sound);
+void clamp_decibel_fields(long tag_index, tag_field const *fields, void *element_address, long element_size);
+bool convert_gain_and_pitch_fields(tag_field const *fields, void *element, long element_size);
+bool convert_pitch_fields(tag_field const *fields, void *element, long element_size);
+bool load_gain_and_pitch_fields(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
+#endif
+
 /* ---------- globals */
 
 extern long const sound_sample_rate_samples_per_second[];
 
+#ifdef TAG_BUILD
+extern tag_reference_definition global_sound_reference;
+extern tag_reference_definition global_looping_sound_reference;
+extern real_definition gain_decibel_definition;
+extern real_definition pitch_cent_definition;
+extern flags_definition sound_flags;
+extern flags_definition sound_override_location_flags;
+extern enum_definition sound_class_enum;
+extern enum_definition sound_compression_enum;
+extern enum_definition sound_encoding_enum;
+extern enum_definition sound_sample_rate_enum;
+extern enum_definition sound_output_effect_enum;
+extern enum_definition sound_import_type_enum;
+extern enum_definition sound_effects_directory_enum;
+extern tag_data_definition sound_mouth_data;
+extern tag_data_definition sound_lipsync_data;
+extern tag_field_set old_sound_definition_field_set; /* old_sound_definitions.cpp */
+extern tag_field_set large_sound_definition_field_sets[3]; /* old_sound_definitions_v2.cpp */
+extern tag_block_definition sound_globals_block;
+extern tag_block_definition sound_permutation_chunk_block;
+extern tag_block_definition sound_permutation_marker_block;
+extern tag_block_definition sound_platform_sound_playback_block;
+extern tag_block_definition sound_encoded_dialogue_section_block;
+extern tag_block_definition sound_permutations_block;
+extern tag_block_definition sound_pitch_range_block;
+extern tag_struct_definition sound_playback_parameters_struct;
+extern tag_struct_definition sound_scale_modifiers_struct;
+extern tag_struct_definition sound_promotion_parameters_struct;
+extern tag_group sound_dialogue_constants_group;
+extern tag_group sound_mix_group;
+extern tag_group sound_group;
+extern tag_group sound_looping_group;
+#endif
+
 /* ---------- inline code */
+
+#ifdef TAG_BUILD
+inline bool looping_sound_track_is_surround(looping_sound_track const *track)
+{
+	return TEST_MASK(FLAG((char)track->output_effect), FLAG(_sound_output_effect_front_speakers) | FLAG(_sound_output_effect_rear_speakers) | FLAG(_sound_output_effect_center_speakers));
+}
+#endif
 
 #ifdef DEBUG
 inline long sound_samples_per_second(short sample_rate)

@@ -88,7 +88,7 @@ struct location
 /* The comments name the type of the elements of a block, or the group of a reference. */
 struct scenario
 {
-	tag_block unused0;
+	tag_reference old_structure_bsp_reference;    /* of scenarios from before the block of references */
 	tag_block sky_references;                     /* tag_reference 'sky ' */
 	c_enum<e_scenario_type, short, _scenario_type_solo, k_scenario_type_count> type;
 	word flags;
@@ -294,6 +294,14 @@ struct scenario_decal_palette_entry
 	tag_reference reference;
 };
 
+#ifdef TAG_BUILD
+struct scenario_detail_object_collection_palette_entry
+{
+	tag_reference collection;
+	long unused[8];
+};
+
+#endif
 struct starting_weapon_info
 {
 	tag_reference weapon;
@@ -328,7 +336,7 @@ struct scenario_cutscene_camera_point
 	real_euler_angles3d orientation;
 };
 
-struct scenario_cutscene_title
+struct s_scenario_cutscene_title
 {
 	string_id name;
 	rectangle2d bounds;
@@ -360,7 +368,12 @@ struct scenario_starting_equipment
 	short game_types[4];
 	long unused1[12];
 	tag_reference item_collections[MAXIMUM_STARTING_EQUIPMENT_ITEM_COLLECTIONS];
+#ifdef TAG_BUILD
+	tag_reference unused_item_collection;
+	long unused2[12];
+#else
 	long unused2[14];
+#endif
 };
 
 struct scenario_netgame_equipment
@@ -439,7 +452,15 @@ char const *scenario_get_name(void);
 void scenario_debug_to_file(_iobuf *file);
 short global_structure_bsp_index_get(void);
 
+#ifdef TAG_BUILD
+void scenario_unload_level_only(void);
+void scenario_set_name_on_reload(char const *name);
+bool global_scenario_quick_load_get(void);
+#endif
+
 #ifdef DEBUG
+e_scenario_type global_scenario_type_get(void);
+e_scenario_type global_scenario_type_try_and_get(void);
 scenario *global_scenario_get(void);
 scenario *global_scenario_try_and_get(void);
 structure_bsp *global_structure_bsp_get(void);
@@ -453,6 +474,14 @@ s_game_globals *scenario_try_and_get_game_globals(void);
 /* ---------- globals */
 
 extern long global_scenario_index;
+#ifdef DEBUG
+extern e_scenario_type global_scenario_type;
+#endif
+#ifdef TAG_BUILD
+extern bool global_scenario_load_masterchief;
+extern bool global_scenario_load_dervish;
+extern bool global_scenario_load_multiplayer_characters;
+#endif
 extern scenario *global_scenario;
 extern s_game_globals *global_game_globals;
 extern short global_structure_bsp_index;

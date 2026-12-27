@@ -2,6 +2,7 @@
 
 #include "cseries/cseries.h"
 #include "networking/network_event.h"
+#include "networking/network_external.h"
 #include "networking/replication/replication_entity_manager.h"
 #include "networking/replication/replication_entity_manager_view.h"
 

@@ -50,7 +50,7 @@ public:
 	}
 
 protected:
-	dword get_user_presence_flags_from_friends_data(s_xuid *xuid);
+	dword get_user_presence_flags_from_friends_data(s_xuid *player_xuid);
 
 private:
 	e_controller_index m_controller_index;

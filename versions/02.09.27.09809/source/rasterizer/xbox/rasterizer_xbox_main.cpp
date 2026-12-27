@@ -911,7 +911,7 @@ static void rasterizer_setup_window(rasterizer_window_begin_parameters const *pa
 		}
 		rasterizer_profile_end(_rasterizer_profile_clear);
 		IDirect3DDevice8_SetVertexData4f(global_d3d_device, 15, 0.0f, 0.5f, 1.0f, 42.0f);
-		rasterizer_submit_renderstate(D3DRS_FILLMODE, rasterizer_debug_options.wireframe ? D3DFILL_WIREFRAME : D3DFILL_SOLID);
+		rasterizer_submit_renderstate(D3DRS_FILLMODE, rasterizer_debug_options.wireframe_enabled ? D3DFILL_WIREFRAME : D3DFILL_SOLID);
 	}
 	rasterizer_shader_submit_initialize();
 	if (parameters->fog_valid)
@@ -3422,7 +3422,7 @@ bool rasterizer_shader_submit_and_render_to_target(long shader_index, long layer
 	{
 		long const level_of_detail_index= 0;
 		s_shader_definition const *shader= (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
-		s_shader_template const *template_definition= (s_shader_template const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, shader->shader_template.index);
+		s_shader_template_definition const *template_definition= (s_shader_template_definition const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, shader->shader_template.index);
 		s_shader_template_postprocess_definition_new const *template_postprocess= TAG_BLOCK_GET_ELEMENT(&template_definition->postprocess_definition, 0, s_shader_template_postprocess_definition_new const);
 
 		if (PIN(level_of_detail_index, 0, template_postprocess->levels_of_detail.count - 1) == level_of_detail_index)
@@ -3438,7 +3438,7 @@ bool rasterizer_shader_submit_and_render_to_target(long shader_index, long layer
 					if (layer_pass_index == NONE || layer_pass_index == pass_index)
 					{
 						s_shader_template_postprocess_pass_new const *template_pass_reference= template_postprocess->get_pass(layer->start_index + pass_index);
-						s_shader_pass const *shader_pass= (s_shader_pass const *)tag_get(SHADER_PASS_DEFINITION_TAG, template_pass_reference->pass.index);
+						s_shader_pass_definition const *shader_pass= (s_shader_pass_definition const *)tag_get(SHADER_PASS_DEFINITION_TAG, template_pass_reference->pass.index);
 						s_shader_pass_postprocess_definition_new const *pass_postprocess= TAG_BLOCK_GET_ELEMENT(&shader_pass->postprocess_definition, 0, s_shader_pass_postprocess_definition_new const);
 						s_shader_pass_postprocess_implementation_new const *implementation= pass_postprocess->get_implementation(implementation_index);
 

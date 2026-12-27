@@ -200,16 +200,16 @@ bool game_variant_get_by_name(wchar_t const *saved_game_file_name, s_game_varian
 	{
 		for (long file_type_index = k_first_game_variant_saved_game_file_type; file_type_index <= k_last_game_variant_saved_game_file_type && !result; file_type_index++)
 		{
-			long saved_game_file_indices[k_maximum_enumerated_saved_game_files_any_type_per_memory_unit];
+			long profile_indices[k_maximum_enumerated_saved_game_files_any_type_per_memory_unit];
 			e_saved_game_file_type saved_game_file_type = (e_saved_game_file_type)file_type_index;
-			word variant_count = k_maximum_enumerated_saved_game_files_any_type_per_memory_unit;
+			word number_of_profiles = k_maximum_enumerated_saved_game_files_any_type_per_memory_unit;
 
-			game_variants_enumerate_available_to_controller(k_any_controller, saved_game_file_type, &variant_count, saved_game_file_indices);
+			game_variants_enumerate_available_to_controller(k_any_controller, saved_game_file_type, &number_of_profiles, profile_indices);
 
-			for (long i = 0; i < variant_count; i++)
+			for (long i = 0; i < number_of_profiles; i++)
 			{
-				wchar_t display_name[k_saved_game_file_display_name_length];
-				wchar_t const *name = saved_game_file_get_display_name(saved_game_file_indices[i], display_name);
+				wchar_t name_buffer[k_saved_game_file_display_name_length];
+				wchar_t const *name = saved_game_file_get_display_name(profile_indices[i], name_buffer);
 
 				if (ustricmp(name, saved_game_file_name) == 0)
 				{
@@ -217,12 +217,12 @@ bool game_variant_get_by_name(wchar_t const *saved_game_file_name, s_game_varian
 
 					if (variant)
 					{
-						result = game_variant_get_blocking(saved_game_file_indices[i], variant);
+						result = game_variant_get_blocking(profile_indices[i], variant);
 					}
 
 					if (result && out_saved_game_file_index)
 					{
-						*out_saved_game_file_index = saved_game_file_indices[i];
+						*out_saved_game_file_index = profile_indices[i];
 					}
 
 					break;

@@ -456,13 +456,13 @@ static void item_translate(long item_index)
 
 					if (TEST_BIT(collision.flags, _collision_surface_conveyor_bit) && collision.type == _collision_result_structure)
 					{
-						real_vector3d conveyor_direction;
+						real_vector3d surface_velocity;
 
 						if (calculate_conveyor_surface_velocity(
 							TAG_BLOCK_GET_ELEMENT(&global_collision_bsp_get()->surfaces, collision.surface_index, collision_surface)->material_index,
-							&conveyor_direction))
+							&surface_velocity))
 						{
-							real conveyor_speed = normalize3d(&conveyor_direction);
+							real conveyor_speed = normalize3d(&surface_velocity);
 
 							if (conveyor_speed != 0.0f)
 							{
@@ -473,7 +473,7 @@ static void item_translate(long item_index)
 								real speed_along_conveyor;
 								real_vector3d side_direction;
 
-								cross_product3d(&collision.plane.n, &conveyor_direction, &side_direction);
+								cross_product3d(&collision.plane.n, &surface_velocity, &side_direction);
 								side_speed = dot_product3d(&side_direction, &unswept_velocity);
 
 								if (ABS(side_speed) < maximum_side_speed)
@@ -485,13 +485,13 @@ static void item_translate(long item_index)
 										(real_point3d *)&new_velocity);
 								}
 
-								speed_along_conveyor = dot_product3d(&conveyor_direction, &new_velocity);
+								speed_along_conveyor = dot_product3d(&surface_velocity, &new_velocity);
 
 								if (speed_along_conveyor < conveyor_speed)
 								{
 									point_from_line3d(
 										(real_point3d const *)&new_velocity,
-										&conveyor_direction,
+										&surface_velocity,
 										speed_along_conveyor < 0.0f ? -acceleration : acceleration,
 										(real_point3d *)&new_velocity);
 								}
@@ -614,8 +614,8 @@ static void item_update_collsion_effects(long item_index, real_point3d const *ne
 	match_assert(THIS_FILE, 717, collision!=NULL);
 	match_assert(THIS_FILE, 718, new_position!=NULL);
 
-	real_vector3d impact_direction = *new_velocity;
-	real velocity_magnitude = normalize3d_with_default(&impact_direction, global_down3d);
+	real_vector3d normalized_velocity = *new_velocity;
+	real velocity_magnitude = normalize3d_with_default(&normalized_velocity, global_down3d);
 	real scale = velocity_magnitude / k_item_maximum_speed;
 
 	scale = PIN(scale, 0.0f, 1.0f);
@@ -639,7 +639,7 @@ static void item_update_collsion_effects(long item_index, real_point3d const *ne
 			(e_sweetener_size)sweetener_size,
 			collision->global_material_type,
 			&collision->point,
-			&impact_direction,
+			&normalized_velocity,
 			&collision->plane.n,
 			&collision->location,
 			scale);
@@ -868,7 +868,7 @@ bool item_in_hand(long item_index)
 void item_accelerate(long item_index, real_vector3d const *acceleration, bool detonates_explosives)
 {
 	item_datum *item = item_get(item_index);
-	item_definition const *definition = item_definition_get(item->definition_index);
+	item_definition const *item_definition = item_definition_get(item->definition_index);
 
 	if (!item->item.flags.test(_item_does_not_accelerate_bit))
 	{
@@ -880,7 +880,7 @@ void item_accelerate(long item_index, real_vector3d const *acceleration, bool de
 
 			if (detonates_explosives
 				&& !game_is_multiplayer()
-				&& definition->item.flags.test(_item_destroyed_by_explosions_bit))
+				&& item_definition->item.flags.test(_item_destroyed_by_explosions_bit))
 			{
 				item_detonate(item_index);
 			}
@@ -913,7 +913,7 @@ void item_accelerate(long item_index, real_vector3d const *acceleration, bool de
 							structure_bsp const *structure = global_structure_bsp_get();
 							structure_instanced_geometry_instance const *instance = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_instances, item->item.rested_instanced_geometry_instance_index, structure_instanced_geometry_instance);
 							structure_instanced_geometry_definition const *geometry = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_definitions, instance->definition_block_index, structure_instanced_geometry_definition);
-							collision_bsp const *bsp = &geometry->collision_bsp;
+							collision_bsp const *bsp = &geometry->bsp;
 							collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, item->item.rested_surface_index, collision_surface);
 
 							bsp3d_get_plane_from_designator(&bsp->bsp3d, surface->plane_designator, &collision_plane);
@@ -971,12 +971,12 @@ void item_accelerate(long item_index, real_vector3d const *acceleration, bool de
 			}
 
 			{
-				real_vector3d new_translational_velocity;
+				real_vector3d new_velocity;
 				real_vector3d new_angular_velocity;
 
-				add_vectors3d(&item->object.translational_velocity, acceleration, &new_translational_velocity);
+				add_vectors3d(&item->object.translational_velocity, acceleration, &new_velocity);
 				add_vectors3d(&item->object.angular_velocity, &angular_acceleration, &new_angular_velocity);
-				object_set_velocities(item_index, &new_translational_velocity, &new_angular_velocity);
+				object_set_velocities(item_index, &new_velocity, &new_angular_velocity);
 			}
 
 			item_adjust_for_angular_velocity_change(item_index);

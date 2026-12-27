@@ -35,7 +35,7 @@ struct s_screen_local_string_reference
 
 struct s_screen_local_string_list
 {
-	long unknown0;
+	long section_name;
 
 	/* s_screen_local_string_reference */
 	tag_block strings;
@@ -53,7 +53,7 @@ struct s_user_interface_screen_widget_definition
 	tag_block panes;
 
 	short shape_group_index;
-	short unknown2A;
+	short pad2A;
 	string_id header_string_id;
 
 	/* s_screen_local_string_list */

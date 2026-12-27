@@ -28,17 +28,6 @@ NEW_HUD_DASHLIGHTS.CPP
 static real const k_dashlight_pulse_duration = 0.5f;
 static real const k_dashlight_fade_duration = 0.66f;
 
-/* ---------- types */
-
-struct s_hud_dashlight_definition
-{
-	tag_reference bitmap;
-	tag_reference shader;
-	short sequence_index;
-	word flags;
-	tag_reference sound;
-};
-
 /* ---------- prototypes */
 
 static real dashlight_fade_from_state(s_new_hud_persistent_dashlight_state const *state, bool for_size);
@@ -96,7 +85,7 @@ void new_hud_render_dashlights(long user_index)
 
 	for (dashlight_index = 0; dashlight_index < k_hud_dashlight_count; dashlight_index++)
 	{
-		s_hud_dashlight_definition *dashlight_definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->dashlights, dashlight_index, s_hud_dashlight_definition);
+		s_new_hud_dashlight_definition *dashlight_definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->dashlights, dashlight_index, s_new_hud_dashlight_definition);
 		s_new_hud_persistent_dashlight_state *dashlight_state = &user_state->dashlights[dashlight_index];
 
 		if (dashlight_definition->bitmap.index != NONE && dashlight_definition->shader.index != NONE && (dashlight_state->pulse_ticks != 0 || dashlight_state->fade_ticks != 0))
@@ -139,7 +128,7 @@ void new_hud_render_dashlights(long user_index)
 
 		for (dashlight_index = 0; dashlight_index < k_hud_dashlight_count; dashlight_index++)
 		{
-			s_hud_dashlight_definition *dashlight_definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->dashlights, dashlight_index, s_hud_dashlight_definition);
+			s_new_hud_dashlight_definition *dashlight_definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->dashlights, dashlight_index, s_new_hud_dashlight_definition);
 			s_new_hud_persistent_dashlight_state *dashlight_state = &user_state->dashlights[dashlight_index];
 
 			if (TEST_BIT(visible_mask, dashlight_index))
@@ -235,7 +224,7 @@ void new_hud_pulse_dashlight(
 	{
 		if (dashlight_index >= 0 && dashlight_index < hud_globals->dashlights.count)
 		{
-			s_hud_dashlight_definition *definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->dashlights, dashlight_index, s_hud_dashlight_definition);
+			s_new_hud_dashlight_definition *definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->dashlights, dashlight_index, s_new_hud_dashlight_definition);
 			if (definition->sound.index != NONE && dashlight_state->fade_ticks == 0)
 			{
 				unspatialized_impulse_sound_new(definition->sound.index, 1.0f);

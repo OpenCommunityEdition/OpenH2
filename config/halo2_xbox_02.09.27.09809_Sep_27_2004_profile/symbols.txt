@@ -339,7 +339,7 @@ _biped_exit_seat_end_section = 0x00634D78 bipeds.obj size:0x618
 _profile_section_biped_died = 0x00635390 bipeds.obj size:0x618
 
 # bitmap_palettes.obj
-?global_vector_palette@@3PAKA = 0x00658580 bitmap_palettes.obj size:0x400
+?global_vector_palette@@3PAKA = 0x00658580 bitmap_palettes.obj size:0x400 raw
 
 # bitmaps.obj
 _k_texture_size_standard_mipmap_offset = 0x005056F0 bitmaps.obj size:0x4
@@ -2360,7 +2360,8 @@ _hs_runtime_globals = 0x00DAE4F0 hs_runtime.obj size:0x8
 ?$S21@?BC@??receive_data@c_http_client@@AAE_NPA_N@Z@4IA = 0x008672C4 http_client.obj size:0x4
 
 # hud_definitions.obj
-?global_hud_anchor_names@@3PAPBDA = 0x0069E96C hud_definitions.obj size:0x14
+# six names, the last NULL: the enum has a crosshair, and the next object begins at 0x0069E988
+?global_hud_anchor_names@@3PAPBDA = 0x0069E96C hud_definitions.obj size:0x18
 
 # hud_messaging.obj
 ?g_import_icon_names@@3PAPA_WA = 0x0068C5B8 hud_messaging.obj size:0xA0
@@ -8361,7 +8362,7 @@ _profile_section_vehicle_find_pathfinding_location = 0x006334F8 vehicles.obj siz
 _turn_rate_scale_when_boosting = 0x00633B10 vehicles.obj size:0x4
 _profile_section_vehicle_update = 0x00633B18 vehicles.obj size:0x618
 ?air_friction_force_scale@?N@??update_human_plane_physics@@YGXJPAUs_havok_vehicle_physics_instance@@@Z@4MA = 0x00879C98 vehicles.obj size:0x4
-?$S29@?N@??update_human_plane_physics@@YGXJPAUs_havok_vehicle_physics_instance@@@Z@4IA = 0x00879C9C vehicles.obj size:0x4
+?$S23@?N@??update_human_plane_physics@@YGXJPAUs_havok_vehicle_physics_instance@@@Z@4IA = 0x00879C9C vehicles.obj size:0x4
 
 # visibility_portal_traversal.obj
 _k_real_max = 0x00540FCC visibility_portal_traversal.obj size:0x4

@@ -533,9 +533,9 @@ void rasterizer_set_cinematic_environment_map_bitmap(long bitmap_index)
 {
 	if (rasterizer_cinematic_globals && bitmap_index != NONE)
 	{
-		bitmap_group *bitmap = bitmap_group_get(bitmap_index);
+		bitmap_group *bitmap_group = bitmap_group_get(bitmap_index);
 
-		if (bitmap->type == _bitmap_type_cube_map && bitmap->bitmaps.count > 0)
+		if (bitmap_group->type == _bitmap_type_cube_map && bitmap_group->bitmaps.count > 0)
 		{
 			rasterizer_cinematic_globals->environment_map_bitmap_enabled = true;
 			rasterizer_cinematic_globals->environment_map_bitmap_index = bitmap_index;

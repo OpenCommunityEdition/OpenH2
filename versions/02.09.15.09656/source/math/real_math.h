@@ -62,7 +62,7 @@ static real k_one_over_golden_ratio = 1.0f / ((1.0f + k_root_5) * 0.5f);
 
 /* ---------- macros */
 
-#define realcmp_epsilon(x, y, epsilon) (fabs((x) - (y)) < (epsilon))
+#define _realcmp(x, y, epsilon) (fabs((x) - (y)) < (epsilon))
 #define realcmp(x, y) (fabs((x) - (y)) < k_real_epsilon)
 #define realpoint3dcmp(a, b) (realcmp((a)->x, (b)->x) && realcmp((a)->y, (b)->y) && realcmp((a)->z, (b)->z))
 

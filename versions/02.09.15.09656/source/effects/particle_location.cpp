@@ -90,14 +90,14 @@ void c_particle_location::destroy(long location_index)
 
 void c_particle_location::update(c_particle_system *parent_system, c_particle_system_definition const *system_def, real dt)
 {
-	real_rectangle3d bounds;
-	real_vector3d center_to_edge;
+	real_rectangle3d bounding_box;
+	real_vector3d radius_vector;
 	real maximum_particle_size = 0.0f;
 
 	match_assert_valid_real_point3d(THIS_FILE, 110, &m_position);
-	bounds.x0 = bounds.x1 = m_position.x;
-	bounds.y0 = bounds.y1 = m_position.y;
-	bounds.z0 = bounds.z1 = m_position.z;
+	bounding_box.x0 = bounding_box.x1 = m_position.x;
+	bounding_box.y0 = bounding_box.y1 = m_position.y;
+	bounding_box.z0 = bounding_box.z1 = m_position.z;
 
 	{
 		long emitter_index = m_emitter_list_head;
@@ -113,7 +113,7 @@ void c_particle_location::update(c_particle_system *parent_system, c_particle_sy
 
 				maximum_particle_size = MAX(particle_size, maximum_particle_size);
 			}
-			emitter->update(parent_system, this, system_def, system_def->get_emitter(emitter_loop_index), dt, &bounds);
+			emitter->update(parent_system, this, system_def, system_def->get_emitter(emitter_loop_index), dt, &bounding_box);
 			emitter_index = emitter->get_next_emitter();
 		}
 	}
@@ -131,13 +131,13 @@ void c_particle_location::update(c_particle_system *parent_system, c_particle_sy
 		}
 	}
 
-	m_bounding_sphere_center.x = (bounds.x0 + bounds.x1) * 0.5f;
-	m_bounding_sphere_center.y = (bounds.y0 + bounds.y1) * 0.5f;
-	m_bounding_sphere_center.z = (bounds.z0 + bounds.z1) * 0.5f;
-	center_to_edge.i = bounds.x1 - m_bounding_sphere_center.x;
-	center_to_edge.j = bounds.y1 - m_bounding_sphere_center.y;
-	center_to_edge.k = bounds.z1 - m_bounding_sphere_center.z;
-	m_bounding_sphere_radius = magnitude3d(&center_to_edge) + system_def->get_particle_definition_interface()->get_max_particle_radius() * maximum_particle_size;
+	m_bounding_sphere_center.x = (bounding_box.x0 + bounding_box.x1) * 0.5f;
+	m_bounding_sphere_center.y = (bounding_box.y0 + bounding_box.y1) * 0.5f;
+	m_bounding_sphere_center.z = (bounding_box.z0 + bounding_box.z1) * 0.5f;
+	radius_vector.i = bounding_box.x1 - m_bounding_sphere_center.x;
+	radius_vector.j = bounding_box.y1 - m_bounding_sphere_center.y;
+	radius_vector.k = bounding_box.z1 - m_bounding_sphere_center.z;
+	m_bounding_sphere_radius = magnitude3d(&radius_vector) + system_def->get_particle_definition_interface()->get_max_particle_radius() * maximum_particle_size;
 
 	if (render_debug_locations)
 	{

@@ -72,7 +72,7 @@ struct s_font_header
 	s_kerning_pair kerning_pairs[k_font_maximum_number_of_kerning_pairs];
 
 	/* the characters that are the first of a kerning pair */
-	unsigned long kerned_first_characters[BIT_VECTOR_SIZE_IN_LONGS(k_font_maximum_kerned_character + 1)];
+	unsigned long character_has_kerning_pair[BIT_VECTOR_SIZE_IN_LONGS(k_font_maximum_kerned_character + 1)];
 };
 
 struct s_font_character

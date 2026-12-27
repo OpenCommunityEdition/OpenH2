@@ -1,6 +1,9 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+
+#ifdef _XBOX
+
 #include "cache/physical_memory_map.h"
 #ifdef OPENH2_NATIVE
 /* port: use the host's launch and exception services. */
@@ -263,3 +266,146 @@ SIZE_T WINAPI XMemSize(void *pAddress, DWORD dwAllocAttributes)
 	return result;
 }
 #endif
+
+#elif !defined(SAPIEN_BUILD)
+
+#include "cseries/cseries_windows.h"
+#include "cseries/cseries_windows_debug.h"
+#include "input/input_windows.h"
+#include "input/input_xbox.h"
+#include "main/main.h"
+#include "shell/shell.h"
+#include "shell/shell_xbox.h"
+
+#include <windows.h>
+
+/* ---------- prototypes */
+
+static LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+
+/* ---------- globals */
+
+window_data window_globals;
+
+static char *shell_command_line;
+
+/* ---------- public code */
+
+char *shell_get_command_line(void)
+{
+	return shell_command_line;
+}
+
+bool shell_platform_initialize(void)
+{
+	return true;
+}
+
+void shell_platform_verify(void)
+{
+}
+
+void shell_platform_dispose(void)
+{
+}
+
+void shell_screen_pause(bool paused)
+{
+}
+
+void shell_idle(void)
+{
+	MSG message;
+
+	if (!shell_application_is_paused())
+	{
+		while (PeekMessage(&message, NULL, 0, 0, PM_REMOVE))
+		{
+			if (message.message == WM_QUIT)
+			{
+				main_exit_game();
+			}
+			else
+			{
+				TranslateMessage(&message);
+				DispatchMessage(&message);
+			}
+		}
+	}
+	else
+	{
+		BOOL result = GetMessage(&message, NULL, 0, 0);
+
+		if (result == 0 || result == -1)
+		{
+			main_exit_game();
+		}
+		else
+		{
+			TranslateMessage(&message);
+			DispatchMessage(&message);
+		}
+	}
+}
+
+/* ---------- private code */
+
+static LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
+{
+	switch (message)
+	{
+	case WM_ACTIVATEAPP:
+		if (input_get_mouse_state())
+		{
+			shell_application_pause(wParam == 0);
+		}
+		break;
+	case WM_DESTROY:
+		PostQuitMessage(0);
+		break;
+	case WM_KEYDOWN:
+	case WM_CHAR:
+	case WM_SYSKEYDOWN:
+	case WM_SYSCHAR:
+		input_add_key(message, wParam, lParam);
+		break;
+	default:
+		return DefWindowProc(window, message, wParam, lParam);
+	}
+
+	return 0;
+}
+
+/* ---------- public code */
+
+#if !defined(TOOL_BUILD) && !defined(GUERILLA_BUILD)
+
+int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
+{
+	__try
+	{
+		SetLastError(0);
+		shell_command_line = lpCmdLine;
+		window_globals.hInstance = hInstance;
+		window_globals.nCmdShow = nCmdShow;
+		window_globals.MainWndProc = MainWndProc;
+		window_globals.hWndPresentTarget = NULL;
+		csstrnzcpy(window_globals.class_name, "halo", NUMBEROF(window_globals.class_name));
+		csstrnzcpy(window_globals.window_title, "halo", NUMBEROF(window_globals.window_title));
+
+		if (shell_initialize())
+		{
+			main_loop();
+			shell_dispose();
+		}
+	}
+	__except (generic_exception_filter(GetExceptionCode(), GetExceptionInformation()))
+	{
+	}
+
+	return 0;
+}
+
+#endif
+
+#endif // !defined(SAPIEN_BUILD)

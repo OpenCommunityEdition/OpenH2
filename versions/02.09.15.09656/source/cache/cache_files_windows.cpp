@@ -192,7 +192,7 @@ static bool cache_files_copy_in_progress_internal(real *out_progress);
 static bool cache_files_copy_halting(void);
 static bool cached_map_file_read_header(e_map_file_index map_file_index);
 static bool cache_map_file_is_loaded(e_map_file_index map_file_index);
-static e_map_file_index cached_map_files_find_map(char const *map_name);
+static e_map_file_index cached_map_files_find_map(char const *path);
 static e_map_file_index cached_map_files_find_free_map(long size, short scenario_type);
 static bool new_slot_is_better_fit(e_map_file_index current_slot_index, e_map_file_index new_slot_index);
 static s_cached_map_file *cached_map_file_get(e_map_file_index map_file_index);

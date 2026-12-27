@@ -4,21 +4,31 @@
 #include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"
 #include "cseries/cseries_windows_debug.h"
+#ifndef _XBOX
+#include "cseries/cseries_windows_debug_pc.h"
+#endif
 #include "cseries/stack_walk_windows.h"
+#ifndef _XBOX
+#include "cseries/upload_debug.h"
+#endif
 #include "cseries/xbox_minidump.h"
 #include "editor/editor_stubs.h"
 #include "main/main.h"
 #include "main/main_render.h"
+#ifdef _XBOX
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_targets.h"
+#endif
 #include "render/render.h"
 #include "shell/shell.h"
 #include "tag_files/files.h"
 #include "text/draw_string.h"
 #include "text/font_group.h"
 
-#include <xtl.h>
+#include "cseries/system_headers.h"
+#ifdef _XBOX
 #include <xmmintrin.h>
+#endif
 #include <float.h>
 #include <stdio.h>
 
@@ -32,13 +42,22 @@ enum
 /* ---------- prototypes */
 
 static char const *exception_code_get_string(unsigned long _exception_code);
+#ifdef _XBOX
 static void warn_user_and_create_minidump(unsigned long _exception_code, s_exception_information *exception_information);
+#endif
 
 /* ---------- globals */
 
+#ifdef _XBOX
 char const *k_screenshot_file = "d:\\crash_screenshot.bmp";
+#else
+char const *k_screenshot_file = "crash_screenshot.bmp";
+#endif
 unsigned long g_exception_time = 0;
 s_exception_information g_exception_information;
+#ifndef _XBOX
+static _EXCEPTION_POINTERS *g_exception_pointers;
+#endif
 
 /* ---------- public code */
 
@@ -70,6 +89,9 @@ void cache_exception_information(_EXCEPTION_POINTERS *exception_information)
 	if (!g_exception_information.ready)
 	{
 		build_exception_information(exception_information, &g_exception_information);
+#ifndef _XBOX
+		g_exception_pointers = exception_information;
+#endif
 		g_exception_information.ready = true;
 		g_exception_time = system_milliseconds();
 	}
@@ -111,7 +133,9 @@ long exceptions_update(void)
 				char const *exception_location;
 
 				_clearfp();
+#ifdef _XBOX
 				_mm_setcsr(_mm_getcsr() & ~_MM_EXCEPT_MASK);
+#endif
 
 				errors_flush();
 				error(_error_log, "");
@@ -143,8 +167,13 @@ long exceptions_update(void)
 
 				editor_save_progress();
 				call_fatal_error_callbacks();
+#ifdef _XBOX
 				rasterizer_dump_target_to_bmp_file_safe(_rasterizer_target_display, k_screenshot_file);
 				warn_user_and_create_minidump(_exception_code, &g_exception_information);
+#else
+				write_application_window_to_file(k_screenshot_file);
+				create_windows_minidump(g_exception_pointers, false);
+#endif
 
 				if (!is_debugger_present())
 				{
@@ -153,15 +182,20 @@ long exceptions_update(void)
 				}
 				else
 				{
-					__asm { int 3 }
+					debug_break();
 				}
 
 				result = is_debugger_present() ? EXCEPTION_CONTINUE_EXECUTION : EXCEPTION_EXECUTE_HANDLER;
 			}
 			else
 			{
+#ifdef _XBOX
 				rasterizer_dump_target_to_bmp_file_safe(_rasterizer_target_display, k_screenshot_file);
 				warn_user_and_create_minidump(_exception_code, &g_exception_information);
+#else
+				write_application_window_to_file(k_screenshot_file);
+				create_windows_minidump(g_exception_pointers, false);
+#endif
 				result = EXCEPTION_CONTINUE_EXECUTION;
 			}
 		}
@@ -250,6 +284,7 @@ static char const *exception_code_get_string(unsigned long _exception_code)
 	return exception_code_string;
 }
 
+#ifdef _XBOX
 static void warn_user_and_create_minidump(unsigned long _exception_code, s_exception_information *exception_information)
 {
 	static bool warned_user = false;
@@ -278,3 +313,4 @@ static void warn_user_and_create_minidump(unsigned long _exception_code, s_excep
 		minidump_from_exception(k_crash_minidump_file_path, k_crash_minidump_memory_stream_file_path, _exception_code, exception_information);
 	}
 }
+#endif

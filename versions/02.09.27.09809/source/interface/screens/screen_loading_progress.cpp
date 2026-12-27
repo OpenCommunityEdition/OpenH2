@@ -67,7 +67,9 @@ void c_screen_loading_progress::initialize(c_screen_widget_setup_parameters *par
 	loading_progress_globals.initial_progress = -1.0f;
 	loading_progress_globals.progress = 0.0f;
 	loading_progress_globals.last_time = system_milliseconds();
+#ifndef TAG_BUILD
 	rasterizer_ui_progress_start_track(&loading_progress_globals.progress);
+#endif
 	c_user_interface_widget::initialize();
 }
 
@@ -86,7 +88,9 @@ void c_screen_loading_progress::dispose()
 		}
 	}
 	c_user_interface_widget::dispose();
+#ifndef TAG_BUILD
 	rasterizer_ui_progress_stop();
+#endif
 }
 
 void c_screen_loading_progress::update()
@@ -149,6 +153,7 @@ void c_screen_loading_progress::update()
 					update_loading_progress_globals(scenario_path);
 				}
 
+#ifdef _XBOX
 				short max_width = m_bounds.x1 - m_bounds.x0;
 				c_bitmap_widget *progress_bitmap = try_and_get_nth_bitmap_widget(_loading_progress_bar_bitmap);
 				if (progress_bitmap != NULL)
@@ -160,6 +165,7 @@ void c_screen_loading_progress::update()
 					bitmap_bounds.x1 = bitmap_bounds.x0 + bitmap_width;
 					progress_bitmap->set_bounds(&bitmap_bounds);
 				}
+#endif
 			}
 		}
 		else if (!m_error_dialog_displayed)

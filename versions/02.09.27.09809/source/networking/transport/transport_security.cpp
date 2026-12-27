@@ -7,6 +7,7 @@
 #include "networking/online/online_error.h"
 #include "networking/transport/transport.h"
 #include "networking/transport/transport_address.h"
+#include "networking/transport/transport_dns_winsock.h"
 #include "networking/transport/transport_private.h"
 #include "networking/transport/transport_security.h"
 #include "networking/transport/winsockx.h"
@@ -52,7 +53,9 @@ struct s_transport_security_globals
 static void transport_secure_address_reset_for_new_networking_mode(void *context);
 static bool transport_secure_address_decode_internal(long key_slot, long key_platform, s_transport_secure_address const *secure_address, unsigned short port, transport_address *usable_address);
 static void transport_unique_identifier_resolve(void);
+#ifdef _XBOX
 static bool transport_address_get_insecure_xbox_address(transport_address const *insecure_address, in_addr *xbox_address);
+#endif
 
 /* ---------- globals */
 
@@ -67,11 +70,13 @@ void transport_security_initialize(
 {
 	csmemset(&transport_security_globals, 0, sizeof(transport_security_globals));
 
+#ifdef _XBOX
 	XNADDR xna;
 	match_assert(THIS_FILE, 79, k_transport_secure_identifier_length==sizeof(XNKID));
 	match_assert(THIS_FILE, 80, k_transport_secure_key_length==sizeof(XNKEY));
 	match_assert(THIS_FILE, 81, k_transport_secure_address_length==sizeof(xna));
 	match_assert(THIS_FILE, 82, k_transport_unique_identifier_length==sizeof(xna.abEnet));
+#endif
 
 	transport_register_transition_functions(
 		NULL,
@@ -106,6 +111,7 @@ void transport_security_dispose(
 bool transport_security_incompatible_version_detected(
 	bool *newer_version)
 {
+#ifdef _XBOX
 	bool incompatible_version = false;
 	dword status = XNetGetBroadcastVersionStatus(0);
 
@@ -137,12 +143,17 @@ bool transport_security_incompatible_version_detected(
 	}
 
 	return incompatible_version;
+#else
+	return false;
+#endif
 }
 
 void transport_security_incompatible_version_clear(
 	void)
 {
+#ifdef _XBOX
 	XNetGetBroadcastVersionStatus(1);
+#endif
 }
 
 bool transport_secure_key_create(
@@ -157,6 +168,7 @@ bool transport_secure_key_create(
 	switch (key_platform)
 	{
 	case _transport_platform_xbox:
+#ifdef _XBOX
 		{
 			dword result = XNetCreateKey((XNKID *)&key_id, (XNKEY *)&key);
 			if (result == ERROR_SUCCESS)
@@ -171,6 +183,9 @@ bool transport_secure_key_create(
 				NETWORK_EVENT(_network_event_level_error, ("transport:security: failed to create new secure key (XNetCreateKey returned %s)", online_error_get_string(result)));
 			}
 		}
+#else
+		NETWORK_EVENT(_network_event_level_error, ("transport:security: unable to create secure xbox keys on this platform"));
+#endif
 		break;
 
 	default:
@@ -215,6 +230,7 @@ bool transport_secure_key_register(
 	switch (key_platform)
 	{
 	case _transport_platform_xbox:
+#ifdef _XBOX
 		{
 			byte expected_key_type = online ? XNET_XNKID_ONLINE_PEER : XNET_XNKID_SYSTEM_LINK;
 			byte actual_key_type = (byte)(key_id->data[0] & XNET_XNKID_MASK);
@@ -237,6 +253,9 @@ bool transport_secure_key_register(
 				NETWORK_EVENT(_network_event_level_warning, ("transport:security: failed to register secure key (XNetRegisterKey returned %s)", online_error_get_string(result)));
 			}
 		}
+#else
+		NETWORK_EVENT(_network_event_level_error, ("transport:security: unable to register secure xbox keys on this platform"));
+#endif
 		break;
 
 	default:
@@ -323,11 +342,13 @@ void transport_secure_key_discard(
 
 	if (key_entry->active)
 	{
+#ifdef _XBOX
 		dword result = XNetUnregisterKey((XNKID const *)&key_entry->key_id);
 		if (result != ERROR_SUCCESS)
 		{
 			NETWORK_EVENT(_network_event_level_warning, ("transport:security: failed to unregister secure key (XNetUnregisterKey returned %s)", online_error_get_string(result)));
 		}
+#endif
 		key_entry->active = false;
 	}
 }
@@ -364,10 +385,15 @@ bool transport_secure_address_resolve(
 {
 	if (!transport_security_globals.local_address_resolved)
 	{
+#ifdef _XBOX
 		XNADDR xna;
+#else
+		dns_result result;
+#endif
 		csmemset(&transport_security_globals.local_secure_address, 0, sizeof(transport_security_globals.local_secure_address));
 		csmemset(&transport_security_globals.local_insecure_address, 0, sizeof(transport_security_globals.local_insecure_address));
 
+#ifdef _XBOX
 		dword result = XNetGetTitleXnAddr(&xna);
 		if (result == XNET_GET_XNADDR_PENDING)
 		{
@@ -406,6 +432,27 @@ bool transport_secure_address_resolve(
 			NETWORK_EVENT(_network_event_level_warning, ("transport: xnet address resolution failed, networking is unavailable (XNetGetTitleXnAddr returned 0x%08X)", result));
 			transport_security_globals.local_address_valid = false;
 		}
+#else
+		csmemset(result.addresses, 0, sizeof(result.addresses));
+		gethostname(result.name, sizeof(result.name));
+		result.name[sizeof(result.name) - 1] = '\0';
+
+		if (transport_dns_name_to_address(&result))
+		{
+			in_addr address;
+
+			transport_security_globals.local_insecure_address = result.addresses[0];
+			transport_security_globals.local_address_valid = true;
+			address.S_un.S_addr = SWAP4(result.addresses[0].address.ipv4_address);
+			csmemcpy(&transport_security_globals.local_secure_address, &address, sizeof(address));
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("transport: localhost '%s' address resolution failed, networking is unavailable", result.name));
+			transport_security_globals.local_address_valid = false;
+		}
+		transport_security_globals.local_address_resolved = true;
+#endif
 	}
 
 	return transport_security_globals.local_address_resolved;
@@ -493,6 +540,7 @@ bool transport_secure_address_retrieve(
 		switch (address_platform)
 		{
 		case _transport_platform_xbox:
+#ifdef _XBOX
 			if (transport_address_get_insecure_xbox_address(usable_address, &xbox_address))
 			{
 				dword result = XNetInAddrToXnAddr(xbox_address, (XNADDR *)secure_address, (XNKID *)&secure_id);
@@ -502,6 +550,7 @@ bool transport_secure_address_retrieve(
 					find_key = true;
 				}
 			}
+#endif
 			break;
 
 		default:
@@ -554,24 +603,36 @@ void transport_secure_address_extract_identifier(
 	s_transport_secure_address const *address,
 	s_transport_unique_identifier *identifier)
 {
+#ifdef _XBOX
 	XNADDR const *xnaddr = (XNADDR const *)address;
 	match_assert(THIS_FILE, 703, sizeof(*address)==sizeof(*xnaddr));
 	csmemcpy(identifier, xnaddr->abEnet, sizeof(*identifier));
+#else
+	csmemset(identifier, 0, sizeof(*identifier));
+	csmemcpy(identifier, address, sizeof(*identifier));
+#endif
 }
 
 void transport_secure_address_build_from_identifier(
 	s_transport_unique_identifier const *identifier,
 	s_transport_secure_address *address)
 {
+#ifdef _XBOX
 	XNADDR *xnaddr = (XNADDR *)address;
 	match_assert(THIS_FILE, 723, sizeof(*address)==sizeof(*xnaddr));
 	csmemset(xnaddr, 0, sizeof(*xnaddr));
 	csmemcpy(xnaddr->abEnet, identifier, sizeof(xnaddr->abEnet));
+#else
+	/* an original bug: this reads beyond the end of the identifier */
+	csmemset(address, 0, sizeof(*address));
+	csmemcpy(address, identifier, sizeof(*address));
+#endif
 }
 
 bool transport_secure_connection_initiate(
 	transport_address const *address)
 {
+#ifdef _XBOX
 	bool success = false;
 	in_addr xbox_address;
 
@@ -596,11 +657,15 @@ bool transport_secure_connection_initiate(
 	}
 
 	return success;
+#else
+	return true;
+#endif
 }
 
 long transport_secure_connection_status(
 	transport_address const *address)
 {
+#ifdef _XBOX
 	in_addr xbox_address;
 	long status;
 
@@ -640,17 +705,22 @@ long transport_secure_connection_status(
 	}
 
 	return status;
+#else
+	return _transport_secure_connection_established;
+#endif
 }
 
 void transport_secure_connection_terminate(
 	transport_address const *address)
 {
+#ifdef _XBOX
 	in_addr xbox_address;
 
 	if (transport_address_get_insecure_xbox_address(address, &xbox_address))
 	{
 		XNetUnregisterInAddr(xbox_address);
 	}
+#endif
 }
 
 void transport_secure_nonce_generate(
@@ -701,11 +771,13 @@ void transport_secure_random(
 	match_assert(THIS_FILE, 911, random_data);
 	match_assert(THIS_FILE, 912, random_length>0 && random_length<k_meg);
 
+#ifdef _XBOX
 	if (transport_security_globals.initialized)
 	{
 		XNetRandom(random_data, random_length);
 		generated = true;
 	}
+#endif
 
 	if (!generated)
 	{
@@ -762,6 +834,7 @@ char *transport_secure_address_to_string(
 	bool include_online,
 	bool include_mac)
 {
+#ifdef _XBOX
 	XNADDR local_xnaddr = *(XNADDR const *)address;
 
 	unsigned short online_port = SWAP2(local_xnaddr.wPortOnline);
@@ -814,6 +887,20 @@ char *transport_secure_address_to_string(
 	}
 
 	return string;
+#else
+	unsigned long const *words = (unsigned long const *)address->data;
+
+	/* an original bug: nine arguments for eight conversions */
+	csnzprintf(
+		string,
+		length,
+		"%08X:%08X:%08X:%08X:%08X:%08X:%08X:%08X",
+		words[0], words[1], words[2],
+		words[3], words[4], words[5],
+		words[6], words[7], words[8]);
+
+	return string;
+#endif
 }
 
 char *transport_secure_identifier_get_string(
@@ -849,7 +936,11 @@ static bool transport_secure_address_decode_internal(
 		switch (key_platform)
 		{
 		case _transport_platform_xbox:
+#ifdef _XBOX
 			succeeded = XNetXnAddrToInAddr((XNADDR const *)secure_address, (XNKID const *)&key_entry->key_id, &xbox_address) == ERROR_SUCCESS;
+#else
+			NETWORK_EVENT(_network_event_level_error, ("transport:security: unable to decode secure xbox addresses on this platform"));
+#endif
 			break;
 
 		default:
@@ -871,6 +962,7 @@ static bool transport_secure_address_decode_internal(
 static void transport_unique_identifier_resolve(
 	void)
 {
+#ifdef _XBOX
 	XNADDR title_xnaddr;
 	csmemset(&title_xnaddr, 0, sizeof(title_xnaddr));
 	XNetGetTitleXnAddr(&title_xnaddr);
@@ -878,13 +970,13 @@ static void transport_unique_identifier_resolve(
 
 	s_transport_unique_identifier blank_identifier;
 	csmemset(&blank_identifier, 0, sizeof(blank_identifier));
-	match_vassert(
-		THIS_FILE,
-		1147,
-		csmemcmp(&blank_identifier, &transport_security_globals.local_unique_identifier, sizeof(blank_identifier))!=0,
-		"memcmp(&blank_identifier, &transport_security_globals.local_unique_identifier, sizeof(blank_identifier))!=0");
+	match_assert(THIS_FILE, 1147, memcmp(&blank_identifier, &transport_security_globals.local_unique_identifier, sizeof(blank_identifier))!=0);
+#else
+	transport_secure_random(sizeof(transport_security_globals.local_unique_identifier), transport_security_globals.local_unique_identifier.data);
+#endif
 }
 
+#ifdef _XBOX
 static bool transport_address_get_insecure_xbox_address(
 	transport_address const *insecure_address,
 	in_addr *xbox_address)
@@ -905,3 +997,4 @@ static bool transport_address_get_insecure_xbox_address(
 
 	return valid;
 }
+#endif

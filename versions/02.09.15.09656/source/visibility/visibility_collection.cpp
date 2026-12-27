@@ -251,7 +251,7 @@ bool c_visibility_collection::get_cluster_visible(long index)
 {
 	match_assert(THIS_FILE, 211, index>=0 && index<MAXIMUM_CLUSTERS_PER_STRUCTURE);
 
-	return BIT_VECTOR_TEST_FLAG(m_visible_cluster_bitvector, index);
+	return BIT_VECTOR_TEST_FLAG(m_items.visible_cluster_bitvector, index);
 }
 
 short c_visibility_collection::get_region_cluster_index_from_cluster_index(short cluster_index)
@@ -304,12 +304,12 @@ void c_visibility_collection::collect_objects_and_lights_from_regions()
 
 	if (get_collection_type() == _visibility_collection_type_camera && !TEST_BIT(m_flags, _visibility_collection_ignore_lights_bit) && m_location.cluster_index != NONE)
 	{
-		long light_indices[k_maximum_first_person_lights_per_window];
-		long light_count = lights_get_first_person_light_indices_for_window(render.player_window_index, light_indices, NUMBEROF(light_indices));
+		long first_person_light_indices[k_maximum_first_person_lights_per_window];
+		long light_count = lights_get_first_person_light_indices_for_window(render.player_window_index, first_person_light_indices, NUMBEROF(first_person_light_indices));
 
 		for (long i = 0; i < light_count; i++)
 		{
-			long datum_index = light_indices[i];
+			long datum_index = first_person_light_indices[i];
 			light_datum *light = DATUM_GET(light_data, datum_index, light_datum);
 
 			if (light->location.cluster_index == NONE)
@@ -477,15 +477,15 @@ bool c_visibility_collection::project_sphere_and_try_intersection(real_point3d *
 
 		for (long projection_index = 0; projection_index < m_region->projection_count; projection_index++)
 		{
-			real_rectangle3d projected_bounds;
+			real_rectangle3d lit_projected_bounds;
 			bool found = false;
 
 			match_assert(THIS_FILE, 519, projection_index>=0 && projection_index<MAXIMUM_PROJECTIONS_PER_VISIBILITY_REGION);
 
-			visibility_project_sphere(&m_region->projections[projection_index], center, radius, &projected_bounds);
+			visibility_project_sphere(&m_region->projections[projection_index], center, radius, &lit_projected_bounds);
 
-			real_rectangle3d shadow_bounds = projected_bounds;
-			shadow_bounds.z0 = -k_real_max;
+			real_rectangle3d shadow_casting_projected_bounds = lit_projected_bounds;
+			shadow_casting_projected_bounds.z0 = -k_real_max;
 
 			for (long intersection_index = m_intersections.m_first_intersection_indices[projection_index];
 				intersection_index < m_intersections.m_first_intersection_indices[projection_index] + m_intersections.m_intersection_counts[projection_index] && !found;
@@ -493,16 +493,16 @@ bool c_visibility_collection::project_sphere_and_try_intersection(real_point3d *
 			{
 				match_assert(THIS_FILE, 530, intersection_index>=0 && intersection_index<m_maximums.k_collection_maximum_region_volume_intersections);
 
-				any_lit |= rectangle_intersects_rectangle3d(&projected_bounds, &m_intersections.m_traversal_intersection_storage[intersection_index].intersection_bounds);
+				any_lit |= rectangle_intersects_rectangle3d(&lit_projected_bounds, &m_intersections.m_traversal_intersection_storage[intersection_index].intersection_bounds);
 
 				if (!*fully_contained)
 				{
-					*fully_contained = rectangle_encompasses_rectangle3d(&m_intersections.m_traversal_intersection_storage[intersection_index].intersection_bounds, &projected_bounds);
+					*fully_contained = rectangle_encompasses_rectangle3d(&m_intersections.m_traversal_intersection_storage[intersection_index].intersection_bounds, &lit_projected_bounds);
 				}
 
 				if (!any_shadow_casting && !any_lit)
 				{
-					any_shadow_casting |= rectangle_intersects_rectangle3d(&shadow_bounds, &m_intersections.m_traversal_intersection_storage[intersection_index].intersection_bounds);
+					any_shadow_casting |= rectangle_intersects_rectangle3d(&shadow_casting_projected_bounds, &m_intersections.m_traversal_intersection_storage[intersection_index].intersection_bounds);
 				}
 
 				found = any_lit && *fully_contained;
@@ -941,11 +941,11 @@ long c_visibility_collection::item_flags_to_section_visibility_flags(unsigned sh
 	{
 		if (render.fog.planar_fog_definition_index != NONE)
 		{
-			s_planar_fog_definition const *planar_fog = (s_planar_fog_definition const *)tag_get(PLANAR_FOG_DEFINITION_TAG, render.fog.planar_fog_definition_index);
+			s_planar_fog_definition const *planar_fog_definition = (s_planar_fog_definition const *)tag_get(PLANAR_FOG_DEFINITION_TAG, render.fog.planar_fog_definition_index);
 
 			if (render.fog.planar_eye_density == 0.0f &&
 				!TEST_BIT(item_flags, _visible_item_in_planar_fog_bit) &&
-				!TEST_BIT(planar_fog->flags, _planar_fog_extend_infinitely_while_visible_bit))
+				!TEST_BIT(planar_fog_definition->flags, _planar_fog_extend_infinitely_while_visible_bit))
 			{
 				SET_BIT(section_flags, _render_visible_section_no_planar_fog_bit, true);
 			}
@@ -1310,7 +1310,7 @@ void c_visibility_collection::add_object_geometry_sections_to_be_rendered(s_obje
 	match_assert(THIS_FILE, 1526, data);
 	match_assert(THIS_FILE, 1527, data->info.render_model_count>=0 && data->info.render_model_count<MAXIMUM_RENDER_MODELS_PER_OBJECT);
 
-	s_object_section_creation_data weapon_data;
+	s_object_section_creation_data temp_data;
 	s_object_section_creation_data *source_data = data;
 
 	for (long render_model_index_index = 0; render_model_index_index < data->info.render_model_count; render_model_index_index++)
@@ -1325,14 +1325,14 @@ void c_visibility_collection::add_object_geometry_sections_to_be_rendered(s_obje
 		/* what is carried in multiplayer has to stay visible */
 		if (data->model_group_type == _model_group_type_active_camouflage && object_is_multiplayer_weapon(data->info.render_info[render_model_index_index]->context))
 		{
-			weapon_data = *data;
-			weapon_data.model_group_allocated = false;
-			weapon_data.model_group_index = k_render_visible_section_model_group_none;
-			weapon_data.model_group_type = NONE;
-			weapon_data.effect_shader_index = NONE;
-			weapon_data.effect_is_active_camouflage = false;
-			weapon_data.active_camouflage_amount = 0.0f;
-			data = &weapon_data;
+			temp_data = *data;
+			temp_data.model_group_allocated = false;
+			temp_data.model_group_index = k_render_visible_section_model_group_none;
+			temp_data.model_group_type = NONE;
+			temp_data.effect_shader_index = NONE;
+			temp_data.effect_is_active_camouflage = false;
+			temp_data.active_camouflage_amount = 0.0f;
+			data = &temp_data;
 		}
 
 		long model_flags =
@@ -1492,7 +1492,7 @@ void c_visibility_collection::collect_structure_elements_from_regions()
 
 			match_assert(THIS_FILE, 1712, visible_cluster->cluster_index>=0 && visible_cluster->cluster_index<MAXIMUM_CLUSTERS_PER_STRUCTURE);
 
-			BIT_VECTOR_SET_FLAG(m_visible_cluster_bitvector, visible_cluster->cluster_index, true);
+			BIT_VECTOR_SET_FLAG(m_items.visible_cluster_bitvector, visible_cluster->cluster_index, true);
 			m_cluster_to_region_cluster_table[visible_cluster->cluster_index] = (char)region_cluster_index;
 
 			match_assert(THIS_FILE, 1717, get_region_cluster_index_from_cluster_index(visible_cluster->cluster_index)!=NONE);
@@ -1620,7 +1620,7 @@ void c_visibility_collection::region_collection_begin()
 	m_lights->clear_collection();
 	m_objects->clear_collection();
 	m_instanced_geometries->clear_collection();
-	csmemset(m_visible_cluster_bitvector, 0, sizeof(m_visible_cluster_bitvector));
+	csmemset(m_items.visible_cluster_bitvector, 0, sizeof(m_items.visible_cluster_bitvector));
 
 	match_assert(THIS_FILE, 1838, m_items.visible_subpart_bitvector_count>=0 && m_items.visible_subpart_bitvector_count<BIT_VECTOR_SIZE_IN_LONGS(k_subpart_bitvector_size_in_bits));
 
@@ -1695,9 +1695,9 @@ static bool object_is_multiplayer_weapon(long object_index)
 
 	if (object->object.object_identifier.get_type() == _object_type_weapon)
 	{
-		weapon_definition *definition = weapon_definition_get(object->definition_index);
+		weapon_definition *weapon_def = weapon_definition_get(object->definition_index);
 
-		result = definition->weapon.multiplayer_weapon_type != _weapon_multiplayer_type_none;
+		result = weapon_def->weapon.multiplayer_weapon_type != _weapon_multiplayer_type_none;
 	}
 
 	return result;

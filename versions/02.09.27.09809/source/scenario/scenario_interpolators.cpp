@@ -100,7 +100,7 @@ void scenario_interpolators_frame_update(real dt)
 
 				if (state->time_bounds[1] > state->time_bounds[0])
 				{
-					real time_fraction = FLOOR((time - state->time_bounds[0]) / (state->time_bounds[1] - state->time_bounds[0]), 0.0f);
+					real time_fraction = MAX(0.0f, (time - state->time_bounds[0]) / (state->time_bounds[1] - state->time_bounds[0]));
 
 					if (TEST_BIT(state->flags, _scenario_interpolator_state_smooth_bit))
 					{

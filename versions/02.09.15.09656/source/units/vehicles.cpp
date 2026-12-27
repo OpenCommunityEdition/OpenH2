@@ -10,7 +10,6 @@ VEHICLES.CPP
 #include "animations/animation_definitions.h"
 #include "animations/animation_manager.h"
 #include "cache/cache_files.h"
-#include "camera/observer.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/profile.h"
 #include "effects/effects.h"
@@ -54,6 +53,7 @@ VEHICLES.CPP
 
 /* ---------- constants */
 
+static real const k_degrees_to_radians = _pi / 180.0f;
 #define THIS_FILE "\\halo2\\source\\units\\vehicles.cpp"
 
 enum e_vehicle_function_variable
@@ -361,18 +361,18 @@ void vehicle_update_control_tank(long vehicle_index)
 	real throttle_magnitude_squared = magnitude_squared3d(&vehicle->unit.throttle);
 	real turn_around_threshold = 0.3f;
 	bool backward;
-	real_vector2d camera_facing;
+	real_vector2d desired_facing2d;
 	real_vector2d desired_heading;
 	real_vector2d forward2d;
 	real_vector2d perpendicular;
 	real angle;
 
-	set_real_vector2d(&camera_facing, vehicle->unit.desired_facing_vector.i, vehicle->unit.desired_facing_vector.j);
-	normalize2d(&camera_facing);
+	set_real_vector2d(&desired_facing2d, vehicle->unit.desired_facing_vector.i, vehicle->unit.desired_facing_vector.j);
+	normalize2d(&desired_facing2d);
 	set_real_vector2d(
 		&desired_heading,
-		vehicle->unit.throttle.i * camera_facing.i - vehicle->unit.throttle.j * camera_facing.j,
-		vehicle->unit.throttle.i * camera_facing.j + vehicle->unit.throttle.j * camera_facing.i);
+		vehicle->unit.throttle.i * desired_facing2d.i - vehicle->unit.throttle.j * desired_facing2d.j,
+		vehicle->unit.throttle.i * desired_facing2d.j + vehicle->unit.throttle.j * desired_facing2d.i);
 
 	set_real_vector2d(&forward2d, vehicle->object.forward.i, vehicle->object.forward.j);
 	if (normalize2d(&forward2d) == 0.0f)
@@ -386,9 +386,9 @@ void vehicle_update_control_tank(long vehicle_index)
 	/* The throttle is backward when it points behind a direction between that of the vehicle and that of the camera. */
 	{
 		real reverse_angle = k_degrees_to_radians * 110.0f;
-		real_vector2d offset;
-		real_vector2d average_facing;
-		real_vector2d average_perpendicular;
+		real_vector2d b_component2d;
+		real_vector2d steering_forward2d;
+		real_vector2d steering_left2d;
 		real_vector2d camera_forward;
 		real forward_scale;
 		real angle_to_throttle;
@@ -401,15 +401,15 @@ void vehicle_update_control_tank(long vehicle_index)
 		}
 
 		forward_scale = 1.0f - dot_product2d(&forward2d, &camera_forward);
-		scale_vector2d(&forward2d, forward_scale, &offset);
-		add_vectors2d(&camera_forward, &offset, &average_facing);
-		if (normalize2d(&average_facing) == 0.0f)
+		scale_vector2d(&forward2d, forward_scale, &b_component2d);
+		add_vectors2d(&camera_forward, &b_component2d, &steering_forward2d);
+		if (normalize2d(&steering_forward2d) == 0.0f)
 		{
-			average_facing = forward2d;
+			steering_forward2d = forward2d;
 		}
-		perpendicular2d(&average_facing, &average_perpendicular);
+		perpendicular2d(&steering_forward2d, &steering_left2d);
 
-		angle_to_throttle = arctangent(dot_product2d(&desired_heading, &average_perpendicular), dot_product2d(&desired_heading, &average_facing));
+		angle_to_throttle = arctangent(dot_product2d(&desired_heading, &steering_left2d), dot_product2d(&desired_heading, &steering_forward2d));
 		absolute_angle = fabs(angle_to_throttle);
 		backward = absolute_angle >= reverse_angle;
 	}
@@ -559,9 +559,9 @@ bool vehicle_update(long vehicle_index)
 		}
 		else if (!TEST_BIT(vehicle_definition->vehicle.physics.flags, _havok_vehicle_physics_definition_invalid_bit))
 		{
-			real steering = 0.0f;
+			real ghost_steering = 0.0f;
 
-			vehicle_update_control(vehicle_index, &steering);
+			vehicle_update_control(vehicle_index, &ghost_steering);
 			awake |= vehicle_update_flipping(vehicle_index);
 
 			collision_log_begin_user(THIS_FILE, 807, _collision_user_vehicles);
@@ -615,7 +615,7 @@ bool vehicle_update(long vehicle_index)
 							update_human_plane_physics(vehicle_index, &physics_instance);
 							break;
 						case _vehicle_type_alien_scout:
-							update_alien_scout_physics(vehicle_index, &physics_instance, steering);
+							update_alien_scout_physics(vehicle_index, &physics_instance, ghost_steering);
 							break;
 						case _vehicle_type_alien_fighter:
 							update_alien_fighter_physics(vehicle_index, &physics_instance);
@@ -681,10 +681,10 @@ bool vehicle_update(long vehicle_index)
 						{
 							real distance_squared;
 							real spherical_limit_radius_squared = vehicle_sphere_radius * vehicle_sphere_radius;
-							real_vector3d offset;
+							real_vector3d distance_vector;
 
-							vector_from_points3d(&vehicle->object.relative_position, sphere_center, &offset);
-							distance_squared = magnitude_squared3d(&offset);
+							vector_from_points3d(&vehicle->object.relative_position, sphere_center, &distance_vector);
+							distance_squared = magnitude_squared3d(&distance_vector);
 
 							if (distance_squared > spherical_limit_radius_squared)
 							{
@@ -692,7 +692,7 @@ bool vehicle_update(long vehicle_index)
 								real distance = square_root(distance_squared);
 								real distance_outside = distance - vehicle_sphere_radius;
 
-								scale_vector3d(&offset, acceleration * distance_outside / distance, &restoring_velocity);
+								scale_vector3d(&distance_vector, acceleration * distance_outside / distance, &restoring_velocity);
 								translational_velocity.k *= decay;
 								add_vectors3d(&translational_velocity, &restoring_velocity, &translational_velocity);
 							}
@@ -835,12 +835,12 @@ bool vehicle_update(long vehicle_index)
 	}
 
 	{
-		unit_animation_control_data control_data;
+		unit_animation_control_data animation_control_data;
 
-		csmemset(&control_data, 0, sizeof(control_data));
-		control_data.mode_desired = _string_id_current;
-		control_data.state_desired = _string_id_current;
-		awake |= unit_post_update(vehicle_index, &control_data);
+		csmemset(&animation_control_data, 0, sizeof(animation_control_data));
+		animation_control_data.mode_desired = _string_id_current;
+		animation_control_data.state_desired = _string_id_current;
+		awake |= unit_post_update(vehicle_index, &animation_control_data);
 	}
 
 	vehicle->vehicle.pathfinding_surface_index = NONE;
@@ -866,7 +866,7 @@ static bool vehicle_update_flipping(long vehicle_index)
 		vehicle->object.up.k <= 0.9f)
 	{
 		real scale = vehicle->vehicle.upending_type == _vehicle_upending_along_forward || vehicle->vehicle.upending_type == _vehicle_upending_along_right ? 0.3 : -0.3;
-		real_vector3d horizontal_axis;
+		real_vector3d dummy;
 		real_vector3d translational_velocity;
 		real_vector3d angular_velocity;
 		real_vector3d axis;
@@ -883,7 +883,7 @@ static bool vehicle_update_flipping(long vehicle_index)
 			axis = vehicle->object.forward;
 		}
 
-		toward_up = dot_product3d(cross_product3d(&vehicle->object.up, global_up3d, &horizontal_axis), &axis) > 0.0f;
+		toward_up = dot_product3d(cross_product3d(&vehicle->object.up, global_up3d, &dummy), &axis) > 0.0f;
 		scale *= PIN(-2.0f * vehicle->object.up.k / game_tick_length(), vehicle_definition->vehicle.flipping_angular_velocity_min, vehicle_definition->vehicle.flipping_angular_velocity_max);
 
 		if (vehicle->vehicle.upending_type == _vehicle_upending_along_forward || vehicle->vehicle.upending_type == _vehicle_upending_along_back)
@@ -1181,7 +1181,7 @@ void vehicle_render_debug(long vehicle_index)
 {
 	vehicle_datum *vehicle = vehicle_get(vehicle_index);
 	vehicle_definition const *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
-	s_havok_vehicle_physics_instance instance;
+	s_havok_vehicle_physics_instance physics_instance;
 
 	if (debug_objects_vehicle_physics && vehicle->object.parent_object_index == NONE)
 	{
@@ -1189,9 +1189,9 @@ void vehicle_render_debug(long vehicle_index)
 		char text_buffer[1024];
 		real_argb_color const *color = NULL;
 
-		if (havok_vehicle_physics_instance_new(&instance, vehicle_index))
+		if (havok_vehicle_physics_instance_new(&physics_instance, vehicle_index))
 		{
-			havok_vehicle_physics_render_debug(&instance);
+			havok_vehicle_physics_render_debug(&physics_instance);
 			if (vehicle_definition->vehicle.physics.friction_points.count > 0 && vehicle_definition->vehicle.engine_max_angular_velocity > _valid_real_epsilon)
 			{
 				real engine_speed = vehicle->vehicle.engine_angular_velocity / vehicle_definition->vehicle.engine_max_angular_velocity;
@@ -3163,11 +3163,11 @@ bool vehicle_moving_near_any_player(long *dangerous_object_index)
 
 			if (player->unit_index != NONE && unit_get(player->unit_index)->object.parent_object_index == NONE)
 			{
-				real radius;
+				real dummy;
 
 				match_assert(THIS_FILE, 4330, player_count>=0 && player_count<k_maximum_players);
 				unit_indices[player_count] = player->unit_index;
-				object_get_bounding_sphere(player->unit_index, &players_centers[player_count], &radius);
+				object_get_bounding_sphere(player->unit_index, &players_centers[player_count], &dummy);
 				player_count++;
 			}
 		}
@@ -3214,11 +3214,11 @@ bool vehicle_about_to_detonate_near_any_player(long *dangerous_object_index)
 
 			if (player->unit_index != NONE)
 			{
-				real radius;
+				real dummy;
 
 				match_assert(THIS_FILE, 4387, player_count>=0 && player_count<k_maximum_players);
 				unit_indices[player_count] = player->unit_index;
-				object_get_bounding_sphere(player->unit_index, &players_centers[player_count], &radius);
+				object_get_bounding_sphere(player->unit_index, &players_centers[player_count], &dummy);
 				player_count++;
 			}
 		}
@@ -3349,13 +3349,13 @@ void vehicle_adjust_gravity(long vehicle_index, real_vector3d *gravity_accelerat
 					if (up_gravity < 0.0f)
 					{
 						real off_axis_gravity_scale = 0.45f;
-						real_vector3d gravity_along_up;
+						real_vector3d gravity_along_up_vector;
 						real_vector3d gravity_not_along_up;
 
-						scale_vector3d(&vehicle->object.up, up_gravity, &gravity_along_up);
-						subtract_vectors3d(gravity_acceleration, &gravity_along_up, &gravity_not_along_up);
+						scale_vector3d(&vehicle->object.up, up_gravity, &gravity_along_up_vector);
+						subtract_vectors3d(gravity_acceleration, &gravity_along_up_vector, &gravity_not_along_up);
 						scale_vector3d(&gravity_not_along_up, off_axis_gravity_scale, &gravity_not_along_up);
-						add_vectors3d(&gravity_not_along_up, &gravity_along_up, gravity_acceleration);
+						add_vectors3d(&gravity_not_along_up, &gravity_along_up_vector, gravity_acceleration);
 					}
 				}
 			}

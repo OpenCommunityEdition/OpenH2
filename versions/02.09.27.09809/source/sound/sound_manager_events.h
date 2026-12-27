@@ -49,11 +49,15 @@ enum
 
 /* ---------- forward declarations */
 
-struct s_cache_file_sound_permutation;
+#ifdef TAG_BUILD
+struct s_sound_permutation;
+#else
+typedef struct s_cache_file_sound_permutation s_sound_permutation;
+#endif
 
 /* ---------- prototypes */
 
-void sound_manager_event_fire(long sound_definition_index, s_cache_file_sound_permutation const *permutation, short chunk_index, long event_type, long event_reason);
+void sound_manager_event_fire(long sound_definition_index, s_sound_permutation const *permutation, short chunk_index, long event_type, long event_reason);
 
 /* ---------- globals */
 

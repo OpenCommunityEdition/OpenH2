@@ -467,7 +467,7 @@ static bool support_attackers(long actor_index, real radius)
 
 				if (ally_target->prop_index == target->prop_index
 					&& actor_executing(iterator.index, _engage_behavior)
-					&& radius > ally_target->distance)
+					&& ally_target->distance < radius)
 				{
 					result = true;
 				}

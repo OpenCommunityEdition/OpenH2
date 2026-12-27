@@ -1,5 +1,8 @@
 # M0 code review and parity audit
 
+This review records the 2004 baseline. The [TU migration](phase-1.md#tu-15-migration)
+supersedes its admission and behaviour decisions.
+
 **Proceed to the M1 desktop host after the review fixes pass both x86
 jobs and merge.** Keep the host independently linkable without physics,
 the game, online credentials or retail files. The evidence supports work
@@ -75,6 +78,6 @@ Retain these failure cases when replacing synthetic input with captures.
 | M1 build and platform | Confirm origin, scope and notices for the [Step 8 host subset](m0-step8.md#provenance-and-notices) before publishing it. Build the same host in the test and eventual game. Open the disc read-only locally, handle a missing path, close and restart. CI must work without a disc. |
 | M1 rendering and input | Present a Vulkan frame, resize, minimise, restore and recreate the swapchain. Trace independent mouse, keyboard and gamepad events through focus loss and reconnect on each OS. Record device and driver details. |
 | M1 audio | Capture known PCM before SDL3 conversion and check actual playback separately. Fail visibly on device loss, drain callbacks, reopen and restart without a detached silent worker. |
-| M1 networking | Start offline with the service absent. Exercise identity, guest slots, sign-out and interruption. Verify separate player, playlist and clan records and repeat the Shipping admission cases. |
-| M2 engine and dependencies | Resolve the [Havok gates](m0-havok.md#startup-data-and-remaining-gates) and [heap tests](m0-network-allocator.md#selection-checks) before linking either candidate. Trace first actual allocations and a fixed physics tick through sep27 callers. |
-| Reference and later integration | Once a runnable retail environment is available, record its settings, boot, menu, gameplay and exit. Repeat per map, mode and service on both desktops. Keep [missing observations](m0-comparisons.md#retail-evidence-still-needed) open until measured. |
+| M1 networking | Start offline with the service absent. Exercise identity, guest slots, sign-out and interruption. Check separate player, playlist and clan records. Verify admission against TU Debug. |
+| M2 engine and dependencies | Resolve the [Havok gates](m0-havok.md#startup-data-and-remaining-gates) and [heap tests](m0-network-allocator.md#selection-checks) before linking either candidate. Trace first actual allocations and a fixed physics tick through TU Debug callers. |
+| Reference and later integration | Once a runnable TU Debug environment with retail data is available, record its settings, boot, menu, gameplay and exit. Repeat per map, mode and service on both desktops. Keep [missing observations](m0-comparisons.md#tu-debug-evidence-still-needed) open until measured. |

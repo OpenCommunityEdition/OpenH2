@@ -267,16 +267,16 @@ static void havok_dump_camera()
 	havok_dump_open_tag("camera");
 
 	s_observer_result const *camera = observer_get_camera(players_first_active_user());
-	hkVector4 forward;
-	hkVector4 up;
-	hkVector4 position;
+	hkVector4 camera_forward;
+	hkVector4 camera_up;
+	hkVector4 camera_position;
 
-	hkVector4_from_real_point3d(&position, &camera->position);
-	hkVector4_from_real_vector3d(&forward, &camera->forward);
-	hkVector4_from_real_vector3d(&up, &camera->up);
-	havok_dump_hex_string(sizeof(position), (char const *)&position);
-	havok_dump_hex_string(sizeof(forward), (char const *)&forward);
-	havok_dump_hex_string(sizeof(up), (char const *)&up);
+	hkVector4_from_real_point3d(&camera_position, &camera->position);
+	hkVector4_from_real_vector3d(&camera_forward, &camera->forward);
+	hkVector4_from_real_vector3d(&camera_up, &camera->up);
+	havok_dump_hex_string(sizeof(camera_position), (char const *)&camera_position);
+	havok_dump_hex_string(sizeof(camera_forward), (char const *)&camera_forward);
+	havok_dump_hex_string(sizeof(camera_up), (char const *)&camera_up);
 
 	havok_dump_close_tag("camera");
 }
@@ -415,9 +415,9 @@ static void havok_dump_construction_info(hkRigidBody *rigid_body)
 {
 	match_assert(THIS_FILE, 467, rigid_body != NULL);
 
-	hkRigidBodyCinfo construction_info;
-	rigid_body->getCinfo(construction_info);
-	havok_dump_hex_string(sizeof(construction_info), (char const *)&construction_info);
+	hkRigidBodyCinfo rigid_body_construction_info;
+	rigid_body->getCinfo(rigid_body_construction_info);
+	havok_dump_hex_string(sizeof(rigid_body_construction_info), (char const *)&rigid_body_construction_info);
 }
 
 static void havok_dump_hex_string(long string_length, char const *string)

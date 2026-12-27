@@ -22,7 +22,7 @@
 #define local_random_boolean(purpose) _random_boolean(get_local_random_seed_address(), (purpose), __FILE__, __LINE__)
 #define local_random_range(purpose, lower_bound, upper_bound) _random_range(get_local_random_seed_address(), (purpose), __FILE__, __LINE__, (lower_bound), (upper_bound))
 #define local_real_random(purpose) _real_random(get_local_random_seed_address(), (purpose), __FILE__, __LINE__)
-#define local_real_random_range(purpose, lower_bound, upper_bound) _real_random_range(get_local_random_seed_address(), (purpose), __FILE__, __LINE__, (lower_bound), (upper_bound))
+#define local_real_random_range(purpose, lower_bound, upper_bound) (_real_random_range(get_local_random_seed_address(), (purpose), __FILE__, __LINE__, (lower_bound), (upper_bound)))
 #define local_random_direction3d(purpose, direction) _random_direction3d(get_local_random_seed_address(), (purpose), __FILE__, __LINE__, (direction))
 #define random(purpose) _random(get_random_seed_address(), (purpose), __FILE__, __LINE__)
 #define random_boolean(purpose) _random_boolean(get_random_seed_address(), (purpose), __FILE__, __LINE__)

@@ -1,0 +1,67 @@
+#ifndef __RASTERIZER_XBOX_MODELS_H__
+#define __RASTERIZER_XBOX_MODELS_H__
+#pragma once
+
+/* ---------- prototypes */
+
+void rasterizer_stencilshadow_bump_begin(void);
+void rasterizer_stencilshadow_bump_model_begin(void);
+void rasterizer_stencilshadow_bump_model_section_draw(void);
+void rasterizer_stencilshadow_bump_model_end(void);
+void rasterizer_stencilshadow_bump_end(void);
+void rasterizer_stencilshadow_shadows_begin(void);
+void rasterizer_stencilshadow_lightmap_shadows_model_begin(void);
+void rasterizer_stencilshadow_shadows_model_begin(void);
+void rasterizer_stencilshadow_shadows_model_end(void);
+void rasterizer_stencilshadow_shadows_end(void);
+void rasterizer_stencilshadow_dpndnt_util_begin(void);
+void rasterizer_stencilshadow_dpndnt_util_model_begin(void);
+void rasterizer_stencilshadow_dpndnt_util_model_section_draw(void);
+void rasterizer_stencilshadow_dpndnt_util_model_end(void);
+void rasterizer_stencilshadow_dpndnt_util_end(void);
+void rasterizer_stencilshadow_dpndnt_light_begin(void);
+void rasterizer_stencilshadow_dpndnt_light_model_begin(void);
+void rasterizer_stencilshadow_dpndnt_light_model_section_draw(void);
+void rasterizer_stencilshadow_dpndnt_light_model_end(void);
+void rasterizer_stencilshadow_dpndnt_light_end(void);
+void rasterizer_stencilshadow_texture_accumulate_begin(void);
+void rasterizer_stencilshadow_texture_accumulate_model_begin(void);
+void rasterizer_stencilshadow_texture_accumulate_model_section_draw(void);
+void rasterizer_stencilshadow_texture_accumulate_model_end(void);
+void rasterizer_stencilshadow_texture_accumulate_end(void);
+void rasterizer_stencilshadow_debug_view_begin(void);
+void rasterizer_stencilshadow_debug_view_model_begin(void);
+void rasterizer_stencilshadow_debug_view_model_section_draw(void);
+void rasterizer_stencilshadow_debug_view_model_end(void);
+void rasterizer_stencilshadow_debug_view_end(void);
+void rasterizer_stencilshadow_env_dprs_begin(void);
+void rasterizer_stencilshadow_env_dprs_model_begin(void);
+void rasterizer_stencilshadow_env_dprs_model_section_draw(void);
+void rasterizer_stencilshadow_env_dprs_model_end(void);
+void rasterizer_stencilshadow_env_dprs_end(void);
+void rasterizer_stencilshadow_ambient_pass(void);
+void rasterizer_stencilshadow_emissive_begin(void);
+void rasterizer_stencilshadow_emissive_model_begin(void);
+void rasterizer_stencilshadow_emissive_model_section_draw(void);
+void rasterizer_stencilshadow_emissive_model_end(void);
+void rasterizer_stencilshadow_emissive_end(void);
+void rasterizer_stencilshadow_fog_begin(void);
+void rasterizer_stencilshadow_fog_model_begin(void);
+void rasterizer_stencilshadow_fog_model_section_draw(void);
+void rasterizer_stencilshadow_fog_model_end(void);
+void rasterizer_stencilshadow_fog_end(void);
+void rasterizer_stencilshadow_lightmaps_begin(void);
+void rasterizer_stencilshadow_lightmaps_model_begin(void);
+void rasterizer_stencilshadow_lightmaps_model_section_draw(void);
+void rasterizer_stencilshadow_lightmaps_model_end(void);
+void rasterizer_stencilshadow_lightmaps_end(void);
+void rasterizer_stencilshadow_dof_prepare_begin(void);
+void rasterizer_stencilshadow_dof_prepare_model_begin(void);
+void rasterizer_stencilshadow_dof_prepare_model_section_draw(void);
+void rasterizer_stencilshadow_dof_prepare_model_end(void);
+void rasterizer_stencilshadow_dof_prepare_end(void);
+void rasterizer_model_transparent_geometry_draw(void);
+long rasterizer_get_light_type(void);
+void rasterize_model_part(long shader_index, long scene_type, long level_of_detail, long layer_index, long pass_index, long part_reference);
+
+#endif // __RASTERIZER_XBOX_MODELS_H__

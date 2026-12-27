@@ -1,11 +1,15 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "cseries/cseries_errors.h"
 #include "cache/cache_files.h"
 #include "memory/data_packet_groups.h"
 #include "networking/tools/remote_command.h"
 #include "sound/sound_remote.h"
+#include "tag_files/tag_files.h"
 #include "tag_files/tag_group_tags.h"
+#include "tag_files/tag_groups.h"
+#include "memory/static_arrays.h"
 
 /* ---------- constants */
 
@@ -159,6 +163,11 @@ bool process_remote_sound_command(long sound_command, void const *command_data, 
 				}
 				else
 				{
+#ifdef TAG_BUILD
+					tag_group *group = tag_group_get(header->group_tag);
+
+					error(_error_silent, "could not load '%s.%s'", tag_name_strip_path(header->tag_name), group ? group->name : "");
+#endif
 					success = true;
 				}
 			}
@@ -183,6 +192,16 @@ bool send_remote_sound_command(long sound_command, void const *command_data, lon
 	return success;
 }
 
+#ifdef TAG_BUILD
+void remote_sound_set_tag_parameter(long tag_index, long parameter_type, long parameter_index, long parameter_subindex, real value0, real value1, real value2)
+{
+	c_static_string<1024> expression;
+
+	expression.print("sound_set_tag_parameter_unsafe \"%s\" \"%s\" %d %d %d %f %f %f", tag_get_name(tag_index), tag_group_get(tag_get_group_tag(tag_index))->name, parameter_type, parameter_index, parameter_subindex, value0, value1, value2);
+	remote_hs_expression_send(expression.get_string());
+}
+#endif
+
 /* ---------- private code */
 
 static bool process_looping_sound_command(long sound_command, long tag_index, void *command_data)
@@ -201,5 +220,9 @@ static bool process_impulse_sound_command(long sound_command, long tag_index, vo
 
 static long sound_tag_load(unsigned long group_tag, char const *tag_name)
 {
+#ifdef TAG_BUILD
+	return tag_load(group_tag, tag_name, FLAG(_tag_load_fail_silently_bit) | FLAG(_tag_load_without_default_bit));
+#else
 	return tag_loaded(group_tag, tag_name);
+#endif
 }

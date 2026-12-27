@@ -3,9 +3,11 @@
 #include "cseries/cseries.h"
 #include "cseries/async.h"
 #include "cseries/async_helpers.h"
+#include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"
 #include "game/game.h"
 #include "game/players.h"
+#include "math/random_math.h"
 #include "memory/crc.h"
 #include "memory/static_arrays.h"
 #include "networking/logic/network_leaderboard.h"
@@ -20,7 +22,7 @@
 #include "tag_files/files.h"
 #include "text/unicode.h"
 
-#include <xtl.h>
+#include "cseries/system_headers.h"
 
 /* ---------- constants */
 
@@ -34,7 +36,8 @@ enum
 	k_player_configuration_cache_expiration_hours = 72,
 	k_online_player_configuration_leaderboard_id = 97,
 	k_online_player_configuration_stat_count = 4,
-	k_online_player_configuration_long_stat_count = 3
+	k_online_player_configuration_long_stat_count = 3,
+	k_player_configuration_cache_test_iteration_count = 350000
 };
 
 enum e_player_configuration_cache_entry_flags
@@ -89,7 +92,9 @@ struct s_player_configuration_cache
 static void clear_player_configuration_cache();
 static void extract_cached_data_from_player_configuration(s_cached_player_configuration *player_data, s_player_identifier const *player_identifier, s_player_configuration const *player_configuration, s_cached_player_configuration const *existing_data);
 static bool load_player_configuration_cache();
+#ifdef _XBOX
 static void build_player_configuration_cache_file_reference(s_file_reference *file_reference);
+#endif
 void player_configuration_cache_save_file();
 static bool internal_save_player_configuration_cache();
 static unsigned long get_configuration_timestamp();
@@ -103,11 +108,16 @@ static void remove_entry_from_update_chain(long index);
 static void internal_player_configuration_cache_update_recent_player(s_player_identifier const *identifier, s_player_configuration const *configuration, bool is_local, bool is_recent);
 static void pop_entry_to_top_of_update_chain(long index);
 static bool validate_player_configuration_cache();
+#ifdef DEBUG
+void player_configuration_cache_test();
+#endif
 
 /* ---------- globals */
 
+#ifdef _XBOX
 static bool volatile g_cache_file_io_done = true;
 static s_file_handle g_cache_file_handle = { (void *)NONE };
+#endif
 static s_player_configuration_cache g_player_configuration_cache;
 static bool g_player_configuration_cache_initialized;
 static unsigned long g_last_save_time;
@@ -184,8 +194,10 @@ static void extract_cached_data_from_player_configuration(
 	}
 }
 
+/* the Windows programs keep the cache only in memory */
 static bool load_player_configuration_cache()
 {
+#ifdef _XBOX
 	bool result = false;
 	s_file_reference file_reference;
 
@@ -219,14 +231,19 @@ static bool load_player_configuration_cache()
 	}
 
 	return result;
+#else
+	return false;
+#endif
 }
 
+#ifdef _XBOX
 static void build_player_configuration_cache_file_reference(s_file_reference *file_reference)
 {
 	match_assert(THIS_FILE, 198, file_reference);
 
 	file_reference_create_from_path(file_reference, "z:\\player_configuration_cache.dat", false);
 }
+#endif
 
 void player_configuration_cache_save_file()
 {
@@ -248,6 +265,7 @@ void player_configuration_cache_save_file()
 
 static bool internal_save_player_configuration_cache()
 {
+#ifdef _XBOX
 	bool result = false;
 	s_file_reference file_reference;
 
@@ -295,6 +313,9 @@ static bool internal_save_player_configuration_cache()
 	}
 
 	return result;
+#else
+	return false;
+#endif
 }
 
 void player_configuration_cache_update()
@@ -321,6 +342,7 @@ void player_configuration_cache_update()
 
 static unsigned long get_configuration_timestamp()
 {
+#ifdef _XBOX
 	unsigned long result = 0;
 	unsigned __int64 system_time = 0;
 
@@ -335,6 +357,9 @@ static unsigned long get_configuration_timestamp()
 	result = (unsigned long)intervals;
 
 	return result;
+#else
+	return 0;
+#endif
 }
 
 void player_configuration_cache_get_player_data(s_player_identifier const *identifier, s_cached_player_configuration *configuration)
@@ -849,7 +874,7 @@ bool c_recent_player_iterator::get_next_recent_player(s_cached_player_configurat
 		while (entry != NULL &&
 			(TEST_BIT(entry->flags, _entry_flag_is_local_bit) ||
 			!TEST_BIT(entry->flags, _entry_flag_is_recent_bit) ||
-			((s_xuid const *)&entry->player_data.identifier)->userid == 0 ||
+			!online_xuid_is_valid((s_xuid const *)&entry->player_data.identifier) ||
 			online_xuid_is_team((s_xuid const *)&entry->player_data.identifier) ||
 			online_xuid_is_guest_account((s_xuid const *)&entry->player_data.identifier) ||
 			entry->player_data.player_name[0] == 0))
@@ -1226,7 +1251,7 @@ void player_configuration_cache_add_upload_requests(
 	long *stats_used,
 	long *stat_strings_used)
 {
-	match_assert(THIS_FILE, 1398, g_player_configuration_cache_initialized);
+	match_assert(THIS_FILE, 1358, g_player_configuration_cache_initialized);
 
 	long spec_index = 0;
 	long stat_index = 0;
@@ -1253,8 +1278,8 @@ void player_configuration_cache_add_upload_requests(
 				spec_index++;
 				available_spec_slots--;
 
-				match_assert(THIS_FILE, 1435, available_stat_slots);
-				match_assert(THIS_FILE, 1436, available_stat_strings);
+				match_assert(THIS_FILE, 1388, available_stat_slots);
+				match_assert(THIS_FILE, 1389, available_stat_strings);
 				csmemcpy(stat_strings[string_index].string, member->player_name, sizeof(member->player_name));
 				stats[stat_index].identifier = _leaderboard_statistic_player_name;
 				stats[stat_index].type = _online_stat_type_string;
@@ -1266,7 +1291,7 @@ void player_configuration_cache_add_upload_requests(
 
 				for (long long_index = 0; long_index < k_online_player_configuration_long_stat_count; long_index++)
 				{
-					match_assert(THIS_FILE, 1453, available_stat_slots);
+					match_assert(THIS_FILE, 1406, available_stat_slots);
 					stats[stat_index].identifier = (e_leaderboard_statistic)(long_index + 1);
 					stats[stat_index].type = _online_stat_type_long;
 					stats[stat_index].long_value = long_values.values[long_index];
@@ -1299,7 +1324,7 @@ void player_configuration_cache_add_upload_requests(
 
 void player_configuration_cache_process_uploaded_stats(long spec_count, s_online_stat_spec *specs)
 {
-	match_assert(THIS_FILE, 1488, g_player_configuration_cache_initialized);
+	match_assert(THIS_FILE, 1440, g_player_configuration_cache_initialized);
 
 	for (long index = 0; index < spec_count; index++)
 	{
@@ -1341,8 +1366,8 @@ void player_configuration_cache_process_uploaded_stats(long spec_count, s_online
 
 void player_configuration_cache_fill_appearance_data(s_player_appearance *player_appearance, s_cached_player_configuration const *player_data)
 {
-	match_assert(THIS_FILE, 1533, player_appearance);
-	match_assert(THIS_FILE, 1534, player_data);
+	match_assert(THIS_FILE, 1485, player_appearance);
+	match_assert(THIS_FILE, 1486, player_data);
 
 	player_appearance_initialize(player_appearance);
 	csmemcpy(player_appearance->change_color_index, player_data->leaderboard_data.change_color_index, sizeof(player_appearance->change_color_index));
@@ -1351,5 +1376,51 @@ void player_configuration_cache_fill_appearance_data(s_player_appearance *player
 	player_appearance->emblem_info.background_emblem_index = player_data->leaderboard_data.emblem_info.background_emblem_index;
 	player_appearance->emblem_info.flags = player_data->leaderboard_data.emblem_info.flags;
 
-	match_assert(THIS_FILE, 1543, player_appearance_valid(player_appearance));
+	match_assert(THIS_FILE, 1495, player_appearance_valid(player_appearance));
 }
+
+#ifdef DEBUG
+void player_configuration_cache_test()
+{
+	long iteration;
+
+	set_local_random_seed(0);
+	player_configuration_cache_initialize();
+
+	for (iteration = 0; iteration < k_player_configuration_cache_test_iteration_count; iteration++)
+	{
+		s_player_identifier identifier;
+		s_cached_player_configuration configuration;
+
+		csmemset(&identifier, 0, sizeof(identifier));
+		((long *)&identifier)[0] = _random_range(get_local_random_seed_address(), NULL, THIS_FILE, 1526, 1, 2 * k_max_player_configuration_cache_members);
+		((long *)&identifier)[1] = _random_range(get_local_random_seed_address(), NULL, THIS_FILE, 1527, 1, 2 * k_max_player_configuration_cache_members);
+		((long *)&identifier)[2] = _random_range(get_local_random_seed_address(), NULL, THIS_FILE, 1528, 1, 2 * k_max_player_configuration_cache_members);
+		player_configuration_cache_get_player_data(&identifier, &configuration);
+
+		if (!validate_player_configuration_cache())
+		{
+			error(_error_silent, "validate_player_configuration failed.");
+		}
+	}
+
+	for (iteration = 0; iteration < k_player_configuration_cache_test_iteration_count; iteration++)
+	{
+		s_player_identifier identifier;
+		s_network_session_player player;
+
+		csmemset(&identifier, 0, sizeof(identifier));
+		((long *)&identifier)[0] = _random_range(get_local_random_seed_address(), NULL, THIS_FILE, 1545, 1, 2 * k_max_player_configuration_cache_members);
+		((long *)&identifier)[1] = _random_range(get_local_random_seed_address(), NULL, THIS_FILE, 1546, 1, 2 * k_max_player_configuration_cache_members);
+		((long *)&identifier)[2] = _random_range(get_local_random_seed_address(), NULL, THIS_FILE, 1547, 1, 2 * k_max_player_configuration_cache_members);
+		csmemcpy(&player.player_identifier, &identifier, sizeof(player.player_identifier));
+		csmemset(&player.current_player_data, 0, sizeof(player.current_player_data));
+		player_configuration_cache_update_recent_player(&player);
+
+		if (!validate_player_configuration_cache())
+		{
+			error(_error_silent, "validate_player_configuration failed.");
+		}
+	}
+}
+#endif

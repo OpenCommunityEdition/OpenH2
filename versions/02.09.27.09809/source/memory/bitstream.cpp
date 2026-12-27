@@ -14,6 +14,10 @@
 
 #define THIS_FILE "\\halo2\\source\\memory\\bitstream.cpp"
 
+/* ---------- macros */
+
+#define strnlen csstrnlen
+
 enum
 {
 	k_bitstream_debug_sentinel = 'debg',
@@ -328,7 +332,7 @@ void c_bitstream::finish_reading()
 			m_current_bit_position, m_data_size_bytes * CHAR_BITS);
 	}
 
-	if (m_current_bit_position < m_data_size_bytes * CHAR_BITS)
+	if (m_current_bit_position < (m_data_size_bytes << 3))
 	{
 		long byte_index;
 
@@ -508,8 +512,7 @@ void c_bitstream::write_string(char const *debug_string, char const *string, lon
 	match_assert(THIS_FILE, 722, writing());
 	match_assert(THIS_FILE, 723, string);
 	match_assert(THIS_FILE, 724, max_string_size>0);
-	match_vassert(THIS_FILE, 725, csstrnlen(string, max_string_size) < max_string_size,
-		"strnlen(string, max_string_size)<max_string_size");
+	match_assert(THIS_FILE, 725, strnlen(string, max_string_size)<max_string_size);
 
 	if (m_structure_descriptions_enabled)
 	{
@@ -1347,12 +1350,12 @@ void c_bitstream::reset(long state)
 	case _bitstream_debug_mode_none:
 		break;
 
-	case _bitstream_debug_mode_padded:
-		m_human_readable_padding_enabled = true;
-		break;
-
 	case _bitstream_debug_mode_inline_checks:
 		m_consistency_checks_stored_inline = true;
+		break;
+
+	case _bitstream_debug_mode_padded:
+		m_human_readable_padding_enabled = true;
 		break;
 
 	case _bitstream_debug_mode_inline_checks_padded:
@@ -1827,19 +1830,19 @@ void c_bitstream::pop_structure_internal(char const *block_name, long instance, 
 
 				if (expected_tag != check_tag)
 				{
-					char tagbuf1[8];
-					char tagbuf[8];
+					char tagbuf1[5];
+					char tagbuf2[5];
 
 					csnzprintf(error_buffer, sizeof(error_buffer),
 						"inline check: '%s' %s:%d: check tag mismatch '%s'!='%s'",
 						block_name, value_type_to_string(value_type), size_bits,
-						tag_to_string(expected_tag, tagbuf1), tag_to_string(check_tag, tagbuf));
+						tag_to_string(expected_tag, tagbuf1), tag_to_string(check_tag, tagbuf2));
 					error_detected = true;
 				}
 
 				if (value_type != check_value_type)
 				{
-					char tagbuf[8];
+					char tagbuf[5];
 
 					csnzprintf(error_buffer, sizeof(error_buffer),
 						"inline check: '%s' %s:%d: check format mismatch (actually '%s' %s:%d)",
@@ -1850,7 +1853,7 @@ void c_bitstream::pop_structure_internal(char const *block_name, long instance, 
 
 				if (size_bits != check_value_size_in_bits)
 				{
-					char tagbuf[8];
+					char tagbuf[5];
 
 					csnzprintf(error_buffer, sizeof(error_buffer),
 						"inline check: '%s' %s:%d: check size mismatch (actually '%s' %s:%d)",

@@ -1,13 +1,16 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "memory/crc.h"
 #include "memory/secure_signature.h"
 
-#include <xtl.h>
+#include "cseries/system_headers.h"
 
 /* ---------- constants */
 
 #define THIS_FILE "\\halo2\\source\\memory\\secure_signature.cpp"
+
+#ifdef _XBOX
 
 /* ---------- globals */
 
@@ -46,3 +49,44 @@ bool secure_signature_process_end(s_secure_signature *signature)
 
 	return result == ERROR_SUCCESS;
 }
+
+#else
+
+/* the Windows programs have no key: their signature is a checksum */
+
+/* ---------- globals */
+
+static unsigned long g_secure_signature_crc_reference;
+static bool g_secure_signature_crc_reference_valid = false;
+
+/* ---------- public code */
+
+bool secure_signature_process_begin(void)
+{
+	match_assert(THIS_FILE, 57, !g_secure_signature_crc_reference_valid);
+
+	crc_new(&g_secure_signature_crc_reference);
+	g_secure_signature_crc_reference_valid = true;
+
+	return true;
+}
+
+bool secure_signature_process_update(unsigned int buffer_size, unsigned char *buffer)
+{
+	match_assert(THIS_FILE, 66, g_secure_signature_crc_reference_valid);
+
+	crc_checksum_buffer(&g_secure_signature_crc_reference, buffer, buffer_size);
+
+	return true;
+}
+
+bool secure_signature_process_end(s_secure_signature *signature)
+{
+	csmemset(signature, 0, sizeof(*signature));
+	csmemcpy(signature, &g_secure_signature_crc_reference, sizeof(g_secure_signature_crc_reference));
+	g_secure_signature_crc_reference_valid = false;
+
+	return true;
+}
+
+#endif

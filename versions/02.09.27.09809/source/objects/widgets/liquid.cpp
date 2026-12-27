@@ -12,6 +12,7 @@
 #include "objects/widgets/liquid.h"
 #include "objects/widgets/liquid_definitions.h"
 #include "rasterizer/rasterizer_liquid.h"
+#include "render/render_debug.h"
 #include "render/render_objects.h"
 #include "render/render_submit.h"
 #include "saved_games/game_state_allocation.h"
@@ -99,7 +100,7 @@ long liquid_new(long liquid_definition_index, long object_index)
 	if (g_liquid_data && g_liquid_data->valid && liquid_definition_index != NONE && object_index != NONE)
 	{
 		real time = game_time_get_safe_in_seconds();
-		liquid_definition *definition = liquid_definition_get(liquid_definition_index);
+		s_liquid_definition *definition = liquid_definition_get(liquid_definition_index);
 
 		if (definition->type == _liquid_type_projectile_from_weapon)
 		{
@@ -118,7 +119,7 @@ long liquid_new(long liquid_definition_index, long object_index)
 					for (weapon_liquid_index = data_next_index(g_liquid_data, NONE); weapon_liquid_index != NONE; weapon_liquid_index = data_next_index(g_liquid_data, weapon_liquid_index))
 					{
 						liquid_datum *weapon_liquid = liquid_get(weapon_liquid_index);
-						liquid_definition *weapon_definition = liquid_definition_get(weapon_liquid->definition_index);
+						s_liquid_definition *weapon_definition = liquid_definition_get(weapon_liquid->definition_index);
 
 						if (weapon_definition->type == _liquid_type_weapon_to_projectile
 							&& liquid_find_weapon_object_index(ultimate_parent_object_index, weapon_liquid->object_index) != NONE)
@@ -130,17 +131,21 @@ long liquid_new(long liquid_definition_index, long object_index)
 
 							if (false)
 							{
-								real_point3d origin;
-								real_vector3d direction;
+								real_point3d projectile_owner_origin;
+								real_vector3d v;
 								real distance;
 
-								object_get_origin(owner_object_index, &origin);
-								vector_from_points3d(&origin, &weapon_liquid->target, &direction);
-								distance = normalize3d(&direction);
+								object_get_origin(owner_object_index, &projectile_owner_origin);
+								vector_from_points3d(&projectile_owner_origin, &weapon_liquid->target, &v);
+								distance = normalize3d(&v);
 								distance += 1000.0f;
 							}
 
-							if (weapon_liquid->last_attached_time >= time && !warned_about_multiple_projectiles)
+#ifdef DEBUG
+							render_debug_line(false, &weapon_liquid->target, &object_get(weapon_liquid->object_index)->object.bounding_sphere_center, global_real_argb_white);
+#endif
+
+							if (time <= weapon_liquid->last_attached_time && !warned_about_multiple_projectiles)
 							{
 								match_vwarn(THIS_FILE, 180, false, "liquid attached to multiple projectiles!");
 								warned_about_multiple_projectiles = true;
@@ -211,19 +216,19 @@ void liquid_render_submit(short collection_type, long liquid_index)
 			&& liquid->object_index != NONE
 			&& (liquid->last_attached_time == -1.0f || liquid->last_attached_time >= time - k_liquid_fade_time))
 		{
-			liquid_definition *definition = liquid_definition_get(liquid->definition_index);
+			s_liquid_definition *definition = liquid_definition_get(liquid->definition_index);
 			long marker_count = 0;
 			bool first_person = false;
-			object_marker marker;
+			object_marker markers;
 
 			if (render_object_is_first_person(liquid->object_index))
 			{
-				marker_count = first_person_weapon_get_markers_by_string_id_render(liquid->object_index, definition->attachment_marker_name, &marker, 1);
+				marker_count = first_person_weapon_get_markers_by_string_id_render(liquid->object_index, definition->attachment_marker_name, &markers, 1);
 				first_person = true;
 			}
 			else
 			{
-				marker_count = object_get_markers_by_string_id(liquid->object_index, definition->attachment_marker_name, &marker, 1);
+				marker_count = object_get_markers_by_string_id(liquid->object_index, definition->attachment_marker_name, &markers, 1);
 			}
 
 			if (marker_count > 0)
@@ -241,7 +246,7 @@ void liquid_render_submit(short collection_type, long liquid_index)
 
 				if (scale > 0.0f)
 				{
-					render_submit_liquid(first_person, liquid->object_index, liquid->definition_index, liquid_index, &marker.matrix.position, &liquid->target, &marker.matrix.forward, &marker.matrix.up, scale);
+					render_submit_liquid(first_person, liquid->object_index, liquid->definition_index, liquid_index, &markers.matrix.position, &liquid->target, &markers.matrix.forward, &markers.matrix.up, scale);
 				}
 			}
 		}
@@ -277,7 +282,7 @@ void liquid_update(real dt)
 		for (long liquid_index = data_next_index(g_liquid_data, NONE); liquid_index != NONE; liquid_index = data_next_index(g_liquid_data, liquid_index))
 		{
 			liquid_datum *liquid = liquid_get(liquid_index);
-			liquid_definition *definition = liquid_definition_get(liquid->definition_index);
+			s_liquid_definition *definition = liquid_definition_get(liquid->definition_index);
 
 			if (liquid->last_attached_time > time)
 			{
@@ -302,18 +307,18 @@ void liquid_update_scale_for_effect(long liquid_definition_index, long object_in
 {
 	if (g_liquid_data && g_liquid_data->valid && liquid_definition_index != NONE && object_index != NONE)
 	{
-		liquid_definition *liquid_definition = liquid_definition_get(liquid_definition_index);
+		s_liquid_definition *s_liquid_definition = liquid_definition_get(liquid_definition_index);
 		long liquid_index;
 
 		for (liquid_index = data_next_index(g_liquid_data, NONE); liquid_index != NONE; liquid_index = data_next_index(g_liquid_data, liquid_index))
 		{
 			liquid_datum *liquid = liquid_get(liquid_index);
-			struct liquid_definition *this_definition = liquid_definition_get(liquid->definition_index);
+			struct s_liquid_definition *liquid_definition = liquid_definition_get(liquid->definition_index);
 
 			if (liquid->object_index == object_index
 				&& liquid->definition_index == liquid_definition_index
-				&& this_definition->type == _liquid_type_standard
-				&& liquid_definition->type == _liquid_type_standard)
+				&& liquid_definition->type == _liquid_type_standard
+				&& s_liquid_definition->type == _liquid_type_standard)
 			{
 				liquid->scale = PIN(scale, 0.0f, 1.0f);
 			}
@@ -328,7 +333,7 @@ s_liquid_state const *liquid_get_arc_state_const(long liquid_index, long arc_ind
 	if (g_liquid_data && g_liquid_data->valid && liquid_index != NONE)
 	{
 		liquid_datum *liquid = liquid_get(liquid_index);
-		liquid_definition *definition = liquid_definition_get(liquid->definition_index);
+		s_liquid_definition *definition = liquid_definition_get(liquid->definition_index);
 
 		match_assert(THIS_FILE, 454, IN_RANGE(arc_index, 0, definition->arcs.count - 1));
 		result = &liquid->arc_states[arc_index];

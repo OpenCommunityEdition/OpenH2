@@ -73,18 +73,18 @@ void c_decorator_permutation_definition::apply_tinting(real_rgb_color &lightmap_
 	real lightmap_tint_percentage = PIN(m_lightmap_tint_percentage, 0.0f, 1.0f);
 	real_rgb_color tint_min;
 	real_rgb_color tint_max;
-	real_rgb_color tint;
+	real_rgb_color random_tint;
 
 	pixel32_to_real_rgb_color(m_tint_1, &tint_min);
 	pixel32_to_real_rgb_color(m_tint_2, &tint_max);
 
-	tint.red = (1.0f - interpolation) * tint_min.red + interpolation * tint_max.red;
-	tint.green = (1.0f - interpolation) * tint_min.green + interpolation * tint_max.green;
-	tint.blue = (1.0f - interpolation) * tint_min.blue + interpolation * tint_max.blue;
+	random_tint.red = (1.0f - interpolation) * tint_min.red + interpolation * tint_max.red;
+	random_tint.green = (1.0f - interpolation) * tint_min.green + interpolation * tint_max.green;
+	random_tint.blue = (1.0f - interpolation) * tint_min.blue + interpolation * tint_max.blue;
 
-	tint_color.red = (base_map_tint_percentage * tint_color.red + (1.0f - base_map_tint_percentage)) * tint.red;
-	tint_color.green = (base_map_tint_percentage * tint_color.green + (1.0f - base_map_tint_percentage)) * tint.green;
-	tint_color.blue = (base_map_tint_percentage * tint_color.blue + (1.0f - base_map_tint_percentage)) * tint.blue;
+	tint_color.red = (base_map_tint_percentage * tint_color.red + (1.0f - base_map_tint_percentage)) * random_tint.red;
+	tint_color.green = (base_map_tint_percentage * tint_color.green + (1.0f - base_map_tint_percentage)) * random_tint.green;
+	tint_color.blue = (base_map_tint_percentage * tint_color.blue + (1.0f - base_map_tint_percentage)) * random_tint.blue;
 
 	lightmap_color.red = lightmap_color.red * lightmap_tint_percentage + (1.0f - lightmap_tint_percentage) * 0.5f;
 	lightmap_color.green = lightmap_color.green * lightmap_tint_percentage + (1.0f - lightmap_tint_percentage) * 0.5f;

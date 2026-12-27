@@ -1,0 +1,28 @@
+#ifndef __USER_INTERFACE_DIALOG_CALLBACKS_H__
+#define __USER_INTERFACE_DIALOG_CALLBACKS_H__
+#pragma once
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "input/controllers.h"
+
+/* ---------- prototypes */
+
+bool confirmed_live_sign_out_to_play_splitscreen_from_main_menu(e_controller_index controller_index);
+bool confirmed_live_sign_out_to_play_system_link_from_main_menu(e_controller_index controller_index);
+bool xbox_live_logon_failure_proceed_to_trouble_shooter(e_controller_index controller_index);
+bool launch_dashboard_need_more_space_for_all_saved_games(e_controller_index controller_index);
+bool launch_dashboard_need_profile_space(e_controller_index controller_index);
+bool launch_dashboard_need_variant_space(e_controller_index controller_index);
+bool allow_backout_cancel_callback(e_controller_index controller_index);
+bool xbox_live_logon_failure_default_callback(e_controller_index controller_index);
+bool xbox_live_logon_success_account_has_message(e_controller_index controller_index);
+bool xbox_live_logon_failure_update_required(e_controller_index controller_index);
+bool xbox_live_logon_failure_account_requires_recovery(e_controller_index controller_index);
+bool xbox_live_logon_failure_save_campaign_game_callback(e_controller_index controller_index);
+bool xbox_live_logon_failure_account_requires_maintainance(e_controller_index controller_index);
+bool launch_dashboard_no_free_saved_game_slots(e_controller_index controller_index);
+bool network_connection_lost_return_to_main_menu(e_controller_index controller_index);
+
+#endif // __USER_INTERFACE_DIALOG_CALLBACKS_H__

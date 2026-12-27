@@ -12,6 +12,7 @@ NEW_HUD_WAYPOINTS.CPP
 #include "interface/hud.h"
 #include "interface/hud_definitions.h"
 #include "interface/new_hud.h"
+#include "interface/new_hud_definitions.h"
 #include "interface/new_hud_draw.h"
 #include "interface/new_hud_waypoints.h"
 #include "math/color_math.h"
@@ -31,27 +32,6 @@ NEW_HUD_WAYPOINTS.CPP
 static real const k_waypoint_icon_size = 32.0f;
 
 /* ---------- types */
-
-struct s_hud_waypoint_arrow_definition
-{
-	tag_reference bitmap;
-	tag_reference shader;
-	short sequence_index;
-	short unknown12;
-	dword flags;
-	long unknown18;
-	tag_reference border_bitmap;
-};
-
-struct s_hud_waypoint_definition
-{
-	tag_reference bitmap;
-	tag_reference shader;
-	short onscreen_sequence_index;
-	short occluded_sequence_index;
-	short offscreen_sequence_index;
-	short unknown16;
-};
 
 struct s_waypoint_render_data
 {
@@ -224,7 +204,7 @@ static bool waypoint_group_cares_about_occlusion(s_waypoint_arrow_draw_data *dra
 		long waypoint_index = draw_data->icons[index].waypoint_index;
 		if (hud_globals != NULL && waypoint_index >= 0 && waypoint_index < hud_globals->waypoints.count)
 		{
-			s_hud_waypoint_definition *definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->waypoints, waypoint_index, s_hud_waypoint_definition);
+			s_new_hud_waypoint_definition *definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->waypoints, waypoint_index, s_new_hud_waypoint_definition);
 			if (definition->occluded_sequence_index != definition->onscreen_sequence_index)
 			{
 				result = true;
@@ -243,7 +223,7 @@ static real draw_waypoint_arrow(s_waypoint_arrow_draw_data *draw_data, s_waypoin
 		draw_data->arrow_index >= 0 &&
 		draw_data->arrow_index < hud_globals->waypoint_arrows.count)
 	{
-		s_hud_waypoint_arrow_definition *arrow_definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->waypoint_arrows, draw_data->arrow_index, s_hud_waypoint_arrow_definition);
+		s_new_hud_waypoint_arrow_definition *arrow_definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->waypoint_arrows, draw_data->arrow_index, s_new_hud_waypoint_arrow_definition);
 		if (arrow_definition->bitmap.index != NONE && arrow_definition->shader.index != NONE)
 		{
 			long tag_index = arrow_definition->bitmap.index;
@@ -328,7 +308,7 @@ static long draw_waypoint_icons(s_waypoint_arrow_draw_data *draw_data, s_waypoin
 		long waypoint_index = draw_data->icons[i].waypoint_index;
 		if (hud_globals != NULL && waypoint_index >= 0 && waypoint_index < hud_globals->waypoints.count)
 		{
-			s_hud_waypoint_definition *waypoint_definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->waypoints, waypoint_index, s_hud_waypoint_definition);
+			s_new_hud_waypoint_definition *waypoint_definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->waypoints, waypoint_index, s_new_hud_waypoint_definition);
 			if (waypoint_definition->bitmap.index != NONE && waypoint_definition->shader.index != NONE)
 			{
 				if (render_data->offscreen && waypoint_definition->offscreen_sequence_index == NONE)
@@ -382,7 +362,7 @@ static long draw_waypoint_icons(s_waypoint_arrow_draw_data *draw_data, s_waypoin
 			if (TEST_BIT(mask, i))
 			{
 				long waypoint_index = draw_data->icons[i].waypoint_index;
-				s_hud_waypoint_definition *definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->waypoints, waypoint_index, s_hud_waypoint_definition);
+				s_new_hud_waypoint_definition *definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->waypoints, waypoint_index, s_new_hud_waypoint_definition);
 				bitmap_group *group = (bitmap_group *)tag_get(BITMAP_GROUP_TAG, definition->bitmap.index);
 				real_rectangle2d texture_bounds;
 				long sequence_index = render_data->offscreen
@@ -472,7 +452,7 @@ static void draw_waypoint_border(s_waypoint_arrow_draw_data *draw_data, s_waypoi
 		draw_data->arrow_index < hud_globals->waypoint_arrows.count &&
 		draw_data->draw_border)
 	{
-		s_hud_waypoint_arrow_definition *arrow_definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->waypoint_arrows, draw_data->arrow_index, s_hud_waypoint_arrow_definition);
+		s_new_hud_waypoint_arrow_definition *arrow_definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->waypoint_arrows, draw_data->arrow_index, s_new_hud_waypoint_arrow_definition);
 		if (arrow_definition->bitmap.index != NONE &&
 			arrow_definition->shader.index != NONE &&
 			arrow_definition->border_bitmap.index != NONE &&

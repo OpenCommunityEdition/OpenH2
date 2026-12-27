@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the native x86 game, desktop host or memory check."""
+"""Build the x86 desktop host or run the memory and sep27 integration checks."""
 
 import argparse
 import shutil
@@ -58,7 +58,7 @@ def check_memory():
     source = PORT.parent / "versions/02.09.27.09809/source"
     files = MANIFEST["memory"]
     flags = [*compiler(), "-std=c++17", "-O2", "-msse2", "-fms-extensions", "-fasm-blocks",
-             "-fno-operator-names", "-DOPENH2_NATIVE", "-I", "include", "-I", "src", "-I", source]
+             "-fno-operator-names", "-DOPENH2_NATIVE", "-D_XBOX", "-I", "include", "-I", "src", "-I", source]
     if windows:
         flags.append("-Wl,/largeaddressaware")
     with tempfile.TemporaryDirectory() as temp:
@@ -76,7 +76,7 @@ def check_memory():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", choices=["host", "memory", "game"])
-    parser.add_argument("--report-only", action="store_true", help="check game integration against known blockers")
+    parser.add_argument("--report-only", action="store_true", help="verify sep27 code without installing a game")
     parser.add_argument("--previous", type=Path, help="compare with a previous game report")
     parser.add_argument("--test-vulkan", action="store_true", help="require real presentation in the entry check")
     args = parser.parse_args()

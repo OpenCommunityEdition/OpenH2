@@ -1122,7 +1122,7 @@ static void new_hud_update_user(long user_index)
 		if (user_state->winning_fraction != target)
 		{
 			real step = 2.0f / (real)game_tick_rate();
-			if (target > user_state->winning_fraction)
+			if (user_state->winning_fraction < target)
 			{
 				user_state->winning_fraction = MIN(user_state->winning_fraction + step, 1.0f);
 			}
@@ -1155,7 +1155,7 @@ static void new_hud_update_user(long user_index)
 				user_state->last_shield_time = game_time_get();
 			}
 		}
-		else if (unit->object.shield_vitality > user_state->last_shield)
+		else if (user_state->last_shield < unit->object.shield_vitality)
 		{
 			user_state->last_shield = unit->object.shield_vitality;
 			user_state->shield_damage_time = -1.0f;
@@ -1196,7 +1196,7 @@ static void new_hud_update_sounds(long user_index, s_new_hud_temporary_user_stat
 		{
 			SET_FLAG(sound_flags, _hud_sound_shield_recharging_bit, TEST_FLAG(temporary_user_state->unit_damage_flags, _object_shield_charging_bit));
 			SET_FLAG(sound_flags, _hud_sound_shield_damaged_bit, user_state->last_shield > temporary_user_state->shield_vitality);
-			SET_FLAG(sound_flags, _hud_sound_shield_low_bit, k_player_vitality_hud_beeps > temporary_user_state->shield_vitality && temporary_user_state->shield_vitality > 0.0f);
+			SET_FLAG(sound_flags, _hud_sound_shield_low_bit, temporary_user_state->shield_vitality < k_player_vitality_hud_beeps && temporary_user_state->shield_vitality > 0.0f);
 			SET_FLAG(sound_flags, _hud_sound_shield_empty_bit, temporary_user_state->shield_vitality == 0.0f);
 			SET_FLAG(sound_flags, _hud_sound_rocket_locking_bit, temporary_user_state->primary_weapon.locking);
 			SET_FLAG(sound_flags, _hud_sound_rocket_locked_bit, temporary_user_state->primary_weapon.locked);
@@ -1234,12 +1234,12 @@ static void new_hud_update_user_weapon_dashlights(
 
 		if (temporary_weapon_state->rounds_loaded_maximum == 0)
 		{
-			if ((1.0f - temporary_weapon_state->age) * 100.0f <= definition->low_battery_cutoff)
+			if ((1.0f - temporary_weapon_state->age) * 100.0f <= definition->dashlight_data.low_battery_cutoff)
 			{
 				new_state = _hud_weapon_warning_low_battery;
 			}
 		}
-		else if (temporary_weapon_state->rounds_loaded <= definition->low_clip_cutoff)
+		else if (temporary_weapon_state->rounds_loaded <= definition->dashlight_data.low_clip_cutoff)
 		{
 			new_state = _hud_weapon_warning_low_ammo;
 		}
@@ -1275,7 +1275,7 @@ static void new_hud_update_user_weapon_dashlights(
 				new_hud_pulse_dashlight(user_index, _hud_dashlight_empty_ammo, 1, NONE);
 				persistent_weapon_state->pulse_timer_ticks = (byte)game_seconds_to_ticks_round(repeat_seconds);
 			}
-			else if (temporary_weapon_state->rounds_inventory <= definition->low_ammo_cutoff && !temporary_weapon_state->reloading)
+			else if (temporary_weapon_state->rounds_inventory <= definition->dashlight_data.low_ammo_cutoff && !temporary_weapon_state->reloading)
 			{
 				new_hud_pulse_dashlight(user_index, _hud_dashlight_low_ammo, 1, NONE);
 				persistent_weapon_state->pulse_timer_ticks = (byte)game_seconds_to_ticks_round(repeat_seconds);
@@ -1289,7 +1289,7 @@ static void new_hud_update_user_weapon_dashlights(
 				new_hud_pulse_dashlight(user_index, _hud_dashlight_empty_battery, 1, NONE);
 				persistent_weapon_state->pulse_timer_ticks = (byte)game_seconds_to_ticks_round(repeat_seconds);
 			}
-			else if ((1.0f - temporary_weapon_state->age) * 100.0f <= definition->low_battery_cutoff)
+			else if ((1.0f - temporary_weapon_state->age) * 100.0f <= definition->dashlight_data.low_battery_cutoff)
 			{
 				new_hud_pulse_dashlight(user_index, _hud_dashlight_low_battery, 1, NONE);
 				persistent_weapon_state->pulse_timer_ticks = (byte)game_seconds_to_ticks_round(repeat_seconds);
@@ -1517,7 +1517,7 @@ static long new_hud_weapon_choose_dashlight_index(
 		{
 			dashlight_index = _hud_dashlight_empty_battery;
 		}
-		else if (temporary_weapon_state->rounds_inventory_maximum == 0 && (1.0f - temporary_weapon_state->age) * 100.0f <= definition->low_battery_cutoff)
+		else if (temporary_weapon_state->rounds_inventory_maximum == 0 && (1.0f - temporary_weapon_state->age) * 100.0f <= definition->dashlight_data.low_battery_cutoff)
 		{
 			dashlight_index = _hud_dashlight_low_battery;
 		}
@@ -1525,7 +1525,7 @@ static long new_hud_weapon_choose_dashlight_index(
 		{
 			dashlight_index = _hud_dashlight_empty_ammo;
 		}
-		else if (temporary_weapon_state->rounds_inventory <= definition->low_ammo_cutoff && !temporary_weapon_state->reloading)
+		else if (temporary_weapon_state->rounds_inventory <= definition->dashlight_data.low_ammo_cutoff && !temporary_weapon_state->reloading)
 		{
 			dashlight_index = _hud_dashlight_low_ammo;
 		}
@@ -1617,7 +1617,7 @@ static real new_hud_get_cinematic_fade(void)
 
 static void new_hud_cinematic_fade_update(void)
 {
-	if (new_hud_globals->cinematic_fade_target > new_hud_globals->cinematic_fade)
+	if (new_hud_globals->cinematic_fade < new_hud_globals->cinematic_fade_target)
 	{
 		new_hud_globals->cinematic_fade += fabs(new_hud_globals->cinematic_fade_delta);
 		if (new_hud_globals->cinematic_fade > new_hud_globals->cinematic_fade_target)

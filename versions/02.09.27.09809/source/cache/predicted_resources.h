@@ -133,6 +133,7 @@ public:
 
 /* ---------- prototypes */
 
+#ifdef _XBOX
 long hs_get_prediction_ticks_ahead(void);
 void hs_predict_model_section(long render_model_index, long section_index);
 void hs_predict_structure_section(short structure_bsp_index, long section_index, bool is_instance);
@@ -141,6 +142,30 @@ void hs_predict_bitmap(long bitmap_group_index, long bitmap_index);
 bool predicted_resources_precache_all(tag_block *predicted_resources);
 bool predicted_resources_precache_low(tag_block *predicted_resources);
 bool predicted_resources_precache_important(tag_block *predicted_resources);
+#else
+/* The other platforms predict nothing. */
+inline long hs_get_prediction_ticks_ahead(void) { return 0; }
+inline void hs_predict_model_section(long render_model_index, long section_index) {}
+inline void hs_predict_structure_section(short structure_bsp_index, long section_index, bool is_instance) {}
+inline void hs_predict_lightmap_bucket(short structure_bsp_index, long bucket_index) {}
+inline void hs_predict_bitmap(long bitmap_group_index, long bitmap_index) {}
+inline bool predicted_resources_precache_all(tag_block *predicted_resources) { return true; }
+inline bool predicted_resources_precache_low(tag_block *predicted_resources) { return true; }
+inline bool predicted_resources_precache_important(tag_block *predicted_resources) { return true; }
+#endif
+#ifdef TAG_BUILD
+void predicted_resources_clear(tag_block *predicted_resources);
+void predicted_resources_add_resource(tag_block *predicted_resources, short type, long tag_index, short resource_index);
+void predicted_resources_add_resoures_from_object_index(tag_block *predicted_resources, long object_index, bool only_predictable_types);
+long predicted_resources_size(tag_block *predicted_resources);
+void predicted_resources_add_resources_from_model_tag(tag_block *predicted_resources, long model_index, bool add_geometry, bool add_bitmaps);
+void predicted_resources_add_resources_from_render_model_tag(tag_block *predicted_resources, long render_model_index, bool add_geometry, bool add_bitmaps);
+void predicted_resources_add_resources_from_shader_tag(tag_block *predicted_resources, long shader_index);
+void predicted_resources_add_resources_from_cluster(tag_block *predicted_resources, long structure_bsp_index, long structure_bsp_block_index, long cluster_index);
+void predicted_resources_add_resources_from_effect_tag(tag_block *predicted_resources, long effect_index);
+void predicted_resources_add_resources_from_particle_tag(tag_block *predicted_resources, long particle_index);
+void predicted_resources_add_resources_from_weapon_tag(tag_block *predicted_resources, long weapon_index);
+#endif
 void predicted_resources_initialize(void);
 void predicted_resources_dispose(void);
 void predicted_resources_initialize_for_new_map(void);

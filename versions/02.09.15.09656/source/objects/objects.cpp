@@ -611,13 +611,13 @@ void objects_dispose_from_old_structure_bsp(void)
 
 void objects_activation(unsigned long const *old_cluster_activation, unsigned long const *new_cluster_activation, long cluster_bitvector_size)
 {
-	c_data_iterator<object_header_datum> iterator;
+	c_data_iterator<object_header_datum> object_header_iterator;
 
-	iterator.begin(object_header_data);
-	while (iterator.next())
+	object_header_iterator.begin(object_header_data);
+	while (object_header_iterator.next())
 	{
-		long object_index = iterator.get_index();
-		object_header_datum *object_header = iterator.get_datum();
+		long object_index = object_header_iterator.get_index();
+		object_header_datum *object_header = object_header_iterator.get_datum();
 
 		if (TEST_BIT(object_header->flags, _object_header_connected_to_map_bit))
 		{
@@ -2756,9 +2756,9 @@ void object_set_shadowless(long object_index, bool shadowless)
 	}
 	else
 	{
-		object_definition const *definition = (object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+		object_definition const *object_definition = (struct object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 
-		object->object.flags.set(_object_shadowless_bit, definition->object.flags.test(_object_does_not_cast_shadow_bit));
+		object->object.flags.set(_object_shadowless_bit, object_definition->object.flags.test(_object_does_not_cast_shadow_bit));
 	}
 }
 
@@ -4265,10 +4265,10 @@ void object_uses_cinematic_lighting(long object_index, bool uses_cinematic_light
 
 void cinematic_lighting_set_primary_light(real pitch, real yaw, real red, real green, real blue)
 {
-	real_euler_angles2d angles;
+	real_euler_angles2d direction;
 
-	set_real_euler_angles2d(&angles, k_degrees_to_radians * pitch, k_degrees_to_radians * yaw);
-	vector3d_from_euler_angles2d(&object_globals->cinematic_lighting.distant_lights[0].direction, &angles);
+	set_real_euler_angles2d(&direction, k_degrees_to_radians * pitch, k_degrees_to_radians * yaw);
+	vector3d_from_euler_angles2d(&object_globals->cinematic_lighting.distant_lights[0].direction, &direction);
 	negate_vector3d(&object_globals->cinematic_lighting.distant_lights[0].direction, &object_globals->cinematic_lighting.distant_lights[0].direction);
 	set_real_rgb_color(&object_globals->cinematic_lighting.distant_lights[0].color, red, green, blue);
 
@@ -4280,10 +4280,10 @@ void cinematic_lighting_set_primary_light(real pitch, real yaw, real red, real g
 
 void cinematic_lighting_set_secondary_light(real pitch, real yaw, real red, real green, real blue)
 {
-	real_euler_angles2d angles;
+	real_euler_angles2d direction;
 
-	set_real_euler_angles2d(&angles, k_degrees_to_radians * pitch, k_degrees_to_radians * yaw);
-	vector3d_from_euler_angles2d(&object_globals->cinematic_lighting.distant_lights[1].direction, &angles);
+	set_real_euler_angles2d(&direction, k_degrees_to_radians * pitch, k_degrees_to_radians * yaw);
+	vector3d_from_euler_angles2d(&object_globals->cinematic_lighting.distant_lights[1].direction, &direction);
 	negate_vector3d(&object_globals->cinematic_lighting.distant_lights[1].direction, &object_globals->cinematic_lighting.distant_lights[1].direction);
 	set_real_rgb_color(&object_globals->cinematic_lighting.distant_lights[1].color, red, green, blue);
 }
@@ -4515,7 +4515,7 @@ static bool object_update(long object_index)
 		else
 		{
 			object_datum *object = object_get(object_index);
-			c_object_update_watch object_watch(object_index, object->object.object_identifier.get_type(), object->definition_index, _object_profile_section_update);
+			c_object_update_watch object_definition_update_watch_keep_unique(object_index, object->object.object_identifier.get_type(), object->definition_index, _object_profile_section_update);
 			long child_object_index;
 
 			object_debug_clear_node_orientation_records(object_index);
@@ -4550,9 +4550,9 @@ static bool object_update(long object_index)
 
 			while (child_object_index != NONE)
 			{
-				object_watch.hold();
+				object_definition_update_watch_keep_unique.hold();
 				awake |= object_update(child_object_index);
-				object_watch.resume();
+				object_definition_update_watch_keep_unique.resume();
 
 				child_object_index = object_get(child_object_index)->object.next_object_index;
 			}
@@ -4610,7 +4610,7 @@ static void object_move(long object_index)
 {
 	object_header_datum *object_header = object_header_get(object_index);
 	object_datum *object = object_header->datum;
-	c_object_update_watch object_watch(object_index, object->object.object_identifier.get_type(), object->definition_index, _object_profile_section_move);
+	c_object_update_watch object_definition_update_watch_keep_unique(object_index, object->object.object_identifier.get_type(), object->definition_index, _object_profile_section_move);
 	bool bounding_sphere_moved;
 	long child_object_index;
 
@@ -4664,11 +4664,11 @@ static void object_move(long object_index)
 
 	while (child_object_index != NONE)
 	{
-		object_watch.hold();
+		object_definition_update_watch_keep_unique.hold();
 		profile_enter(object_move_object_move);
 		object_move(child_object_index);
 		profile_exit(object_move_object_move);
-		object_watch.resume();
+		object_definition_update_watch_keep_unique.resume();
 
 		child_object_index = object_get(child_object_index)->object.next_object_index;
 	}
@@ -5203,10 +5203,10 @@ static void object_compute_node_matrices_non_recursive(long object_index)
 						}
 
 						{
-							c_stop_watch stop_watch;
+							c_stop_watch animation_timer;
 
 							internal_object_compute_animated_node_orientations(object_index, render_model, animation_manager, node_mask_to_apply, node_matrices_count, node_orientations);
-							object_debug_record_node_orientations_computed(object_index, false, node_matrices_count, node_mask_to_apply, stop_watch.total_elapsed_time_in_seconds() * 1000.0f);
+							object_debug_record_node_orientations_computed(object_index, false, node_matrices_count, node_mask_to_apply, animation_timer.total_elapsed_time_in_seconds() * 1000.0f);
 							object->object.flags.set(_object_render_only_orientations_needed_bit, node_mask_to_apply != NULL);
 						}
 
@@ -5397,7 +5397,7 @@ real_matrix4x3 const *object_compute_render_time_node_matrices(long object_index
 			match_assert(THIS_FILE, 6817, node_orientations_count <= MAXIMUM_NODES_PER_MODEL);
 			match_assert(THIS_FILE, 6819, node_orientations_count==model->runtime_nodes.count || (node_orientations_count==1 && model->runtime_nodes.count==0));
 
-			c_static_flags<MAXIMUM_NODES_PER_MODEL> molested_nodes = model->render_only_node_flags;
+			c_static_flags<MAXIMUM_NODES_PER_MODEL> adjusted_node_flags = model->render_only_node_flags;
 			real_orientation *adjusted_node_orientations = NULL;
 			real_matrix4x3 *adjusted_node_matrices = NULL;
 			real_matrix4x3 *post_process_matrices = object_node_matrices;
@@ -5430,10 +5430,10 @@ real_matrix4x3 const *object_compute_render_time_node_matrices(long object_index
 
 					if (render_time_nodes_required)
 					{
-						c_stop_watch stop_watch;
+						c_stop_watch animation_timer;
 
 						internal_object_compute_animated_node_orientations(object_index, render_model, animation_manager, &model->render_only_node_flags, node_orientations_count, node_orientations);
-						object_debug_record_node_orientations_computed(object_index, true, node_orientations_count, &model->render_only_node_flags, stop_watch.total_elapsed_time_in_seconds() * 1000.0f);
+						object_debug_record_node_orientations_computed(object_index, true, node_orientations_count, &model->render_only_node_flags, animation_timer.total_elapsed_time_in_seconds() * 1000.0f);
 
 						adjusted_node_matrices = object_node_matrices;
 						post_process_matrices = object_node_matrices;
@@ -5451,8 +5451,8 @@ real_matrix4x3 const *object_compute_render_time_node_matrices(long object_index
 				csmemcpy(g_node_orientations_scratch, node_orientations, node_orientations_count * sizeof(real_orientation));
 				csmemcpy(g_render_time_node_matrices, object_node_matrices, node_orientations_count * sizeof(real_matrix4x3));
 
-				unit_animation_apply_emotional_state(object_index, animation_manager, render_model, NULL, node_orientations_count, g_node_orientations_scratch, &molested_nodes);
-				unit_animation_apply_facial_animation(object_index, animation_manager, render_model, NULL, node_orientations_count, g_node_orientations_scratch, &molested_nodes);
+				unit_animation_apply_emotional_state(object_index, animation_manager, render_model, NULL, node_orientations_count, g_node_orientations_scratch, &adjusted_node_flags);
+				unit_animation_apply_facial_animation(object_index, animation_manager, render_model, NULL, node_orientations_count, g_node_orientations_scratch, &adjusted_node_flags);
 
 				adjusted_node_matrices = g_render_time_node_matrices;
 				post_process_matrices = g_render_time_node_matrices;
@@ -5463,7 +5463,7 @@ real_matrix4x3 const *object_compute_render_time_node_matrices(long object_index
 			{
 				for (long node_index = 1; node_index < node_orientations_count; node_index++)
 				{
-					if (molested_nodes.test(node_index))
+					if (adjusted_node_flags.test(node_index))
 					{
 						render_model_node const *node = TAG_BLOCK_GET_ELEMENT(&render_model->nodes, node_index, render_model_node);
 
@@ -5532,7 +5532,7 @@ void object_apply_function_overlay_node_orientations(long function_object_index,
 
 static void internal_object_compute_animated_node_orientations(long object_index, render_model_definition const *render_model, c_animation_manager *animation_manager, c_static_flags<MAXIMUM_NODES_PER_MODEL> const *node_mask, long node_orientations_count, real_orientation *node_orientations)
 {
-	c_profile_section_scoped profile_section(&profile_section_internal_object_compute_animated_node_orientations);
+	c_profile_section_scoped profile_scope_internal_object_compute_animated_node_orientations(&profile_section_internal_object_compute_animated_node_orientations);
 
 	match_assert(THIS_FILE, 7006, object_index != NONE);
 	match_assert(THIS_FILE, 7007, render_model);
@@ -6463,22 +6463,22 @@ static void object_render_debug_internal(long object_index)
 
 	if (debug_objects_profile_times)
 	{
-		real cpu_times[k_object_profile_sections_count];
+		real cpu_times_msec[k_object_profile_sections_count];
 
-		if (object_profile_query_object_instance_cpu_times(object_index, cpu_times))
+		if (object_profile_query_object_instance_cpu_times(object_index, cpu_times_msec))
 		{
-			char string[256];
+			char draw_buffer[256];
 			real_point3d draw_point;
 
 			point_from_line3d(&object->object.bounding_sphere_center, global_up3d, object->object.bounding_sphere_radius + 0.1f, &draw_point);
 
-			if (cpu_times[_object_profile_section_move] > 0.0f)
+			if (cpu_times_msec[_object_profile_section_move] > 0.0f)
 			{
-				render_debug_string_at_point(&draw_point, csnzprintf(string, sizeof(string), "%.3f/%.3fms", cpu_times[_object_profile_section_update], cpu_times[_object_profile_section_move]), global_real_argb_orange);
+				render_debug_string_at_point(&draw_point, csnzprintf(draw_buffer, sizeof(draw_buffer), "%.3f/%.3fms", cpu_times_msec[_object_profile_section_update], cpu_times_msec[_object_profile_section_move]), global_real_argb_orange);
 			}
-			else if (cpu_times[_object_profile_section_update] > 0.0f)
+			else if (cpu_times_msec[_object_profile_section_update] > 0.0f)
 			{
-				render_debug_string_at_point(&draw_point, csnzprintf(string, sizeof(string), "%.3fms", cpu_times[_object_profile_section_update]), global_real_argb_yellow);
+				render_debug_string_at_point(&draw_point, csnzprintf(draw_buffer, sizeof(draw_buffer), "%.3fms", cpu_times_msec[_object_profile_section_update]), global_real_argb_yellow);
 			}
 		}
 	}
@@ -6972,13 +6972,13 @@ static void objects_dump_update(void)
 		}
 
 		{
-			s_object_dump_header dump_header;
+			s_object_dump_header header;
 
-			dump_header.time = game_time_get();
-			dump_header.changed_object_count = object_dump_globals.changed_object_count;
-			dump_header.random_seed = get_random_seed();
-			fwrite(&dump_header, sizeof(dump_header), 1, object_dump_globals.file);
-			object_dump_globals.file_size += sizeof(dump_header);
+			header.time = game_time_get();
+			header.changed_object_count = object_dump_globals.changed_object_count;
+			header.random_seed = get_random_seed();
+			fwrite(&header, sizeof(header), 1, object_dump_globals.file);
+			object_dump_globals.file_size += sizeof(header);
 
 			for (short changed_object_index = 0; changed_object_index < object_dump_globals.changed_object_count; changed_object_index++)
 			{
@@ -7235,16 +7235,16 @@ static long objects_garbage_compact(long mode, byte *working_memory, long workin
 static void objects_garbage_verify(void)
 {
 	long active_garbage_object_count = 0;
-	c_data_iterator<object_header_datum> iterator;
+	c_data_iterator<object_header_datum> object_header_iterator;
 
-	iterator.begin(object_header_data);
-	while (iterator.next())
+	object_header_iterator.begin(object_header_data);
+	while (object_header_iterator.next())
 	{
-		object_header_datum *object_header = iterator.get_datum();
+		object_header_datum *object_header = object_header_iterator.get_datum();
 
 		if (TEST_BIT(object_header->flags, _object_header_active_bit))
 		{
-			object_datum *object = object_get(iterator.get_index());
+			object_datum *object = object_get(object_header_iterator.get_index());
 
 			active_garbage_object_count += TEST_FLAG(object->object.flags, _object_garbage_bit);
 		}
@@ -7283,18 +7283,18 @@ void objects_garbage_collection(void)
 	if (mode != NONE)
 	{
 		bool should_continue = true;
-		bool is_critical = false;
+		bool garbage_collection_critical = false;
 		long total_released_count = 0;
 		bool trigger_printed = false;
 		object_memory_release_function const *release_function;
 		bool release_function_initialized;
 		byte release_proc_working_memory[10240];
-		char trigger_string[1024];
-		char print_buffer[4096];
+		char statusbuf[1024];
+		char debugbuf[4096];
 
 		if (debug_object_garbage_collection)
 		{
-			csnzprintf(print_buffer, sizeof(print_buffer), ": #%d objects (#%d active garbage) using %d bytes (%d contiguous free)",
+			csnzprintf(debugbuf, sizeof(debugbuf), ": #%d objects (#%d active garbage) using %d bytes (%d contiguous free)",
 				object_header_data->actual_count,
 				object_globals->active_garbage_object_count,
 				OBJECT_MEMORY_POOL_SIZE - memory_pool_get_free_size(object_memory_pool),
@@ -7309,7 +7309,7 @@ void objects_garbage_collection(void)
 
 		while (should_continue && release_function->function != NULL)
 		{
-			should_continue = objects_garbage_should_collect(mode, &is_critical, trigger_string, sizeof(trigger_string));
+			should_continue = objects_garbage_should_collect(mode, &garbage_collection_critical, statusbuf, sizeof(statusbuf));
 
 			if (should_continue)
 			{
@@ -7317,7 +7317,7 @@ void objects_garbage_collection(void)
 
 				if (debug_object_garbage_collection && !trigger_printed)
 				{
-					csnzappendf(print_buffer, sizeof(print_buffer), "(mode-%d trigger %s) ", mode, trigger_string);
+					csnzappendf(debugbuf, sizeof(debugbuf), "(mode-%d trigger %s) ", mode, statusbuf);
 					trigger_printed = true;
 				}
 
@@ -7325,13 +7325,13 @@ void objects_garbage_collection(void)
 				{
 					next_function = true;
 				}
-				else if (release_function->critical_only && !is_critical)
+				else if (release_function->critical_only && !garbage_collection_critical)
 				{
 					next_function = true;
 				}
 				else
 				{
-					char release_description[512];
+					char descriptionbuf[512];
 					bool more_to_release;
 					long released_count;
 
@@ -7346,12 +7346,12 @@ void objects_garbage_collection(void)
 					}
 
 					more_to_release = false;
-					released_count = release_function->function(mode, release_proc_working_memory, sizeof(release_proc_working_memory), &more_to_release, release_description, sizeof(release_description));
+					released_count = release_function->function(mode, release_proc_working_memory, sizeof(release_proc_working_memory), &more_to_release, descriptionbuf, sizeof(descriptionbuf));
 					total_released_count += released_count;
 
 					if (debug_object_garbage_collection && released_count > 0)
 					{
-						csnzappendf(print_buffer, sizeof(print_buffer), "%s(%d) ", release_description, released_count);
+						csnzappendf(debugbuf, sizeof(debugbuf), "%s(%d) ", descriptionbuf, released_count);
 					}
 
 					next_function = !more_to_release;
@@ -7367,7 +7367,7 @@ void objects_garbage_collection(void)
 
 		if (debug_object_garbage_collection && total_released_count > 0)
 		{
-			csnzappendf(print_buffer, sizeof(print_buffer), "(final %s) ", trigger_string);
+			csnzappendf(debugbuf, sizeof(debugbuf), "(final %s) ", statusbuf);
 		}
 
 		{
@@ -7377,7 +7377,7 @@ void objects_garbage_collection(void)
 			{
 				print_enable = true;
 			}
-			else if (is_critical)
+			else if (garbage_collection_critical)
 			{
 				print_enable = game_time_get() >= object_globals->last_garbage_warn_time + game_seconds_integer_to_ticks(GARBAGE_WARNING_SECONDS);
 			}
@@ -7385,8 +7385,8 @@ void objects_garbage_collection(void)
 			if (print_enable)
 			{
 				error(_error_category_objects, _error_silent, "GARBAGE %s: %s",
-					is_critical ? "CRITICAL" : (should_continue ? "WARNING" : "COLLECTED"),
-					debug_object_garbage_collection ? print_buffer : trigger_string);
+					garbage_collection_critical ? "CRITICAL" : (should_continue ? "WARNING" : "COLLECTED"),
+					debug_object_garbage_collection ? debugbuf : statusbuf);
 
 				object_globals->last_garbage_warn_time = game_time_get();
 			}
@@ -7458,13 +7458,13 @@ static bool object_find_initial_location(long object_index, location *location)
 
 	if (location->cluster_index == NONE)
 	{
-		collision_bsp_test_sphere_result result;
+		collision_bsp_test_sphere_result collision;
 
-		collision_bsp_test_sphere(global_collision_bsp_get(), 0, NULL, &object->object.attached_bounds_center, object->object.bounding_sphere_radius, &result);
+		collision_bsp_test_sphere(global_collision_bsp_get(), 0, NULL, &object->object.attached_bounds_center, object->object.bounding_sphere_radius, &collision);
 
-		if (result.leaf_count != 0)
+		if (collision.leaf_count != 0)
 		{
-			scenario_location_from_leaf(location, result.leaf_indices[0]);
+			scenario_location_from_leaf(location, collision.leaf_indices[0]);
 		}
 		else
 		{
@@ -7503,12 +7503,12 @@ long find_objects_from_point_vector(real_point3d const *position, real_vector3d 
 				{
 					if (BIT_VECTOR_TEST_FLAG(visible_cluster_flags, visible_cluster_index))
 					{
-						long reference;
+						long state;
 						long object_index;
 
-						for (object_index = cluster_get_first_collideable_object(&reference, visible_cluster_index);
+						for (object_index = cluster_get_first_collideable_object(&state, visible_cluster_index);
 							object_index != NONE;
-							object_index = cluster_get_next_collideable_object(&reference))
+							object_index = cluster_get_next_collideable_object(&state))
 						{
 							if (object_mark(object_index))
 							{
@@ -7761,10 +7761,10 @@ char const *object_get_description(long object_index, char *buffer, long buffer_
 {
 	object_datum *object = object_get(object_index);
 	e_object_type object_type = object->object.object_identifier.get_type();
-	char actor_buffer[256];
+	char ai_buffer[256];
 	char name_buffer[256];
 
-	csstrnzcpy(actor_buffer, "", sizeof(actor_buffer));
+	csstrnzcpy(ai_buffer, "", sizeof(ai_buffer));
 	csstrnzcpy(name_buffer, "", sizeof(name_buffer));
 
 	if (TEST_BIT(_object_mask_unit, object_type))
@@ -7774,8 +7774,8 @@ char const *object_get_description(long object_index, char *buffer, long buffer_
 
 		if (actor_index != NONE)
 		{
-			ai_describe_actor(actor_index, object_index, true, actor_buffer, sizeof(actor_buffer));
-			csstrnzcat(actor_buffer, " ", sizeof(actor_buffer));
+			ai_describe_actor(actor_index, object_index, true, ai_buffer, sizeof(ai_buffer));
+			csstrnzcat(ai_buffer, " ", sizeof(ai_buffer));
 		}
 	}
 
@@ -7789,7 +7789,7 @@ char const *object_get_description(long object_index, char *buffer, long buffer_
 
 	csnzprintf(buffer, buffer_size, "%s %s%s%s",
 		object_type_get_name(object_type),
-		actor_buffer,
+		ai_buffer,
 		name_buffer,
 		tag_name_strip_path(tag_get_name(object->definition_index)));
 
@@ -8397,15 +8397,15 @@ static void objects_setup_structure_bsp_fake_lightprobes(void)
 static void object_find_structure_bsp_fake_lightprobe_index(long object_index)
 {
 	bool found = false;
-	structure_bsp *structure_bsp = global_structure_bsp_get();
+	structure_bsp *bsp = global_structure_bsp_get();
 	object_datum *object = object_get(object_index);
 	object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 
 	if (object_definition->object.flags.test(_object_use_fake_lightprobe_bit))
 	{
-		for (long fake_lightprobe_index = 0; fake_lightprobe_index < structure_bsp->object_fake_lightprobes.count; fake_lightprobe_index++)
+		for (long fake_lightprobe_index = 0; fake_lightprobe_index < bsp->object_fake_lightprobes.count; fake_lightprobe_index++)
 		{
-			s_object_fake_lightprobe *fake_lightprobe = TAG_BLOCK_GET_ELEMENT(&structure_bsp->object_fake_lightprobes, fake_lightprobe_index, s_object_fake_lightprobe);
+			s_object_fake_lightprobe *fake_lightprobe = TAG_BLOCK_GET_ELEMENT(&bsp->object_fake_lightprobes, fake_lightprobe_index, s_object_fake_lightprobe);
 
 			if (fake_lightprobe->object_identifier.is_equal(&object->object.object_identifier))
 			{

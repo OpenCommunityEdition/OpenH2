@@ -78,7 +78,7 @@ struct test_pill_data
 /* ---------- prototypes */
 
 static void bsp3d_test_sphere_recursive(test_sphere_data *data, long child_index);
-inline void prefetch_node(collision_bsp const *bsp, long child_index);
+inline void prefetch_node(collision_bsp const *bsp, long index);
 static void bsp2d_test_sphere_recursive(test_sphere_data *data, long child_index);
 static void collision_surface_test_sphere(test_sphere_data *data, long surface_index);
 static void add_feature(long *count, long *indices, long index);

@@ -134,8 +134,13 @@ static void error_files_close(void);
 
 /* ---------- globals */
 
+#ifdef _XBOX
 char const *k_debug_output_filename = "d:\\debug.txt";
 char const *k_full_debug_output_filename = "d:\\reports\\debug.txt";
+#else
+char const *k_debug_output_filename = "debug.txt";
+char const *k_full_debug_output_filename = "reports\\debug.txt";
+#endif
 
 static s_error_category_constants const k_category_constants[k_error_category_count] =
 {
@@ -241,7 +246,11 @@ void c_file_output_buffer::flush()
 s_file_reference *create_report_file_reference(s_file_reference *reference, char const *name)
 {
 	s_file_reference *result = NULL;
+#ifdef _XBOX
 	char const *path_string = "d:\\reports";
+#else
+	char const *path_string = "reports";
+#endif
 	char path[256];
 
 	csstrnzcpy(path, path_string, sizeof(path));
@@ -343,7 +352,11 @@ void errors_initialize(void)
 {
 	error_globals.output_to_debug_file = true;
 	error_globals.streaming_restricted = false;
+#ifdef _XBOX
 	error_globals.cache_file_output = true;
+#else
+	error_globals.cache_file_output = false;
+#endif
 	error_globals.overflow_suppression = shell_application_type() != _shell_application_tool;
 	error_globals.display_to_standard_error = shell_application_type() == _shell_application_tool;
 
@@ -677,7 +690,11 @@ void errors_idle(void)
 
 void write_to_error_file(e_error_category category, e_error_priority priority, char const *string, bool date)
 {
+#ifdef _XBOX
 	bool flush = priority > _error_silent;
+#else
+	bool flush = priority > NONE;
+#endif
 	char const *date_string = NULL;
 	char date_buffer[256];
 

@@ -1,0 +1,260 @@
+#ifndef __DAMAGE_EFFECT_DEFINITIONS_H__
+#define __DAMAGE_EFFECT_DEFINITIONS_H__
+#pragma once
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "math/function_definitions.h"
+#include "math/real_math.h"
+#include "tag_files/tag_groups.h"
+
+/* ---------- constants */
+
+/* damage_definition.flags */
+enum
+{
+	_damage_does_not_hurt_owner_bit = 0,
+	_damage_can_cause_headshots_bit,
+	_damage_pings_resistant_units_bit,
+	_damage_does_not_hurt_friends_bit,
+	_damage_does_not_ping_units_bit,
+	_damage_detonates_explosives_bit,
+	_damage_only_hurts_shields_bit,
+	_damage_causes_flaming_death_bit,
+	_damage_draw_indicators_down_bit,
+	_damage_skips_shields_bit,
+	_damage_does_not_hurt_infection_forms_bit,
+	_damage_can_cause_multiplayer_headshots_bit,
+	_damage_infection_form_pop_bit,
+	_damage_ignores_seat_scales_for_direct_damage_bit,
+	_damage_forces_hard_ping_if_body_damaged_bit,
+	_damage_does_not_hurt_players_bit,
+	NUMBER_OF_DAMAGE_DEFINITION_FLAGS
+};
+
+enum
+{
+	_screen_flash_type_none = 0,
+	_screen_flash_type_lighten,
+	_screen_flash_type_darken,
+	_screen_flash_type_max,
+	_screen_flash_type_min,
+	_screen_flash_type_invert,
+	_screen_flash_type_tint,
+	NUMBER_OF_SCREEN_FLASH_TYPES
+};
+
+enum
+{
+	_screen_flash_low_priority = 0,
+	_screen_flash_medium_priority,
+	_screen_flash_high_priority,
+	NUMBER_OF_SCREEN_FLASH_PRIORITIES
+};
+
+enum
+{
+	_rumble_frequency_low = 0,
+	_rumble_frequency_high,
+	NUMBER_OF_RUMBLE_FREQUENCIES
+};
+
+enum
+{
+	_damage_side_effect_none = 0,
+	_damage_side_effect_harmless,
+	_damage_side_effect_lethal_to_the_unsuspecting,
+	_damage_side_effect_emp,
+	NUMBER_OF_DAMAGE_SIDE_EFFECTS
+};
+
+enum
+{
+	_damage_category_none = 0,
+	_damage_category_falling,
+	_damage_category_bullet,
+	_damage_category_grenade,
+	_damage_category_highexplosive,
+	_damage_category_sniper,
+	_damage_category_melee,
+	_damage_category_flame,
+	_damage_category_mountedweapon,
+	_damage_category_vehicle,
+	_damage_category_plasma,
+	_damage_category_needle,
+	_damage_category_shotgun,
+	NUMBER_OF_DAMAGE_CATEGORIES
+};
+
+/* damage_effect_definition.flags */
+enum
+{
+	_damage_effect_dont_scale_damage_by_distance_bit = 0,
+	_damage_effect_area_damage_only_affects_players_bit,
+	NUMBER_OF_DAMAGE_EFFECT_DEFINITION_FLAGS
+};
+
+/* ---------- macros */
+
+#define damage_effect_definition_get(index) ((struct damage_effect_definition *)tag_get(DAMAGE_EFFECT_DEFINITION_TAG, index))
+#define continuous_damage_effect_definition_get(index) ((continuous_damage_effect_definition *)tag_get(CONTINUOUS_DAMAGE_EFFECT_DEFINITION_TAG, index))
+
+/* ---------- types */
+
+struct damage_definition
+{
+	short side_effect;
+	short category;
+	unsigned long flags;
+	real area_of_effect_core_radius;
+	real damage_minimum;
+	real damage_lower_bound;
+	real damage_upper_bound;
+	real vehicle_passthrough_penalty;
+	real active_camouflage_damage;
+	real stun;
+	real maximum_stun;
+	real stun_time;
+	unsigned long stun_unused[1];
+	real instantaneous_acceleration;
+	real instantaneous_acceleration_zero_scale_factor;
+	unsigned long instantaneous_acceleration_unused[1];
+	real material_modifiers[38];
+	string_id general_damage;
+	string_id specific_damage;
+};
+
+struct continuous_camera_shake_definition
+{
+	real random_translation_magnitude;
+	real random_rotation_magnitude;
+	long unused_motion_scales[3];
+	short periodic_function;
+	word pad1;
+	real periodic_period;
+	real periodic_weight;
+	real zero_scale_factor;
+	long unused[7];
+};
+
+struct camera_impulse_definition
+{
+	real temporary_duration;
+	short temporary_transition;
+	word pad;
+	real temporary_rotation;
+	real temporary_translation;
+	real temporary_jitter_lower_bound;
+	real temporary_jitter_upper_bound;
+	real temporary_zero_scale_factor;
+	unsigned long temporary_unused[1];
+	real permanent_angle;
+	real permanent_zero_scale_factor;
+	unsigned long permanent_unused[3];
+};
+
+struct camera_shake_definition
+{
+	real duration;
+	short falloff_transition_function;
+	word pad0;
+	real random_translation_magnitude;
+	real random_rotation_magnitude;
+	long unused_motion_scales[3];
+	short periodic_function;
+	word pad1;
+	real periodic_period;
+	real periodic_weight;
+	real zero_scale_factor;
+	long unused[7];
+};
+
+struct screen_flash_definition
+{
+	short type;
+	short priority;
+	unsigned long unused1[3];
+	real duration;
+	short fade_function;
+	word pad;
+	unsigned long unused2[2];
+	real max_intensity;
+	real zero_scale_factor;
+	real_argb_color screen_flash_color;
+};
+
+struct continuous_rumble_definition
+{
+	real frequencies[NUMBER_OF_RUMBLE_FREQUENCIES];
+	unsigned long unused[6];
+};
+
+struct continuous_damage_effect_definition
+{
+	real falloff_radius;
+	real cutoff_radius;
+	real cutoff_scale;
+	unsigned long area_of_effect_unused[6];
+	continuous_rumble_definition rumble;
+	continuous_camera_shake_definition camera_shake;
+	unsigned long unused[40];
+	damage_definition damage;
+};
+
+struct rumble_frequency_definition
+{
+	real frequency;
+	real duration;
+	short fade_function;
+	word pad;
+	unsigned long unused[2];
+};
+
+struct rumble_definition
+{
+	rumble_frequency_definition rumble_frequencies[NUMBER_OF_RUMBLE_FREQUENCIES];
+	real zero_scale_factor;
+	unsigned long unused[4];
+};
+
+struct damage_breaking_effect_definition
+{
+	real forward_velocity;
+	real forward_radius;
+	real forward_exponent;
+	long forward_unused[3];
+	real outward_velocity;
+	real outward_radius;
+	real outward_exponent;
+	long outward_unused[3];
+};
+
+struct damage_effect_definition
+{
+	real falloff_radius;
+	real cutoff_radius;
+	real cutoff_scale;
+	unsigned long flags;
+	real ai_stun_radius;
+	real ai_stun_min;
+	real ai_stun_max;
+	unsigned long area_of_effect_unused[2];
+	screen_flash_definition screen_flash;
+	rumble_definition rumble;
+	camera_impulse_definition camera_impulse;
+	camera_shake_definition camera_shake;
+	tag_reference sound;
+	unsigned long unused1[28];
+	damage_breaking_effect_definition breaking_effect;
+	damage_definition damage;
+};
+
+/* ---------- globals */
+
+#ifdef TAG_BUILD
+extern tag_reference_definition global_continuous_damage_reference;
+extern tag_reference_definition global_damage_reference;
+#endif
+
+#endif // __DAMAGE_EFFECT_DEFINITIONS_H__

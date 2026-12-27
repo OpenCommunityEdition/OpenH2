@@ -2160,16 +2160,16 @@ static bool weapon_update_first_person_emulation(long weapon_index)
 
 	if (weapon->weapon.first_person_emulation.graph_index != NONE && weapon->weapon.first_person_emulation.animation_id.valid())
 	{
-		c_animation_manager temp_manager;
+		c_animation_manager animation_manager;
 
-		if (temp_manager.reset_graph(weapon->weapon.first_person_emulation.graph_index, NONE, true))
+		if (animation_manager.reset_graph(weapon->weapon.first_person_emulation.graph_index, NONE, true))
 		{
 			c_animation_channel animation_channel;
 
-			if (temp_manager.setup_animation_channel_by_index(&animation_channel, weapon->weapon.first_person_emulation.animation_id, FLAG(_animation_playback_autoplay_bit) | FLAG(_animation_playback_ignore_effect_events_bit) | FLAG(_animation_playback_custom_animation_bit)))
+			if (animation_manager.setup_animation_channel_by_index(&animation_channel, weapon->weapon.first_person_emulation.animation_id, FLAG(_animation_playback_autoplay_bit) | FLAG(_animation_playback_ignore_effect_events_bit) | FLAG(_animation_playback_custom_animation_bit)))
 			{
 				animation_channel.set_animation_time(weapon->weapon.first_person_emulation.animation_time);
-				temp_manager.update_animation_channel(&animation_channel, emulated_first_person_animation_callback, weapon_index);
+				animation_manager.update_animation_channel(&animation_channel, emulated_first_person_animation_callback, weapon_index);
 				weapon->weapon.first_person_emulation.animation_time = animation_channel.get_animation_time();
 
 				unsigned long playback_flags = animation_channel.state_flags();
@@ -3250,9 +3250,9 @@ static bool weapon_barrel_can_fire(long weapon_index, short barrel_index, bool f
 
 		if (can_begin_firing)
 		{
-			real_point3d origin;
+			real_point3d weapon_origin;
 
-			if (scenario_location_underwater(&weapon->object.location, object_get_origin(weapon_index, &origin), NULL))
+			if (scenario_location_underwater(&weapon->object.location, object_get_origin(weapon_index, &weapon_origin), NULL))
 			{
 				can_begin_firing = false;
 			}
@@ -3977,12 +3977,12 @@ static void weapon_barrel_create_projectiles(long weapon_index, short barrel_ind
 									&& projectile->projectile.simulation_collision_object_node_index < object_node_matrices_count)
 								{
 									real_matrix4x3 const *node_matrix = &object_node_matrices[projectile->projectile.simulation_collision_object_node_index];
-									real_point3d projectile_origin;
+									real_point3d projectile_world_position;
 									real_matrix4x3 hit_node_space_transform;
 
-									object_get_origin(projectile_object_index, &projectile_origin);
+									object_get_origin(projectile_object_index, &projectile_world_position);
 									matrix4x3_inverse(node_matrix, &hit_node_space_transform);
-									matrix4x3_transform_point(&hit_node_space_transform, &projectile_origin, &predicted_impact_position);
+									matrix4x3_transform_point(&hit_node_space_transform, &projectile_world_position, &predicted_impact_position);
 									predicted_impact_node_index = projectile->projectile.simulation_collision_object_node_index;
 									predicted_impact_object_index = hit_object_index;
 								}
@@ -4302,11 +4302,11 @@ bool weapon_setup_first_person_emulation(long weapon_index, string_id state_name
 
 		if (first_person_weapon_interface->animations.index != NONE)
 		{
-			c_animation_manager temp_manager;
+			c_animation_manager animation_manager;
 
-			if (temp_manager.reset_graph(first_person_weapon_interface->animations.index, NONE, true))
+			if (animation_manager.reset_graph(first_person_weapon_interface->animations.index, NONE, true))
 			{
-				c_animation_id animation_id = temp_manager.find_impulse_or_state_animation_id(_string_id_current, _string_id_current, state_name);
+				c_animation_id animation_id = animation_manager.find_impulse_or_state_animation_id(_string_id_current, _string_id_current, state_name);
 
 				if (animation_id.valid())
 				{
@@ -4714,11 +4714,11 @@ long weapon_get_rounds_inventory(long weapon_index, long magazine_index, bool th
 
 	if (has_infinite_ammo)
 	{
-		weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+		weapon_definition *weapon_def = weapon_definition_get(weapon->definition_index);
 
-		if (weapon_definition->weapon.magazines.count > magazine_index)
+		if (weapon_def->weapon.magazines.count > magazine_index)
 		{
-			weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&weapon_definition->weapon.magazines, magazine_index, weapon_magazine_definition);
+			weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&weapon_def->weapon.magazines, magazine_index, weapon_magazine_definition);
 
 			total_rounds = magazine_definition->rounds_inventory_maximum;
 		}
@@ -4745,11 +4745,11 @@ long weapon_get_rounds_inventory(long weapon_index, long magazine_index, bool th
 				{
 					if (has_infinite_ammo)
 					{
-						weapon_definition *other_weapon_definition = weapon_definition_get(other_weapon->definition_index);
+						weapon_definition *other_weapon_def = weapon_definition_get(other_weapon->definition_index);
 
-						if (other_weapon_definition->weapon.magazines.count > magazine_index)
+						if (other_weapon_def->weapon.magazines.count > magazine_index)
 						{
-							weapon_magazine_definition *other_magazine_definition = TAG_BLOCK_GET_ELEMENT(&other_weapon_definition->weapon.magazines, magazine_index, weapon_magazine_definition);
+							weapon_magazine_definition *other_magazine_definition = TAG_BLOCK_GET_ELEMENT(&other_weapon_def->weapon.magazines, magazine_index, weapon_magazine_definition);
 
 							total_rounds += other_magazine_definition->rounds_inventory_maximum;
 						}

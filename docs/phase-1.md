@@ -6,6 +6,11 @@ The [entry check](m2-integration.md#startup-and-shutdown) runs sep27 `main`,
 `shell_initialize` and `shell_dispose` with test callbacks for unavailable services.
 The full game link remains blocked.
 
+**[TU 1.5 migration](#tu-15-migration)** — TU 1.5 Debug is the sole game
+source and behavioural authority. The retail ISO supplies the game data.
+The existing sep27 desktop results document earlier work. They provide
+code verification only and cannot establish TU parity.
+
 **[M2.7 reviewed in isolation](m2-integration.md#m27-combined-review)** — the original shell reaches
 [font table selection](m2-integration.md#font-startup),
 [character and pixel caches](m2-integration.md#font-cache-lifetime),
@@ -48,17 +53,17 @@ selection or cancel cleanly. Keep any extracted files in private local storage. 
 copies](m2-file-reads.md#threaded-map-copies) from the installation. Never bundle or download
 the game files.
 
-**Require 1:1 Xbox behaviour across the whole game.** Keep original gameplay, limits, menus
+**Require 1:1 TU 1.5 Debug behaviour across the whole game.** Keep original gameplay, limits, menus
 and confirmed bugs. Support native mouse and keyboard and controllers independently from
 startup through exit. Use [Blam-Network](#multiplayer-and-blam-network) for every online
 service. Offline and System Link play require no account, internet or API.
 
 | Players can… | Required on day one |
 | --- | --- |
-| Play the whole campaign | Finish solo and [two-player split-screen co-op on one machine](../versions/02.09.27.09809/source/networking/logic/life_cycle/life_cycle_handler_in_game.cpp). Check every mission and difficulty, cinematics, progress, death, restart and the original save rules for each mode. |
-| Play together on one device | Support two to [four local players](../versions/02.09.27.09809/source/game/players.h), independent profiles, controls, HUDs, views, audio and scoring. Exercise supported split-screen combinations on LAN and online too. |
-| Run custom games | Play every stock map, preset and [game type](../versions/02.09.27.09809/source/game/game_engine_list.cpp) including Slayer, Capture the Flag, Assault, Oddball, King of the Hill, Juggernaut and Territories. Edit, save, reload and replay variants. |
-| Play across machines | Play over System Link without internet access. Play online through Blam-Network, including mixed-platform groups and [16-player sessions](../versions/02.09.27.09809/source/game/game.h) where allowed. |
+| Play the whole campaign | Finish solo and [two-player split-screen co-op on one machine](../versions/02.09.27.09809_TU1.5/source/networking/logic/life_cycle/life_cycle_handler_in_game.cpp). Check every mission and difficulty, cinematics, progress, death, restart and the original save rules for each mode. |
+| Play together on one device | Support two to [four local players](../versions/02.09.27.09809_TU1.5/source/game/players.h), independent profiles, controls, HUDs, views, audio and scoring. Exercise supported split-screen combinations on LAN and online too. |
+| Run custom games | Play every stock map, preset and [game type](../versions/02.09.27.09809_TU1.5/source/game/game_engine_list.cpp) including Slayer, Capture the Flag, Assault, Oddball, King of the Hill, Juggernaut and Territories. Edit, save, reload and replay variants. |
+| Play across machines | Play over System Link without internet access. Play online through Blam-Network, including mixed-platform groups and [16-player sessions](../versions/02.09.27.09809_TU1.5/source/game/game.h) where allowed. |
 | Find friends and stay together | Use the original menus for sign-in, guests, friends, recent players, presence, invitations, parties, clans, messages, voice, privacy and feedback. Keep the party together between games where Xbox does. |
 | Compete and track results | Use Quickmatch, Optimatch, custom lobbies, ranked, unranked and clan playlists. See correct results, ranks, leaderboards and service notices after restarting. |
 | Configure desktop play | Use the [M7 options](#m7-essential-desktop-enhancements) or retain the verified Xbox presentation and default controls. |
@@ -79,15 +84,18 @@ Budget M7 and M8 separately after stock sign-off.
 | --- | --- | --- |
 | [M0 · References](m0-review.md) · reviewed | Both CI jobs, disc inventory, Profile/Shipping audit, five comparisons, Step 8 and MCPX review, Havok and heap assessments and local network cases. | Carry unresolved adoption and runtime decisions forward. |
 | [M1 · Desktop host](m1-review.md) · reviewed | Standalone SDL3 host, Vulkan presentation and resize, PCM capture, input events, offline identity, read-only DVD access and restart. | Keep [physical device checks](m1-desktop-host.md#evidence-and-open-checks) open. |
-| [M2 · Engine integration](#m2-work-packages) · active | Account for boot dependencies and prove each required service through real sep27 callers. | Shared ownership, ABI, order and work per draw, voice and tick. |
+| [M2 · Engine integration](#m2-work-packages) · active | Account for boot dependencies and prove each required service through real TU 1.5 callers. | Shared ownership, ABI, order and work per draw, voice and tick. |
 | M3 · Integrated boot | Link and run the actual game with the [M2.12 Havok adapter](#native-havok-adapter) and the MCPX mixer. Play startup media, capture the visible and audible menu, create and reload a profile, change settings and exit. Repeat with each input method alone. | Remove obsolete workarounds and temporary tracing. Verify a visible response to input. |
-| M4 · First playable mission | Compare one complete mission on both desktops and emulated retail where supported. Include combat, driving, scripts, a BSP transition, death, checkpoint restore and return to menu. | Record repeatable inputs, timing and captures. Verify tick order after optimisation. |
+| M4 · First playable mission | Compare one complete mission on both desktops and emulated TU Debug where supported. Include combat, driving, scripts, a BSP transition, death, checkpoint restore and return to menu. | Record repeatable inputs, timing and captures. Verify tick order after optimisation. |
 | M5 · Full coverage | Complete the campaign and all multiplayer cases in the [matrix](#parity-review). Run solo and co-op, local multiplayer, System Link and online coverage concurrently where independent. | Resource lifetime, shared paths and distinct regression cases. |
 | [M6 · Stock parity](#m6-release-rehearsal) | Close every M0–M6 case on clean desktop packages and rehearse release. Freeze the verified stock baseline. | Combined diff, fixes, distribution and service recovery. |
 | [M7 · Desktop completion](#m7-essential-desktop-enhancements) | Pass all three sources independently on both desktops, then verify stock and enhanced modes. | Conversion boundaries and unchanged simulation. |
 | [M8 · Android and final verification](#m8-android-arm64) | Complete the physical device checks and repeat release verification on all three platforms. | Guest layout, lifecycle, mixed peers and exact packages. |
 
 ### M2 work packages
+
+M2.1–M2.8 results below describe the sep27 verification work. Repeat the
+checks with TU Debug before counting them towards game parity.
 
 Use [the integration guide](m2-integration.md) for the build, original startup sequence and
 acceptance tests. These are work packages within M2. Group related changes for review when
@@ -100,15 +108,15 @@ blocked.
 | M2.1 · [Boot inventory](m2-boot-symbols.md) | Established | Keep the original survey and compare native progress separately. |
 | M2.2 · [Physical memory](m2-physical-memory.md) | Isolated | Allocation and stage checks passed. Exercise all real map callbacks in the shell. |
 | M2.3 · [DVD reads](m2-file-reads.md#reading-order) | Isolated | Header, short read, shared and scenario routes. Verify actual tag loading next. |
-| M2.4 · [Threaded copies](m2-file-reads.md#threaded-map-copies) | Isolated | Priorities, retries and cancellation. Verify the pending precache case against Shipping. |
+| M2.4 · [Threaded copies](m2-file-reads.md#threaded-map-copies) | Isolated | Priorities, retries and cancellation. Verify the pending precache case against TU Debug. |
 | M2.5 · [Utility drives](m2-file-reads.md#utility-drives-and-persistent-recovery) | Isolated | Six slots and restart recovery. Repeat with persistent preferences, real storage and renderer pressure. |
-| M2.6 · [Native game target](m2-integration.md#native-game-target) | Link attempted | Keep both native reports current. Resolve each remaining provider with its owning subsystem. |
+| M2.6 · [Native game target](m2-integration.md#native-game-target) | sep27 inventory only | Build the TU target from its own manifest. Resolve each missing provider with its owning subsystem. |
 | M2.7 · [Entry and shell](m2-integration.md#m27-combined-review) | Reviewed in isolation | Startup, shutdown and fault retries through the original entry. Repeat with the actual loop, halt and exit in M2.14. |
 | **M2.8 · [Storage and tags](m2-integration.md#player-storage-and-built-in-profiles)** | **In progress** | Connect player storage, preferences, profiles, fonts, caches and tag loading. Account for resources in the executable. |
 | M2.9 · [NV2A](#nv2a-graphics-through-vulkan) | Planned | Compare the same textured quad through indexed and push-buffer submissions. |
 | M2.10 · [MCPX](#mcpx-audio-through-sdl3) | Reference gaps | Verify spatial PCM from DirectSound through the mixer and SDL3. |
 | M2.11 · [Input](#native-input-from-startup-to-gameplay) | First sample isolated | Exercise independent controllers and native mouse and keyboard through the original UI and gameplay callers. |
-| M2.12 · [Havok](#native-havok-adapter) | Selected — integration pending | Connect [Kirklandsig's reconstruction](m0-havok.md) to sep27. Verify world creation, a real simulation step, callbacks and teardown on both desktops. |
+| M2.12 · [Havok](#native-havok-adapter) | Selected — integration pending | Connect [Kirklandsig's reconstruction](m0-havok.md) to TU 1.5. Verify world creation, a real simulation step, callbacks and teardown on both desktops. |
 | M2.13 · [Networking](#networking-by-milestone) | Partial | Decide the heap from real allocations. Exercise transport, separate-machine LAN and local online tasks. |
 | M2.14 · [Media and timing](m2-integration.md#time-and-media) | Planned | Exercise video and audio together. Trace startup as far as it runs. Identify the first unresolved operation and verify its caller. |
 | M2.15 · Combined review | Pending | Review the full M2 diff, matching evidence, native link results, five comparisons and parity gaps. |
@@ -147,7 +155,7 @@ guide](m1-desktop-host.md#build-and-run) for SDL3.
 
 Every change from M0 through M8 follows [AGENTS.md](../AGENTS.md) and
 [CODINGSTANDARDS.md](../CODINGSTANDARDS.md). Review the design first, then each change and
-the combined milestone diff. Preserve sep27 engine vocabulary, interfaces, layouts and units.
+the combined milestone diff. Preserve the original engine vocabulary, interfaces, layouts and units.
 Trace callers before removing dead code. Condense redundant paths and measure optimisation
 against the same workload. Preserve constructs needed for Xbox matching. Apply the [final
 pass](../CODINGSTANDARDS.md#final-pass) and rerun affected checks after the last edit. Record
@@ -158,7 +166,7 @@ Use the same three results in every PR and milestone review.
 
 | Result | Record separately |
 | --- | --- |
-| Xbox matching | All three local reports, affected unit checks and data differences. Identify unchanged inputs when reusing objects. |
+| Xbox matching | All four local reports, affected unit checks and data differences. Identify unchanged inputs when reusing objects. |
 | Native build | Per target, revision, toolchain, compilation, link, executable format and CI result. |
 | Runtime parity | Input, reference, observed behaviour, first difference and next test. Distinguish fixtures, isolated callers, full gameplay and deployed services. |
 
@@ -166,46 +174,68 @@ Use the same three results in every PR and milestone review.
 
 | Decision | Authority |
 | --- | --- |
-| Game source | Only [sep27](../versions/02.09.27.09809/source) (`02.09.27.09809`) on all platforms. Reserve September 15 Symbols and Profile for verification. |
-| Behaviour and original data | The [unpatched retail ISO](m0-retail.md#disc-inventory), its Shipping `default.xbe` and its own data settle disputes throughout Phase 1. Use only this source through M6. |
+| Game source and behaviour | [March 20, 2007 TU 1.5 Debug](../versions/02.09.27.09809_TU1.5/source) (`tu15_debug`) on every platform. The pinned `halo2debug.xbe` settles behaviour when implementations disagree. |
+| Code verification only | September 15 `symbols` and `profile` and September 27 `sep27`. Keep their objects, symbols and test results separate from TU builds and parity results. |
+| Game data | Use the [unpatched Xbox retail ISO](m0-retail.md#disc-inventory) through M6. Validate it read-only. Verify MCC and Vista in M7 against the same TU behaviour. |
 | Retail addresses | Use the [2004 Shipping map](m0-retail.md#september-build-identification) because all 33 Shipping XBE sections match the audited disc executable. Verify identity again before mapping another binary. |
-| Other builds | Earlier September builds, NearShip and the July 2005 rebuild can explain differences. A common build string cannot establish parity. |
+| Other builds | Keep NearShip and the July 2005 rebuild as historical records. A common build string cannot establish parity. |
+
+### TU 1.5 migration
+
+| Step | Scope and evidence |
+| --- | --- |
+| R0 · Preserve the baseline | [OpenH2 after PR #37](https://github.com/OpenCommunityEdition/OpenH2/commit/6d441e32f18cdd477843a3d22edb99b33b5013ff) preserves the three 2004 comparisons, native services and M2.8 profile work. [Desktop checks](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52109212529) cover the reviewed PR. |
+| R1 · Integrate upstream | Merge [upstream main](https://github.com/OpenCommunityEdition/halo2/commit/205484852cab12954805af9f66aa8576d8ad7ead) with both histories intact. Use the [Xbox Profile manifest](m2-integration.md#reading-the-native-report) only to verify sep27 port hooks, caller tests and both desktop inventories. |
+| R2 · Verify Xbox objects | Require the [four matching results](m0-retail.md#fresh-xbox-object-matching) and record data and standalone differences separately. Verify TU Debug against its own executable. Keep the existing sep27 desktop checks reproducible. |
+| R3 · Verify TU behaviour with retail data | Pending. Trace TU startup, map and tag readers, saves, simulation, network admission and ranking. Test TU expectations with retail data. Record the first incompatible input, responsible module and next test in the [audit](m0-retail.md). |
+
+Migrate native callers and tests using the [TU manifest](../config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json).
+Verify guest layouts and repeat each check on both desktops. Keep the old
+sep27 checks isolated for code verification. Never mix revisions or carry
+over pass counts. When the TU executable cannot be exercised, record the
+gap and the next test. Shipping cannot resolve it.
+
+If TU expects a different data layout, handle the verified difference in
+the reader that owns it. Preserve the player's files and TU semantics.
+Record missing content explicitly. Keep all M0–M8 release gates in force.
 
 ### 2007 Debug reference
 
-From M2, use the March 20, 2007 build labelled TU 1.5 for symbols, callback traces and test
-ideas. Keep `halo2debug.xbe`, `halo2debug.map`, `build_info.txt` and `debug_menu_init.txt`
+Use the March 20, 2007 Debug executable for TU object matching and callback traces.
+Keep `halo2debug.xbe`, `halo2debug.map`, `build_info.txt` and `debug_menu_init.txt`
 under ignored `orig/references/tu-1.5-debug/`. Its relationship to the public update remains
 unverified. Confirm differences such as [page
 protection](m2-physical-memory.md#shipping-comparison) and [XP
-thresholds](m0-network-services.md#client-cases) against Shipping.
+thresholds](m0-network-services.md#client-cases) against TU Debug.
 
 ### M0 Profile vs Shipping parity audit
 
-The [audit](m0-retail.md) owns build identity, disc inventory, executable differences and the
-evidence behind each finding. For every affected path, trace the first divergence through the
-reader, sep27 caller and native service. Compare code, initial data and behaviour separately.
-Reproduce Shipping in the owning native module and preserve Xbox matching. For example,
-retain Profile type 3 in its matching build and check Shipping type 4 in native admission
-with protocol 2 and build 9809. Verify actual play separately. Link results to the [parity
-matrix](#parity-review) through M8.
+The [2004 audit](m0-retail.md) preserves the disc inventory, build identities
+and historical comparison results. Recheck each earlier port decision against
+the corresponding TU caller and executable. For example, determine the TU
+admission type, protocol and version bounds directly before testing native
+admission. The earlier Profile type 3 and Shipping type 4 observations apply
+only to those binaries. Verify actual play separately and link results to the
+[parity matrix](#parity-review).
 
 ### Matching dependencies and native builds
 
-**Require complete local Xbox matching for all three configurations before merging
+**Require complete local Xbox matching for all four configurations before merging
 a Phase 1 PR or closing a milestone.** Run `ninja progress` and check each row
 against the [verified baseline](m0-retail.md#fresh-xbox-object-matching).
 Require 100% code, every expected function and every file complete in `symbols`,
-`profile` and `sep27`. A successful command alone does not establish coverage.
+`profile`, `sep27` and `tu15_debug`. A successful command alone does not establish coverage.
 
 1. Identify the affected units and callers before changing matching sources, headers,
-   port hooks, dependencies or build inputs. Record all three results before and after
+   port hooks, dependencies or build inputs. Record all four results before and after
    the change. Also run [the matching tool](matching.md) on each affected unit in its
    own configuration. Check shared September 15 code with `-v symbols` and `-v profile`.
-   Check September 27 with `-v sep27`. Use each original executable and linker map.
-   Never substitute Shipping, Debug or a level map for the matching inputs.
+   Check September 27 with `-v sep27` and March 2007 with `-v tu15_debug`.
+   Use each 2004 executable with its original linker map. Use the March 2007
+   executable with its [reconstructed map](setup.md#xbox-tu-15-debug).
+   Never substitute another build or a level map for the matching inputs.
 2. Recompile affected objects with the compiler cache disabled. Verify the source lists,
-   dependency records and rebuilt objects. Use a clean three-configuration build at
+   dependency records and rebuilt objects. Use a clean four-configuration build at
    milestone sign-off and whenever input coverage is uncertain. For documentation
    or native-only changes, verify that Xbox inputs are unchanged before reusing
    built objects for the complete report.
@@ -244,8 +274,8 @@ starting alternate readers or Android work early.
 Use the [existing runner](m0-comparisons.md) for rendering, audio, physics, matchmaking and
 simulation. Keep repeated passes, deliberate failures, malformed inputs and blocked cases in
 CI. Connect real producers in M1–M2, replay menu, mission and multiplayer inputs in M3–M5
-and repeat on every required package and source in M6–M8. Collect [emulated retail
-captures](m0-comparisons.md#retail-evidence-still-needed) as soon as possible. Record
+and repeat on every required package and source in M6–M8. Collect [emulated TU Debug
+captures](m0-comparisons.md#tu-debug-evidence-still-needed) as soon as possible. Record
 emulator version, settings and gaps. A fixture verifies the comparator only.
 
 ### M0 Havok review
@@ -258,7 +288,7 @@ Keep proprietary SDKs local to Xbox matching. Exclude custom and stub physics.
 
 #### Native Havok adapter
 
-Keep Bungie's sep27 callers, names and signatures. Use one shared adapter under
+Keep Bungie's TU 1.5 callers, names and signatures. Use one shared adapter under
 `port/`. Forward verified compatible calls and translate incompatible layouts
 explicitly. Keep one authoritative simulation state. Require a real world step, activation,
 contacts, callbacks and cleanup on both desktops in M2. Verify determinism through checkpoint
@@ -268,8 +298,8 @@ restore.
 
 The [benchmarks](m0-network-allocator.md) leave selection open. Kirk's page allocator leads
 on the mixed 1 MiB case. Step 8 handles more small heap requests but lacks required
-operations and has benchmark-only clearance. Replay actual sep27 allocation lifetimes and the
-first failure against retail at 64 KiB and 1 MiB. Require the original heap interface,
+operations and has benchmark-only clearance. Replay actual TU 1.5 allocation lifetimes and the
+first failure against TU Debug at 64 KiB and 1 MiB. Require the original heap interface,
 limits, accounting, alignment, teardown, provenance and distribution clearance. Keep Kirk
 preferred subject to those checks and measurements. Apply identical criteria to Step 8. Link
 only a qualified selection, keep the decision blocked if neither qualifies and repeat under
@@ -277,15 +307,15 @@ M5 load.
 
 ## NV2A graphics through Vulkan
 
-Keep pass selection in sep27. Both Direct3D draws and direct push-buffer writes feed one
+Keep pass selection in the TU 1.5 engine. Both Direct3D draws and direct push-buffer writes feed one
 ordered NV2A state, resource and Vulkan pipeline implementation. Pass the [two-path draw and
 frame checks](m2-integration.md#nv2a-graphics-through-vulkan) before claiming rendering
 parity. Never select fixes by asset identity.
 
 ## MCPX audio through SDL3
 
-Keep the game sound manager and one shared MCPX mixer. SDL3 delivers PCM. Verify the
-[DirectSound call order](m0-retail.md#directsound-initialisation), then measure [spatial
+Keep the game sound manager and one shared MCPX mixer. SDL3 delivers PCM. Verify [TU Debug DirectSound
+call order](../versions/02.09.27.09809_TU1.5/source/sound/sound_dsound_xbox.cpp#L425-L494), retain the [2004 comparison](m0-retail.md#directsound-initialisation) and measure [spatial
 routing, effects and packet behaviour](m0-mcpx.md). Require light four-channel HRTF, Doppler
 once, speaker modes, mixbins, headroom, filters, crosstalk, chorus, reverb and multiple
 listeners. By M2 establish the HRTF and DSP implementation and compare a moving source,
@@ -315,7 +345,7 @@ work and keep the live gate open.
 | M1 | Exercised offline identity, guest slots, sign-out and service loss. | Checked isolated scoring and separate playlist and clan records. |
 | M2 | Exercise real game tasks against the local test service for sign-in, friends, presence, session creation, search and cleanup. Test LAN discovery on separate machines. | Replay the same candidate sessions on both desktops. Compare search bounds, eligibility, connection quality, team selection and game selection. |
 | M3 | Add a friend, send and accept an invite, join a party and change leader from the original menus. Test private and full lobbies. | Verify Quickmatch, Optimatch, rank icons, ranked guest rejection, cancellation and failed joins. |
-| M4 | Repeat M1–M3 online tests against the authorised service. Finish mixed Windows/Linux matches over LAN and the internet. Matchmake as a party and use voice. | Compare API scoring with the audited retail cases. Complete ranked head-to-head. Retry submission and sign back in. Verify one update per player and the correct rank. |
+| M4 | Repeat M1–M3 online tests against the authorised service. Finish mixed Windows/Linux matches over LAN and the internet. Matchmake as a party and use voice. | Compare API scoring with verified TU Debug cases. Complete ranked head-to-head. Retry submission and sign back in. Verify one update per player and the correct rank. |
 | M5 | Pass every service case, including split-screen guests, full 16-player games, host loss, reconnects and service outages. | Cover all playlists, clans, ties, quitters, conflicting reports and host migration. Confirm custom and unranked games leave ranked standings intact. |
 | M6 | Rehearse the [public release](#public-release-decision) with both packaged clients and the release API. Repeat after rollback and recovery. | Repeat the reference cases and live matches. Verify persistent standings and close every discrepancy against the pinned rules. |
 | M7 | Repeat mixed-platform play with different display, frame rate and input settings on each peer. | Confirm identical game inputs still produce the same simulation, match results and persistent standings as M6. |
@@ -323,16 +353,16 @@ work and keep the live gate open.
 
 ### M0 networking and social baseline
 
-Keep the [versioned defaults and seven built-in
-hoppers](m0-network-services.md#rules-and-provenance) separate from any dated playlist
-overrides. The local service exercises responses, cancellation, timeout and cleanup without
-remote accounts. It cannot establish historical ordering, live arbitration or service parity.
+The [seven built-in hoppers](m0-network-services.md#rules-and-provenance)
+document the 2004 checks. Derive the active defaults and playlist rules
+from TU Debug. Track dated overrides separately. A local service fixture
+cannot establish historical ordering, live arbitration or service parity.
 
 ### Ranking and matchmaking parity
 
-Require 1:1 Halo 2 ranking and matchmaking. Track the [verified client
-rules](m0-retail.md#matchmaking-client-checks), the [remaining Shipping
-replays](m0-network-services.md#client-cases) and historical server decisions separately.
+Require 1:1 TU 1.5 Debug ranking and matchmaking. Verify client decisions
+against the TU executable. Keep [2004 code checks](m0-retail.md#matchmaking-client-checks)
+and unverified historical server decisions separate.
 Replay identical rules, parties, candidates, network conditions, timing and random inputs
 through client and service. Require independent server recalculation from validated standings
 and pre-match records. Keep OpenH3 TrueSkill separate. Unverified required decisions block
@@ -353,12 +383,12 @@ Keep System Link independent. Preserve the original simulation and host authorit
 both ends, bounds, membership and compatible versions. Step 8's private transport is
 incompatible with Xbox peers. Never expose it to the internet. Require authenticated online
 peers. Test discovery, admission, play, voice and completion separately on same-platform and
-mixed peers in both host directions. Include emulated retail where supported. Record
+mixed peers in both host directions. Include emulated TU Debug where supported. Record
 unverified interoperability and apply the [protocol rules](../AGENTS.md#networking).
 
 ## Parity review
 
-Track every retail mode, map, setting and service against the matrix below. Link the audit,
+Use TU Debug to check every required mode, map, setting and service. Link the audit,
 test and results. Keep M0 and M1 reviews as historical records. For each case and platform
 record source, owner, status, first difference and next test. Use **untested**, **blocked**,
 **different** or **verified**. A single successful test cannot clear a whole combination.
@@ -382,11 +412,11 @@ record source, owner, status, first difference and next test. Use **untested**, 
 | Online and voice | Pass every [Blam-Network service case](#halo-2-services-in-blam-network) with real accounts. Repeat with multiple local users, service interruption and recovery. |
 | Reliability and timing | Repeat load, failure, unload, restart, focus and display changes. Track memory growth, stalls, input latency, audio drift, average and sustained frame rates, time below Xbox cadence and longest stretch below it. |
 
-For each run record the sep27 source commit, native build, retail image and executable
-identity, OS, CPU, GPU, driver, audio device, controller, settings, map, mode, player count,
+For each run record the source configuration and commit, native build, game-data source and TU
+executable identity, OS, CPU, GPU, driver, audio device, controller, settings, map, mode, player count,
 input sequence and comparison point. Keep captures local. Link the local [automated
 reports](#m0-automated-comparison-tools) in the private record and identify which conclusions
-rely on source, isolated runs, emulated retail, desktop runtime tests or a deployed service.
+rely on source, isolated runs, emulated TU Debug, desktop runtime tests or a deployed service.
 Record local service tests separately.
 
 Compare exact values where deterministic. For captured pictures and audio, repeat the
@@ -407,13 +437,13 @@ Complete these checks on clean stock desktop packages before M7.
 
 | Rehearsal | Required evidence |
 | --- | --- |
-| Coverage | Trace every retail feature to a passing case. Close each Profile/Shipping finding with parity evidence or show why it cannot affect behaviour. Verify 1:1 ranking, matchmaking, every service decision and social feature. Record client, API, migration, network and playlist versions together. |
+| Coverage | Trace every launch feature to a passing TU case. Recheck inherited behaviour against TU Debug. Verify 1:1 ranking, matchmaking, every service decision and social feature. Record client, API, migration, network and playlist versions together. |
 | Player session | Start offline, reach and restore a checkpoint, play split-screen, sign in, invite across platforms, matchmake, use voice, finish, verify results and play again. Interrupt the service and verify recovery, saves and offline play. |
 | Service operations | Set and test launch concurrency with simultaneous parties and games. Review account isolation, privacy, abuse reporting, moderation and rate limits. Assign incident owners. Demonstrate monitoring, backup restoration and rollback without lost profiles or duplicate results. |
 | Distribution | Install, upgrade and uninstall. Start clean offline, reject missing or incompatible input, select a valid source and verify startup, unchanged data and saves across upgrades. Inspect packages and updates for game files, XBEs, extracted assets, populated caches, SDKs, credentials and private data. Reject any inclusion. Check notices, credits, corresponding source, setup, support and recovery instructions. |
 
 **Freeze the verified stock baseline.** Close all M0–M6 checks on both desktops. Record exact
-binaries, inputs, settings, traces and results. Keep the ISO authoritative. If a regression
+binaries, inputs, settings, traces and results. Keep TU Debug authoritative for behaviour. If a regression
 appears later, pause the affected work, restore parity and rerun affected checks. Review any
 reference change independently before accepting new results.
 
@@ -439,7 +469,7 @@ injection. Default to the verified stock behaviour.
 | Configuration | Expose the options through `config.toml`. If a launcher is included, use the same settings and validation and allow direct game startup. Verify missing and invalid settings recover safely. |
 
 Test options independently and together. Document settings and rebuild both packages. With
-options off, repeat the full matrix against retail and M6. With options on, verify intended
+options off, repeat the full matrix against TU Debug and M6. With options on, verify intended
 differences and identical gameplay for identical inputs. Repeat all five comparisons and the
 rehearsal on both exact candidates with all three sources before M8.
 
@@ -458,7 +488,7 @@ lifetimes and round trips with host memory above 4 GiB.
 
 | Area | Required evidence |
 | --- | --- |
-| Engine and ABI | Keep sep27 and the Xbox reference. Check guest sizes, offsets and packing. Audit pointer casts, calling conventions and x86 assembly. Compare arithmetic, checksums, Havok and simulation ticks with the verified desktop runs. |
+| Engine and ABI | Use TU 1.5 Debug for code and behaviour. Check guest sizes, offsets and packing. Audit pointer casts, calling conventions and x86 assembly. Compare arithmetic, checksums, Havok and simulation ticks with the verified desktop runs. |
 | Data and lifecycle | Select a player-supplied ISO or local MCC or Vista game data. Test each alone. Verify read-only access, permissions, cache isolation, saves, low storage, interrupted map copies, process death and restart. |
 | Devices | Verify SDL3, Vulkan surface recreation, MCPX spatial audio and voice, input and split-screen. Test suspend, resume, focus, device changes, sustained performance and thermal throttling. |
 | Multiplayer | Verify System Link, matchmaking, social features and voice with Android, Windows and Linux peers. Swap host roles and compare simulation and results before and after interruptions. |

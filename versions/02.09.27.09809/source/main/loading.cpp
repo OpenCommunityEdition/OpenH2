@@ -18,9 +18,10 @@
 #include "main/main.h"
 #include "main/main_render.h"
 #include "scenario/scenario.h"
+#include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
 
-#include <xtl.h>
+#include "cseries/system_headers.h"
 
 /* ---------- constants */
 
@@ -29,7 +30,9 @@
 enum
 {
 	k_milliseconds_per_second = 1000,
-	k_loading_progress_render_interval_milliseconds = 250
+	k_loading_progress_render_interval_milliseconds = 250,
+	k_tag_load_progress_render_interval_milliseconds = 250,
+	k_tag_load_progress_text_length = 24576
 };
 
 /* ---------- types */
@@ -46,6 +49,12 @@ struct s_loading_globals
 	char const *blocking_map_name;
 	bool tag_load_in_progress;
 	unsigned long tag_load_start_milliseconds;
+#ifdef TAG_BUILD
+	long tag_load_structure_bsp_index;
+	char tag_load_name[256];
+	unsigned long tag_load_progress_start_milliseconds;
+	unsigned long tag_load_progress_last_render_milliseconds;
+#endif
 	bool progress_valid;
 	char progress_string[256];
 	unsigned long progress_last_render_milliseconds;
@@ -53,18 +62,27 @@ struct s_loading_globals
 
 /* ---------- prototypes */
 
+#ifndef TAG_BUILD
 static bool main_loading_get_action(s_main_loading_action *out_action);
+#endif
 static char const *get_next_scenario_path(void);
 static void main_loading_progress_new(char const *description, void *user_data);
 static void main_loading_progress_update(char const *description, char const *optional_description, long progress, void *user_data);
 static void main_loading_progress_done(char const *description, void *user_data);
 static void main_loading_progress_render(void);
+#ifdef TAG_BUILD
+static void main_tag_load_progress(unsigned long group_tag, char const *tag_name);
+#endif
 
 /* ---------- globals */
 
 static s_loading_globals loading_globals;
 
 bool disable_progress_screen;
+
+#ifdef TAG_BUILD
+static tag_load_progress_callback previous_tag_load_progress_callback;
+#endif
 
 /* ---------- code */
 
@@ -83,6 +101,7 @@ void main_loading_initialize(void)
 
 void main_loading_idle(void)
 {
+#ifndef TAG_BUILD
 	s_main_loading_action action;
 	bool have_action = main_loading_get_action(&action);
 
@@ -97,8 +116,15 @@ void main_loading_idle(void)
 			cache_files_copy_map(action.map_name, action.action);
 		}
 	}
+#endif
 }
 
+#ifdef TAG_BUILD
+bool main_loading_get_action(s_main_loading_action *out_action)
+{
+	return false;
+}
+#else
 static bool main_loading_get_action(s_main_loading_action *out_action)
 {
 	scenario const *scenario = global_scenario_try_and_get();
@@ -183,6 +209,7 @@ static bool main_loading_get_action(s_main_loading_action *out_action)
 
 	return action.map_name != NULL;
 }
+#endif
 
 static char const *get_next_scenario_path(void)
 {
@@ -221,6 +248,9 @@ static char const *get_next_scenario_path(void)
 
 bool main_loading_is_idle(void)
 {
+#ifdef TAG_BUILD
+	return true;
+#else
 	bool idle = true;
 
 	if (cache_files_copy_in_progress())
@@ -229,6 +259,7 @@ bool main_loading_is_idle(void)
 	}
 
 	return idle;
+#endif
 }
 
 void main_loading_dispose(void)
@@ -239,6 +270,9 @@ void main_loading_dispose(void)
 
 bool main_load_map(char const *map_name, e_map_load_type map_load_type)
 {
+#ifdef TAG_BUILD
+	return true;
+#else
 	bool success = true;
 	e_cache_file_status map_file_status = cache_files_get_file_status(map_name);
 
@@ -326,10 +360,14 @@ bool main_load_map(char const *map_name, e_map_load_type map_load_type)
 	}
 
 	return success;
+#endif
 }
 
 e_map_load_status main_load_map_status(char const *map_name)
 {
+#ifdef TAG_BUILD
+	return _map_load_status_loaded;
+#else
 	e_map_load_status status = _map_load_status_none;
 
 	switch (cache_files_get_file_status(map_name))
@@ -353,6 +391,7 @@ e_map_load_status main_load_map_status(char const *map_name)
 	}
 
 	return status;
+#endif
 }
 
 bool main_load_next_map_loading(void)
@@ -379,6 +418,14 @@ bool main_load_next_map_loading(void)
 
 bool main_blocking_load_in_progress(real *progress)
 {
+#ifdef TAG_BUILD
+	if (progress)
+	{
+		*progress = 1.0f;
+	}
+
+	return false;
+#else
 	bool blocking_load_in_progress = false;
 
 	if (progress)
@@ -403,6 +450,7 @@ bool main_blocking_load_in_progress(real *progress)
 	}
 
 	return blocking_load_in_progress;
+#endif
 }
 
 void main_tag_load_begin(long game_mode, long structure_bsp_index, char const *map_or_bsp_name)
@@ -413,11 +461,27 @@ void main_tag_load_begin(long game_mode, long structure_bsp_index, char const *m
 	tag_load_missing_tags_reset();
 	loading_globals.tag_load_in_progress = true;
 	loading_globals.tag_load_start_milliseconds = system_milliseconds();
+
+#ifdef TAG_BUILD
+	if (game_mode != _game_mode_editor && game_mode != _game_mode_tool)
+	{
+		loading_globals.tag_load_structure_bsp_index = structure_bsp_index;
+		csstrnzcpy(loading_globals.tag_load_name, map_or_bsp_name, sizeof(loading_globals.tag_load_name));
+		loading_globals.tag_load_progress_start_milliseconds = system_milliseconds();
+		loading_globals.tag_load_progress_last_render_milliseconds = 0;
+		previous_tag_load_progress_callback = tag_set_progress_callback(main_tag_load_progress);
+	}
+#endif
 }
 
 void main_tag_load_end(void)
 {
 	match_assert(THIS_FILE, 522, loading_globals.tag_load_in_progress);
+
+#ifdef TAG_BUILD
+	tag_set_progress_callback(previous_tag_load_progress_callback);
+	previous_tag_load_progress_callback = NULL;
+#endif
 
 	if (false)
 	{
@@ -475,3 +539,37 @@ static void main_loading_progress_render(void)
 		loading_globals.progress_last_render_milliseconds = now;
 	}
 }
+
+#ifdef TAG_BUILD
+static void main_tag_load_progress(unsigned long group_tag, char const *tag_name)
+{
+	unsigned long milliseconds = system_milliseconds();
+
+	if (milliseconds >= loading_globals.tag_load_progress_last_render_milliseconds + k_tag_load_progress_render_interval_milliseconds ||
+		group_tag == SCENARIO_GROUP_TAG ||
+		group_tag == STRUCTURE_BSP_TAG ||
+		group_tag == STRUCTURE_LIGHTMAP_TAG)
+	{
+		char textbuf[k_tag_load_progress_text_length];
+		tag_group const *group = tag_group_get(group_tag);
+
+		if (loading_globals.tag_load_structure_bsp_index == NONE)
+		{
+			csnzprintf(textbuf, sizeof(textbuf), "|nloading scenario %s...|n%s.%s", loading_globals.tag_load_name, tag_name, group == NULL ? "unknown" : group->name);
+		}
+		else
+		{
+			csnzprintf(textbuf, sizeof(textbuf), "|nloading BSP #%d %s...|n%s.%s", loading_globals.tag_load_structure_bsp_index, loading_globals.tag_load_name, tag_name, group == NULL ? "unknown" : group->name);
+		}
+		csnzappendf(textbuf, sizeof(textbuf), "|n|n%s", error_get());
+
+		main_loop_pregame(_main_pregame_frame_loading_debug, textbuf);
+		loading_globals.tag_load_progress_last_render_milliseconds = milliseconds;
+	}
+
+	if (previous_tag_load_progress_callback)
+	{
+		previous_tag_load_progress_callback(group_tag, tag_name);
+	}
+}
+#endif

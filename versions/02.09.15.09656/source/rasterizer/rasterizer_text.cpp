@@ -86,7 +86,7 @@ s_hardware_character *hardware_character_get(long hardware_character_index);
 
 static s_hardware_character_cache_globals hardware_character_cache_globals;
 static short magic_number = 12;
-static profile_section font_cache_changed_rect_profile = { "font_cache_changed_rect", NONE, true };
+static profile_section profile_section_font_cache_changed_rect = { "font_cache_changed_rect", NONE, true };
 
 /* ---------- code */
 
@@ -458,7 +458,7 @@ static void cache_hardware_format_character(e_character_data_index character_dat
 		{
 			s_hardware_character *hardware_character = &hardware_character_cache_globals.hardware_character_data[hardware_character_cache_globals.write_index];
 			bool pixels_read = false;
-			c_static_array<word, 4096> pixels;
+			c_static_array<word, 4096> buffer;
 
 			character_data_set_hardware_block_index(character_data_index, hardware_character_cache_globals.write_index);
 			hardware_character->character_data_index = character_data_index;
@@ -469,14 +469,14 @@ static void cache_hardware_format_character(e_character_data_index character_dat
 			hardware_character->y1 = hardware_character->y0 + font_character->bitmap_height - 1;
 #endif
 
-			pixels_read = font_cache_get_pixels(character_data_index, &pixels);
+			pixels_read = font_cache_get_pixels(character_data_index, &buffer);
 			match_vassert(THIS_FILE, 725, pixels_read, "failed to read character pixels from font pixels file");
 
 			{
-				c_profile_section_scoped profile(&font_cache_changed_rect_profile);
+				c_profile_section_scoped profile_scope_font_cache_changed_rect(&profile_section_font_cache_changed_rect);
 				e_rasterizer_texture_lock lock = _rasterizer_texture_lock_no_overwrite;
 				void *base_address = NULL;
-				word const *source = pixels.get_elements();
+				word const *source = buffer.get_elements();
 				long pitch;
 
 				if (!rasterizer_frame_is_software() && characters_flushed)

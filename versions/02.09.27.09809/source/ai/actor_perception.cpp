@@ -1044,7 +1044,7 @@ short actor_audibility_at_point(long actor_index, actor_position_data *sense_pos
 				propagation_distance = structure_get_cluster_distance(global_structure_bsp_get(), location->cluster_index, sense_position->body_location.cluster_index);
 				final_distance = MAX(propagation_distance / 0.75f, square_root(distance_squared));
 
-				if (perception_distance > final_distance)
+				if (final_distance < perception_distance)
 				{
 					result = sound_volume >= _ai_sound_volume_shout ? _actor_perception_unmistakable : _actor_perception_full;
 				}
@@ -1702,7 +1702,7 @@ static void actor_perception_assess_projectile_danger(long actor_index, long pre
 		if (actor->danger_zone.danger_type < _actor_danger_zone_projectile
 			|| (actor->danger_zone.danger_type == _actor_danger_zone_projectile
 				&& actor->danger_zone.object_index != pref->object_index
-				&& actor->danger_zone.current_distance_from_actor > pref->distance))
+				&& pref->distance < actor->danger_zone.current_distance_from_actor))
 		{
 			long owner_index = NONE;
 
@@ -1749,11 +1749,11 @@ static bool actor_perception_assess_vehicle_danger(long actor_index, long pref_i
 	bool dangerous = false;
 
 	if (vehicle->unit.motion_control_unit_index == NONE
-		&& check_distance > pref->distance
+		&& pref->distance < check_distance
 		&& (actor->danger_zone.danger_type < _actor_danger_vehicle_explosion
 			|| (actor->danger_zone.danger_type == _actor_danger_vehicle_explosion
 				&& actor->danger_zone.object_index != pref->object_index
-				&& actor->danger_zone.current_distance_from_actor > pref->distance)))
+				&& pref->distance < actor->danger_zone.current_distance_from_actor)))
 	{
 		dangerous = destroyed_vehicle_is_dangerous(pref->object_index, NULL);
 
@@ -1792,7 +1792,7 @@ static bool actor_perception_assess_vehicle_danger(long actor_index, long pref_i
 			&& (actor->danger_zone.danger_type < _actor_danger_zone_vehicle
 				|| (actor->danger_zone.danger_type == _actor_danger_zone_vehicle
 					&& actor->danger_zone.object_index != pref->object_index
-					&& actor->danger_zone.current_distance_from_actor > pref->distance)))
+					&& pref->distance < actor->danger_zone.current_distance_from_actor)))
 		{
 			csmemset(&actor->danger_zone, 0, sizeof(actor_danger_zone));
 			actor->danger_zone.danger_type = _actor_danger_zone_vehicle;
@@ -1886,7 +1886,7 @@ static bool actor_perception_assess_suicide_danger(long actor_index, long pref_i
 		if (actor->danger_zone.danger_type < _actor_danger_zone_suicide
 			|| (actor->danger_zone.danger_type == _actor_danger_zone_suicide
 				&& actor->danger_zone.object_index != pref->object_index
-				&& actor->danger_zone.current_distance_from_actor > pref->distance))
+				&& pref->distance < actor->danger_zone.current_distance_from_actor))
 		{
 			prop_datum *prop = PROP_GET(pref->prop_index);
 
@@ -1918,7 +1918,7 @@ static void actor_perception_refresh_danger_zone(long actor_index)
 			return;
 		}
 
-		match_assert(THIS_FILE, 0x871, (actor->danger_zone.danger_type == _actor_danger_zone_projectile) || (actor->danger_zone.danger_type == _actor_danger_zone_vehicle) || (actor->danger_zone.danger_type == _actor_danger_zone_suicide) || (actor->danger_zone.danger_type == _actor_danger_vehicle_explosion));
+		match_assert(THIS_FILE, 0x86f, (actor->danger_zone.danger_type == _actor_danger_zone_projectile) || (actor->danger_zone.danger_type == _actor_danger_zone_vehicle) || (actor->danger_zone.danger_type == _actor_danger_zone_suicide) || (actor->danger_zone.danger_type == _actor_danger_vehicle_explosion));
 
 		prop_ref_datum *pref;
 
@@ -1959,7 +1959,7 @@ static void actor_perception_refresh_danger_zone(long actor_index)
 			case _actor_danger_zone_projectile:
 				{
 					projectile_datum *projectile = (projectile_datum *)object;
-					match_assert(THIS_FILE, 0x89b, object->object.object_identifier.get_type() == _object_type_projectile);
+					match_assert(THIS_FILE, 0x899, object->object.object_identifier.get_type() == _object_type_projectile);
 
 					if (actor->meta.unit_index != NONE && projectile->object.parent_object_index == actor->meta.unit_index)
 					{
@@ -2145,7 +2145,7 @@ long actor_perception_find_recent_damaging_prop_ref_index(long actor_index, bool
 			}
 		}
 
-		match_assert(THIS_FILE, 0x96b, damaging_prop_ref_index != 0x00000000);
+		match_assert(THIS_FILE, 0x969, damaging_prop_ref_index != 0x00000000);
 	}
 
 	return damaging_prop_ref_index;
@@ -2609,7 +2609,7 @@ void actor_situation_update(long actor_index)
 				bool friend_los = false;
 				bool very_close_friend = false;
 
-				match_assert(THIS_FILE, 0xb96, (actor_type >= 0) && (actor_type < k_actor_type_count));
+				match_assert(THIS_FILE, 0xb94, (actor_type >= 0) && (actor_type < k_actor_type_count));
 
 				if (pref->distance < 8.0f)
 				{
@@ -2815,7 +2815,7 @@ void actor_situation_update(long actor_index)
 									}
 									else
 									{
-										interest += 1.0f - MAX(0.0f, distance_to_player - close_distance_threshold) / (far_distance_threshold - close_distance_threshold);
+										interest += 1.0f - FLOOR(distance_to_player - close_distance_threshold, 0.0f) / (far_distance_threshold - close_distance_threshold);
 									}
 
 									if (approach_dot > 0.5f)
@@ -3010,7 +3010,7 @@ short set_prop_class(prop_ref_datum *pref)
 
 void set_awareness(prop_ref_datum *pref, prop_view *view)
 {
-	match_assert(THIS_FILE, 0xd30, view != NULL);
+	match_assert(THIS_FILE, 0xd2e, view != NULL);
 
 	if (view->awareness_of_me > 1.0f)
 	{
@@ -3233,8 +3233,8 @@ void set_scariness(long actor_index, prop_ref_datum const *pref, prop_datum cons
 	actor_datum *actor = actor_get(actor_index);
 	real target_scariness = 0.0f;
 
-	match_assert(THIS_FILE, 0xe0e, view!= NULL);
-	match_assert(THIS_FILE, 0xe0f, cprop != NULL);
+	match_assert(THIS_FILE, 0xe0c, view!= NULL);
+	match_assert(THIS_FILE, 0xe0d, cprop != NULL);
 
 	if (cprop->actor_index != NONE)
 	{
@@ -3292,7 +3292,7 @@ bool actor_situation_try_new_target(long actor_index, long new_pref_index)
 
 		if (view->target_weight > 0.0f)
 		{
-			match_assert(THIS_FILE, 0xe53, pref_enemy(new_pref));
+			match_assert(THIS_FILE, 0xe51, pref_enemy(new_pref));
 
 			if (target_pref == NULL || view->target_weight >= pref_target_weight(target_pref))
 			{
@@ -3313,7 +3313,7 @@ bool actor_perception_friend_prop_is_attacking(long actor_index, long friend_pro
 	prop_state *friend_state = prop_state_get(friend_pref);
 	bool attacking = false;
 
-	match_assert(THIS_FILE, 0xe6b, !pref_enemy(friend_pref) && !pref_dead(friend_pref));
+	match_assert(THIS_FILE, 0xe69, !pref_enemy(friend_pref) && !pref_dead(friend_pref));
 
 	if (friend_prop->swarm)
 	{
@@ -3726,8 +3726,8 @@ real get_awareness_delta(long actor_index, long prop_index, short perception)
 			{
 				short knowledge_type = actor_get_perception_knowledge(actor_index, prop_index);
 
-				match_assert(THIS_FILE, 0x1039, (knowledge_type >= 0) && (knowledge_type < NUMBER_OF_ACTOR_KNOWLEDGE_TYPES));
-				match_assert(THIS_FILE, 0x103a, (perception >= 0) && (perception < NUMBER_OF_ACTOR_PERCEPTION_TYPES));
+				match_assert(THIS_FILE, 0x103a, (knowledge_type >= 0) && (knowledge_type < NUMBER_OF_ACTOR_KNOWLEDGE_TYPES));
+				match_assert(THIS_FILE, 0x103b, (perception >= 0) && (perception < NUMBER_OF_ACTOR_PERCEPTION_TYPES));
 
 				acknowledgement_speed = global_awareness_delta_table[knowledge_type][perception];
 
@@ -3775,7 +3775,7 @@ real get_awareness_delta(long actor_index, long prop_index, short perception)
 					break;
 
 				default:
-					match_unreachable(THIS_FILE, 0x1069);
+					match_unreachable(THIS_FILE, 0x106a);
 					break;
 				}
 			}

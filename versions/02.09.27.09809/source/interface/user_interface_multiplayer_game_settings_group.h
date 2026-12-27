@@ -177,7 +177,7 @@ enum e_game_variant_parameter
 
 enum
 {
-	k_maximum_default_variants = 16
+	k_maximum_new_variant_definitions = 16
 };
 
 enum e_text_value_pair_flags
@@ -215,10 +215,10 @@ struct s_variant_setting_edit_reference
 	e_game_engine_setting setting;
 	byte unused4[0x4];
 	tag_block editing_options;
-	byte unused10[0x8];
+	tag_block unused_options;
 };
 
-struct s_default_variant_parameter_override
+struct s_default_variant_setting
 {
 	e_game_variant_parameter parameter;
 	long value;
@@ -234,11 +234,11 @@ struct s_default_variant_definition
 
 struct s_multiplayer_variant_settings_interface_definition
 {
-	byte unused0[0x18];
+	tag_reference unused_screens[3];
 	tag_block game_engine_settings;
 	tag_reference default_variant_strings;
 	tag_block default_variants;
-	c_static_array<s_default_variant_definition, k_maximum_default_variants> variant_defaults;
+	c_static_array<s_default_variant_definition, k_maximum_new_variant_definitions> variant_defaults;
 };
 
 /* ---------- prototypes */

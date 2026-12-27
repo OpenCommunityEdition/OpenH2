@@ -1,6 +1,6 @@
 /* ---------- headers */
 
-#include <xtl.h>
+#include "cseries/system_headers.h"
 
 #include "cseries/cseries.h"
 #include "cseries/runtime_state.h"

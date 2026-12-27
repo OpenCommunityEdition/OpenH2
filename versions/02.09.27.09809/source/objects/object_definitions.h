@@ -124,7 +124,11 @@ struct _object_definition
 	word pad1;
 	tag_block attachments;                        /* object_attachment_definition */
 	tag_block widgets;                            /* object_definition_widget */
+#ifdef TAG_BUILD
+	tag_block old_functions;                      /* s_old_object_function_definition */
+#else
 	tag_block old_functions;
+#endif
 	tag_block change_colors;                      /* object_change_color_definition */
 	tag_block predicted_resources;
 };
@@ -174,5 +178,12 @@ struct object_change_color_definition
 	tag_block initial_permutations;               /* object_change_color_initial_permutation */
 	tag_block functions;                          /* object_change_color_function */
 };
+
+/* ---------- globals */
+
+#ifdef TAG_BUILD
+extern enum_definition global_object_change_color_enum;
+extern flags_definition global_rgb_interpolation_flags;
+#endif
 
 #endif // __OBJECT_DEFINITIONS_H__

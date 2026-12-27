@@ -119,7 +119,7 @@ long sound_voice_manager_find_or_create_voice(sound_datum const *sound)
 			if (voice_index != NONE)
 			{
 				s_sound_voice_datum *new_voice_datum = sound_voice_get(voice_index);
-				s_cache_file_sound_definition const *definition = sound_definition_get(sound->definition_index);
+				sound_definition const *definition = sound_definition_get(sound->definition_index);
 
 				new_voice_datum->reference_count = 0;
 				new_voice_datum->last_render_time = NONE;

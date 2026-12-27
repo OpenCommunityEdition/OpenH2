@@ -426,7 +426,7 @@ void simulation_player_update_encode(c_bitstream *packet, simulation_player_upda
 		}
 		else
 		{
-			match_vassert(THIS_FILE, 530, csmemcmp(&player_update->machine_identifier, g_zero_buffer, sizeof(player_update->machine_identifier))==0, "memcmp(&player_update->machine_identifier, g_zero_buffer, sizeof(player_update->machine_identifier))==0");
+			match_assert(THIS_FILE, 530, memcmp(&player_update->machine_identifier, g_zero_buffer, sizeof(player_update->machine_identifier))==0);
 			match_assert(THIS_FILE, 531, player_update->user_index==NONE);
 			match_assert(THIS_FILE, 532, player_update->controller_index==k_no_controller);
 		}
@@ -515,7 +515,7 @@ void simulation_machine_update_encode(c_bitstream *packet, simulation_machine_up
 		}
 		else
 		{
-			match_vassert(THIS_FILE, 641, csmemcmp(&machine_update->machine_identifiers[machine_index], g_zero_buffer, sizeof(machine_update->machine_identifiers[machine_index]))==0, "memcmp(&machine_update->machine_identifiers[machine_index], g_zero_buffer, sizeof(machine_update->machine_identifiers[machine_index]))==0");
+			match_assert(THIS_FILE, 641, memcmp(&machine_update->machine_identifiers[machine_index], g_zero_buffer, sizeof(machine_update->machine_identifiers[machine_index]))==0);
 		}
 	}
 }

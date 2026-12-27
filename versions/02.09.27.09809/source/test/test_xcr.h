@@ -8,6 +8,10 @@
 
 /* ---------- prototypes */
 
+#ifdef _XBOX
 void test_xcr_monkey_enable(bool setting);
+#else
+inline void test_xcr_monkey_enable(bool setting) {}
+#endif
 
 #endif // __TEST_XCR_H__

@@ -68,6 +68,13 @@ void transport_endpoint_setup(transport_endpoint *endpoint, short type)
 	match_assert(THIS_FILE, 73, endpoint);
 	match_assert(THIS_FILE, 77, (type == _transport_type_udp) || (type == _transport_type_vdp) || (type == _transport_type_tcp));
 
+#ifndef _XBOX
+	if (type == _transport_type_vdp)
+	{
+		type = _transport_type_udp;
+	}
+#endif
+
 	endpoint->socket = INVALID_SOCKET;
 	endpoint->flags = 0;
 	endpoint->type = type;
@@ -159,10 +166,12 @@ bool transport_endpoint_set_option_value(transport_endpoint *endpoint, short opt
 		{
 			void const *option_pointer = &value;
 			option_length = sizeof(value);
+#ifdef _XBOX
 			if (option == _transport_endpoint_option_alpha)
 			{
 				option_pointer = (void const *)value;
 			}
+#endif
 			result = setsockopt(endpoint->socket, SOL_SOCKET, platform_option, (char const *)option_pointer, option_length);
 			if (result != 0)
 			{
@@ -341,10 +350,12 @@ bool transport_endpoint_connect(transport_endpoint *endpoint, transport_address 
 		if (transport_endpoint_get_socket_address(address, &address_length, address_buffer) &&
 			transport_endpoint_create_socket(endpoint, address))
 		{
+#ifdef _XBOX
 			if (TEST_BIT(endpoint->flags, _endpoint_alpha))
 			{
 				transport_endpoint_set_option_value(endpoint, _transport_endpoint_option_alpha, (long)g_pXo);
 			}
+#endif
 			if (connect(endpoint->socket, (sockaddr const *)address_buffer, address_length) == 0)
 			{
 				SET_BIT(endpoint->flags, _endpoint_connected, true);
@@ -377,10 +388,12 @@ bool transport_endpoint_test(transport_endpoint *endpoint, transport_address con
 		if (transport_endpoint_get_socket_address(address, &address_length, address_buffer) &&
 			transport_endpoint_create_socket(endpoint, address))
 		{
+#ifdef _XBOX
 			if (TEST_BIT(endpoint->flags, _endpoint_alpha))
 			{
 				transport_endpoint_set_option_value(endpoint, _transport_endpoint_option_alpha, (long)g_pXo);
 			}
+#endif
 			if (connect(endpoint->socket, (sockaddr const *)address_buffer, address_length) == 0)
 			{
 				SET_BIT(endpoint->flags, _endpoint_connected, true);
@@ -762,10 +775,12 @@ bool transport_endpoint_async_connect(transport_endpoint *endpoint, transport_ad
 		if (transport_endpoint_get_socket_address(address, &address_length, address_buffer) &&
 			transport_endpoint_create_socket(endpoint, address))
 		{
+#ifdef _XBOX
 			if (TEST_BIT(endpoint->flags, _endpoint_alpha))
 			{
 				transport_endpoint_set_option_value(endpoint, _transport_endpoint_option_alpha, (long)g_pXo);
 			}
+#endif
 			if (transport_endpoint_set_blocking(endpoint, false))
 			{
 				if (connect(endpoint->socket, (sockaddr const *)address_buffer, address_length) == 0)
@@ -865,10 +880,12 @@ static bool transport_endpoint_create_socket(transport_endpoint *endpoint, trans
 
 		switch (endpoint->type)
 		{
+#ifdef _XBOX
 		case _transport_type_vdp:
 			socket_type = SOCK_DGRAM;
 			socket_protocol = IPPROTO_VDP;
 			break;
+#endif
 		case _transport_type_udp:
 			socket_type = SOCK_DGRAM;
 			socket_protocol = IPPROTO_UDP;

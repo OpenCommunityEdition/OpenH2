@@ -49,12 +49,12 @@ void c_character_physics_mode_sentinel_datum::dispose(long object_index)
 		real dot_control_velocity = dot_product3d(&linear_velocity, &m_sentinel_velocity);
 		if (dot_control_velocity > 1.0f)
 		{
+			real_vector3d difference_velocity;
 			real_vector3d translational_velocity;
-			real_vector3d new_linear_velocity;
 
-			scale_vector3d(&m_sentinel_velocity, MIN(dot_control_velocity, sentinel_velocity_magnitude - 1.0f), &translational_velocity);
-			subtract_vectors3d(&linear_velocity, &translational_velocity, &new_linear_velocity);
-			havok_component->set_rigid_body_linear_velocity(0, &new_linear_velocity);
+			scale_vector3d(&m_sentinel_velocity, MIN(dot_control_velocity, sentinel_velocity_magnitude - 1.0f), &difference_velocity);
+			subtract_vectors3d(&linear_velocity, &difference_velocity, &translational_velocity);
+			havok_component->set_rigid_body_linear_velocity(0, &translational_velocity);
 		}
 	}
 }

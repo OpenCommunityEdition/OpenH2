@@ -73,8 +73,8 @@ void c_simulation_device_entity_definition::build_object_creation_data(
 {
 	s_simulation_device_creation_data *device_creation_data = (s_simulation_device_creation_data *)creation_data;
 
-	match_assert(THIS_FILE, 102, creation_data_size==sizeof(struct s_simulation_device_creation_data));
-	match_assert(THIS_FILE, 103, creation_data);
+	match_assert(THIS_FILE, 100, creation_data_size==sizeof(struct s_simulation_device_creation_data));
+	match_assert(THIS_FILE, 101, creation_data);
 
 	csmemset(device_creation_data, 0, sizeof(*device_creation_data));
 	object_build_creation_data(device_index, &device_creation_data->object);
@@ -90,10 +90,10 @@ bool c_simulation_device_entity_definition::build_baseline_state_data(
 	s_simulation_device_state_data *device_baseline_state_data = (s_simulation_device_state_data *)baseline_state_data;
 	bool baseline_valid = false;
 
-	match_assert(THIS_FILE, 122, creation_data_size==sizeof(struct s_simulation_device_creation_data));
-	match_assert(THIS_FILE, 123, baseline_state_data_size==sizeof(struct s_simulation_device_state_data));
-	match_assert(THIS_FILE, 124, creation_data);
-	match_assert(THIS_FILE, 125, baseline_state_data);
+	match_assert(THIS_FILE, 120, creation_data_size==sizeof(struct s_simulation_device_creation_data));
+	match_assert(THIS_FILE, 121, baseline_state_data_size==sizeof(struct s_simulation_device_state_data));
+	match_assert(THIS_FILE, 122, creation_data);
+	match_assert(THIS_FILE, 123, baseline_state_data);
 
 	csmemset(device_baseline_state_data, 0, sizeof(*device_baseline_state_data));
 	if (object_build_baseline_state_data(&device_creation_data->object, &device_baseline_state_data->object))
@@ -115,9 +115,9 @@ unsigned long c_simulation_device_entity_definition::handle_object_update(
 	unsigned long update_mask_written = 0;
 	unsigned long object_update_mask;
 
-	match_assert(THIS_FILE, 148, (update_mask & ~MASK(k_simulation_device_update_flag_count))==0);
-	match_assert(THIS_FILE, 149, state_data_size==sizeof(struct s_simulation_device_state_data));
-	match_assert(THIS_FILE, 150, state_data);
+	match_assert(THIS_FILE, 146, (update_mask & ~MASK(k_simulation_device_update_flag_count))==0);
+	match_assert(THIS_FILE, 147, state_data_size==sizeof(struct s_simulation_device_state_data));
+	match_assert(THIS_FILE, 148, state_data);
 
 	object_update_mask = update_mask & MASK(k_simulation_object_update_flag_count);
 	update_mask_written |= object_handle_update(device_index, object_update_mask, &device_state_data->object);
@@ -156,10 +156,10 @@ long c_simulation_device_entity_definition::create_object(
 	object_placement_data placement_data;
 	long device_index;
 
-	match_assert(THIS_FILE, 193, creation_data_size==sizeof(struct s_simulation_device_creation_data));
-	match_assert(THIS_FILE, 194, initial_state_data_size==sizeof(struct s_simulation_device_state_data));
-	match_assert(THIS_FILE, 195, creation_data);
-	match_assert(THIS_FILE, 196, initial_state_data);
+	match_assert(THIS_FILE, 191, creation_data_size==sizeof(struct s_simulation_device_creation_data));
+	match_assert(THIS_FILE, 192, initial_state_data_size==sizeof(struct s_simulation_device_state_data));
+	match_assert(THIS_FILE, 193, creation_data);
+	match_assert(THIS_FILE, 194, initial_state_data);
 
 	object_setup_placement_data(&device_creation_data->object, &device_state_data->object, initial_update_mask, &placement_data);
 	device_index = object_create_object(&device_creation_data->object, &device_state_data->object, initial_update_mask, &placement_data);
@@ -190,10 +190,10 @@ void c_simulation_device_entity_definition::apply_object_update(
 	s_simulation_device_state_data const *device_state_data = (s_simulation_device_state_data const *)state_data;
 	unsigned long object_update_mask;
 
-	match_assert(THIS_FILE, 236, update_mask!=0);
-	match_assert(THIS_FILE, 237, (update_mask & ~MASK(k_simulation_device_update_flag_count))==0);
-	match_assert(THIS_FILE, 238, state_data_size==sizeof(struct s_simulation_device_state_data));
-	match_assert(THIS_FILE, 239, state_data);
+	match_assert(THIS_FILE, 234, update_mask!=0);
+	match_assert(THIS_FILE, 235, (update_mask & ~MASK(k_simulation_device_update_flag_count))==0);
+	match_assert(THIS_FILE, 236, state_data_size==sizeof(struct s_simulation_device_state_data));
+	match_assert(THIS_FILE, 237, state_data);
 
 	if ((object_update_mask = update_mask & MASK(k_simulation_object_update_flag_count)) != 0)
 	{
@@ -296,7 +296,7 @@ void c_simulation_device_entity_definition::creation_minimum_required_bits(
 	s_simulation_view_telemetry_data const *telemetry_data,
 	long *mininmum_required_bits)
 {
-	match_assert(THIS_FILE, 370, mininmum_required_bits);
+	match_assert(THIS_FILE, 368, mininmum_required_bits);
 
 	*mininmum_required_bits = object_creation_required_bits();
 }
@@ -309,7 +309,7 @@ void c_simulation_device_entity_definition::write_creation_description_to_string
 {
 	real relevance = 0.0f;
 
-	match_assert(THIS_FILE, 409, buffer);
+	match_assert(THIS_FILE, 407, buffer);
 
 	simulation_calculate_entity_creation_priority(entity, telemetry_data, &relevance);
 	csnzprintf(buffer, buffer_length, "device creation: relevance=%5.3f", relevance);
@@ -323,8 +323,8 @@ void c_simulation_device_entity_definition::update_minimum_required_bits(
 	unsigned long update_mask = update_data->update_mask;
 	long minimum_required_bits;
 
-	match_assert(THIS_FILE, 426, entity->state_data_size == sizeof(struct s_simulation_device_state_data));
-	match_assert(THIS_FILE, 427, out_minimum_required_bits);
+	match_assert(THIS_FILE, 424, entity->state_data_size == sizeof(struct s_simulation_device_state_data));
+	match_assert(THIS_FILE, 425, out_minimum_required_bits);
 
 	object_calculate_update_requirements(entity, update_data, &minimum_required_bits);
 	minimum_required_bits += k_simulation_device_update_flag_count - k_simulation_object_update_flag_count;
@@ -354,7 +354,7 @@ void c_simulation_device_entity_definition::write_update_description_to_string(
 	long update_period = 0;
 	char object_description[1024];
 
-	match_assert(THIS_FILE, 520, buffer);
+	match_assert(THIS_FILE, 518, buffer);
 
 	object_write_update_description_to_string(entity, update_data, sizeof(object_description), object_description);
 	simulation_calculate_entity_update_priority(entity, update_data, &relevance, &update_period);
@@ -374,9 +374,9 @@ void c_simulation_device_entity_definition::entity_creation_encode(
 {
 	s_simulation_device_creation_data const *device_creation_data = (s_simulation_device_creation_data const *)creation_data;
 
-	match_assert(THIS_FILE, 551, creation_data_size==sizeof(struct s_simulation_device_creation_data));
-	match_assert(THIS_FILE, 552, creation_data);
-	match_assert(THIS_FILE, 553, packet);
+	match_assert(THIS_FILE, 549, creation_data_size==sizeof(struct s_simulation_device_creation_data));
+	match_assert(THIS_FILE, 550, creation_data);
+	match_assert(THIS_FILE, 551, packet);
 
 	packet->push_structure("device-creation", NONE, 0);
 	object_creation_encode(&device_creation_data->object, packet);
@@ -392,9 +392,9 @@ bool c_simulation_device_entity_definition::entity_creation_decode(
 	bool decode_success;
 	bool object_success;
 
-	match_assert(THIS_FILE, 573, creation_data_size==sizeof(struct s_simulation_device_creation_data));
-	match_assert(THIS_FILE, 574, creation_data);
-	match_assert(THIS_FILE, 575, packet);
+	match_assert(THIS_FILE, 571, creation_data_size==sizeof(struct s_simulation_device_creation_data));
+	match_assert(THIS_FILE, 572, creation_data);
+	match_assert(THIS_FILE, 573, packet);
 
 	packet->push_structure("device-creation", NONE, 0);
 	object_success = object_creation_decode(&device_creation_data->object, packet);
@@ -421,13 +421,13 @@ bool c_simulation_device_entity_definition::entity_update_encode(
 	unsigned long object_update_mask;
 	long object_must_leave_space_bits;
 
-	match_assert(THIS_FILE, 604, update_mask!=0);
-	match_assert(THIS_FILE, 605, (update_mask & ~MASK(k_simulation_device_update_flag_count))==0);
-	match_assert(THIS_FILE, 606, update_mask_written);
-	match_assert(THIS_FILE, 607, *update_mask_written==0);
-	match_assert(THIS_FILE, 608, state_data_size==sizeof(struct s_simulation_device_state_data));
-	match_assert(THIS_FILE, 609, state_data);
-	match_assert(THIS_FILE, 610, packet);
+	match_assert(THIS_FILE, 602, update_mask!=0);
+	match_assert(THIS_FILE, 603, (update_mask & ~MASK(k_simulation_device_update_flag_count))==0);
+	match_assert(THIS_FILE, 604, update_mask_written);
+	match_assert(THIS_FILE, 605, *update_mask_written==0);
+	match_assert(THIS_FILE, 606, state_data_size==sizeof(struct s_simulation_device_state_data));
+	match_assert(THIS_FILE, 607, state_data);
+	match_assert(THIS_FILE, 608, packet);
 
 	packet->push_structure("device-update", NONE, 0);
 	object_update_mask = update_mask & MASK(k_simulation_object_update_flag_count);
@@ -473,11 +473,11 @@ bool c_simulation_device_entity_definition::entity_update_decode(
 	bool decode_success = true;
 	bool object_success;
 
-	match_assert(THIS_FILE, 671, update_mask);
-	match_assert(THIS_FILE, 672, *update_mask==0);
-	match_assert(THIS_FILE, 673, state_data_size==sizeof(struct s_simulation_device_state_data));
-	match_assert(THIS_FILE, 674, state_data);
-	match_assert(THIS_FILE, 675, packet);
+	match_assert(THIS_FILE, 669, update_mask);
+	match_assert(THIS_FILE, 670, *update_mask==0);
+	match_assert(THIS_FILE, 671, state_data_size==sizeof(struct s_simulation_device_state_data));
+	match_assert(THIS_FILE, 672, state_data);
+	match_assert(THIS_FILE, 673, packet);
 
 	bandwidth_profiler_record_push(_bandwidth_usage_type_device, packet);
 	packet->push_structure("device-update", NONE, 0);
@@ -513,7 +513,7 @@ bool c_simulation_device_entity_definition::entity_state_lossy_compare(
 	s_simulation_device_state_data *device_state_data_b = (s_simulation_device_state_data *)state_data_b;
 	bool result;
 
-	match_assert(THIS_FILE, 712, state_data_size==sizeof(struct s_simulation_device_state_data));
+	match_assert(THIS_FILE, 710, state_data_size==sizeof(struct s_simulation_device_state_data));
 
 	result = object_state_compare(&device_state_data_a->object, &device_state_data_b->object);
 
@@ -537,7 +537,7 @@ bool c_simulation_device_entity_definition::entity_creation_lossy_compare(
 	s_simulation_device_creation_data *device_creation_data_b = (s_simulation_device_creation_data *)creation_data_b;
 	bool result;
 
-	match_assert(THIS_FILE, 750, creation_data_size==sizeof(struct s_simulation_device_creation_data));
+	match_assert(THIS_FILE, 748, creation_data_size==sizeof(struct s_simulation_device_creation_data));
 
 	result = object_creation_compare(&device_creation_data_a->object, &device_creation_data_b->object);
 
@@ -581,8 +581,8 @@ void c_simulation_device_touch_event_definition::minimum_required_bits(
 	s_simulation_view_telemetry_data const *telemetry_data,
 	long *out_minimum_required_bits)
 {
-	match_assert(THIS_FILE, 808, event);
-	match_assert(THIS_FILE, 809, out_minimum_required_bits);
+	match_assert(THIS_FILE, 806, event);
+	match_assert(THIS_FILE, 807, out_minimum_required_bits);
 
 	*out_minimum_required_bits = 0;
 }
@@ -594,8 +594,8 @@ real c_simulation_device_touch_event_definition::calculate_relevance(
 {
 	real relevance = 0.0f;
 
-	match_assert(THIS_FILE, 823, event);
-	match_assert(THIS_FILE, 824, telemetry_data);
+	match_assert(THIS_FILE, 821, event);
+	match_assert(THIS_FILE, 822, telemetry_data);
 
 	relevance = simulation_calculate_event_relevance(this, event, zero_relevance_distance, telemetry_data, NULL);
 
@@ -619,9 +619,9 @@ void c_simulation_device_touch_event_definition::event_payload_encode(
 	void const *payload,
 	c_bitstream *packet)
 {
-	match_assert(THIS_FILE, 865, payload_size==0);
-	match_assert(THIS_FILE, 866, payload==NULL);
-	match_assert(THIS_FILE, 867, packet);
+	match_assert(THIS_FILE, 863, payload_size==0);
+	match_assert(THIS_FILE, 864, payload==NULL);
+	match_assert(THIS_FILE, 865, packet);
 }
 
 bool c_simulation_device_touch_event_definition::event_payload_decode(
@@ -629,9 +629,9 @@ bool c_simulation_device_touch_event_definition::event_payload_decode(
 	void *payload,
 	c_bitstream *packet)
 {
-	match_assert(THIS_FILE, 880, payload_size==0);
-	match_assert(THIS_FILE, 881, payload==NULL);
-	match_assert(THIS_FILE, 882, packet);
+	match_assert(THIS_FILE, 878, payload_size==0);
+	match_assert(THIS_FILE, 879, payload==NULL);
+	match_assert(THIS_FILE, 880, packet);
 
 	return true;
 }
@@ -646,10 +646,10 @@ bool c_simulation_device_touch_event_definition::apply_game_event(
 	long device_index;
 	long unit_index;
 
-	match_assert(THIS_FILE, 900, entity_reference_count==number_of_entity_references());
-	match_assert(THIS_FILE, 901, entity_reference_indices);
-	match_assert(THIS_FILE, 902, payload_size==0);
-	match_assert(THIS_FILE, 903, payload==NULL);
+	match_assert(THIS_FILE, 898, entity_reference_count==number_of_entity_references());
+	match_assert(THIS_FILE, 899, entity_reference_indices);
+	match_assert(THIS_FILE, 900, payload_size==0);
+	match_assert(THIS_FILE, 901, payload==NULL);
 
 	device_index = simulation_object_get_replicated_object_from_entity(entity_reference_indices[0]);
 	unit_index = simulation_object_get_replicated_object_from_entity(entity_reference_indices[1]);

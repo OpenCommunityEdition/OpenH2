@@ -23,7 +23,7 @@
 #include "visibility/visibility_collection.h"
 #include "visibility/visibility_projections_and_volumes.h"
 
-#include <xtl.h>
+#include "cseries/system_headers.h"
 
 /* ---------- constants */
 
@@ -153,15 +153,15 @@ static void rasterizer_build_light_constants(light_state const *light_state, lig
 	}
 	else
 	{
-		real_vector3d gel_x_axis;
-		real_vector3d gel_y_axis;
+		real_vector3d gel_xform_x;
+		real_vector3d gel_xform_y;
 
-		cross_product3d(&skew, &up, &gel_x_axis);
-		cross_product3d(&skew, &right, &gel_y_axis);
-		point_from_line3d((real_point3d *)&forward, &gel_x_axis, -1.0f / intermediate_frustum->projection.i, (real_point3d *)&gel_x_axis);
-		point_from_line3d((real_point3d *)&forward, &gel_y_axis, -1.0f / intermediate_frustum->projection.j, (real_point3d *)&gel_y_axis);
-		scale_vector3d(&gel_x_axis, 0.5f * falloff_scale, &constants->gel_x.n);
-		scale_vector3d(&gel_y_axis, 0.5f * falloff_scale, &constants->gel_y.n);
+		cross_product3d(&skew, &up, &gel_xform_x);
+		cross_product3d(&skew, &right, &gel_xform_y);
+		point_from_line3d((real_point3d *)&forward, &gel_xform_x, -1.0f / intermediate_frustum->projection.i, (real_point3d *)&gel_xform_x);
+		point_from_line3d((real_point3d *)&forward, &gel_xform_y, -1.0f / intermediate_frustum->projection.j, (real_point3d *)&gel_xform_y);
+		scale_vector3d(&gel_xform_x, 0.5f * falloff_scale, &constants->gel_x.n);
+		scale_vector3d(&gel_xform_y, 0.5f * falloff_scale, &constants->gel_y.n);
 		constants->gel_x.d = 0.0f;
 		constants->gel_y.d = 0.0f;
 	}
@@ -392,9 +392,9 @@ void rasterizer_light_begin(long light_index, light_state const *state, light_de
 		if (projected &&
 			frustum_bounds->x1 != frustum_bounds->x0 &&
 			frustum_bounds->y1 != frustum_bounds->y0 &&
-			frustum_bounds->x1 >= bounds.x0 &&
+			bounds.x0 <= frustum_bounds->x1 &&
 			bounds.x1 >= frustum_bounds->x0 &&
-			frustum_bounds->y1 >= bounds.y0 &&
+			bounds.y0 <= frustum_bounds->y1 &&
 			bounds.y1 >= frustum_bounds->y0)
 		{
 			real y0 = bounds.y0;
@@ -469,6 +469,7 @@ void rasterizer_light_end(void)
 	match_assert(THIS_FILE, 834, global_rasterizer_state.light.valid);
 
 	global_rasterizer_state.light.valid = false;
+#ifdef _XBOX
 	rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
 
 	if (stencilshadow_control.scissor_enable)
@@ -476,6 +477,7 @@ void rasterizer_light_end(void)
 		D3DDevice::SetScissors(0, FALSE, NULL);
 		rasterizer_set_z_clipping(false, 0.0f, 0.0f);
 	}
+#endif
 
 	rasterizer_set_target(global_rasterizer_state.rasterizer_target, 0, true);
 }

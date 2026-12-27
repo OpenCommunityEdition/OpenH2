@@ -106,7 +106,7 @@ bool player_profile_get(long player_profile_index, s_player_profile *profile)
 bool player_profile_get_by_name(wchar_t const *saved_game_file_name, s_player_profile *profile, long *out_player_profile_index)
 {
 	bool result = false;
-	word profile_count = k_maximum_enumerated_saved_game_files_any_type_per_memory_unit;
+	word number_of_profiles = k_maximum_enumerated_saved_game_files_any_type_per_memory_unit;
 	bool include_defaults = true;
 	long profile_indices[k_maximum_enumerated_saved_game_files_any_type_per_memory_unit];
 
@@ -119,12 +119,12 @@ bool player_profile_get_by_name(wchar_t const *saved_game_file_name, s_player_pr
 
 	if (*saved_game_file_name)
 	{
-		player_profiles_enumerate_available_to_controller(k_any_controller, &profile_count, profile_indices, include_defaults);
+		player_profiles_enumerate_available_to_controller(k_any_controller, &number_of_profiles, profile_indices, include_defaults);
 
-		for (long index = 0; index < profile_count; index++)
+		for (long index = 0; index < number_of_profiles; index++)
 		{
-			wchar_t display_name[k_saved_game_file_display_name_length];
-			wchar_t *name = saved_game_file_get_display_name(profile_indices[index], display_name);
+			wchar_t name_buffer[k_saved_game_file_display_name_length];
+			wchar_t *name = saved_game_file_get_display_name(profile_indices[index], name_buffer);
 
 			if (ustricmp(name, saved_game_file_name) == 0)
 			{
@@ -265,11 +265,11 @@ void player_profile_get_highest_completed_solo_level(s_player_profile const *pro
 
 void player_profile_create_from_command_line(char const *name, short foreground_emblem_index, short background_emblem_index, bool alternate_foreground_channel_off, bool flip_foreground, bool flip_background)
 {
-	wchar_t profile_name[k_maximum_command_line_profile_name_length];
+	wchar_t name_buffer[k_maximum_command_line_profile_name_length];
 	long profile_index;
 
-	usnzprintf(profile_name, k_maximum_command_line_profile_name_length, L"%hs", name);
-	profile_index = player_profile_new(_controller0, profile_name);
+	usnzprintf(name_buffer, k_maximum_command_line_profile_name_length, L"%hs", name);
+	profile_index = player_profile_new(_controller0, name_buffer);
 
 	if (profile_index != NONE)
 	{
@@ -297,11 +297,11 @@ void player_profile_create_from_command_line(char const *name, short foreground_
 
 void player_profile_create_and_corrupt_from_command_line(char const *name)
 {
-	wchar_t profile_name[k_maximum_command_line_profile_name_length];
+	wchar_t name_buffer[k_maximum_command_line_profile_name_length];
 	long profile_index;
 
-	usnzprintf(profile_name, k_maximum_command_line_profile_name_length, L"%hs", name);
-	profile_index = player_profile_new(_controller0, profile_name);
+	usnzprintf(name_buffer, k_maximum_command_line_profile_name_length, L"%hs", name);
+	profile_index = player_profile_new(_controller0, name_buffer);
 
 	if (profile_index != NONE)
 	{
@@ -309,7 +309,7 @@ void player_profile_create_and_corrupt_from_command_line(char const *name)
 
 		if (player_profile_get(profile_index, &profile))
 		{
-			s_file_reference saved_game_file_reference;
+			s_file_reference file;
 
 			/* Half a file of garbage. */
 			((long *)&profile)[0] = NONE;
@@ -319,10 +319,10 @@ void player_profile_create_and_corrupt_from_command_line(char const *name)
 				((long *)&profile)[index] = 'spoo';
 			}
 
-			bool result = saved_game_file_open(&saved_game_file_reference, profile_index) &&
-				file_write(&saved_game_file_reference, sizeof(profile) / 2, &profile) &&
-				file_set_eof(&saved_game_file_reference, sizeof(profile) / 2) &&
-				file_close(&saved_game_file_reference);
+			bool result = saved_game_file_open(&file, profile_index) &&
+				file_write(&file, sizeof(profile) / 2, &profile) &&
+				file_set_eof(&file, sizeof(profile) / 2) &&
+				file_close(&file);
 		}
 		else
 		{
@@ -390,16 +390,16 @@ static void build_default_profile(s_player_profile *profile, long default_player
 
 static bool player_profile_read(long player_profile_index, s_player_profile *profile)
 {
-	s_player_profile file_profile;
+	s_player_profile temp_profile;
 	bool success;
 
 	match_assert(THIS_FILE, 510, profile!=NULL);
 
-	success = saved_game_file_read_blocking(player_profile_index, &file_profile, sizeof(s_player_profile));
+	success = saved_game_file_read_blocking(player_profile_index, &temp_profile, sizeof(s_player_profile));
 
 	if (success)
 	{
-		*profile = file_profile;
+		*profile = temp_profile;
 	}
 
 	player_profile_fixup(profile);

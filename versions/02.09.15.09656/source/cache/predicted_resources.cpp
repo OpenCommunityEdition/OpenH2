@@ -480,7 +480,7 @@ void c_prediction_stats::display_stats()
 	{
 		csmemset(m_status_flags, true, sizeof(m_status_flags));
 
-		char resource_names[k_number_of_predicted_resource_types][64] =
+		char resource_strings[k_number_of_predicted_resource_types][64] =
 		{
 			"bitmap",
 			"sound",
@@ -497,7 +497,7 @@ void c_prediction_stats::display_stats()
 		{
 			m_status_lines[type].text.print(
 				"%s::p#:%ld(%ld) m#:%ld(%ld): o#:%ld(%ld)\n",
-				resource_names[type],
+				resource_strings[type],
 				m_stats[type].predicted_count,
 				m_stats[type].maximum_predicted_count,
 				m_stats[type].missed_count,
@@ -586,11 +586,11 @@ bool find_cache_block(geometry_block_info *block_info, long *render_model_index,
 	}
 	case RENDER_MODEL_DEFINITION_TAG:
 	{
-		render_model_definition *render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, owner_tag_index);
+		render_model_definition *render_model_definition = (struct render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, owner_tag_index);
 
-		for (long model_section_index = 0; model_section_index < render_model->sections.count; model_section_index++)
+		for (long model_section_index = 0; model_section_index < render_model_definition->sections.count; model_section_index++)
 		{
-			render_model_section *section = TAG_BLOCK_GET_ELEMENT(&render_model->sections, model_section_index, render_model_section);
+			render_model_section *section = TAG_BLOCK_GET_ELEMENT(&render_model_definition->sections, model_section_index, render_model_section);
 
 			if (&section->block_info == block_info)
 			{
@@ -645,9 +645,9 @@ void c_prediction_stats::update_cinematic_stats(string_id animation_name, real a
 						long render_model_index;
 						long section_index;
 						bool is_instance;
-						long lightmap_bucket_index;
+						long bucket_index;
 
-						if (find_cache_block(m_requested_geometry_blocks[block_index], &render_model_index, &section_index, &is_instance, &lightmap_bucket_index))
+						if (find_cache_block(m_requested_geometry_blocks[block_index], &render_model_index, &section_index, &is_instance, &bucket_index))
 						{
 							if (m_num_of_cinematic_prediction_entries < k_maximum_cinematic_prediction_entries)
 							{
@@ -659,7 +659,7 @@ void c_prediction_stats::update_cinematic_stats(string_id animation_name, real a
 								csstrnzcpy(entry->tag_name, tag_name, sizeof(entry->tag_name));
 								entry->section_index = section_index;
 								entry->is_instance = is_instance;
-								entry->lightmap_bucket_index = lightmap_bucket_index;
+								entry->lightmap_bucket_index = bucket_index;
 								entry->render_model_index = render_model_index;
 								m_num_of_cinematic_prediction_entries++;
 							}

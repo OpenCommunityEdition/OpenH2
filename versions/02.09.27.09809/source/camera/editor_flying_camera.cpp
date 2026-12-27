@@ -183,7 +183,7 @@ void editor_camera_set_position_and_roll(real_point3d const *point, real_euler_a
 	else
 	{
 		real_matrix4x3 matrix;
-		real_matrix4x3 focus_space;
+		real_matrix4x3 object_relative_space;
 		real_vector3d forward;
 		real_vector3d left;
 		real_vector3d up;
@@ -193,8 +193,8 @@ void editor_camera_set_position_and_roll(real_point3d const *point, real_euler_a
 		editor_camera->position = *point;
 		matrix4x3_rotation_from_angles(&matrix, angles->yaw, angles->pitch, angles->roll);
 		matrix.position = *point;
-		scripted_camera_get_relative_object_space(unit_focus, &focus_space);
-		matrix4x3_multiply(&focus_space, &matrix, &matrix);
+		scripted_camera_get_relative_object_space(unit_focus, &object_relative_space);
+		matrix4x3_multiply(&object_relative_space, &matrix, &matrix);
 		euler_angles2d_from_vector3d(&editor_camera->orientation, &matrix.forward);
 
 		vector3d_from_euler_angles2d(&forward, &editor_camera->orientation);
@@ -251,12 +251,12 @@ void editor_camera_set_unit_focus(long unit_index)
 	unit_focus = unit_index;
 	if (editor_camera)
 	{
-		real_matrix4x3 focus_space;
+		real_matrix4x3 object_space;
 
-		scripted_camera_get_relative_object_space(unit_focus, &focus_space);
+		scripted_camera_get_relative_object_space(unit_focus, &object_space);
 		if (unit_index != NONE)
 		{
-			matrix4x3_inverse_transform_point(&focus_space, &editor_camera->position, &unit_offset);
+			matrix4x3_inverse_transform_point(&object_space, &editor_camera->position, &unit_offset);
 		}
 		else
 		{
@@ -332,6 +332,9 @@ void editor_camera_update(void *camera, s_camera_control const *controls, s_obse
 		{
 			result->timer = 0.0f;
 			result->flags |= FLAG(_observer_command_valid_bit) | FLAG(_observer_command_force_time_bit);
+#ifdef TAG_BUILD
+			scripted_camera_set_camera_point_absolute_adjust_to_relative(&editor_camera_result.position, &editor_camera_result.forward, &editor_camera_result.up, 0, unit_focus, false);
+#endif
 		}
 
 		editor_camera_result.position = flying_camera->position;
@@ -364,6 +367,9 @@ void editor_camera_set_scripted(bool scripted)
 
 		euler_angles2d_from_vector3d(&angles, &editor_camera_result.forward);
 		editor_camera_set_position(&editor_camera_result.position, &angles);
+#ifdef TAG_BUILD
+		scripted_camera_set_camera_point_absolute_adjust_to_relative(&editor_camera_result.position, &editor_camera_result.forward, &editor_camera_result.up, 0, unit_focus, true);
+#endif
 	}
 	else
 	{

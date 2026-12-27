@@ -10,7 +10,9 @@
 
 #define BUILD_NUMBER 9809
 #define BUILD_STRING "02.09.27.09809"
-#ifdef DEBUG
+#if defined(TAG_BUILD)
+#define BUILD_CONFIGURATION "debug"
+#elif defined(DEBUG)
 #define BUILD_CONFIGURATION "symbols"
 #else
 #define BUILD_CONFIGURATION "profile"

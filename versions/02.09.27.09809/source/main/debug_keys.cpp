@@ -22,6 +22,7 @@
 #include "interface/terminal.h"
 #include "main/console.h"
 #include "main/debug_keys.h"
+#include "main/main.h"
 #include "main/main_game.h"
 #include "main/main_screenshot.h"
 #include "main/main_time.h"
@@ -103,8 +104,14 @@ static void debug_key_erase_all_actors(byte key_is_down);
 static void debug_key_rotate_units(byte key_is_down);
 static void debug_key_rotate_all_units(byte key_is_down);
 static void debug_key_ninja_rope(byte key_is_down);
+#ifdef _XBOX
 static void debug_key_reload_map_tutorial(byte key_is_down);
 static void debug_key_reload_map(byte key_is_down);
+#else
+static void debug_key_exit_game_tutorial(byte key_is_down);
+static void debug_key_exit_game(byte key_is_down);
+static void debug_key_toggle_mouse_focus(byte key_is_down);
+#endif
 static void debug_key_play_animation(byte key_is_down);
 static void debug_key_teleport_to_camera(byte key_is_down);
 static void debug_key_load_xsync_camera(byte key_is_down);
@@ -136,7 +143,7 @@ debug_key global_debug_key_list[] =
 	{ "Rotate Units", _key_backslash, _debug_key_no_modifier, debug_key_rotate_units, false, true, false, NULL },
 	{ "Rotate All Units", _key_right_bracket, _debug_key_no_modifier, debug_key_rotate_all_units, false, true, false, NULL },
 	{ "Ninja Rope", _key_left_bracket, _debug_key_no_modifier, debug_key_ninja_rope, false, true, false, NULL },
-#ifdef DEBUG
+#if defined(DEBUG) && defined(_XBOX)
 	{ "Breakpoint", _key_b, _debug_key_no_modifier, NULL, false, true, false, &ai_debug.enter_debugger },
 #endif
 	{ "Play Animation", _key_k, _debug_key_no_modifier, debug_key_play_animation, false, true, false, NULL },
@@ -148,8 +155,14 @@ debug_key global_debug_key_list[] =
 	{ "Profile Summary", _key_f10, _debug_key_no_modifier, debug_key_profile_summary, false, true, false, NULL },
 	{ "Profile Summary Off", _key_f10, _debug_key_ctrl, debug_key_profile_summary_off, false, true, false, NULL },
 	{ "Profile Dump Frame", _key_f11, _debug_key_no_modifier, debug_key_profile_dump_frame, false, true, false, NULL },
+#ifdef _XBOX
 	{ "Reload Map (tutorial)", _key_escape, _debug_key_no_modifier, debug_key_reload_map_tutorial, true, true, false, NULL },
 	{ "Reload Map", _key_escape, _debug_key_shift, debug_key_reload_map, false, false, false, NULL },
+#else
+	{ "Exit Game (tutorial)", _key_escape, _debug_key_no_modifier, debug_key_exit_game_tutorial, true, true, false, NULL },
+	{ "Exit Game", _key_escape, _debug_key_shift, debug_key_exit_game, true, false, false, NULL },
+	{ "Toggle mouse focus", _key_m, _debug_key_ctrl, debug_key_toggle_mouse_focus, false, false, false, NULL },
+#endif
 	{ "clear screen", _key_return, _debug_key_shift, debug_key_clear_screen, false, false, false, NULL },
 	{ "deathless player", _key_c, _debug_key_ctrl, NULL, false, false, true, &cheat.deathless_player },
 	{ "infinite ammo", _key_c, _debug_key_shift_ctrl, NULL, false, false, true, &cheat.infinite_ammo },
@@ -178,7 +191,9 @@ debug_key global_debug_key_list[] =
 	{ "game speed minor -", _key_left_arrow, _debug_key_ctrl, debug_key_decrement_minor, false, false, false, NULL },
 	{ "game speed major +", _key_right_arrow, _debug_key_shift_ctrl, debug_key_increment_major, false, false, false, NULL },
 	{ "game speed major -", _key_left_arrow, _debug_key_shift_ctrl, debug_key_decrement_major, false, false, false, NULL },
+#ifndef TAG_BUILD
 	{ "async status", _key_9, _debug_key_ctrl, NULL, false, false, true, &g_async_display_statistics },
+#endif
 	{ NULL, NONE, _debug_key_no_modifier, NULL, false, false, false, NULL }
 };
 
@@ -540,6 +555,7 @@ static void debug_key_ninja_rope(byte key_is_down)
 	}
 }
 
+#ifdef _XBOX
 static void debug_key_reload_map_tutorial(byte key_is_down)
 {
 	if (key_is_down)
@@ -555,6 +571,46 @@ static void debug_key_reload_map(byte key_is_down)
 		main_game_reset_map();
 	}
 }
+#else
+static void debug_key_exit_game_tutorial(byte key_is_down)
+{
+	if (key_is_down)
+	{
+		console_printf("press shift and escape to exit the game");
+	}
+}
+
+static void debug_key_exit_game(byte key_is_down)
+{
+	if (key_is_down)
+	{
+		main_exit_game();
+	}
+}
+
+static void debug_key_toggle_mouse_focus(byte key_is_down)
+{
+	if (!game_in_editor())
+	{
+		if (key_is_down)
+		{
+			if (input_get_mouse_state())
+			{
+				input_unacquire_mouse();
+			}
+			else
+			{
+				input_acquire_mouse();
+			}
+		}
+
+		if (!input_get_mouse_state())
+		{
+			input_suppress();
+		}
+	}
+}
+#endif
 
 static void debug_key_play_animation(byte key_is_down)
 {
@@ -627,7 +683,11 @@ static void debug_key_print_screen(byte key_is_down)
 			s_file_reference file_tif;
 			s_file_reference file_tga;
 
+#ifdef _XBOX
 			path.print("d:\\screenshot_%d", index);
+#else
+			path.print("screenshot_%d", index);
+#endif
 			file_name_tif.print("%s.tif", path.get_string());
 			file_name_tga.print("%s.tga", path.get_string());
 			file_reference_create_from_path(&file_tif, file_name_tif.get_string(), false);

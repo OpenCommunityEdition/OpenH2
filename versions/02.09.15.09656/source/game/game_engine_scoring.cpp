@@ -205,10 +205,10 @@ void game_engine_scoring_update_leaders(void)
 
 void game_engine_scoring_send_to_data_mine(void)
 {
-	s_game_engine_score_list score_list;
+	s_game_engine_score_list new_list;
 
-	game_engine_scoring_build_score_list(&score_list, _game_engine_scoring_type_end_game, false);
-	data_mine_insert_multiplayer_statistics(score_list.player_indices, score_list.player_count);
+	game_engine_scoring_build_score_list(&new_list, _game_engine_scoring_type_end_game, false);
+	data_mine_insert_multiplayer_statistics(new_list.player_indices, new_list.player_count);
 }
 
 /* ---------- private code */

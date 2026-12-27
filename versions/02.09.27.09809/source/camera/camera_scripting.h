@@ -10,6 +10,8 @@
 
 enum string_id;
 struct real_matrix4x3;
+union real_point3d;
+union real_vector3d;
 struct s_camera_control;
 struct s_observer_command;
 
@@ -36,5 +38,13 @@ void scripted_camera_update(void *unused_void_camera, s_camera_control const *co
 short scripted_camera_time_in_hs_ticks(void);
 long scripted_camera_get_deterministic_cluster_index(void);
 void scripted_camera_cinematic_stop(void);
+#ifdef TAG_BUILD
+void scripted_camera_set_camera_point_relative(real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, short hs_tick_count, long relative_to_object_index, bool update);
+void scripted_camera_set_camera_point_absolute(real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, short hs_tick_count, bool update);
+void scripted_camera_set_camera_point_absolute_adjust_to_relative(real_point3d const *absolute_position, real_vector3d const *absolute_forward, real_vector3d const *absolute_up, short hs_tick_count, long relative_to_object_index, bool update);
+void scripted_camera_adjust_placement(real_point3d *position);
+void scripted_camera_set_placement_relative(long object_index);
+void scripted_camera_set_placement_absolute(void);
+#endif
 
 #endif // __CAMERA_SCRIPTING_H__

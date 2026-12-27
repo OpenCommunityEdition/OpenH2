@@ -57,8 +57,68 @@ public:
 	unsigned char get_control_point_count(unsigned char graph_index) const;
 	real_point2d const *get_control_point(unsigned char graph_index, unsigned char point_index) const;
 
+#ifdef TAG_BUILD
+	void initialize(void);
+	void dispose(void);
+	void move(c_function_definition *source);
+	void duplicate(c_function_definition const *source);
+	bool is_constant(void) const;
+	void verify_data(void);
+	void postprocess(void);
+	void calc_default_values(void);
+	void set_function_type(unsigned char function_type);
+
+	static bool postprocess(long tag_index, void *element, bool for_editing);
+	static void initialize_element(c_function_definition *function);
+	static bool convert_v1(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements,
+		tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
+
+	unsigned char get_graph_count(void) const;
+	unsigned char get_color_count(void) const;
+	unsigned long get_color(unsigned char color_index) const;
+	unsigned char get_function_index(unsigned char graph_index) const;
+	unsigned char get_function_index_max(void) const;
+	real get_frequency(unsigned char graph_index) const;
+	real get_phase(unsigned char graph_index) const;
+	real get_amplitude_range_min(unsigned char graph_index) const;
+	real get_exponent(unsigned char graph_index) const;
+	real get_amplitude_range_max(unsigned char graph_index) const;
+
+	void set_ranged(bool ranged);
+	void set_color_graph_type(unsigned char color_graph_type);
+	void set_color(unsigned char color_index, unsigned long color);
+	void set_clamp_range_min(real clamp_range_min);
+	void set_clamp_range_max(real clamp_range_max);
+	void set_function_index(unsigned char graph_index, unsigned char function_index);
+	void set_frequency(unsigned char graph_index, real frequency);
+	void set_phase(unsigned char graph_index, real phase);
+	void set_amplitude_range_min(unsigned char graph_index, real amplitude_range_min);
+	void set_amplitude_range_max(unsigned char graph_index, real amplitude_range_max);
+	void set_exponent(unsigned char graph_index, real exponent);
+	void set_control_point_x(unsigned char graph_index, unsigned char point_index, real x);
+	void set_control_point_y(unsigned char graph_index, unsigned char point_index, real y);
+
+	real get_constant(unsigned char graph_index) const;
+	void set_constant(unsigned char graph_index, real constant);
+	int insert_control_point(unsigned char graph_index, real x);
+	void delete_control_point(unsigned char graph_index, unsigned char point_index);
+#endif
+
 private:
-	tag_data m_data;
+	tag_block m_data;
 };
+
+/* ---------- globals */
+
+#ifdef TAG_BUILD
+extern enum_definition function_type_enum_definition;
+extern enum_definition color_graph_type_enum_definition;
+extern tag_block_definition byte_block;
+extern tag_block_definition mapping_function_block;
+extern tag_struct_definition mapping_function;
+extern tag_struct_definition scalar_function_struct;
+extern tag_struct_definition color_function_struct;
+extern tag_struct_definition g_single_scalar_function_evaluation_struct;
+#endif
 
 #endif // __FUNCTION_DEFINITIONS_H__

@@ -1,5 +1,7 @@
 /* ---------- headers */
 
+#ifdef _XBOX
+
 #include <xtl.h>
 #include <xbdm.h>
 #include <stdio.h>
@@ -1165,3 +1167,36 @@ __int64 convert_32bit_address_to_64bit_value(void const *address)
 {
 	return (long)address;
 }
+
+#else
+
+#include "cseries/cseries.h"
+#include "cseries/xbox_minidump.h"
+#include "tag_files/files.h"
+
+/* ---------- macros */
+
+#define THIS_FILE "\\halo2\\source\\cseries\\xbox_minidump.cpp"
+
+/* ---------- globals */
+
+char const *k_crash_minidump_file_path = ".\\minidump.dmp";
+char const *k_crash_minidump_memory_stream_file_path = ".\\debug_memory_stream.stream";
+
+/* ---------- code */
+
+long upload_minidump_start(long maximum_file_count, s_file_reference *out_file_list)
+{
+	match_assert(THIS_FILE, 23, maximum_file_count>=1);
+
+	file_reference_create_from_path(&out_file_list[0], k_crash_minidump_file_path, false);
+	file_reference_create_from_path(&out_file_list[1], k_crash_minidump_memory_stream_file_path, false);
+
+	return 2;
+}
+
+void upload_minidump_complete(void)
+{
+}
+
+#endif

@@ -1,6 +1,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "bitmaps/bitmap_drawing.h"
 #include "bitmaps/bitmap_group.h"
 #include "bitmaps/bitmap_macros.h"
 #include "bitmaps/bitmap_utilities.h"
@@ -11,6 +12,10 @@
 #include "math/color_math.h"
 #include "math/integer_math.h"
 #include "math/real_math.h"
+
+#ifndef _XBOX
+#include "bitmaps/xgraphics_win32.h"
+#endif
 
 /* ---------- constants */
 
@@ -300,8 +305,8 @@ bitmap_data *bitmap_expand(bitmap_data const *source_bitmap, real source_offset_
 		{
 			for (x = 0; x < destination_size_x; x++)
 			{
-				real source_x = (source_size_x - 1.0f) * x / (destination_size_x - 1) + source_offset_x;
-				real source_y = (source_size_y - 1.0f) * y / (destination_size_y - 1) + source_offset_y;
+				real source_x = ((source_size_x - 1.0f) * x) / ((real)(destination_size_x - 1)) + source_offset_x;
+				real source_y = ((source_size_y - 1.0f) * y) / ((real)(destination_size_y - 1)) + source_offset_y;
 				long x_index = (long)floor(source_x);
 				long y_index = (long)floor(source_y);
 				real tx = source_x - x_index;
@@ -559,11 +564,21 @@ static bitmap_data *bitmap_2d_shrink(bitmap_data const *source_bitmap, short sca
 				}
 				else
 				{
-					char *destination_components = (char *)bitmap_2d_address(destination_bitmap, shrunk_x, shrunk_y, 0);
-					real signed_component_blue = 0.0f;
-					real signed_component_green = 0.0f;
-					real signed_component_red = 0.0f;
-					real signed_component_alpha = 0.0f;
+					struct signed_pixel32
+					{
+						char blue;
+						char green;
+						char red;
+						char alpha;
+					};
+
+					signed_pixel32 *destination_address = (signed_pixel32 *)bitmap_2d_address(destination_bitmap, shrunk_x, shrunk_y, 0);
+					real average[4];
+
+					average[0] = 0.0f;
+					average[1] = 0.0f;
+					average[2] = 0.0f;
+					average[3] = 0.0f;
 
 					for (local_y = 0; local_y < scale_y; local_y++)
 					{
@@ -573,10 +588,10 @@ static bitmap_data *bitmap_2d_shrink(bitmap_data const *source_bitmap, short sca
 
 							if (PIXEL32_ALPHA(pixel) || !ignore_zero_alpha)
 							{
-								signed_component_blue += ((char *)&pixel)[0];
-								signed_component_green += ((char *)&pixel)[1];
-								signed_component_red += ((char *)&pixel)[2];
-								signed_component_alpha += ((char *)&pixel)[3];
+								average[0] += ((signed_pixel32 *)&pixel)->blue;
+								average[1] += ((signed_pixel32 *)&pixel)->green;
+								average[2] += ((signed_pixel32 *)&pixel)->red;
+								average[3] += ((signed_pixel32 *)&pixel)->alpha;
 								used_pixel_count++;
 							}
 						}
@@ -584,17 +599,17 @@ static bitmap_data *bitmap_2d_shrink(bitmap_data const *source_bitmap, short sca
 
 					if (used_pixel_count)
 					{
-						destination_components[0] = PIN((long)((signed_component_blue + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
-						destination_components[1] = PIN((long)((signed_component_green + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
-						destination_components[2] = PIN((long)((signed_component_red + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
-						destination_components[3] = PIN((long)((signed_component_alpha + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
+						destination_address->blue = PIN((long)((average[0] + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
+						destination_address->green = PIN((long)((average[1] + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
+						destination_address->red = PIN((long)((average[2] + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
+						destination_address->alpha = PIN((long)((average[3] + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
 					}
 					else
 					{
-						destination_components[0] = 0;
-						destination_components[1] = 0;
-						destination_components[2] = 0;
-						destination_components[3] = 0;
+						destination_address->blue = 0;
+						destination_address->green = 0;
+						destination_address->red = 0;
+						destination_address->alpha = 0;
 					}
 				}
 			}
@@ -696,12 +711,22 @@ static bitmap_data *bitmap_3d_shrink(bitmap_data const *source_bitmap, short sca
 					else
 					{
 						long used_pixel_count = 0;
-						char *destination_components = (char *)bitmap_3d_address(destination_bitmap, shrunk_x, shrunk_y, shrunk_z, 0);
-						real signed_component_blue = 0.0f;
-						real signed_component_green = 0.0f;
-						real signed_component_red = 0.0f;
-						real signed_component_alpha = 0.0f;
+						struct signed_pixel32
+						{
+							char blue;
+							char green;
+							char red;
+							char alpha;
+						};
+
+						signed_pixel32 *destination_address = (signed_pixel32 *)bitmap_3d_address(destination_bitmap, shrunk_x, shrunk_y, shrunk_z, 0);
+						real average[4];
 						short local_z;
+
+						average[0] = 0.0f;
+						average[1] = 0.0f;
+						average[2] = 0.0f;
+						average[3] = 0.0f;
 
 						for (local_z = 0; local_z < scale_z; local_z++)
 						{
@@ -718,10 +743,10 @@ static bitmap_data *bitmap_3d_shrink(bitmap_data const *source_bitmap, short sca
 
 									if (PIXEL32_ALPHA(pixel) || !ignore_zero_alpha)
 									{
-										signed_component_blue += ((char *)&pixel)[0];
-										signed_component_green += ((char *)&pixel)[1];
-										signed_component_red += ((char *)&pixel)[2];
-										signed_component_alpha += ((char *)&pixel)[3];
+										average[0] += ((signed_pixel32 *)&pixel)->blue;
+										average[1] += ((signed_pixel32 *)&pixel)->green;
+										average[2] += ((signed_pixel32 *)&pixel)->red;
+										average[3] += ((signed_pixel32 *)&pixel)->alpha;
 										used_pixel_count++;
 									}
 								}
@@ -730,17 +755,17 @@ static bitmap_data *bitmap_3d_shrink(bitmap_data const *source_bitmap, short sca
 
 						if (used_pixel_count)
 						{
-							destination_components[0] = PIN((long)((signed_component_blue + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
-							destination_components[1] = PIN((long)((signed_component_green + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
-							destination_components[2] = PIN((long)((signed_component_red + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
-							destination_components[3] = PIN((long)((signed_component_alpha + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
+							destination_address->blue = PIN((long)((average[0] + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
+							destination_address->green = PIN((long)((average[1] + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
+							destination_address->red = PIN((long)((average[2] + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
+							destination_address->alpha = PIN((long)((average[3] + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
 						}
 						else
 						{
-							destination_components[0] = 0;
-							destination_components[1] = 0;
-							destination_components[2] = 0;
-							destination_components[3] = 0;
+							destination_address->blue = 0;
+							destination_address->green = 0;
+							destination_address->red = 0;
+							destination_address->alpha = 0;
 						}
 					}
 				}
@@ -1233,9 +1258,9 @@ static void bitmap_2d_sharpen(bitmap_data *bitmap, real sharpen_amount, short co
 				short stop_index;
 				short i;
 
-				for (i = 0, stop_index = 4; i < stop_index; i++)
+				for (i = 0, stop_index = sizeof(pixel32); i < stop_index; i++)
 				{
-					short wrapped_i = i + 4*bitmap->width;
+					short wrapped_i = i + sizeof(pixel32)*bitmap->width;
 
 					dest_row[i] = (byte)PIN(-negative_table[previous_row[wrapped_i - 4]]
 						- negative_table[previous_row[i]]
@@ -1248,7 +1273,7 @@ static void bitmap_2d_sharpen(bitmap_data *bitmap, real sharpen_amount, short co
 						- negative_table[next_row[i + 4]], 0, PIXEL32_COMPONENT_MASK);
 				}
 
-				for (stop_index += 4*bitmap->width - 8; i < stop_index; i++)
+				for (stop_index += sizeof(pixel32)*(bitmap->width - 2); i < stop_index; i++)
 				{
 					dest_row[i] = (byte)PIN(-negative_table[previous_row[i - 4]]
 						- negative_table[previous_row[i]]
@@ -1261,9 +1286,9 @@ static void bitmap_2d_sharpen(bitmap_data *bitmap, real sharpen_amount, short co
 						- negative_table[next_row[i + 4]], 0, PIXEL32_COMPONENT_MASK);
 				}
 
-				for (stop_index += 4; i < stop_index; i++)
+				for (stop_index += sizeof(pixel32); i < stop_index; i++)
 				{
-					short wrapped_i = i - 4*bitmap->width;
+					short wrapped_i = i - sizeof(pixel32)*bitmap->width;
 
 					dest_row[i] = (byte)PIN(-negative_table[previous_row[i - 4]]
 						- negative_table[previous_row[i]]
@@ -1492,7 +1517,7 @@ static void bitmap_2d_height_map(bitmap_data *bitmap, bool use_sharp_filter, boo
 			for (x = 0; x < bitmap->width; x++)
 			{
 				long filter_index = use_sharp_filter ? _height_map_filter_central_difference : _height_map_filter_sobel;
-				long sample_x[3] =
+				long cols[3] =
 				{
 					x == 0 ? (clamp ? 0 : bitmap->width - 1) : x - 1,
 					x,
@@ -1504,7 +1529,7 @@ static void bitmap_2d_height_map(bitmap_data *bitmap, bool use_sharp_filter, boo
 					y,
 					y == bitmap->height - 1 ? (clamp ? bitmap->height - 1 : 0) : y + 1
 				};
-				real nearby_heights[3][3];
+				real z[3][3];
 				real_vector3d normal;
 				long row;
 
@@ -1514,9 +1539,9 @@ static void bitmap_2d_height_map(bitmap_data *bitmap, bool use_sharp_filter, boo
 
 					for (column = 0; column <= 2; column++)
 					{
-						pixel32 pixel = *(pixel32 *)bitmap_2d_address(bitmap, (short)sample_x[column], (short)sample_y[row], 0);
+						pixel32 pixel = *(pixel32 *)bitmap_2d_address(bitmap, (short)cols[column], (short)sample_y[row], 0);
 
-						nearby_heights[row][column] = PIXEL32_RED(pixel) * scale;
+						z[row][column] = PIXEL32_RED(pixel) * scale;
 					}
 				}
 
@@ -1524,8 +1549,8 @@ static void bitmap_2d_height_map(bitmap_data *bitmap, bool use_sharp_filter, boo
 				{
 				case _height_map_filter_central_difference:
 				{
-					real dx = -1.0f * nearby_heights[1][0] + 1.0f * nearby_heights[1][2];
-					real dy = -1.0f * nearby_heights[0][1] + 1.0f * nearby_heights[2][1];
+					real dx = -1.0f * z[1][0] + 1.0f * z[1][2];
+					real dy = -1.0f * z[0][1] + 1.0f * z[2][1];
 
 					normal.i = -dx / 2.0f;
 					normal.j = -dy / 2.0f;
@@ -1534,12 +1559,12 @@ static void bitmap_2d_height_map(bitmap_data *bitmap, bool use_sharp_filter, boo
 				}
 				case _height_map_filter_sobel:
 				{
-					real dx = -1.0f * nearby_heights[0][0] + 1.0f * nearby_heights[0][2]
-						+ -2.0f * nearby_heights[1][0] + 2.0f * nearby_heights[1][2]
-						+ -1.0f * nearby_heights[2][0] + 1.0f * nearby_heights[2][2];
-					real dy = -1.0f * nearby_heights[0][0] + 1.0f * nearby_heights[2][0]
-						+ -2.0f * nearby_heights[0][1] + 2.0f * nearby_heights[2][1]
-						+ -1.0f * nearby_heights[0][2] + 1.0f * nearby_heights[2][2];
+					real dx = -1.0f * z[0][0] + 1.0f * z[0][2]
+						+ -2.0f * z[1][0] + 2.0f * z[1][2]
+						+ -1.0f * z[2][0] + 1.0f * z[2][2];
+					real dy = -1.0f * z[0][0] + 1.0f * z[2][0]
+						+ -2.0f * z[0][1] + 2.0f * z[2][1]
+						+ -1.0f * z[0][2] + 1.0f * z[2][2];
 
 					normal.i = -dx / 8.0f;
 					normal.j = -dy / 8.0f;
@@ -1561,9 +1586,9 @@ static void bitmap_2d_height_map(bitmap_data *bitmap, bool use_sharp_filter, boo
 					normalize3d(&normal);
 
 					output_alpha = PIXEL32_ALPHA(*(pixel32 *)bitmap_2d_address(bitmap, x, y, 0));
-					output_red = PIN(real_to_long_round((normal.i + 1.0f) / 2.0f * 255.0f + 0.5f), 0, 255);
-					output_green = PIN(real_to_long_round((normal.j + 1.0f) / 2.0f * 255.0f + 0.5f), 0, 255);
-					output_blue = PIN(real_to_long_round((normal.k + 1.0f) / 2.0f * 255.0f + 0.5f), 0, 255);
+					output_red = PIN(real_to_long_round(((normal.i + 1.0f) / 2.0f) * 255.0f + 0.5f), 0, 255);
+					output_green = PIN(real_to_long_round(((normal.j + 1.0f) / 2.0f) * 255.0f + 0.5f), 0, 255);
+					output_blue = PIN(real_to_long_round(((normal.k + 1.0f) / 2.0f) * 255.0f + 0.5f), 0, 255);
 
 					if (swap_axes)
 					{
@@ -1808,7 +1833,45 @@ static void bitmap_2d_compress_to_mipmap(bitmap_data const *source_bitmap, bitma
 	match_assert(THIS_FILE, 2444, MAX(1, destination_bitmap->depth >>destination_mipmap_index)== source_bitmap->depth);
 	match_assert(THIS_FILE, 2445, TEST_BIT(destination_bitmap->flags, _bitmap_compressed_bit));
 
+#ifdef _XBOX
 	match_halt(THIS_FILE, 2475);
+#else
+	long compressed_format;
+	long block_size;
+
+	switch (destination_bitmap->format)
+	{
+	case _bitmap_format_dxt1:
+		compressed_format = _xbox_d3dfmt_dxt1;
+		block_size = sizeof(HaloS3TC::S3TCBlockRGB);
+		break;
+	case _bitmap_format_dxt3:
+		compressed_format = _xbox_d3dfmt_dxt3;
+		block_size = sizeof(HaloS3TC::S3TCBlockAlpha4);
+		break;
+	case _bitmap_format_dxt5:
+		compressed_format = _xbox_d3dfmt_dxt5;
+		block_size = sizeof(HaloS3TC::S3TCBlockAlpha3);
+		break;
+	default:
+		match_vassert(THIS_FILE, 2458, false, "### ERROR unsupported compressed bitmap format");
+	}
+
+	long height = MAX(1, destination_bitmap->height >> destination_mipmap_index);
+	long width = MAX(1, destination_bitmap->width >> destination_mipmap_index);
+
+	XGCompressRect(
+		bitmap_mipmap_address(destination_bitmap, destination_mipmap_index),
+		compressed_format,
+		bitmap_mipmap_get_width(destination_bitmap, destination_mipmap_index) * block_size / k_compressed_block_dimension,
+		width,
+		height,
+		bitmap_mipmap_address(source_bitmap, 0),
+		_xbox_d3dfmt_lin_a8r8g8b8,
+		bitmap_mipmap_get_row_pitch(source_bitmap, 0),
+		0.0f,
+		0);
+#endif
 
 	return;
 }

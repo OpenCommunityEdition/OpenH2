@@ -1,14 +1,22 @@
 /* ---------- headers */
 
+#ifdef _XBOX
 #include <xtl.h>
+#endif
 #include "cseries/cseries.h"
+#ifdef _XBOX
 #include "cache/physical_memory_map.h"
 #include "cseries/debug_memory.h"
 #include "cseries/runtime_state.h"
+#endif
 #include "memory/static_arrays.h"
+#ifdef _XBOX
 #include "networking/online/voice_xbox.h"
+#endif
 #include "sound/platform_sound_effects_xbox.h"
+#ifdef _XBOX
 #include "sound/sound_dsound_xbox.h"
+#endif
 #include "tag_files/string_ids.h"
 
 /* ---------- constants */
@@ -46,6 +54,15 @@ enum
 
 /* ---------- types */
 
+#ifndef _XBOX
+/* the effect types of the Xbox's DirectSound that the code names */
+typedef enum _DSFX_EFFECT_TYPE
+{
+	DSFX_EFFECT_TYPE_DISTORTION = 4,
+	DSFX_EFFECT_TYPE_IIR2 = 10
+} DSFX_EFFECT_TYPE;
+#endif
+
 struct s_scatter_gather_entry
 {
 	unsigned long physical_address;
@@ -72,6 +89,8 @@ struct s_dsp_distortion_parameters
 {
 	unsigned long values[11];
 };
+
+#ifdef _XBOX
 
 struct s_dsp_effect_voice_definition
 {
@@ -445,6 +464,8 @@ void platform_sound_set_dsp_image_protection(bool writable)
 		}
 	}
 }
+
+#endif // _XBOX
 
 long platform_sound_effect_dsp_index_from_name(string_id dsp_effect_name)
 {

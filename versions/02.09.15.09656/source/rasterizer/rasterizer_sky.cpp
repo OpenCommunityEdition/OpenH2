@@ -148,9 +148,9 @@ void rasterizer_sky_draw(long render_model_index, real_matrix4x3 const *node_mat
 											rasterizer_shader_submit(material->shader.index, 0, _render_layer_transparent, pass_index, 0, 1024.0f);
 											rasterizer_solid_color_conspiracy();
 											D3DDevice::SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
-											rasterizer_submit_indices(D3DPT_TRIANGLESTRIP, TAG_BLOCK_GET_ELEMENT(&geometry_data->section.indices, part->strip_start_index, word), part->strip_length, material->shader.index);
+											rasterizer_submit_indices(D3DPT_TRIANGLESTRIP, TAG_BLOCK_GET_ELEMENT(&geometry_data->section.indices, part->indices_start_index, word), part->indices_length, material->shader.index);
 											render_submit_profile_increment(_render_submit_profile_type_visible, _render_submit_geometry_type_sky, _render_submit_attribute_calls);
-											render_submit_profile_add(_render_submit_profile_type_visible, _render_submit_geometry_type_sky, _render_submit_attribute_indices, part->strip_length);
+											render_submit_profile_add(_render_submit_profile_type_visible, _render_submit_geometry_type_sky, _render_submit_attribute_indices, part->indices_length);
 										}
 									}
 								}

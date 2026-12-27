@@ -43,11 +43,11 @@ struct s_bitmap_block_reference
 	real_point2d uv_speed;
 	tag_reference bitmap;
 	short render_depth_bias;
-	short unknown22;
+	short pad22;
 	real animation_fps;
-	point2d progress_bar_bottom_right;
+	point2d progress_bottom_left;
 	string_id name;
-	byte unknown30[0x8];
+	byte progress_scale[0x8];
 };
 
 class c_bitmap_widget : public c_user_interface_widget

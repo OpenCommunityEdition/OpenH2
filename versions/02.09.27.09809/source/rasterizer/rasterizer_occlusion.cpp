@@ -11,7 +11,7 @@
 #include "render/render.h"
 #include "tag_files/tag_group_tags.h"
 
-#include <xtl.h>
+#include "cseries/system_headers.h"
 
 /* ---------- constants */
 
@@ -232,6 +232,7 @@ void rasterizer_occlusion_update_visibility_test_results(
 				{
 					if (occlusion->valid_for_this_frame_flag)
 					{
+#ifdef _XBOX
 						bool done= false;
 						bool success= true;
 						long visible_pixel_count= 0;
@@ -326,7 +327,7 @@ void rasterizer_occlusion_update_visibility_test_results(
 
 								if (occlusion->user_data_size>=k_rasterizer_occlusion_user_data_size && *tag_index!=NONE)
 								{
-									lens_flare_definition *definition= (lens_flare_definition *)tag_get(LENS_FLARE_DEFINITION_TAG, *tag_index);
+									s_lens_flare_definition *definition= (s_lens_flare_definition *)tag_get(LENS_FLARE_DEFINITION_TAG, *tag_index);
 
 									fade_in_more_quickly= TEST_FLAG(definition->flags, _lens_flare_fade_in_more_quickly_bit);
 									fade_out_more_quickly= TEST_FLAG(definition->flags, _lens_flare_fade_out_more_quickly_bit);
@@ -369,6 +370,7 @@ void rasterizer_occlusion_update_visibility_test_results(
 						{
 							occlusion->persistent_occlusion= 0;
 						}
+#endif
 					}
 					else
 					{
@@ -481,11 +483,11 @@ long rasterizer_occlusion_submit(
 
 				if (throttle.warnings_left>0 && throttle.last_warning_frame_index<rasterizer_globals.frame_index - k_rasterizer_occlusion_warning_frame_interval)
 				{
-					char warning[512];
+					char message[512];
 
 					throttle.warnings_left--;
 					throttle.last_warning_frame_index= rasterizer_globals.frame_index;
-					csnzprintf(warning, sizeof(warning), "### WARNING same occlusion submitted twice in one frame!\n"
+					csnzprintf(message, sizeof(message), "### WARNING same occlusion submitted twice in one frame!\n"
 						"    first person=  %s\n"
 						"    player window= %d\n"
 						"    type=          %d\n"
@@ -515,11 +517,11 @@ long rasterizer_occlusion_submit(
 
 			if (throttle.warnings_left>0 && throttle.last_warning_frame_index<rasterizer_globals.frame_index - k_rasterizer_occlusion_warning_frame_interval)
 			{
-				char warning[512];
+				char message[512];
 
 				throttle.warnings_left--;
 				throttle.last_warning_frame_index= rasterizer_globals.frame_index;
-				csnzprintf(warning, sizeof(warning), "### WARNING failed to submit occlusion - no empty slots!\n"
+				csnzprintf(message, sizeof(message), "### WARNING failed to submit occlusion - no empty slots!\n"
 					"    first person=  %s\n"
 					"    player window= %d\n"
 					"    type=          %d\n"
@@ -611,6 +613,7 @@ void rasterizer_occlusion_iterate(
 				{
 					if (submit_visibility_tests)
 					{
+#ifdef _XBOX
 						long d3d_visibility_test_index= occlusion_index * k_rasterizer_occlusion_d3d_visibility_test_frame_count + test_frame;
 						bool skip_submit= false;
 						HRESULT hresult= D3D_OK;
@@ -732,6 +735,7 @@ void rasterizer_occlusion_iterate(
 								}
 							}
 						}
+#endif
 					}
 					else
 					{

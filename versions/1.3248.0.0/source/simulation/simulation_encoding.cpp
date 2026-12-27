@@ -1,0 +1,669 @@
+#include "mcc/vista.h"
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "game/aim_assist.h"
+#include "game/game.h"
+#include "game/player_control.h"
+#include "game/players.h"
+#include "math/integer_math.h"
+#include "math/real_math.h"
+#include "memory/bitstream.h"
+#include "memory/data.h"
+#include "networking/network_game_definitions.h"
+#include "networking/network_event.h"
+#include "networking/replication/replication_encoding.h"
+#include "scenario/scenario.h"
+#include "simulation/simulation_encoding.h"
+#include "simulation/simulation_update.h"
+#include "structures/structure_bsp_definitions.h"
+#include "units/unit_control.h"
+
+/* ---------- constants */
+
+#undef memcmp
+#undef memset
+#define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\simulation\\simulation_encoding.cpp"
+
+enum
+{
+	k_player_index_bits = 4,
+	k_simulation_player_update_count_bits = 5
+};
+
+/* ---------- prototypes */
+
+bool simulation_compare_quantized_node_space_positions(real_point3d const *position_a, real_point3d const *position_b, long axis_encoding_bit_count);
+
+/* ---------- globals */
+
+static real const k_player_action_autoaim_level_minimum = 0.0f;
+
+static real_rectangle3d const k_node_space_bounds = { -10.0f, 10.0f, -10.0f, 10.0f, -10.0f, 10.0f };
+
+static long_point3d wiggle_table[] =
+{
+	{ 0, 0, 1 },
+	{ 1, 1, 1 },
+	{ -1, 1, 1 },
+	{ 1, -1, 1 },
+	{ -1, -1, 1 },
+	{ 1, 1, -1 },
+	{ -1, 1, -1 },
+	{ 1, -1, -1 },
+	{ -1, -1, -1 },
+	{ 1, 0, 0 },
+	{ 0, 1, 0 },
+	{ -1, 0, 0 },
+	{ 0, -1, 0 },
+	{ 0, 0, -1 },
+};
+
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
+class c_profile_section_scoped
+{
+public:
+	explicit c_profile_section_scoped(wchar_t const *name)
+	{
+		profile_enter(name);
+	}
+
+	~c_profile_section_scoped()
+	{
+		profile_exit();
+	}
+};
+
+/* ---------- public code */
+
+void simulation_write_quantized_position(c_bitstream *packet, real_point3d const *position, long axis_encoding_bit_count, bool fixup_quantized_position_inside_bsp)
+{
+	c_profile_section_scoped profile(L"network_simulation_write_quantized_position");
+	structure_bsp *bsp = global_structure_bsp_get();
+	long_point3d point_quantization;
+
+	quantize_real_point3d(position, &bsp->world_bounds, axis_encoding_bit_count, &point_quantization);
+
+	if (fixup_quantized_position_inside_bsp)
+	{
+		real_point3d quantized_point;
+
+		dequantize_real_point3d(&point_quantization, &bsp->world_bounds, axis_encoding_bit_count, &quantized_point);
+
+		if (scenario_leaf_index_from_point(&quantized_point) == NONE && scenario_leaf_index_from_point(position) != NONE)
+		{
+			for (long wiggle_index = 0; wiggle_index < NUMBEROF(wiggle_table); wiggle_index++)
+			{
+				bool wiggle_point_quantization_is_valid = true;
+				long_point3d wiggled_point_quantization;
+
+				for (long axis = 0; axis < 3; axis++)
+				{
+					wiggled_point_quantization.n[axis] = point_quantization.n[axis] + wiggle_table[wiggle_index].n[axis];
+
+					if (wiggled_point_quantization.n[axis] < 0 || wiggled_point_quantization.n[axis] >= (1 << axis_encoding_bit_count))
+					{
+						wiggle_point_quantization_is_valid = false;
+						break;
+					}
+				}
+
+				if (wiggle_point_quantization_is_valid)
+				{
+					dequantize_real_point3d(&wiggled_point_quantization, &bsp->world_bounds, axis_encoding_bit_count, &quantized_point);
+
+					if (scenario_leaf_index_from_point(&quantized_point) != NONE)
+					{
+						point_quantization = wiggled_point_quantization;
+						break;
+					}
+				}
+			}
+		}
+	}
+
+	packet->write_point3d("point-quantization", &point_quantization, axis_encoding_bit_count);
+}
+
+long player_action_minimum_required_bits()
+{
+	long minimum_required_bits = 82;
+
+	return minimum_required_bits;
+}
+
+
+void simulation_read_quantized_position(c_bitstream *packet, real_point3d *position, long axis_encoding_bit_count)
+{
+	structure_bsp *bsp = global_structure_bsp_get();
+	long_point3d point_quantization;
+
+	packet->read_point3d("point-quantization", &point_quantization, axis_encoding_bit_count);
+	dequantize_real_point3d(&point_quantization, &bsp->world_bounds, axis_encoding_bit_count, position);
+}
+
+bool simulation_compare_quantized_positions(real_point3d const *position_a, real_point3d const *position_b, long axis_encoding_bit_count)
+{
+	structure_bsp *bsp = global_structure_bsp_get();
+	bool result = true;
+	long_point3d point_quantization_a;
+	long_point3d point_quantization_b;
+
+	quantize_real_point3d(position_a, &bsp->world_bounds, axis_encoding_bit_count, &point_quantization_a);
+	quantize_real_point3d(position_b, &bsp->world_bounds, axis_encoding_bit_count, &point_quantization_b);
+
+	for (long axis = 0; axis < 3; axis++)
+	{
+		result = result && abs(point_quantization_a.n[axis] - point_quantization_b.n[axis]) <= 1;
+	}
+
+	return result;
+}
+
+void simulation_write_quantized_node_space_position(c_bitstream *packet, real_point3d const *position, long axis_encoding_bit_count)
+{
+	long_point3d point_quantization;
+
+	match_assert(THIS_FILE, 152, packet);
+	match_assert(THIS_FILE, 153, position);
+
+	quantize_real_point3d(position, &k_node_space_bounds, axis_encoding_bit_count, &point_quantization);
+	packet->write_point3d("node-point-quantization", &point_quantization, axis_encoding_bit_count);
+}
+
+void simulation_read_quantized_node_space_position(c_bitstream *packet, real_point3d *position, long axis_encoding_bit_count)
+{
+	long_point3d point_quantization;
+
+	match_assert(THIS_FILE, 168, packet);
+	match_assert(THIS_FILE, 169, position);
+
+	packet->read_point3d("node-point-quantization", &point_quantization, axis_encoding_bit_count);
+	dequantize_real_point3d(&point_quantization, &k_node_space_bounds, axis_encoding_bit_count, position);
+}
+
+bool simulation_compare_quantized_node_space_positions(real_point3d const *position_a, real_point3d const *position_b, long axis_encoding_bit_count)
+{
+	bool result = true;
+	long_point3d point_quantization_a;
+	long_point3d point_quantization_b;
+
+	match_assert(THIS_FILE, 186, position_a);
+	match_assert(THIS_FILE, 187, position_b);
+
+	quantize_real_point3d(position_a, &k_node_space_bounds, axis_encoding_bit_count, &point_quantization_a);
+	quantize_real_point3d(position_b, &k_node_space_bounds, axis_encoding_bit_count, &point_quantization_b);
+
+	for (long axis = 0; axis < 3; axis++)
+	{
+		result = result && abs(point_quantization_a.n[axis] - point_quantization_b.n[axis]) <= 1;
+	}
+
+	return result;
+}
+
+bool player_action_compare(player_action const *action1, player_action *action2)
+{
+	bool actions_equal = true;
+	s_aim_assist_targeting_result const *aim_assist1;
+	s_aim_assist_targeting_result *aim_assist2;
+
+	match_assert(THIS_FILE, 394, action1);
+	match_assert(THIS_FILE, 395, action2);
+
+	aim_assist1 = &action1->aim_assist_data;
+	aim_assist2 = &action2->aim_assist_data;
+
+	actions_equal = actions_equal && c_bitstream::compare_quantized_reals(action1->desired_facing_angles.yaw, action2->desired_facing_angles.yaw, 0.0f, 2.0f * _pi, 13, false, true);
+	actions_equal = actions_equal && c_bitstream::compare_quantized_reals(action1->desired_facing_angles.pitch, action2->desired_facing_angles.pitch, -_pi, _pi, 12, false, false);
+	actions_equal = actions_equal && c_bitstream::compare_quantized_reals(action1->throttle.i, action2->throttle.i, -1.0f, 1.0f, 5, true, false);
+	actions_equal = actions_equal && c_bitstream::compare_quantized_reals(action1->throttle.j, action2->throttle.j, -1.0f, 1.0f, 5, true, false);
+	actions_equal = actions_equal && c_bitstream::compare_quantized_reals(action1->primary_trigger, action2->primary_trigger, 0.0f, 1.0f, 5, false, false);
+	actions_equal = actions_equal && c_bitstream::compare_quantized_reals(action1->secondary_trigger, action2->secondary_trigger, 0.0f, 1.0f, 5, false, false);
+	actions_equal = actions_equal && c_bitstream::compare_quantized_reals(aim_assist1->primary_autoaim_level, aim_assist2->primary_autoaim_level, k_player_action_autoaim_level_minimum, 1.0f, 4, false, false);
+	actions_equal = actions_equal && c_bitstream::compare_quantized_reals(aim_assist1->secondary_autoaim_level, aim_assist2->secondary_autoaim_level, k_player_action_autoaim_level_minimum, 1.0f, 4, false, false);
+
+	if (actions_equal)
+	{
+		action2->desired_facing_angles = action1->desired_facing_angles;
+		action2->throttle = action1->throttle;
+		action2->primary_trigger = action1->primary_trigger;
+		action2->secondary_trigger = action1->secondary_trigger;
+		aim_assist2->primary_autoaim_level = aim_assist1->primary_autoaim_level;
+		aim_assist2->secondary_autoaim_level = aim_assist1->secondary_autoaim_level;
+	}
+
+	return actions_equal;
+}
+
+void aim_assist_targeting_result_encode(c_bitstream *bitstream, s_aim_assist_targeting_result const *aim_assist);
+void aim_assist_targeting_result_decode(c_bitstream *bitstream, s_aim_assist_targeting_result *aim_assist);
+
+void player_action_encode(c_bitstream *packet, player_action const *action)
+{
+	match_assert(THIS_FILE, 227, packet);
+	match_assert(THIS_FILE, 228, action);
+	match_assert(THIS_FILE, 229, player_action_valid(action));
+
+	packet->write_integer64("control-flags", action->control_flags, 35);
+	packet->write_integer("action-flags", action->action_flags, 23);
+	packet->write_quantized_real("yaw", action->desired_facing_angles.yaw, 0.0f, 2.0f * _pi, 13, false);
+	packet->write_quantized_real("pitch", action->desired_facing_angles.pitch, -_pi, _pi, 12, false);
+	packet->write_quantized_real("throttle-x", action->throttle.i, -1.0f, 1.0f, 5, true);
+	packet->write_quantized_real("throttle-y", action->throttle.j, -1.0f, 1.0f, 5, true);
+	packet->write_quantized_real("trigger", action->primary_trigger, 0.0f, 1.0f, 5, false);
+	packet->write_quantized_real("secondary-trigger", action->secondary_trigger, 0.0f, 1.0f, 5, false);
+	packet->write_integer("weapon-set-identifier", action->desired_weapon_set.set_identifier + 1, 5);
+	packet->write_integer("primary-weapon-index", action->desired_weapon_set.weapon_indices[0] + 1, 3);
+	packet->write_integer("secondary-weapon-index", action->desired_weapon_set.weapon_indices[1] + 1, 3);
+	packet->write_integer("grenade-index", action->desired_grenade_index + 1, 2);
+	packet->write_integer("zoom-level", action->desired_zoom_level + 1, 2);
+	packet->write_integer("interaction-type", action->action_context.interaction.type, 4);
+
+	if (action->action_context.interaction.type != _player_interaction_none)
+	{
+		packet->write_integer("interaction-object", action->action_context.interaction.object_index, 32);
+
+		switch (action->action_context.interaction.type)
+		{
+		case _player_interaction_evict_from_vehicle:
+		case _player_interaction_enter_vehicle:
+		case _player_interaction_board_vehicle:
+			packet->write_integer("interaction-seat-index", action->action_context.interaction.seat_index, 5);
+			break;
+		case _player_interaction_pick_up_weapon:
+		case _player_interaction_pick_up_multiplayer_weapon:
+			packet->write_integer("interaction-pickup-flags", action->action_context.interaction.pick_up_flags, 4);
+			break;
+		}
+	}
+
+	packet->write_bool("melee-target-exists", action->action_context.melee_target_unit_index != NONE);
+
+	if (action->action_context.melee_target_unit_index != NONE)
+	{
+		packet->write_integer("melee-target-unit", action->action_context.melee_target_unit_index, 32);
+	}
+
+	aim_assist_targeting_result_encode(packet, &action->aim_assist_data);
+}
+
+bool player_action_decode(c_bitstream *packet, player_action *action)
+{
+	bool decode_success = true;
+
+	match_assert(THIS_FILE, 305, packet);
+	match_assert(THIS_FILE, 306, action);
+
+	player_action_clear(action);
+
+	action->control_flags = packet->read_integer64("control-flags", 35);
+	action->action_flags = packet->read_integer("action-flags", 23);
+	action->desired_facing_angles.yaw = packet->read_quantized_real("yaw", 0.0f, 2.0f * _pi, 13, false);
+	action->desired_facing_angles.pitch = packet->read_quantized_real("pitch", -_pi, _pi, 12, false);
+	action->throttle.i = packet->read_quantized_real("throttle-x", -1.0f, 1.0f, 5, true);
+	action->throttle.j = packet->read_quantized_real("throttle-y", -1.0f, 1.0f, 5, true);
+	action->primary_trigger = packet->read_quantized_real("trigger", 0.0f, 1.0f, 5, false);
+	action->secondary_trigger = packet->read_quantized_real("secondary-trigger", 0.0f, 1.0f, 5, false);
+	action->desired_weapon_set.set_identifier = (short)(packet->read_integer("weapon-set-identifier", 5) - 1);
+	action->desired_weapon_set.weapon_indices[0] = (char)(packet->read_integer("primary-weapon-index", 3) - 1);
+	action->desired_weapon_set.weapon_indices[1] = (char)(packet->read_integer("secondary-weapon-index", 3) - 1);
+	action->desired_grenade_index = (short)(packet->read_integer("grenade-index", 2) - 1);
+	action->desired_zoom_level = (short)(packet->read_integer("zoom-level", 2) - 1);
+	action->action_context.interaction.type = (short)packet->read_integer("interaction-type", 4);
+
+	if (action->action_context.interaction.type != _player_interaction_none)
+	{
+		action->action_context.interaction.object_index = packet->read_integer("interaction-object", 32);
+
+		switch (action->action_context.interaction.type)
+		{
+		case _player_interaction_evict_from_vehicle:
+		case _player_interaction_enter_vehicle:
+		case _player_interaction_board_vehicle:
+			action->action_context.interaction.seat_index = (short)packet->read_integer("interaction-seat-index", 5);
+			break;
+		case _player_interaction_pick_up_weapon:
+		case _player_interaction_pick_up_multiplayer_weapon:
+			action->action_context.interaction.pick_up_flags = (byte)packet->read_integer("interaction-pickup-flags", 4);
+			break;
+		}
+	}
+	else
+	{
+		action->action_context.interaction.object_index = NONE;
+	}
+
+	if (packet->read_bool("melee-target-exists"))
+	{
+		action->action_context.melee_target_unit_index = packet->read_integer("melee-target-unit", 32);
+	}
+	else
+	{
+		action->action_context.melee_target_unit_index = NONE;
+	}
+
+	aim_assist_targeting_result_decode(packet, &action->aim_assist_data);
+	decode_success = decode_success && player_action_valid(action);
+
+	return decode_success;
+}
+
+void simulation_player_update_encode(c_bitstream *packet, simulation_player_update const *player_update)
+{
+	match_assert(THIS_FILE, 438, packet);
+	match_assert(THIS_FILE, 439, player_update);
+	match_assert(THIS_FILE, 440, player_update->update_type>=0 && player_update->update_type<k_simulation_player_update_type_count);
+
+	packet->write_integer("player-index", player_update->player_index, k_player_index_bits);
+	packet->write_raw_data("player-identifier", &player_update->player_identifier, SIZEOF_BITS(player_update->player_identifier));
+	packet->write_integer("update-type", player_update->update_type, 3);
+
+	if (player_update->update_type == _simulation_player_update_type_added)
+	{
+		packet->write_bool("player-left-game", player_update->player_left_game);
+
+		if (!player_update->player_left_game)
+		{
+			packet->write_raw_data("machine-identifier", &player_update->machine_identifier, SIZEOF_BITS(player_update->machine_identifier));
+			packet->write_integer("user-index", player_update->user_index, 2);
+			packet->write_integer("controller-index", player_update->controller_index, 2);
+		}
+		else
+		{
+			match_assert(THIS_FILE, 459, memcmp(&player_update->machine_identifier, g_zero_buffer, sizeof(player_update->machine_identifier))==0);
+			match_assert(THIS_FILE, 460, player_update->user_index==NONE);
+			match_assert(THIS_FILE, 461, player_update->controller_index==k_no_controller);
+		}
+	}
+
+	if (player_update->update_type == _simulation_player_update_type_added || player_update->update_type == _simulation_player_update_type_configuration)
+	{
+		player_configuration_encode(packet, &player_update->player_data);
+	}
+
+	if (player_update->update_type == _simulation_player_update_type_swap)
+	{
+		packet->write_integer("swap-player-index", player_update->swap_player_index, k_player_index_bits);
+		packet->write_raw_data("swap-player-identifier", &player_update->swap_player_identifier, SIZEOF_BITS(player_update->swap_player_identifier));
+	}
+}
+
+bool simulation_player_update_decode(c_bitstream *packet, simulation_player_update *player_update)
+{
+	bool success = true;
+
+	match_assert(THIS_FILE, 488, packet);
+	match_assert(THIS_FILE, 489, player_update);
+
+	player_update->player_index = packet->read_integer("player-index", k_player_index_bits);
+	packet->read_raw_data("player-identifier", &player_update->player_identifier, SIZEOF_BITS(player_update->player_identifier));
+	player_update->update_type = packet->read_integer("update-type", 3);
+
+	if (player_update->player_index >= 0 && player_update->player_index < k_maximum_players && player_update->update_type >= 0 && player_update->update_type < k_simulation_player_update_type_count)
+	{
+		if (player_update->update_type == _simulation_player_update_type_added)
+		{
+			player_update->player_left_game = packet->read_bool("player-left-game");
+
+			if (!player_update->player_left_game)
+			{
+				packet->read_raw_data("machine-identifier", &player_update->machine_identifier, SIZEOF_BITS(player_update->machine_identifier));
+				player_update->user_index = packet->read_integer("user-index", 2);
+				player_update->controller_index = (e_controller_index)packet->read_integer("controller-index", 2);
+
+				success = success && player_update->user_index >= 0 && player_update->user_index < k_number_of_users;
+				success = success && player_update->controller_index >= 0 && player_update->controller_index < k_number_of_controllers;
+			}
+			else
+			{
+				memset(&player_update->machine_identifier, 0, sizeof(s_machine_identifier));
+				player_update->user_index = NONE;
+				player_update->controller_index = k_no_controller;
+			}
+		}
+
+		if (player_update->update_type == _simulation_player_update_type_added || player_update->update_type == _simulation_player_update_type_configuration)
+		{
+			success = success && player_configuration_decode(packet, &player_update->player_data);
+		}
+
+		if (player_update->update_type == _simulation_player_update_type_swap)
+		{
+			player_update->swap_player_index = packet->read_integer("swap-player-index", k_player_index_bits);
+			packet->read_raw_data("swap-player-identifier", &player_update->swap_player_identifier, SIZEOF_BITS(player_update->swap_player_identifier));
+
+			success = success && player_update->swap_player_index >= 0 && player_update->swap_player_index < k_maximum_players;
+			success = success && player_update->swap_player_index != player_update->player_index;
+		}
+	}
+	else
+	{
+		success = false;
+	}
+
+	return success;
+}
+
+void simulation_machine_update_encode(c_bitstream *packet, simulation_machine_update const *machine_update)
+{
+	match_assert(THIS_FILE, 555, packet);
+	match_assert(THIS_FILE, 556, machine_update);
+
+	packet->write_integer("machine-valid-mask", machine_update->machine_valid_mask, k_maximum_machines);
+
+	for (long machine_index = 0; machine_index < k_maximum_machines; machine_index++)
+	{
+		if (TEST_BIT(machine_update->machine_valid_mask, machine_index))
+		{
+			packet->write_raw_data("machine-identifier", &machine_update->machine_identifiers[machine_index], SIZEOF_BITS(machine_update->machine_identifiers[machine_index]));
+		}
+		else
+		{
+			match_assert(THIS_FILE, 570, memcmp(&machine_update->machine_identifiers[machine_index], g_zero_buffer, sizeof(machine_update->machine_identifiers[machine_index]))==0);
+		}
+	}
+}
+
+
+bool simulation_machine_update_decode(c_bitstream *packet, simulation_machine_update *machine_update)
+{
+	bool success = true;
+
+	match_assert(THIS_FILE, 584, packet);
+	match_assert(THIS_FILE, 585, machine_update);
+
+	machine_update->machine_valid_mask = packet->read_integer("machine-valid-mask", k_maximum_machines);
+
+	for (long machine_index = 0; machine_index < k_maximum_machines; machine_index++)
+	{
+		if (TEST_BIT(machine_update->machine_valid_mask, machine_index))
+		{
+			packet->read_raw_data("machine-identifier", &machine_update->machine_identifiers[machine_index], SIZEOF_BITS(machine_update->machine_identifiers[machine_index]));
+		}
+		else
+		{
+			memset(&machine_update->machine_identifiers[machine_index], 0, sizeof(s_machine_identifier));
+		}
+	}
+
+	success = success && !packet->error_occurred();
+
+	return success;
+}
+
+
+void determinism_verification_encode(c_bitstream *packet, s_determinism_verification const *verification);
+bool determinism_verification_decode(c_bitstream *packet, s_determinism_verification *verification);
+
+void simulation_update_encode(c_bitstream *packet, simulation_update const *update)
+{
+	long starting_position = packet->get_current_bit_position();
+
+	match_assert(THIS_FILE, 618, packet);
+	match_assert(THIS_FILE, 619, update);
+
+	packet->write_integer("update-number", update->update_number, 32);
+	packet->write_integer("flags", update->flags.get_unsafe(), 4);
+	packet->write_integer("player-flags", update->valid_player_mask, k_maximum_players);
+
+	for (long player_index = 0; player_index < k_maximum_players; player_index++)
+	{
+		if (TEST_BIT(update->valid_player_mask, player_index))
+		{
+			player_action_encode(packet, &update->player_actions[player_index]);
+		}
+	}
+
+	packet->write_bool("machine-update-exists", update->machine_update_valid);
+	if (update->machine_update_valid)
+	{
+		simulation_machine_update_encode(packet, &update->machine_update);
+	}
+
+	packet->write_bool("has-player-prediction", (update->valid_player_prediction_mask.get_unsafe() & MASK(k_maximum_players)) != 0);
+	if ((update->valid_player_prediction_mask.get_unsafe() & MASK(k_maximum_players)) != 0)
+	{
+		packet->write_integer("valid-player-prediction-mask", update->valid_player_prediction_mask.get_unsafe(), k_maximum_players);
+		for (long player_index = 0; player_index < k_maximum_players; player_index++)
+		{
+			if (update->valid_player_prediction_mask.test(player_index))
+			{
+				player_prediction_encode(packet, &update->player_prediction[player_index], false);
+			}
+		}
+	}
+
+	packet->write_integer("verify-game-time", update->verify_game_time, 32);
+	packet->write_integer("verify-random", update->verify_random_seed, 32);
+	packet->write_bool("determinism-verification-exists", true);
+	determinism_verification_encode(packet, &update->determinism_verification);
+
+	long pre_queues_encoded_bits = packet->get_current_bit_position() - starting_position;
+	long pre_queues_encoded_size = (pre_queues_encoded_bits + 7) / 8;
+	match_assert(THIS_FILE, 675, pre_queues_encoded_size > 0);
+	if (pre_queues_encoded_size > 0x1800)
+	{
+		NETWORK_EVENT(_network_event_level_critical, ("networking:simulation:encoding: encoded simulation update (no queues) exceeding estimate [%d > %d]", pre_queues_encoded_size, 0x1800));
+	}
+	update->bookkeeping_simulation_queue.encode(packet);
+	update->game_simulation_queue.encode(packet);
+}
+
+bool simulation_update_decode(c_bitstream *packet, simulation_update *update)
+{
+	bool success = true;
+
+	match_assert(THIS_FILE, 696, packet);
+	match_assert(THIS_FILE, 697, update);
+
+	update->update_number = packet->read_integer("update-number", 32);
+	update->flags.set_unsafe((word)packet->read_integer("flags", 4));
+	update->valid_player_mask = packet->read_integer("player-flags", k_maximum_players);
+
+	for (long player_index = 0; player_index < k_maximum_players; player_index++)
+	{
+		if (TEST_BIT(update->valid_player_mask, player_index))
+		{
+			success = success && player_action_decode(packet, &update->player_actions[player_index]);
+		}
+	}
+
+	update->machine_update_valid = packet->read_bool("machine-update-exists");
+	if (update->machine_update_valid)
+	{
+		success = success && simulation_machine_update_decode(packet, &update->machine_update);
+	}
+
+	if (packet->read_bool("has-player-prediction"))
+	{
+		update->valid_player_prediction_mask.set_unsafe(packet->read_integer("valid-player-prediction-mask", k_maximum_players));
+		for (long player_index = 0; player_index < k_maximum_players; player_index++)
+		{
+			if (update->valid_player_prediction_mask.test(player_index))
+			{
+				success = success && player_prediction_decode(packet, &update->player_prediction[player_index], false);
+			}
+		}
+	}
+
+	update->verify_game_time = packet->read_integer("verify-game-time", 32);
+	update->verify_random_seed = packet->read_integer("verify-random", 32);
+	if (packet->read_bool("determinism-verification-exists"))
+	{
+		success = success && determinism_verification_decode(packet, &update->determinism_verification);
+	}
+
+	success = success && update->bookkeeping_simulation_queue.decode(packet);
+	success = success && update->game_simulation_queue.decode(packet);
+	success = success && !packet->error_occurred() && !packet->overflowed();
+	success = success && update->verify_game_time >= 0;
+	success = success && update->update_number >= 0;
+	if (!success)
+	{
+		update->bookkeeping_simulation_queue.dispose();
+		update->game_simulation_queue.dispose();
+	}
+	return success;
+}
+
+bool simulation_update_compare(simulation_update const *update1, simulation_update *update2)
+{
+	bool equal = true;
+
+	if (update1->valid_player_mask != update2->valid_player_mask)
+	{
+		equal = false;
+	}
+	else
+	{
+		for (long player_index = 0; player_index < k_maximum_players; player_index++)
+		{
+			if (TEST_BIT(update1->valid_player_mask, player_index))
+			{
+				equal = equal && player_action_compare(&update1->player_actions[player_index], &update2->player_actions[player_index]);
+			}
+		}
+
+		if (update1->valid_player_prediction_mask == update2->valid_player_prediction_mask)
+		{
+			for (long player_index = 0; player_index < k_maximum_players; player_index++)
+			{
+				if (update1->valid_player_prediction_mask.test(player_index) && equal)
+				{
+					equal = player_prediction_compare(&update1->player_prediction[player_index], &update2->player_prediction[player_index]);
+					if (!equal)
+					{
+						NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:update:compare: player prediction not equal [player %d]", player_index));
+					}
+				}
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:update:compare: player prediction mask not equal"));
+			equal = false;
+		}
+
+		if (equal)
+		{
+			equal = update1->bookkeeping_simulation_queue.compare(&update2->bookkeeping_simulation_queue);
+			if (!equal)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:update:compare: bookkeeping simulation queues not equal"));
+			}
+		}
+		if (equal)
+		{
+			equal = update1->game_simulation_queue.compare(&update2->game_simulation_queue);
+			if (!equal)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:update:compare: game simulation queues not equal"));
+			}
+		}
+	}
+	return equal;
+}

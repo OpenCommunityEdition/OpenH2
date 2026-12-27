@@ -144,11 +144,11 @@ static void _data_packet_verify(data_packet_definition *packet_definition, short
 				break;
 			case __pack_array:
 				{
-					short packet_byte_count;
+					short local_byte_count;
 					short field_count;
 
-					_data_packet_verify(packet_definition, &packet_byte_count, field + 1, &field_count);
-					size = packet_byte_count * field->count + sizeof(short);
+					_data_packet_verify(packet_definition, &local_byte_count, field + 1, &field_count);
+					size = local_byte_count * field->count + sizeof(short);
 					field += field_count;
 				}
 				break;

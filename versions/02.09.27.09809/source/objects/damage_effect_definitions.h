@@ -225,4 +225,12 @@ struct s_damage_effect_definition
 	damage_breaking_effect_definition breaking_effect;
 };
 
+#ifdef TAG_BUILD
+
+/* ---------- globals */
+
+extern tag_reference_definition global_damage_reference;
+
+#endif
+
 #endif // __DAMAGE_EFFECT_DEFINITIONS_H__

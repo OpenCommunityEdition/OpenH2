@@ -1281,13 +1281,13 @@ bool point_in_triangle3d(real_point3d const *point, real_point3d const *p0, real
 
 			if (up > -k_real_epsilon)
 			{
-				real_vector2d v;
-				project_point3d((real_point3d const *)&e1, projection_axis, projection_sign, (real_point2d *)&v);
+				real_vector2d v2;
+				project_point3d((real_point3d const *)&e1, projection_axis, projection_sign, (real_point2d *)&v2);
 
-				real pv = cross_product2d(&p, &v);
+				real pv = cross_product2d(&p, &v2);
 				if (pv > -k_real_epsilon)
 				{
-					real uv = cross_product2d(&u, &v);
+					real uv = cross_product2d(&u, &v2);
 					if ((uv < -k_real_epsilon || uv > k_real_epsilon) && up + pv <= uv + k_real_epsilon)
 					{
 						real oouv = 1.0f / uv;
@@ -3729,7 +3729,7 @@ real normalize3d_with_default(real_vector3d *v, real_vector3d const *default_vec
 	return magnitude;
 }
 
-/* The angles are packed in a point: x is the roll, y the yaw and z the pitch. */
+/* The angles are packed in a point: x is the pitch, y the yaw and z the roll. */
 void quaternion_to_euler_angles(real_quaternion const *quaternion, real_point3d *euler)
 {
 	match_assert(THIS_FILE, 4551, quaternion);

@@ -33,7 +33,7 @@ struct s_widget_animation_definition
 	tag_block outro_keyframes;
 	long idle_period_milliseconds;
 	short idle_loop_mode;
-	short unknown22;
+	short pad22;
 	tag_block idle_keyframes;
 };
 

@@ -109,16 +109,22 @@
 #include "render/render_water.h"
 #include "render/render_weather.h"
 #include "saved_games/game_state.h"
+#ifdef TAG_BUILD
+#include "scenario/scenario_resource_definitions.h"
+#endif
 #include "simulation/simulation.h"
 #include "sound/game_sound.h"
+#include "sound/sound_cache_file_definitions.h"
 #include "sound/sound_dsound_xbox.h"
 #include "sound/sound_manager.h"
 #include "structures/structure_detail_objects.h"
 #include "structures/structure_lightmap_definitions.h"
 #include "structures/structures.h"
+#include "tag_files/tag_group_dependencies.h"
 #include "tag_files/windows_file_wrappers.h"
 #include "text/font_cache.h"
 #include "units/bipeds.h"
+#include "units/dialogue_definitions.h"
 #include "units/unit_animation.h"
 #include "units/units.h"
 #include "units/vehicles.h"
@@ -139,6 +145,10 @@
 
 /* ---------- globals */
 
+#ifndef _XBOX
+extern bool g_suppress_pathfinding_generation;
+extern bool object_placement_recreate_locked_objects;
+#endif
 
 bool e3;
 
@@ -155,7 +165,11 @@ HS_GLOBAL_EXTERNAL(framerate_infinite, _hs_type_boolean, &debug_disable_frame_ra
 HS_GLOBAL_EXTERNAL(framerate_debug, _hs_type_boolean, &debug_frame_rate);
 HS_GLOBAL_EXTERNAL(framerate_use_system_time, _hs_type_boolean, &debug_frame_rate_based_on_system_time);
 HS_GLOBAL_EXTERNAL(framerate_stabilization, _hs_type_boolean, &debug_frame_rate_stabilization);
+#ifdef _XBOX
 HS_GLOBAL_EXTERNAL(debug_physical_memory, _hs_type_boolean, &debug_physical_memory);
+#else
+HS_GLOBAL_EXTERNAL(debug_physical_memory, _hs_type_boolean, NULL);
+#endif
 HS_GLOBAL_EXTERNAL(terminal_render, _hs_type_boolean, &g_terminal_render_enable);
 HS_GLOBAL_EXTERNAL_DEBUG(console_dump_to_file, _hs_type_boolean, &console_dump_to_file);
 HS_GLOBAL_EXTERNAL(console_dump_to_debug_display, _hs_type_boolean, &console_dump_to_debug_display);
@@ -175,7 +189,7 @@ HS_GLOBAL_EXTERNAL(rasterizer_flicker_filter, _hs_type_long_integer, &rasterizer
 HS_GLOBAL_EXTERNAL(rasterizer_soft_display_filter, _hs_type_boolean, &rasterizer_debug_options.soft_display_filter);
 HS_GLOBAL_EXTERNAL(rasterizer_stats, _hs_type_short_integer, &rasterizer_debug_options.stats);
 HS_GLOBAL_EXTERNAL(rasterizer_mode, _hs_type_short_integer, &rasterizer_debug_options.mode);
-HS_GLOBAL_EXTERNAL(rasterizer_wireframe, _hs_type_boolean, &rasterizer_debug_options.wireframe);
+HS_GLOBAL_EXTERNAL(rasterizer_wireframe, _hs_type_boolean, &rasterizer_debug_options.wireframe_enabled);
 HS_GLOBAL_EXTERNAL(rasterizer_gamma_power, _hs_type_real, &rasterizer_debug_options.gamma_power);
 HS_GLOBAL_EXTERNAL(rasterizer_shaders, _hs_type_boolean, &rasterizer_debug_options.shaders);
 HS_GLOBAL_EXTERNAL(rasterizer_shader_submit_unified, _hs_type_boolean, &rasterizer_debug_options.shader_submit_unified);
@@ -458,7 +472,11 @@ HS_GLOBAL_EXTERNAL(cheat_medusa, _hs_type_boolean, &cheat.medusa);
 HS_GLOBAL_EXTERNAL(cheat_omnipotent, _hs_type_boolean, &cheat.omnipotent);
 HS_GLOBAL_EXTERNAL(cheat_controller, _hs_type_boolean, &cheat.controller_enabled);
 HS_GLOBAL_EXTERNAL(cheat_chevy, _hs_type_boolean, &cheat.chevy);
+#ifdef _XBOX
 HS_GLOBAL_EXTERNAL(debug_simulate_gamepad, _hs_type_long_integer, NULL);
+#else
+HS_GLOBAL_EXTERNAL(debug_simulate_gamepad, _hs_type_long_integer, &g_simulated_controller_index);
+#endif
 HS_GLOBAL_EXTERNAL(effects_corpse_nonviolent, _hs_type_boolean, &effects_corpse_nonviolent);
 HS_GLOBAL_EXTERNAL_DEBUG(debug_effects_nonviolent, _hs_type_boolean, &debug_effects_nonviolent);
 HS_GLOBAL_EXTERNAL_DEBUG(debug_effects_locations, _hs_type_boolean, &debug_effects_locations);
@@ -466,7 +484,11 @@ HS_GLOBAL_EXTERNAL(effects_enable, _hs_type_boolean, &effects_enable);
 HS_GLOBAL_EXTERNAL(debug_effects_allocation, _hs_type_boolean, &debug_effects_allocation);
 HS_GLOBAL_EXTERNAL(debug_effects_play_distances, _hs_type_boolean, &debug_effects_play_distances);
 HS_GLOBAL_EXTERNAL(sound_global_room_gain, _hs_type_real, &sound_global_room_gain);
+#ifdef _XBOX
 HS_GLOBAL_EXTERNAL(enable_pc_sound, _hs_type_boolean, NULL);
+#else
+HS_GLOBAL_EXTERNAL(enable_pc_sound, _hs_type_boolean, &enable_pc_sound);
+#endif
 HS_GLOBAL_EXTERNAL(debug_sound_cache, _hs_type_boolean, &debug_sound_cache);
 HS_GLOBAL_EXTERNAL(debug_sound, _hs_type_boolean, &debug_sound);
 HS_GLOBAL_EXTERNAL(debug_looping_sound, _hs_type_boolean, &debug_looping_sound);
@@ -537,7 +559,11 @@ HS_GLOBAL_EXTERNAL(profile_dump_one_frame, _hs_type_boolean, &profile_dump_one_f
 HS_GLOBAL_EXTERNAL(profile_interval_dump, _hs_type_boolean, &profile_interval_dump_enable);
 HS_GLOBAL_EXTERNAL(profile_interval_dump_threshold, _hs_type_real, &profile_interval_dump_threshold);
 HS_GLOBAL_EXTERNAL(profile_interval_dump_suppression_timeout, _hs_type_real, &profile_interval_dump_suppression_timeout);
+#ifdef _XBOX
 HS_GLOBAL_EXTERNAL(profile_fastcap_profile_buffer_size_bytes, _hs_type_long_integer, &profile_fastcap_profile_buffer_size_bytes);
+#else
+HS_GLOBAL_EXTERNAL(profile_fastcap_profile_buffer_size_bytes, _hs_type_long_integer, NULL);
+#endif
 HS_GLOBAL_EXTERNAL(render_environment, _hs_type_boolean, &render_environment_enabled);
 HS_GLOBAL_EXTERNAL(render_objects, _hs_type_boolean, &render_objects_enabled);
 HS_GLOBAL_EXTERNAL(render_instanced_geometry, _hs_type_boolean, &render_instanced_geometry_enabled);
@@ -748,7 +774,11 @@ HS_GLOBAL_EXTERNAL(debug_obstacle_path_start_sector_index, _hs_type_long_integer
 HS_GLOBAL_EXTERNAL(debug_obstacle_path_goal_point_x, _hs_type_real, &debug_obstacle_path_goal_point.x);
 HS_GLOBAL_EXTERNAL(debug_obstacle_path_goal_point_y, _hs_type_real, &debug_obstacle_path_goal_point.y);
 HS_GLOBAL_EXTERNAL(debug_obstacle_path_goal_sector_index, _hs_type_long_integer, &debug_obstacle_path_goal_sector_index);
+#ifdef _XBOX
 HS_GLOBAL_EXTERNAL(suppress_pathfinding_generation, _hs_type_boolean, NULL);
+#else
+HS_GLOBAL_EXTERNAL(suppress_pathfinding_generation, _hs_type_boolean, &g_suppress_pathfinding_generation);
+#endif
 HS_GLOBAL_EXTERNAL(enable_pathfinding_generation_xbox, _hs_type_boolean, NULL);
 HS_GLOBAL_EXTERNAL(debug_camera, _hs_type_boolean, &debug_camera);
 HS_GLOBAL_EXTERNAL(debug_tangent_space, _hs_type_boolean, &debug_tangent_space);
@@ -1141,9 +1171,15 @@ HS_GLOBAL_EXTERNAL(cinematic_letterbox_style, _hs_type_long_integer, &g_letter_b
 HS_GLOBAL_EXTERNAL(run_game_scripts, _hs_type_boolean, &g_run_game_scripts);
 HS_GLOBAL_EXTERNAL(vehicle_status_display, _hs_type_boolean, &vehicle_status_display);
 HS_GLOBAL_EXTERNAL(biped_meter_display, _hs_type_boolean, &biped_meter_display);
+#ifdef _XBOX
 HS_GLOBAL_EXTERNAL(display_verbose_disk_usage, _hs_type_boolean, &display_verbose_disk_usage);
 HS_GLOBAL_EXTERNAL(display_disk_usage, _hs_type_boolean, &display_disk_usage);
 HS_GLOBAL_EXTERNAL(default_scenario_ai_type, _hs_type_long_integer, NULL);
+#else
+HS_GLOBAL_EXTERNAL(display_verbose_disk_usage, _hs_type_boolean, NULL);
+HS_GLOBAL_EXTERNAL(display_disk_usage, _hs_type_boolean, NULL);
+HS_GLOBAL_EXTERNAL(default_scenario_ai_type, _hs_type_long_integer, &default_scenario_ai_type);
+#endif
 HS_GLOBAL_EXTERNAL(bitmap_downsample, _hs_type_boolean, NULL);
 HS_GLOBAL_EXTERNAL(debug_menu_enabled, _hs_type_boolean, &debug_menu_enabled);
 HS_GLOBAL_EXTERNAL(catch_exceptions, _hs_type_boolean, &g_catch_exceptions);
@@ -1154,8 +1190,13 @@ HS_GLOBAL_EXTERNAL(debug_first_person_hide_overlay, _hs_type_boolean, &debug_fir
 HS_GLOBAL_EXTERNAL(debug_first_person_hide_pitch_turn, _hs_type_boolean, &debug_first_person_hide_pitch_turn);
 HS_GLOBAL_EXTERNAL(debug_first_person_hide_ammo, _hs_type_boolean, &debug_first_person_hide_ammo);
 HS_GLOBAL_EXTERNAL(global_playtest_mode, _hs_type_boolean, &global_playtest_mode);
+#ifdef _XBOX
 HS_GLOBAL_EXTERNAL(g_override_logon_task, _hs_type_boolean, &g_override_logon_task);
 HS_GLOBAL_EXTERNAL(g_logon_task_override_result_code, _hs_type_long_integer, &g_logon_task_override_result_code);
+#else
+HS_GLOBAL_EXTERNAL(g_override_logon_task, _hs_type_boolean, NULL);
+HS_GLOBAL_EXTERNAL(g_logon_task_override_result_code, _hs_type_long_integer, NULL);
+#endif
 HS_GLOBAL_EXTERNAL(render_comment_flags, _hs_type_boolean, &render_comment_flags);
 HS_GLOBAL_EXTERNAL(render_comment_flags_text, _hs_type_boolean, &render_comment_flags_text);
 HS_GLOBAL_EXTERNAL(render_comment_flags_look_at, _hs_type_boolean, &render_comment_flags_look_at);
@@ -1170,15 +1211,27 @@ HS_GLOBAL_EXTERNAL(banshee_full_gravity_speed, _hs_type_real, &k_TUNING_HACK_ful
 HS_GLOBAL_EXTERNAL(banshee_strafe_boost_scale_factor, _hs_type_real, &k_TUNING_HACK_strafe_boost_scale_factor);
 HS_GLOBAL_EXTERNAL(banshee_finger_off_stick_deceleration_factor, _hs_type_real, &k_TUNING_HACK_finger_off_stick_deceleration_factor);
 HS_GLOBAL_EXTERNAL(banshee_cruising_throttle, _hs_type_real, &k_TUNING_HACK_cruising_throttle);
+#ifdef _XBOX
 HS_GLOBAL_EXTERNAL(debug_tag_dependencies, _hs_type_boolean, NULL);
+#else
+HS_GLOBAL_EXTERNAL(debug_tag_dependencies, _hs_type_boolean, &debug_tag_dependencies);
+#endif
 HS_GLOBAL_EXTERNAL(disable_network_hopper_download, _hs_type_boolean, &disable_network_hopper_download);
 HS_GLOBAL_EXTERNAL(disable_network_configuration_download, _hs_type_boolean, &disable_network_configuration_download);
 HS_GLOBAL_EXTERNAL(disable_message_of_the_day_download, _hs_type_boolean, &disable_message_of_the_day_download);
 HS_GLOBAL_EXTERNAL(check_system_heap, _hs_type_boolean, &check_system_heap);
+#ifdef _XBOX
 HS_GLOBAL_EXTERNAL(always_dirty_structure_objects, _hs_type_boolean, NULL);
+#else
+HS_GLOBAL_EXTERNAL(always_dirty_structure_objects, _hs_type_boolean, &object_placement_recreate_locked_objects);
+#endif
 HS_GLOBAL_EXTERNAL(ui_time_scale, _hs_type_real, &g_ui_time_scale);
 HS_GLOBAL_EXTERNAL(ui_display_memory, _hs_type_boolean, &g_display_ui_memory);
+#ifdef _XBOX
 HS_GLOBAL_EXTERNAL(editor_strip_dialogue_sounds, _hs_type_boolean, NULL);
+#else
+HS_GLOBAL_EXTERNAL(editor_strip_dialogue_sounds, _hs_type_boolean, &editor_strip_dialogue_sounds);
+#endif
 HS_GLOBAL_EXTERNAL(data_mine_player_update_interval, _hs_type_long_integer, &g_sp_player_update_interval);
 HS_GLOBAL_EXTERNAL(data_mine_debug_menu_interval, _hs_type_long_integer, &g_sp_debug_menu_update_interval);
 HS_GLOBAL_EXTERNAL(force_player_walking, _hs_type_boolean, &force_player_walking);
@@ -1190,7 +1243,11 @@ HS_GLOBAL_EXTERNAL(force_multiplayer_maps_unlocked, _hs_type_boolean, &g_force_m
 HS_GLOBAL_EXTERNAL(force_campaign_maps_unlocked, _hs_type_boolean, &g_force_campaign_maps_unlocked);
 HS_GLOBAL_EXTERNAL(net_bandwidth_profiler, _hs_type_boolean, &g_bandwidth_profiler);
 HS_GLOBAL_EXTERNAL(lruv_lirp_enabled, _hs_type_boolean, &lruv_lirp_enabled);
+#ifdef _XBOX
 HS_GLOBAL_EXTERNAL(allow_sound_cache_file_editing, _hs_type_boolean, NULL);
+#else
+HS_GLOBAL_EXTERNAL(allow_sound_cache_file_editing, _hs_type_boolean, &g_cache_file_sounds_are_editable);
+#endif
 HS_GLOBAL_EXTERNAL(halt_on_stack_overflow, _hs_type_boolean, &g_halt_on_stack_overflow);
 HS_GLOBAL_EXTERNAL(animation_cache_generate_log, _hs_type_boolean, &g_animation_cache_generate_log);
 HS_GLOBAL_EXTERNAL(animation_cache_list_delays, _hs_type_boolean, &g_animation_cache_list_delays);

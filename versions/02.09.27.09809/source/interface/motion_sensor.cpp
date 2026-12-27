@@ -62,14 +62,6 @@ enum
 	NUMBER_OF_BLIP_TYPES
 };
 
-enum
-{
-	_hud_blip_type_medium = 0,
-	_hud_blip_type_small,
-	_hud_blip_type_large,
-	NUMBER_OF_HUD_BLIP_TYPES
-};
-
 static real const k_motion_sensor_update_period = 0.5f;
 
 /* ---------- types */
@@ -159,22 +151,17 @@ static motion_sensor_globals_definition *motion_sensor_globals = NULL;
 
 /* ---------- code */
 
-void motion_sensor_initialize(
-	void)
+inline void motion_sensor_player_datum::verify()
 {
-	motion_sensor_globals = (motion_sensor_globals_definition *)game_state_malloc("motion sensor (radar)", "sensor data", sizeof(motion_sensor_globals_definition));
-	match_assert(THIS_FILE, 309, motion_sensor_globals);
+	for (long entry_index = 0; entry_index < m_player_count + m_non_player_count; entry_index++)
+	{
+		match_assert(THIS_FILE, 124, m_tracked_indices[entry_index]!=0 && m_tracked_indices[entry_index]!=NONE);
+	}
 }
 
 void motion_sensor_dispose(
 	void)
 {
-}
-
-void motion_sensor_initialize_for_new_map(
-	void)
-{
-	csmemset(motion_sensor_globals, 0, sizeof(motion_sensor_globals_definition));
 }
 
 void motion_sensor_dispose_from_old_map(
@@ -220,6 +207,74 @@ bool motion_sensor_object_velocity_exceeds_threshold(
 	return exceeds;
 }
 
+static void motion_sensor_blip_set_type_and_size(
+	long user_index,
+	long object_index,
+	motion_sensor_blip *blip)
+{
+	match_assert(THIS_FILE, 535, blip);
+
+	blip->type = blip_type_get(user_index, object_index);
+
+	if (object_index == NONE)
+	{
+		blip->size = _hud_blip_type_medium;
+	}
+	else
+	{
+		object_datum *object = object_get(object_index);
+
+		if (TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()))
+		{
+			unit_datum *unit = (unit_datum *)object;
+			unit_definition *unit_def = unit_definition_get(unit->definition_index);
+			short blip_size = unit_def->unit.blip_type;
+
+			/* an original bug: PIN includes its upper bound, so a bad tag value becomes 3 and blip_size_get reads past the end of its table */
+			blip_size = (short)PIN(blip_size, 0, NUMBER_OF_HUD_BLIP_TYPES);
+			blip->size = (char)blip_size;
+
+			if (game_is_multiplayer() &&
+				(blip->type == _blip_type_friend_talking || blip->type == _blip_type_enemy_talking))
+			{
+				blip->size = _hud_blip_type_large;
+			}
+		}
+		else if (TEST_BIT(_object_mask_creature, object->object.object_identifier.get_type()))
+		{
+			creature_datum *creature = (creature_datum *)object;
+			creature_definition *creature_def = (creature_definition *)tag_get(CREATURE_DEFINITION_TAG, creature->definition_index);
+			short blip_size_type = creature_def->creature.blip_type;
+
+			blip_size_type = (short)PIN(blip_size_type, 0, NUMBER_OF_HUD_BLIP_TYPES);
+			blip->size = (char)blip_size_type;
+		}
+	}
+}
+
+static void render_blip(
+	char blip_type,
+	char blip_size_type,
+	real_point2d const *point,
+	real fade,
+	real radius)
+{
+	real_rgb_color const *color = &blip_colors[blip_type];
+	real relative_scale = 1.0f;
+	real scale = blip_size_get(blip_size_type);
+
+	match_assert(THIS_FILE, 668, _blip_type_none != blip_type);
+
+	if (blip_type == _blip_type_custom)
+	{
+		real angle = game_ticks_to_seconds((real)game_time_get()) * _pi;
+
+		relative_scale = ((real)sin(angle) + 1.0f) / 30.0f + 1.0f;
+	}
+
+	rasterizer_hud_motion_sensor_blip_draw(point, fade, relative_scale * radius + scale, color, blip_type == _blip_type_custom ? 1 : 0);
+}
+
 void motion_sensor_draw_screen(
 	long user_index,
 	bool in_multiplayer, /* on a split screen */
@@ -251,15 +306,6 @@ void motion_sensor_invalidate(
 	{
 		sensor->sensor_data[history_index].num_blips_active = 0;
 	}
-}
-
-static motion_sensor_player_datum *get_motion_sensor_data(
-	long user_index)
-{
-	match_assert(THIS_FILE, 284, motion_sensor_globals);
-	match_assert(THIS_FILE, 285, user_index>=0 && user_index<k_number_of_users);
-
-	return &motion_sensor_globals->motion_sensors[user_index];
 }
 
 void motion_sensor_update(
@@ -313,6 +359,84 @@ static void motion_sensor_update_theta(
 	{
 		sweep_theta = 0.4f;
 	}
+}
+
+inline bool motion_sensor_player_datum::can_add_player()
+{
+	return m_player_count < MAX_BLIPS_ON_SCREEN;
+}
+
+static void motion_sensor_prepare_for_tracked_unit_update(
+	void)
+{
+	for (long user_index = 0; user_index < k_number_of_users; user_index++)
+	{
+		if (players_user_is_active(user_index))
+		{
+			motion_sensor_player_datum *sensor_data = get_motion_sensor_data(user_index);
+			long unit_index = USER_GET_UNIT_INDEX(user_index);
+
+			if (unit_index != NONE)
+			{
+				sensor_data->remove_non_players();
+				sensor_data->remove_players();
+			}
+		}
+	}
+}
+
+bool motion_sensor_enemies_nearby(
+	long user_index)
+{
+	long player_index = player_index_from_user_index(user_index);
+	bool enemies_nearby = false;
+
+	if (player_index != NONE)
+	{
+		player_datum *player = player_get(player_index);
+
+		if (player->unit_index != NONE)
+		{
+			real sensor_range_squared = (hud_globals->defaults.motion_sensor_range) * (hud_globals->defaults.motion_sensor_range);
+			motion_sensor_player_datum *sensor = get_motion_sensor_data(user_index);
+			unit_datum *player_unit = unit_get(player->unit_index);
+			real_point3d player_origin;
+			long entry_index;
+
+			object_get_origin(player->unit_index, &player_origin);
+
+			for (entry_index = 0; entry_index < sensor->m_non_player_count; entry_index++)
+			{
+				long object_index = sensor->m_tracked_indices[sensor->m_player_count + entry_index];
+
+				if (object_index != NONE)
+				{
+					unit_datum *target = unit_try_and_get(object_index);
+
+					if (target != NULL)
+					{
+						long blip_type = blip_type_get(user_index, object_index);
+
+						if (blip_type == _blip_type_vehicle_enemy || blip_type == _blip_type_enemy)
+						{
+							real_vector3d delta;
+
+							vector_from_points3d(&player_unit->object.bounding_sphere_center, &target->object.bounding_sphere_center, &delta);
+							delta.k = 0.0f;
+
+							if (magnitude_squared3d(&delta) <= sensor_range_squared)
+							{
+								enemies_nearby = true;
+								break;
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	return enemies_nearby;
 }
 
 static void motion_sensor_update_tracked_player_unit_indices(
@@ -390,9 +514,9 @@ static void motion_sensor_update_tracked_player_unit_indices(
 	}
 }
 
-inline bool motion_sensor_player_datum::can_add_player()
+inline bool motion_sensor_player_datum::can_add_non_player()
 {
-	return m_player_count < MAX_BLIPS_ON_SCREEN;
+	return m_player_count + m_non_player_count < MAX_BLIPS_ON_SCREEN;
 }
 
 inline void motion_sensor_player_datum::add_player(long object_index)
@@ -420,21 +544,12 @@ inline void motion_sensor_player_datum::add_player(long object_index)
 	verify();
 }
 
-inline void motion_sensor_player_datum::verify()
+inline void motion_sensor_player_datum::add_non_player_object(long object_index)
 {
-	for (long entry_index = 0; entry_index < m_player_count + m_non_player_count; entry_index++)
+	if (m_non_player_count + m_player_count < MAX_BLIPS_ON_SCREEN)
 	{
-		match_assert(THIS_FILE, 124, m_tracked_indices[entry_index]!=0 && m_tracked_indices[entry_index]!=NONE);
-	}
-}
-
-inline void motion_sensor_player_datum::remove_players()
-{
-	long count = m_player_count;
-
-	while (count--)
-	{
-		remove_entry(0);
+		m_tracked_indices[m_non_player_count + m_player_count] = object_index;
+		m_non_player_count++;
 	}
 
 	verify();
@@ -478,29 +593,137 @@ inline void motion_sensor_player_datum::remove_entry(long entry_index)
 	verify();
 }
 
-static void motion_sensor_prepare_for_tracked_unit_update(
-	void)
+inline void motion_sensor_player_datum::remove_players()
 {
-	for (long user_index = 0; user_index < k_number_of_users; user_index++)
-	{
-		if (players_user_is_active(user_index))
-		{
-			motion_sensor_player_datum *sensor_data = get_motion_sensor_data(user_index);
-			long unit_index = USER_GET_UNIT_INDEX(user_index);
+	long count = m_player_count;
 
-			if (unit_index != NONE)
-			{
-				sensor_data->remove_non_players();
-				sensor_data->remove_players();
-			}
-		}
+	while (count--)
+	{
+		remove_entry(0);
 	}
+
+	verify();
 }
 
 inline void motion_sensor_player_datum::remove_non_players()
 {
 	m_non_player_count = 0;
 	verify();
+}
+
+static motion_sensor_player_datum *get_motion_sensor_data(
+	long user_index)
+{
+	match_assert(THIS_FILE, 284, motion_sensor_globals);
+	match_assert(THIS_FILE, 285, user_index>=0 && user_index<k_number_of_users);
+
+	return &motion_sensor_globals->motion_sensors[user_index];
+}
+
+static real blip_size_get(
+	char size_type)
+{
+	static real sizes[NUMBER_OF_HUD_BLIP_TYPES] = { 0.0f, -0.75f, 1.0f };
+	real size = sizes[size_type];
+
+	return size;
+}
+
+void motion_sensor_initialize(
+	void)
+{
+	motion_sensor_globals = (motion_sensor_globals_definition *)game_state_malloc("motion sensor (radar)", "sensor data", sizeof(motion_sensor_globals_definition));
+	match_assert(THIS_FILE, 309, motion_sensor_globals);
+}
+
+void motion_sensor_initialize_for_new_map(
+	void)
+{
+	csmemset(motion_sensor_globals, 0, sizeof(motion_sensor_globals_definition));
+}
+
+static bool should_track_non_player_object(
+	long object_index)
+{
+	object_datum *object = object_try_and_get(object_index);
+	bool valid = false;
+
+	if (object != NULL)
+	{
+		if (TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()))
+		{
+			unit_datum *unit = (unit_datum *)object;
+
+			if (unit->unit.player_index == NONE && !unit->object.damage_flags.test(_object_dead_bit))
+			{
+				valid = true;
+			}
+		}
+		else if (TEST_BIT(_object_mask_creature, object->object.object_identifier.get_type()))
+		{
+			creature_datum *creature = (creature_datum *)object;
+			creature_definition *creature_def = (creature_definition *)tag_get(CREATURE_DEFINITION_TAG, creature->definition_index);
+
+			if (!creature_def->creature.flags.test(_creature_definition_does_not_show_in_motion_sensor_bit) &&
+				!creature->object.damage_flags.test(_object_dead_bit))
+			{
+				valid = true;
+			}
+		}
+	}
+
+	return valid;
+}
+
+static void tiny_point2d_set(
+	tiny_point2d *tiny_position,
+	real_point2d *position)
+{
+	real_point2d pinned;
+
+	pinned.x = PIN(position->x, 0.0f, 64.0f);
+	pinned.y = PIN(position->y, 0.0f, 64.0f);
+
+	tiny_position->x = (char)pinned.x;
+	tiny_position->y = (char)pinned.y;
+}
+
+static bool should_draw_object(
+	long object_index)
+{
+	object_datum *object = object_get(object_index);
+	bool visible;
+	bool draw;
+	bool forced;
+
+	draw = false;
+	visible = true;
+	forced = false;
+
+	if (TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()))
+	{
+		unit_datum *unit = (unit_datum *)object;
+		long grenade_throw_state = unit_action_get_grenade_throw_state(object_index);
+
+		if (TEST_BIT(unit->unit.control_flags, _unit_control_primary_weapon_primary_trigger_bit) ||
+			TEST_BIT(unit->unit.control_flags, _unit_control_secondary_weapon_primary_trigger_bit) ||
+			(grenade_throw_state != _throw_idle && grenade_throw_state != _throw_ending))
+		{
+			draw = true;
+		}
+
+		forced = unit->unit.flags.test(_unit_velocity_exceeds_motion_sensor_threshold_bit);
+		visible = game_is_multiplayer() || !unit->unit.flags.test(_unit_active_camouflaged_bit);
+	}
+
+	if (!draw)
+	{
+		bool moving = motion_sensor_object_velocity_exceeds_threshold(object_index);
+
+		draw = visible && (moving || forced);
+	}
+
+	return draw || debug_motion_sensor_draw_all_units;
 }
 
 static void motion_sensor_update_tracked_unit_indices(
@@ -566,55 +789,6 @@ static void motion_sensor_update_tracked_unit_indices(
 			}
 		}
 	}
-}
-
-inline bool motion_sensor_player_datum::can_add_non_player()
-{
-	return m_player_count + m_non_player_count < MAX_BLIPS_ON_SCREEN;
-}
-
-inline void motion_sensor_player_datum::add_non_player_object(long object_index)
-{
-	if (m_non_player_count + m_player_count < MAX_BLIPS_ON_SCREEN)
-	{
-		m_tracked_indices[m_non_player_count + m_player_count] = object_index;
-		m_non_player_count++;
-	}
-
-	verify();
-}
-
-static bool should_track_non_player_object(
-	long object_index)
-{
-	object_datum *object = object_try_and_get(object_index);
-	bool valid = false;
-
-	if (object != NULL)
-	{
-		if (TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()))
-		{
-			unit_datum *unit = (unit_datum *)object;
-
-			if (unit->unit.player_index == NONE && !unit->object.damage_flags.test(_object_dead_bit))
-			{
-				valid = true;
-			}
-		}
-		else if (TEST_BIT(_object_mask_creature, object->object.object_identifier.get_type()))
-		{
-			creature_datum *creature = (creature_datum *)object;
-			creature_definition *creature_def = (creature_definition *)tag_get(CREATURE_DEFINITION_TAG, creature->definition_index);
-
-			if (!creature_def->creature.flags.test(_creature_definition_does_not_show_in_motion_sensor_bit) &&
-				!creature->object.damage_flags.test(_object_dead_bit))
-			{
-				valid = true;
-			}
-		}
-	}
-
-	return valid;
 }
 
 static void motion_sensor_add_history(
@@ -713,227 +887,6 @@ static void motion_sensor_add_history(
 	}
 }
 
-static void tiny_point2d_set(
-	tiny_point2d *tiny_position,
-	real_point2d *position)
-{
-	real x = PIN(position->x, 0.0f, 64.0f);
-	real y = PIN(position->y, 0.0f, 64.0f);
-
-	tiny_position->x = (char)x;
-	tiny_position->y = (char)y;
-}
-
-static void motion_sensor_blip_set_type_and_size(
-	long user_index,
-	long object_index,
-	motion_sensor_blip *blip)
-{
-	match_assert(THIS_FILE, 535, blip);
-
-	blip->type = blip_type_get(user_index, object_index);
-
-	if (object_index == NONE)
-	{
-		blip->size = _hud_blip_type_medium;
-	}
-	else
-	{
-		object_datum *object = object_get(object_index);
-
-		if (TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()))
-		{
-			unit_datum *unit = (unit_datum *)object;
-			unit_definition *unit_def = unit_definition_get(unit->definition_index);
-			short blip_size = unit_def->unit.blip_type;
-
-			/* an original bug: PIN includes its upper bound, so a bad tag value becomes 3 and blip_size_get reads past the end of its table */
-			blip_size = (short)PIN(blip_size, 0, NUMBER_OF_HUD_BLIP_TYPES);
-			blip->size = (char)blip_size;
-
-			if (game_is_multiplayer() &&
-				(blip->type == _blip_type_friend_talking || blip->type == _blip_type_enemy_talking))
-			{
-				blip->size = _hud_blip_type_large;
-			}
-		}
-		else if (TEST_BIT(_object_mask_creature, object->object.object_identifier.get_type()))
-		{
-			creature_datum *creature = (creature_datum *)object;
-			creature_definition *creature_def = (creature_definition *)tag_get(CREATURE_DEFINITION_TAG, creature->definition_index);
-			short blip_size_type = creature_def->creature.blip_type;
-
-			blip_size_type = (short)PIN(blip_size_type, 0, NUMBER_OF_HUD_BLIP_TYPES);
-			blip->size = (char)blip_size_type;
-		}
-	}
-}
-
-static char blip_type_get(
-	long user_index,
-	long object_index)
-{
-	char blip_type = _blip_type_none;
-	long player_index = player_index_from_user_index(user_index);
-
-	if (player_index != NONE)
-	{
-		player_datum *player = player_get(player_index);
-		long team_index = player->configuration.team_index;
-
-		if (object_index == NONE)
-		{
-			blip_type = _blip_type_custom;
-		}
-		else if (object_index == player->unit_index)
-		{
-			blip_type = _blip_type_self;
-		}
-		else
-		{
-			object_datum *object = object_get(object_index);
-
-			if (TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()))
-			{
-				unit_datum *unit = (unit_datum *)object;
-
-				if (TEST_BIT(_object_mask_vehicle, unit->object.object_identifier.get_type()))
-				{
-					if (unit->unit.actor_index != NONE && game_team_is_enemy(unit->unit.team_index, team_index))
-					{
-						blip_type = _blip_type_vehicle_enemy;
-					}
-					else if (unit->unit.weapon_control_unit_index != NONE)
-					{
-						unit_datum *gunner = unit_get(unit->unit.weapon_control_unit_index);
-
-						if (game_team_is_enemy(gunner->unit.team_index, team_index))
-						{
-							blip_type = _blip_type_vehicle_enemy;
-						}
-						else
-						{
-							blip_type = _blip_type_vehicle_friend;
-						}
-					}
-					else if (unit->unit.motion_control_unit_index != NONE)
-					{
-						unit_datum *driver = unit_get(unit->unit.motion_control_unit_index);
-
-						if (game_team_is_enemy(driver->unit.team_index, team_index))
-						{
-							blip_type = _blip_type_vehicle_enemy;
-						}
-						else
-						{
-							blip_type = _blip_type_vehicle_friend;
-						}
-					}
-					else
-					{
-						unit_definition *definition = unit_definition_get(unit->definition_index);
-
-						blip_type = _blip_type_vehicle_friend;
-
-						if (definition->unit.seats.count > 1)
-						{
-							unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, 0, unit_seat);
-
-							if (seat->label == _string_id_c_dropship)
-							{
-								blip_type = _blip_type_vehicle_enemy;
-							}
-						}
-					}
-				}
-				else
-				{
-					if (game_team_is_enemy(unit->unit.team_index, team_index))
-					{
-						blip_type = _blip_type_enemy;
-					}
-					else
-					{
-						blip_type = _blip_type_friend;
-					}
-
-					if (game_is_multiplayer() &&
-						unit->unit.player_index != NONE &&
-						voice_player_is_talking(DATUM_INDEX_TO_ABSOLUTE_INDEX(unit->unit.player_index)))
-					{
-						if (blip_type == _blip_type_enemy)
-						{
-							blip_type = _blip_type_enemy_talking;
-						}
-						else
-						{
-							blip_type = _blip_type_friend_talking;
-						}
-					}
-				}
-			}
-			else if (TEST_BIT(_object_mask_creature, object->object.object_identifier.get_type()))
-			{
-				creature_datum *creature = (creature_datum *)object;
-
-				if (game_team_is_enemy(creature->creature.team_index, team_index))
-				{
-					blip_type = _blip_type_enemy;
-				}
-				else
-				{
-					blip_type = _blip_type_friend;
-				}
-			}
-		}
-	}
-
-	if (blip_type == _blip_type_none)
-	{
-		blip_type = _blip_type_friend;
-	}
-
-	return blip_type;
-}
-
-static bool should_draw_object(
-	long object_index)
-{
-	object_datum *object = object_get(object_index);
-	bool visible;
-	bool draw;
-	bool forced;
-
-	draw = false;
-	visible = true;
-	forced = false;
-
-	if (TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()))
-	{
-		unit_datum *unit = (unit_datum *)object;
-		long grenade_throw_state = unit_action_get_grenade_throw_state(object_index);
-
-		if (TEST_BIT(unit->unit.control_flags, _unit_control_primary_weapon_primary_trigger_bit) ||
-			TEST_BIT(unit->unit.control_flags, _unit_control_secondary_weapon_primary_trigger_bit) ||
-			(grenade_throw_state != _throw_idle && grenade_throw_state != _throw_ending))
-		{
-			draw = true;
-		}
-
-		forced = unit->unit.flags.test(_unit_velocity_exceeds_motion_sensor_threshold_bit);
-		visible = game_is_multiplayer() || !unit->unit.flags.test(_unit_active_camouflaged_bit);
-	}
-
-	if (!draw)
-	{
-		bool moving = motion_sensor_object_velocity_exceeds_threshold(object_index);
-
-		draw = visible && (moving || forced);
-	}
-
-	return draw || debug_motion_sensor_draw_all_units;
-}
-
 static void render_motion_sensor(
 	long user_index,
 	bool in_multiplayer,
@@ -957,7 +910,7 @@ static void render_motion_sensor(
 			long blip_index;
 			long index = (motion_sensor_globals->sensor_active_index + history_index) % MAX_SENSOR_HISTORY;
 			motion_sensor_datum *sensor = &sensor_player->sensor_data[index];
-			real radius = (real)(MAX_SENSOR_HISTORY - history_index) / (real)MAX_SENSOR_HISTORY;
+			real radius = ((real)(MAX_SENSOR_HISTORY - history_index)) / (real)MAX_SENSOR_HISTORY;
 			real fade = radius * radius;
 
 			radius = (real)(pow(1.0f - radius, 3.5f) * 7.0f + 1.0f);
@@ -986,38 +939,6 @@ static void tiny_point2d_get(
 {
 	position->x = (real)tiny_position->x;
 	position->y = (real)tiny_position->y;
-}
-
-static void render_blip(
-	char blip_type,
-	char blip_size_type,
-	real_point2d const *point,
-	real fade,
-	real radius)
-{
-	real_rgb_color const *color = &blip_colors[blip_type];
-	real relative_scale = 1.0f;
-	real scale = blip_size_get(blip_size_type);
-
-	match_assert(THIS_FILE, 668, _blip_type_none != blip_type);
-
-	if (blip_type == _blip_type_custom)
-	{
-		real angle = game_ticks_to_seconds((real)game_time_get()) * _pi;
-
-		relative_scale = ((real)sin(angle) + 1.0f) / 30.0f + 1.0f;
-	}
-
-	rasterizer_hud_motion_sensor_blip_draw(point, fade, relative_scale * radius + scale, color, blip_type == _blip_type_custom ? 1 : 0);
-}
-
-static real blip_size_get(
-	char size_type)
-{
-	static real sizes[NUMBER_OF_HUD_BLIP_TYPES] = { 0.0f, -0.75f, 1.0f };
-	real size = sizes[size_type];
-
-	return size;
 }
 
 static void blip_begin(
@@ -1114,56 +1035,133 @@ bool motion_sensor_slow_moving_boardable_enemy_vehicles_nearby(
 	return result;
 }
 
-bool motion_sensor_enemies_nearby(
-	long user_index)
+static char blip_type_get(
+	long user_index,
+	long object_index)
 {
+	char blip_type = _blip_type_none;
 	long player_index = player_index_from_user_index(user_index);
-	bool enemies_nearby = false;
 
 	if (player_index != NONE)
 	{
 		player_datum *player = player_get(player_index);
+		long team_index = player->configuration.team_index;
 
-		if (player->unit_index != NONE)
+		if (object_index == NONE)
 		{
-			real sensor_range_squared = (hud_globals->defaults.motion_sensor_range) * (hud_globals->defaults.motion_sensor_range);
-			motion_sensor_player_datum *sensor = get_motion_sensor_data(user_index);
-			unit_datum *player_unit = unit_get(player->unit_index);
-			real_point3d player_origin;
-			long entry_index;
+			blip_type = _blip_type_custom;
+		}
+		else if (object_index == player->unit_index)
+		{
+			blip_type = _blip_type_self;
+		}
+		else
+		{
+			object_datum *object = object_get(object_index);
 
-			object_get_origin(player->unit_index, &player_origin);
-
-			for (entry_index = 0; entry_index < sensor->m_non_player_count; entry_index++)
+			if (TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()))
 			{
-				long object_index = sensor->m_tracked_indices[sensor->m_player_count + entry_index];
+				unit_datum *unit = (unit_datum *)object;
 
-				if (object_index != NONE)
+				if (TEST_BIT(_object_mask_vehicle, unit->object.object_identifier.get_type()))
 				{
-					unit_datum *target = unit_try_and_get(object_index);
-
-					if (target != NULL)
+					if (unit->unit.actor_index != NONE && game_team_is_enemy(unit->unit.team_index, team_index))
 					{
-						long blip_type = blip_type_get(user_index, object_index);
+						blip_type = _blip_type_vehicle_enemy;
+					}
+					else if (unit->unit.weapon_control_unit_index != NONE)
+					{
+						unit_datum *gunner = unit_get(unit->unit.weapon_control_unit_index);
 
-						if (blip_type == _blip_type_vehicle_enemy || blip_type == _blip_type_enemy)
+						if (game_team_is_enemy(gunner->unit.team_index, team_index))
 						{
-							real_vector3d delta;
+							blip_type = _blip_type_vehicle_enemy;
+						}
+						else
+						{
+							blip_type = _blip_type_vehicle_friend;
+						}
+					}
+					else if (unit->unit.motion_control_unit_index != NONE)
+					{
+						unit_datum *driver = unit_get(unit->unit.motion_control_unit_index);
 
-							vector_from_points3d(&player_unit->object.bounding_sphere_center, &target->object.bounding_sphere_center, &delta);
-							delta.k = 0.0f;
+						if (game_team_is_enemy(driver->unit.team_index, team_index))
+						{
+							blip_type = _blip_type_vehicle_enemy;
+						}
+						else
+						{
+							blip_type = _blip_type_vehicle_friend;
+						}
+					}
+					else
+					{
+						unit_definition *definition = unit_definition_get(unit->definition_index);
 
-							if (magnitude_squared3d(&delta) <= sensor_range_squared)
+						blip_type = _blip_type_vehicle_friend;
+
+						if (definition->unit.seats.count > 1)
+						{
+							unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, 0, unit_seat);
+
+							if (seat->label == _string_id_c_dropship)
 							{
-								enemies_nearby = true;
-								break;
+								blip_type = _blip_type_vehicle_enemy;
 							}
 						}
 					}
+				}
+				else
+				{
+					if (game_team_is_enemy(unit->unit.team_index, team_index))
+					{
+						blip_type = _blip_type_enemy;
+					}
+					else
+					{
+						blip_type = _blip_type_friend;
+					}
+
+					if (game_is_multiplayer() &&
+						unit->unit.player_index != NONE &&
+#ifdef _XBOX
+						voice_player_is_talking(DATUM_INDEX_TO_ABSOLUTE_INDEX(unit->unit.player_index)))
+#else
+						false)
+#endif
+					{
+						if (blip_type == _blip_type_enemy)
+						{
+							blip_type = _blip_type_enemy_talking;
+						}
+						else
+						{
+							blip_type = _blip_type_friend_talking;
+						}
+					}
+				}
+			}
+			else if (TEST_BIT(_object_mask_creature, object->object.object_identifier.get_type()))
+			{
+				creature_datum *creature = (creature_datum *)object;
+
+				if (game_team_is_enemy(creature->creature.team_index, team_index))
+				{
+					blip_type = _blip_type_enemy;
+				}
+				else
+				{
+					blip_type = _blip_type_friend;
 				}
 			}
 		}
 	}
 
-	return enemies_nearby;
+	if (blip_type == _blip_type_none)
+	{
+		blip_type = _blip_type_friend;
+	}
+
+	return blip_type;
 }

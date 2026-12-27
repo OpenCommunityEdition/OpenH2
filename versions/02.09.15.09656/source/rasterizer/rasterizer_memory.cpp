@@ -49,8 +49,8 @@ struct s_rasterizer_memory_globals
 	long unknown4; /* 0x04 */
 	long CPU_memory_pool_size;
 	byte CPU_memory_pool[k_rasterizer_CPU_memory_pool_size_in_bytes];
-	long CPU_puddle_size;
-	byte CPU_puddle[k_rasterizer_CPU_puddle_size_in_bytes];
+	long CPU_memory_puddle_size;
+	byte CPU_memory_puddle[k_rasterizer_CPU_puddle_size_in_bytes];
 	long GPU_memory_pool_index;
 	long GPU_memory_pool_size;
 	long GPU_memory_pool_size_max;
@@ -89,9 +89,9 @@ void rasterizer_memory_initialize(
 	match_assert(THIS_FILE, 71, k_rasterizer_GPU_memory_pool_count<=(1<<RASTERIZER_MEMORY_DESIGNATOR_POOL_INDEX_BITS));
 
 	rasterizer_memory_globals.CPU_memory_pool_size= 0;
-	rasterizer_memory_globals.CPU_puddle_size= 0;
+	rasterizer_memory_globals.CPU_memory_puddle_size= 0;
 	csmemset(rasterizer_memory_globals.CPU_memory_pool, 0, sizeof(rasterizer_memory_globals.CPU_memory_pool));
-	csmemset(rasterizer_memory_globals.CPU_puddle, 0, sizeof(rasterizer_memory_globals.CPU_puddle));
+	csmemset(rasterizer_memory_globals.CPU_memory_puddle, 0, sizeof(rasterizer_memory_globals.CPU_memory_puddle));
 	rasterizer_memory_globals.GPU_memory_pool_index= 0;
 	rasterizer_memory_globals.GPU_memory_pool_size= 0;
 	rasterizer_memory_globals.GPU_memory_pool_size_max= 0;
@@ -213,7 +213,7 @@ void rasterizer_memory_reset(
 	match_assert(THIS_FILE, 242, rasterizer_memory_globals.initialized);
 
 	rasterizer_memory_globals.CPU_memory_pool_size= 0;
-	rasterizer_memory_globals.CPU_puddle_size= 0;
+	rasterizer_memory_globals.CPU_memory_puddle_size= 0;
 	rasterizer_memory_globals.GPU_memory_pool_size= 0;
 	rasterizer_memory_globals.GPU_frontend_remaining= k_rasterizer_GPU_frontend_budget;
 }
@@ -342,10 +342,10 @@ void *rasterizer_memory_allocate_from_CPU_puddle(
 	match_assert(THIS_FILE, 413, element_count>=0);
 	match_assert(THIS_FILE, 414, element_size>0);
 
-	if (element_count*element_size + rasterizer_memory_globals.CPU_puddle_size<=k_rasterizer_CPU_puddle_size_in_bytes)
+	if (element_count*element_size + rasterizer_memory_globals.CPU_memory_puddle_size<=k_rasterizer_CPU_puddle_size_in_bytes)
 	{
-		result= &rasterizer_memory_globals.CPU_puddle[rasterizer_memory_globals.CPU_puddle_size];
-		rasterizer_memory_globals.CPU_puddle_size+= element_count*element_size;
+		result= &rasterizer_memory_globals.CPU_memory_puddle[rasterizer_memory_globals.CPU_memory_puddle_size];
+		rasterizer_memory_globals.CPU_memory_puddle_size+= element_count*element_size;
 	}
 
 	return result;

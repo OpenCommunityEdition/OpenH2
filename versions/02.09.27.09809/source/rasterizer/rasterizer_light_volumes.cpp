@@ -10,7 +10,9 @@
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_light_volumes.h"
 #include "rasterizer/rasterizer_widgets.h"
+#ifdef _XBOX
 #include "rasterizer/xbox/rasterizer_xbox_pixel_shader.h"
+#endif
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_widgets.h"
@@ -21,7 +23,7 @@
 #include "tag_files/tag_groups.h"
 
 #include <math.h>
-#include <xtl.h>
+#include "cseries/system_headers.h"
 
 /* ---------- constants */
 
@@ -56,7 +58,9 @@ static bool light_volume_widget_ended = true;
 void rasterizer_light_volume_start(void)
 {
 	light_volume_widget_ended = true;
+#ifdef _XBOX
 	rasterizer_shader_submit_initialize();
+#endif
 }
 
 void rasterizer_light_volume_stop(void)
@@ -74,17 +78,17 @@ void rasterizer_light_volume_draw(byte *render_data)
 
 	if (data->definition_index != NONE)
 	{
-		light_volume_definition const *definition = (light_volume_definition const *)tag_get(LIGHT_VOLUME_DEFINITION_TAG, data->definition_index);
+		s_light_volume_definition const *definition = (s_light_volume_definition const *)tag_get(LIGHT_VOLUME_DEFINITION_TAG, data->definition_index);
 		if (definition->volumes.count > 0)
 		{
-			real_vector3d camera_vector;
+			real_vector3d eye_vector;
 			real distance = 0.0f;
 			real fade_scale = 1.0f;
 			long block_index;
 
-			vector_from_points3d(&data->position, &render.camera.position, &camera_vector);
-			distance = normalize3d(&camera_vector);
-			if (definition->cutoff_distance_from_camera > definition->falloff_distance_from_camera)
+			vector_from_points3d(&data->position, &render.camera.position, &eye_vector);
+			distance = normalize3d(&eye_vector);
+			if (definition->falloff_distance_from_camera < definition->cutoff_distance_from_camera)
 			{
 				fade_scale = PIN((definition->cutoff_distance_from_camera - distance) / (definition->cutoff_distance_from_camera - definition->falloff_distance_from_camera), 0.0f, 1.0f);
 			}
@@ -116,7 +120,7 @@ void rasterizer_light_volume_draw(byte *render_data)
 						real radius_modifier;
 
 						fuzzy = TEST_FLAG(volume->flags, _light_volume_fuzzy_bit);
-						camera_facing_dot = dot_product3d(&camera_vector, &data->direction);
+						camera_facing_dot = dot_product3d(&eye_vector, &data->direction);
 						one_minus_facing = PIN(1.0f - fabsf(camera_facing_dot), 0.0f, 1.0f);
 						facing_scale = 1.0f - volume->facing_function.evaluate(one_minus_facing, 0.0f);
 						perpendicular_amount = 0.0f;
@@ -138,28 +142,28 @@ void rasterizer_light_volume_draw(byte *render_data)
 
 						if (TEST_FLAG(volume->runtime_flags, _light_volume_runtime_exponential_radius_bit))
 						{
-							real min_radius = volume->radius_function.evaluate_and_map_to_output_range(0.0f, facing_scale);
-							real max_radius = volume->radius_function.evaluate_and_map_to_output_range(1.0f, facing_scale);
+							real r0 = volume->radius_function.evaluate_and_map_to_output_range(0.0f, facing_scale);
+							real r1 = volume->radius_function.evaluate_and_map_to_output_range(1.0f, facing_scale);
 
-							if (max_radius > min_radius)
+							if (r0 < r1)
 							{
-								min_radius = MAX(min_radius, max_radius * k_light_volume_minimum_radius_ratio);
+								r0 = MAX(r0, r1 * k_light_volume_minimum_radius_ratio);
 							}
 							else
 							{
-								max_radius = MAX(max_radius, min_radius * k_light_volume_minimum_radius_ratio);
+								r1 = MAX(r1, r0 * k_light_volume_minimum_radius_ratio);
 							}
 
-							if (!realcmp(min_radius, 0.0f))
+							if (!realcmp(r0, 0.0f))
 							{
-								radius_modifier = power(max_radius / min_radius, input_increment);
+								radius_modifier = power(r1 / r0, input_increment);
 							}
-							running_radius = min_radius;
-							if (!realcmp(min_radius, max_radius))
+							running_radius = r0;
+							if (!realcmp(r0, r1))
 							{
-								one_over_range = 1.0f / (max_radius - min_radius);
+								one_over_range = 1.0f / (r1 - r0);
 							}
-							radius_input_offset = -min_radius * one_over_range;
+							radius_input_offset = -r0 * one_over_range;
 						}
 
 						for (sprite_index = 0; sprite_index < volume->sprite_count; sprite_index++)
@@ -231,7 +235,7 @@ bool rasterizer_light_volume_draw_sprites(s_light_volume_sprite const *sprites, 
 {
 	bool failed = false;
 	s_light_volume_sprite sprite_midpoints[k_maximum_light_volume_sprites];
-	real_vector2d angles[k_maximum_light_volume_sprites];
+	real_vector2d cos_sin_theta[k_maximum_light_volume_sprites];
 	long sprite_index;
 
 	if (fuzzy)
@@ -272,13 +276,13 @@ bool rasterizer_light_volume_draw_sprites(s_light_volume_sprite const *sprites, 
 				{
 					match_assert(THIS_FILE, 355, screen_vector.i!=0.0f || screen_vector.j!=0.0f);
 					theta = arctangent(screen_vector.j, screen_vector.i);
-					angles[sprite_index].i = cosine(theta);
-					angles[sprite_index].j = sine(theta);
+					cos_sin_theta[sprite_index].i = cosine(theta);
+					cos_sin_theta[sprite_index].j = sine(theta);
 				}
 				else
 				{
-					angles[sprite_index].i = 1.0f;
-					angles[sprite_index].j = 0.0f;
+					cos_sin_theta[sprite_index].i = 1.0f;
+					cos_sin_theta[sprite_index].j = 0.0f;
 				}
 			}
 			sprites = sprite_midpoints;
@@ -288,8 +292,8 @@ bool rasterizer_light_volume_draw_sprites(s_light_volume_sprite const *sprites, 
 		{
 			for (sprite_index = 0; sprite_index < sprite_count; sprite_index++)
 			{
-				angles[sprite_index].i = cos_theta;
-				angles[sprite_index].j = sin_theta;
+				cos_sin_theta[sprite_index].i = cos_theta;
+				cos_sin_theta[sprite_index].j = sin_theta;
 			}
 		}
 
@@ -313,7 +317,7 @@ bool rasterizer_light_volume_draw_sprites(s_light_volume_sprite const *sprites, 
 				min_depth = PIN(z - sprites[sprite_index].scale.j * near_amount, render.camera.z_near, render.camera.z_far);
 				far_depth = PIN(sprites[sprite_index].scale.j * far_depth_scale + z, render.camera.z_near, render.camera.z_far);
 
-				if (far_depth > min_depth &&
+				if (min_depth < far_depth &&
 					z != 0.0f &&
 					rasterizer_fog_amazing_incredible_shit((void const *)NONE, min_depth, far_depth, _rasterizer_fog_mode_light_volumes, true, true, true, false, &new_depth) &&
 					z != 0.0f &&
@@ -322,6 +326,7 @@ bool rasterizer_light_volume_draw_sprites(s_light_volume_sprite const *sprites, 
 					real size_scale = (new_depth / z) * perspective_scale + (1.0f - perspective_scale);
 
 					point_from_line3d(&sprites[sprite_index].position, &to_camera, -(z - new_depth) * sprites[sprite_index].scale.j * move_scale, &point);
+#ifdef _XBOX
 					rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_light_volume_fuzzy);
 					rasterizer_submit_stream_and_declaration_flush();
 					rasterizer_synchronize_textures();
@@ -338,12 +343,13 @@ bool rasterizer_light_volume_draw_sprites(s_light_volume_sprite const *sprites, 
 						{ 0.0f, 1.0f, 0.0f, 0.0f }
 					};
 					D3DDevice::SetVertexShaderConstant(VSH_CONSTANTS__TEXTURE_XFORM_START_INDEX, constants, VSH_CONSTANTS__TEXTURE_XFORM_COUNT);
-					rasterizer_widget_draw_sprite3d_rotated2(&point, new_depth, size_scale * MAX(sprites[sprite_index].scale.i, sprites[sprite_index].scale.j), size_scale * sprites[sprite_index].scale.j, angles[sprite_index].i, angles[sprite_index].j, sprites[sprite_index].color);
+#endif
+					rasterizer_widget_draw_sprite3d_rotated2(&point, new_depth, size_scale * MAX(sprites[sprite_index].scale.i, sprites[sprite_index].scale.j), size_scale * sprites[sprite_index].scale.j, cos_sin_theta[sprite_index].i, cos_sin_theta[sprite_index].j, sprites[sprite_index].color);
 				}
 			}
 			else
 			{
-				rasterizer_widget_draw_sprite3d_rotated(&sprites[sprite_index].position, MAX(sprites[sprite_index].scale.i, sprites[sprite_index].scale.j), sprites[sprite_index].scale.j, angles[sprite_index].i, angles[sprite_index].j, sprites[sprite_index].color);
+				rasterizer_widget_draw_sprite3d_rotated(&sprites[sprite_index].position, MAX(sprites[sprite_index].scale.i, sprites[sprite_index].scale.j), sprites[sprite_index].scale.j, cos_sin_theta[sprite_index].i, cos_sin_theta[sprite_index].j, sprites[sprite_index].color);
 			}
 		}
 	}
@@ -358,6 +364,7 @@ static void rasterizer_light_volume_setup(void)
 	if (light_volume_widget_ended)
 	{
 		rasterizer_widget_begin(_rasterizer_widget_type_sprite, _rasterizer_widget_blend_mode_additive, FLAG(_rasterizer_widget_zbuffer_bit));
+#ifdef _XBOX
 		rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
 		rasterizer_submit_texture_stage_state(0, D3DTSS_COLORSIGN, 0);
 		rasterizer_submit_texture_stage_state(0, D3DTSS_ALPHAKILL, D3DTALPHAKILL_DISABLE);
@@ -373,6 +380,7 @@ static void rasterizer_light_volume_setup(void)
 		pixel_shader.definition.PSRGBOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
 		pixel_shader.definition.PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(PS_REGISTER_T0, PS_REGISTER_R0, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
 		rasterizer_submit_pixel_shader(&pixel_shader);
+#endif
 
 		light_volume_widget_ended = false;
 	}
@@ -403,7 +411,6 @@ static void rasterizer_light_volume_aspect_compute_scale(s_light_volume const *v
 		{
 			real facing = PIN(2.0f * arccosine(facing_dot) / k_pi, 0.0f, 1.0f);
 			real threshold = aspect ? PIN(2.0f * aspect->parallel_threshold_angle / k_pi, 0.0f, 0.9999f) : 0.0f;
-			real_vector2d screen_direction;
 
 			*perpendicular_amount = PIN((facing - threshold) / (1.0f - threshold), 0.0f, 1.0f);
 			if (*perpendicular_amount > 0.0f)
@@ -418,28 +425,32 @@ static void rasterizer_light_volume_aspect_compute_scale(s_light_volume const *v
 				}
 			}
 
-			if ((*perpendicular_amount > 0.0f || show_debug) &&
-				(render_camera_project_vector_to_screen(&data->direction, &data->position, &render.projection.world_to_view, &render.projection.world_to_screen_size, true, true, &screen_direction) || show_debug))
+			if (*perpendicular_amount > 0.0f || show_debug)
 			{
-				if (screen_direction.i != 0.0f || screen_direction.j != 0.0f)
-				{
-					angle = arctangent(screen_direction.j, screen_direction.i);
-					*cos_theta = cosine(angle);
-					*sin_theta = sine(angle);
-				}
+				real_vector2d screen_direction;
 
-				if (rasterizer_debug_options.light_volume_debug)
+				if (render_camera_project_vector_to_screen(&data->direction, &data->position, &render.projection.world_to_view, &render.projection.world_to_screen_size, true, true, &screen_direction) || show_debug)
 				{
-					char string[512];
+					if (screen_direction.i != 0.0f || screen_direction.j != 0.0f)
+					{
+						angle = arctangent(screen_direction.j, screen_direction.i);
+						*cos_theta = cosine(angle);
+						*sin_theta = sine(angle);
+					}
 
-					csnzprintf(string, sizeof(string), "%.1f deg (%d/%d pix)|naspect= %2.1%%f|nfacing= %2.1%%f|nthresh= %2.1%%f",
-						angle * k_degrees_per_radian,
-						(long)screen_direction.i,
-						(long)screen_direction.j,
-						100.0f * *perpendicular_amount,
-						100.0f * facing,
-						100.0f * threshold);
-					render_debug_string_at_point(&data->position, string, global_real_argb_yellow);
+					if (rasterizer_debug_options.light_volume_debug)
+					{
+						char string[512];
+
+						csnzprintf(string, sizeof(string), "%.1f deg (%d/%d pix)|naspect= %2.1%%f|nfacing= %2.1%%f|nthresh= %2.1%%f",
+							angle * k_degrees_per_radian,
+							(long)screen_direction.i,
+							(long)screen_direction.j,
+							100.0f * *perpendicular_amount,
+							100.0f * facing,
+							100.0f * threshold);
+						render_debug_string_at_point(&data->position, string, global_real_argb_yellow);
+					}
 				}
 			}
 		}
@@ -462,49 +473,49 @@ static void rasterizer_light_volume_aspect_compute_scale(s_light_volume const *v
 
 static void rasterizer_light_volume_compute_perspective_midpoint(s_light_volume_sprite const *sprites, bool perspective_correct, s_light_volume_sprite *result)
 {
-	real_vector3d camera_vector0;
+	real_vector3d v1;
 	real_vector3d camera_vector1;
 	real weight;
 
 	match_assert(THIS_FILE, 651, sprites);
 	match_assert(THIS_FILE, 652, result);
 
-	vector_from_points3d(&render.camera.position, &sprites[0].position, &camera_vector0);
+	vector_from_points3d(&render.camera.position, &sprites[0].position, &v1);
 	vector_from_points3d(&render.camera.position, &sprites[1].position, &camera_vector1);
-	matrix4x3_transform_vector(&render.projection.world_to_view, &camera_vector0, &camera_vector0);
+	matrix4x3_transform_vector(&render.projection.world_to_view, &v1, &v1);
 	matrix4x3_transform_vector(&render.projection.world_to_view, &camera_vector1, &camera_vector1);
 
-	if (camera_vector0.k < 0.0f &&
+	if (v1.k < 0.0f &&
 		camera_vector1.k < 0.0f &&
-		camera_vector0.k * camera_vector0.k * 4.0f > camera_vector0.i * camera_vector0.i &&
-		camera_vector0.k * camera_vector0.k * 4.0f > camera_vector0.j * camera_vector0.j &&
+		v1.k * v1.k * 4.0f > v1.i * v1.i &&
+		v1.k * v1.k * 4.0f > v1.j * v1.j &&
 		camera_vector1.k * camera_vector1.k * 4.0f > camera_vector1.i * camera_vector1.i &&
 		camera_vector1.k * camera_vector1.k * 4.0f > camera_vector1.j * camera_vector1.j)
 	{
-		camera_vector0.k = -camera_vector0.k;
+		v1.k = -v1.k;
 		camera_vector1.k = -camera_vector1.k;
 		if (perspective_correct)
 		{
-			weight = 1.0f / (camera_vector0.k + camera_vector1.k);
+			weight = 1.0f / (v1.k + camera_vector1.k);
 		}
 		else
 		{
-			camera_vector0.k = 1.0f;
+			v1.k = 1.0f;
 			camera_vector1.k = 1.0f;
 			weight = 0.5f;
 		}
 
-		result->position.x = (camera_vector1.k * sprites[0].position.x + camera_vector0.k * sprites[1].position.x) * weight;
-		result->position.y = (camera_vector1.k * sprites[0].position.y + camera_vector0.k * sprites[1].position.y) * weight;
-		result->position.z = (camera_vector1.k * sprites[0].position.z + camera_vector0.k * sprites[1].position.z) * weight;
+		result->position.x = (camera_vector1.k * sprites[0].position.x + v1.k * sprites[1].position.x) * weight;
+		result->position.y = (camera_vector1.k * sprites[0].position.y + v1.k * sprites[1].position.y) * weight;
+		result->position.z = (camera_vector1.k * sprites[0].position.z + v1.k * sprites[1].position.z) * weight;
 		result->scale.i = (sprites[0].scale.i + sprites[1].scale.i) * 0.5f;
 		result->scale.j = (sprites[0].scale.j + sprites[1].scale.j) * 0.5f;
 		result->color = sprites[0].color;
 
 		if (perspective_correct)
 		{
-			real di = (camera_vector0.k * camera_vector1.i - camera_vector1.k * camera_vector0.i) * 2.0f;
-			real dj = (camera_vector0.k * camera_vector1.j - camera_vector1.k * camera_vector0.j) * 2.0f;
+			real di = (v1.k * camera_vector1.i - camera_vector1.k * v1.i) * 2.0f;
+			real dj = (v1.k * camera_vector1.j - camera_vector1.k * v1.j) * 2.0f;
 			real length_squared = di * di + dj * dj;
 
 			if (length_squared >= 0.0f)

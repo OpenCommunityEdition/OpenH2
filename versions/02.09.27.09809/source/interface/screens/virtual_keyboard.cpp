@@ -1174,7 +1174,6 @@ void c_screen_virtual_keyboard::button_selected(short button_index)
 						break;
 					default:
 						match_unreachable(THIS_FILE, 1297);
-						break;
 					}
 
 					display_error_dialog_ok(
@@ -1207,7 +1206,6 @@ void c_screen_virtual_keyboard::button_selected(short button_index)
 		break;
 	default:
 		match_unreachable(THIS_FILE, 1328);
-		break;
 	}
 }
 
@@ -1282,7 +1280,6 @@ void c_screen_virtual_keyboard::done()
 		break;
 	default:
 		match_unreachable(THIS_FILE, 1368);
-		break;
 	}
 
 	if (should_transition_out)
@@ -1607,6 +1604,7 @@ bool c_screen_virtual_keyboard::done_context_dot_command()
 
 void c_screen_virtual_keyboard::message_verification_update(c_screen_xbox_live_task_progress_dialog *dialog)
 {
+#ifdef _XBOX
 	long error_result = 0;
 	c_screen_virtual_keyboard *screen = static_cast<c_screen_virtual_keyboard *>(dialog->get_data());
 	e_online_task_status status;
@@ -1635,6 +1633,7 @@ void c_screen_virtual_keyboard::message_verification_update(c_screen_xbox_live_t
 			screen->transition_out();
 		}
 	}
+#endif
 }
 
 bool c_screen_virtual_keyboard::done_context_text_message()

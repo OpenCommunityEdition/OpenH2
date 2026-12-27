@@ -75,6 +75,9 @@ void rasterizer_widget_set_tint_factor(real tint_factor);
 void rasterizer_widget_set_zbuffer_enable(bool zbuffer_enable);
 void rasterizer_widget_set_sample_alpha(long sample_alpha_type);
 void rasterizer_widget_set_stipple(real stipple_value);
+#ifdef TAG_BUILD
+void rasterizer_widget_set_alpha_test(long alpha_test_type, real alpha_reference);
+#endif
 void rasterizer_widget_draw_triangle(real_point3d const *points, real_vector2d const *texcoords, real_vector2d const *secondary_texcoords, pixel32 const *colors);
 void rasterizer_widget_draw_quad(real_point3d const *points, real_vector2d const *texcoords, real_vector2d const *secondary_texcoords, pixel32 const *colors);
 void rasterizer_widget_end(void);

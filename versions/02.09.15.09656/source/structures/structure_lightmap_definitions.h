@@ -88,7 +88,7 @@ struct structure_lightmap_section_data
 	byte unknown0[48];
 	rasterizer_vertex_buffer texcoord_vertex_buffer;
 	rasterizer_vertex_buffer incident_radiosity_vertex_buffer;
-	rasterizer_vertex_buffer unknown70;
+	rasterizer_vertex_buffer lightmap_color_vertex_buffer;
 };
 
 struct structure_lightmap_cluster_part

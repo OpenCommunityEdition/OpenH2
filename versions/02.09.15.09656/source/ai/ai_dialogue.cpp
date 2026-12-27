@@ -97,7 +97,7 @@ enum
 	_speaker_type_enemy,
 	_speaker_type_vehicle,
 	_speaker_type_joint,
-	_speaker_type_task,
+	_speaker_type_squad,
 	_speaker_type_leader,
 	_speaker_type_joint_leader,
 	_speaker_type_clump,
@@ -1016,7 +1016,7 @@ static void ai_dialogue_event_evaluate_pattern(ai_dialogue_definitions *dialogue
 				speaker_unit_index = dialogue_find_speaker_joint(dialogue_globals, pattern, subject_unit_index, cause_object_index, reply_record_index, false, &sound_definition_index, &chosen_vocalization_index, &vocalization_factor, &player_factor);
 			}
 			break;
-		case _speaker_type_task:
+		case _speaker_type_squad:
 			if (ai_index != NONE)
 			{
 				speaker_unit_index = dialogue_find_speaker_ai_index(dialogue_globals, pattern, ai_index, reply_record_index, &sound_definition_index, &chosen_vocalization_index, &vocalization_factor, &player_factor);

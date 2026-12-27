@@ -147,7 +147,7 @@ struct light_gel_parameters
 	tag_reference map;                            /* 'bitm' */
 	short specular_mask;
 	word pad;
-	real unused;
+	real runtime_aspect_ratio;
 };
 
 struct light_falloff_parameters
@@ -181,17 +181,17 @@ struct light_distance_fading_parameters
 	word pad;
 };
 
-struct light_brightness_animation
+struct light_brightness_animation_parameters
 {
 	c_function_definition function;
 };
 
-struct light_color_animation
+struct light_color_animation_parameters
 {
 	c_function_definition function;
 };
 
-struct light_gel_animation
+struct light_gel_animation_parameters
 {
 	c_function_definition x_function;
 	c_function_definition y_function;
@@ -200,9 +200,9 @@ struct light_gel_animation
 struct light_animation_parameters
 {
 	unsigned long flags;
-	tag_block brightness_animations;              /* light_brightness_animation */
-	tag_block color_animations;                   /* light_color_animation */
-	tag_block gel_animations;                     /* light_gel_animation */
+	tag_block brightness_animations;              /* light_brightness_animation_parameters */
+	tag_block color_animations;                   /* light_color_animation_parameters */
+	tag_block gel_animations;                     /* light_gel_animation_parameters */
 };
 
 struct light_definition

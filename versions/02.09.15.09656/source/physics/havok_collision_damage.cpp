@@ -338,7 +338,7 @@ void havok_collision_damage_update_havok_component_collision_damage(long havok_c
 
 				if ((best_object_index == NONE || best_object_contact_point_index != NONE) && best_absolute_index != NONE)
 				{
-					real_point3d absolute_position = *havok_component_a->get_contact_point(best_absolute_index)->get_position();
+					real_point3d absolute_damage_origin = *havok_component_a->get_contact_point(best_absolute_index)->get_position();
 					bool const recieved_game_damage = best_object_index != NONE
 						&& havok_collision_damage_apply_game_damage(
 							havok_component_a->get_contact_point(best_object_contact_point_index)->get_position(),
@@ -350,7 +350,7 @@ void havok_collision_damage_update_havok_component_collision_damage(long havok_c
 							environment_acceleration_maximum);
 
 					havok_collision_damage_apply_absolute_damage(
-						&absolute_position,
+						&absolute_damage_origin,
 						havok_component_a->get_object_index(),
 						object_velocity_magnitude_a,
 						environment_acceleration_maximum,
@@ -424,7 +424,7 @@ static bool havok_collision_damage_apply_breakable_surface_damage(long object_in
 		{
 			structure_instanced_geometry_instance *instanced_geometry_instance = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_instances, index_value, structure_instanced_geometry_instance);
 			structure_instanced_geometry_definition *instanced_geometry_definition = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_definitions, instanced_geometry_instance->definition_block_index, structure_instanced_geometry_definition);
-			collision_surface *surface = TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->collision_bsp.surfaces, sub_index_value, collision_surface);
+			collision_surface *surface = TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->bsp.surfaces, sub_index_value, collision_surface);
 
 			match_assert(THIS_FILE, 441, TEST_BIT(surface->flags, _collision_surface_breakable_bit));
 
@@ -439,9 +439,9 @@ static bool havok_collision_damage_apply_breakable_surface_damage(long object_in
 		}
 
 		{
-			s_collision_damage_globals *collision_damage_globals = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->collision_damage, 0, s_collision_damage_globals);
+			s_collision_damage_globals *collision_damage = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->collision_damage, 0, s_collision_damage_globals);
 
-			damage_data_new(&breakable_surface_damage_cach->damage_data, collision_damage_globals->collision_damage.index);
+			damage_data_new(&breakable_surface_damage_cach->damage_data, collision_damage->collision_damage.index);
 			breakable_surface_damage_cach->damage_data.epicenter = *contact_point->get_position();
 			breakable_surface_damage_cach->damage_data.origin = breakable_surface_damage_cach->damage_data.epicenter;
 			breakable_surface_damage_cach->damage_data.direction = *contact_point->get_normal();
@@ -598,20 +598,20 @@ static bool havok_collision_damage_apply_absolute_damage(real_point3d const *ori
 
 	if (object_a->object.havok_component_index != NONE)
 	{
-		c_havok_component *havok_component = DATUM_GET(g_havok_component_data, object_a->object.havok_component_index, c_havok_component);
+		c_havok_component *havok_component_a = DATUM_GET(g_havok_component_data, object_a->object.havok_component_index, c_havok_component);
 
-		if ((object_velocity_magnitude_a > k_minimum_velocity_for_absolute_damage || havok_component->is_last_velocity_clipping_active())
+		if ((object_velocity_magnitude_a > k_minimum_velocity_for_absolute_damage || havok_component_a->is_last_velocity_clipping_active())
 			&& acceleration_maximum > object_definition_a->object.minimum_absolute_acceleration
 			&& object_definition_a->object.maximum_absolute_acceleration - object_definition_a->object.minimum_absolute_acceleration >= _valid_real_epsilon
 			&& havok_collision_damage_can_apply_to_object(object_index_a))
 		{
-			s_collision_damage_globals *collision_damage_globals = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->collision_damage, 0, s_collision_damage_globals);
+			s_collision_damage_globals *collision_damage = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->collision_damage, 0, s_collision_damage_globals);
 			real scale_minimum = object_definition_a->object.minimum_absolute_scale;
 			real scale_maximum = object_definition_a->object.maximum_absolute_scale;
 			real scale_range = scale_maximum - scale_minimum;
 			s_damage_data damage_data;
 
-			damage_data_new(&damage_data, collision_damage_globals->collision_damage.index);
+			damage_data_new(&damage_data, collision_damage->collision_damage.index);
 			damage_data.damage_reporting_info = damage_reporting_info_build(_damage_reporting_type_collision_damage, _damage_reporting_modifier_none);
 			damage_data.scale = (acceleration_maximum - object_definition_a->object.minimum_absolute_acceleration) * scale_range / (object_definition_a->object.maximum_absolute_acceleration - object_definition_a->object.minimum_absolute_acceleration);
 			damage_data.scale = PIN(damage_data.scale + scale_minimum, scale_minimum, scale_maximum);
@@ -625,15 +625,15 @@ static bool havok_collision_damage_apply_absolute_damage(real_point3d const *ori
 			}
 			else
 			{
-				damage_compute_damage_owner_from_object_index(havok_component->get_object_index(), &damage_data.damage_owner);
+				damage_compute_damage_owner_from_object_index(havok_component_a->get_object_index(), &damage_data.damage_owner);
 			}
 
 			SET_BIT(damage_data.flags, _damage_collision_bit, true);
-			object_cause_damage_simple(&damage_data, havok_component->get_object_index());
+			object_cause_damage_simple(&damage_data, havok_component_a->get_object_index());
 
-			if (havok_component->is_last_velocity_clipping_active())
+			if (havok_component_a->is_last_velocity_clipping_active())
 			{
-				havok_component->expire_next_update_last_clipping_velocity();
+				havok_component_a->expire_next_update_last_clipping_velocity();
 			}
 
 			recieved_absolute_damage = true;

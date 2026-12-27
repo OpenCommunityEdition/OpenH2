@@ -114,6 +114,11 @@ public:
 		return m_pending_deletion;
 	}
 
+	long get_control_index() const
+	{
+		return m_player_index;
+	}
+
 	long get_player_index() const
 	{
 		match_assert("..\\..\\source\\simulation\\simulation_players.h", 257, exists());
@@ -135,11 +140,6 @@ public:
 		match_assert("..\\..\\source\\simulation\\simulation_players.h", 277, player_machine_identifier);
 
 		*player_machine_identifier = m_player_machine_identifier;
-	}
-
-	long get_control_index() const
-	{
-		return m_player_index;
 	}
 
 private:

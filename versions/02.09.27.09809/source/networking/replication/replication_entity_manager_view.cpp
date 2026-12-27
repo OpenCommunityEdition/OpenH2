@@ -3,7 +3,6 @@
 #include "cseries/cseries.h"
 #include "memory/bitstream.h"
 #include "networking/network_event.h"
-#include "networking/network_external.h"
 #include "networking/network_memory.h"
 #include "networking/network_time.h"
 #include "networking/replication/replication_entity.h"

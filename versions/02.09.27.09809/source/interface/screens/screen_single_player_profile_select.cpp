@@ -800,10 +800,12 @@ static bool use_silent_signin(void)
 {
 	bool result = false;
 
+#ifdef _XBOX
 	if (!g_user_interface_tried_silent_signin_on_in_this_boot && transport_available() && XGetAutoLogonFlag() == 1)
 	{
 		result = true;
 	}
+#endif
 
 	return result;
 }
@@ -811,6 +813,7 @@ static bool use_silent_signin(void)
 static bool silent_signin_get_account(e_controller_index controller_index, _XONLINE_USER *user, char *gamertag)
 {
 	bool result = false;
+#ifdef _XBOX
 	match_assert(THIS_FILE, 957, user);
 
 	if (use_silent_signin())
@@ -831,6 +834,7 @@ static bool silent_signin_get_account(e_controller_index controller_index, _XONL
 			}
 		}
 	}
+#endif
 
 	return result;
 }

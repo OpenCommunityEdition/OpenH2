@@ -47,12 +47,13 @@ which operation first produced the wrong value.
 
 ## Evidence and unsupported data
 
-- For the [Profile vs Shipping audit](docs/phase-1.md#m0-profile-vs-shipping-parity-audit),
-  record the sep27 caller, retail executable identity, input and first
-  divergent operation. Distinguish compiler and layout differences from
-  changes in results. Use confirmed Shipping behaviour for native tests.
-  Keep sep27 object comparisons tied to Profile. Label emulator results
-  and record any question the retail evidence leaves open.
+- Use [TU 1.5 Debug](docs/phase-1.md#establish-the-reference) for native
+  behaviour. Record the TU caller, executable identity, data source, input
+  and first divergent operation. Verify the result against the matching TU
+  executable. Label emulator evidence and leave unverified cases open.
+- Reserve `symbols`, `profile` and `sep27` for code verification only.
+  Preserve the [Profile vs Shipping audit](docs/phase-1.md#m0-profile-vs-shipping-parity-audit)
+  as historical evidence. Derive expected results for the port from TU Debug.
 - Record the public format reference, inspected map structure or observed
   behaviour supporting a compatibility decision. Put durable evidence in
   the relevant guide, test or concise comment where necessary.
@@ -127,10 +128,10 @@ relevant guide, test or concise code comment.
 
 ### Original engine vocabulary
 
-- When writing C or C++ for the port, read a nearby sep27 implementation and
+- When writing C or C++ for the port, read a nearby TU 1.5 Debug implementation and
   trace a caller. Match its declaration order, indentation, braces, section
   headings and comment style. Use the original names and units at the
-  game interface. For example, keep [`pitch_in_cents`](versions/02.09.27.09809/source/sound/sound_manager.cpp#L2294-L2303)
+  game interface. For example, keep [`pitch_in_cents`](versions/02.09.27.09809_TU1.5/source/sound/sound_manager.cpp#L2294-L2303)
   in cents until the audio service converts it to a playback rate.
 - Keep original names for functions, macros, constants, types, fields and
   variables. Use the same engine term for the same thing at every call site.
@@ -264,7 +265,7 @@ relevant [automated comparisons](docs/phase-1.md#m0-automated-comparison-tools)
 on both desktops and, from M8, Android ARM64. Replay the same inputs
 and report the first difference.
 If a tool or reference is unavailable, record the blocked check and a
-repeatable test. Keep fixture results separate from retail verification.
+repeatable test. Keep fixture results separate from TU behaviour and retail data verification.
 
 | Change | What to verify |
 | --- | --- |
@@ -273,7 +274,7 @@ repeatable test. Keep fixture results separate from retail verification.
 | Scripts and campaign state | Representative execution, limits, checkpoints, restart, progression and return to the menu |
 | [Physics and simulation](docs/phase-1.md#native-havok-adapter) | Preserve Havok units, body activation, contacts and callback order. Compare state at the same tick with fixed inputs and seeds, including after checkpoint restore. |
 | Network play | Authority, joining, peer agreement, synchronisation, disconnects and protocol compatibility for the affected modes |
-| [Ranking and matchmaking](docs/phase-1.md#ranking-and-matchmaking-parity) | Compare retail client decisions and Blam-Network results with identical rules, parties, candidate order and standings. Distinguish local service fixtures from live matches. |
+| [Ranking and matchmaking](docs/phase-1.md#ranking-and-matchmaking-parity) | Compare TU Debug client decisions and Blam-Network results with identical rules, parties, candidate order and standings. Distinguish local service fixtures from live matches. |
 | Rendering and UI | Real output at relevant resolutions, aspect ratios and split-screen layouts. Check focus, navigation, prompts and hit areas with the affected input methods |
 | [NV2A to Vulkan](docs/phase-1.md#nv2a-graphics-through-vulkan) | Preserve ordered device state across Direct3D calls and direct push-buffer writes. Compare the first divergent draw, intermediate targets and presented frame. |
 | [MCPX audio](docs/phase-1.md#mcpx-audio-through-sdl3) | Verify 3D positioning, light four-channel HRTF, Doppler applied once, effect routing and reverb. Compare channel output before SDL3 conversion and at playback. Flag any missing effect. |

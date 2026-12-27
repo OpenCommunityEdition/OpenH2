@@ -8,11 +8,18 @@
 #include "memory/static_arrays.h"
 #include "rasterizer/rasterizer_swizzle.h"
 
-#include <xtl.h>
+#include "cseries/system_headers.h"
 
 /* ---------- macros */
 
 #define THIS_FILE "\\halo2\\source\\rasterizer\\rasterizer_swizzle.cpp"
+
+/* the Xbox SDK defines these */
+#ifndef _XBOX
+#define D3DTEXTURE_ALIGNMENT 128
+#define D3DTEXTURE_CUBEFACE_ALIGNMENT 128
+#define D3DTEXTURE_PITCH_ALIGNMENT 64
+#endif
 
 /* ---------- prototypes */
 
@@ -569,10 +576,10 @@ bool rasterizer_xbox_bitmap_rebuild_hardware_format(
 {
 	static short const face_mapping_inverse_table[k_cube_map_faces_count]= { 0, 2, 1, 3, 4, 5 };
 	bitmap_data const *bitmap= hardware_bitmap;
-	bool success= true;
 	long size= rasterizer_xbox_bitmap_get_pixel_data_size(bitmap);
 	long offset= 0;
 	char *buffer= NULL;
+	bool success= true;
 	short face_count;
 	short face_index;
 

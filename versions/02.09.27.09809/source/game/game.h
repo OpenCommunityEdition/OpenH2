@@ -193,6 +193,9 @@ bool game_options_verify(game_options const *options);
 bool game_options_match(game_options const *options1, game_options const *options2);
 void game_options_new(game_options *options);
 bool game_options_get_launch_settings(game_options *options, bool map_change_already_pending);
+#ifdef TAG_BUILD
+bool game_launch_file_write(char const *map_name, unsigned long launch_option_flags, char const *initial_script, char const *output_name);
+#endif
 void game_options_setup_default_players(long player_count, game_options *options);
 void game_initialize_for_new_map(game_options const *options);
 void game_dispose_from_old_map(void);

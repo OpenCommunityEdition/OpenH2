@@ -1971,8 +1971,8 @@ player_datum const *voice_get_player_datum(long player_index)
 	{
 		if (voice_player_is_valid_in_game(player_index))
 		{
-			long absolute_player_index = player_index_from_absolute_player_index(player_index);
-			result = DATUM_GET(player_data, absolute_player_index, player_datum const);
+			long datum_index = player_index_from_absolute_player_index(player_index);
+			result = DATUM_GET(player_data, datum_index, player_datum const);
 		}
 	}
 
@@ -2124,7 +2124,7 @@ void voice_interface_update_controller_network_properties(e_controller_index con
 			&network_voice_settings))
 		{
 			unsigned long controller_voice_settings = voice_get_controller_settings(controller_index);
-			match_vassert(THIS_FILE, 2679, csmemcmp(&controller_user_identifier, &network_user_identifier, sizeof(s_player_identifier)) == 0, "memcmp(&controller_user_identifier, &network_user_identifier, sizeof(s_player_identifier))==0");
+			match_assert(THIS_FILE, 2679, memcmp(&controller_user_identifier, &network_user_identifier, sizeof(s_player_identifier))==0);
 			match_assert(THIS_FILE, 2680, user_properties_controller_index == controller_index);
 			network_session_interface_set_local_user_properties(user_index, controller_index, &user_properties, controller_voice_settings);
 		}

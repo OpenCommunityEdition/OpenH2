@@ -86,13 +86,13 @@ void render_visible_geometry_sections_reset(void)
 
 	if (g_render_visible_globals.visibility_collection->get_collection_type() == _visibility_collection_type_camera)
 	{
-		s_render_visible_model_group_info model_group_info;
+		s_render_visible_model_group_info group_info;
 
 		g_render_visible_globals.camera_section_count = 0;
 		g_render_visible_globals.render_visible_section_count = 0;
 		g_render_visible_globals.section_extern_shader_count = 0;
-		csmemset(&model_group_info, 0, sizeof(model_group_info));
-		g_render_visible_globals.model_group_info.set_all(model_group_info);
+		csmemset(&group_info, 0, sizeof(group_info));
+		g_render_visible_globals.model_group_info.set_all(group_info);
 		g_render_visible_globals.model_group_count = 0;
 	}
 	else
@@ -102,14 +102,14 @@ void render_visible_geometry_sections_reset(void)
 
 	if (debug_visible_section_info)
 	{
-		char string[256];
+		char text[256];
 
 		sprintf(
-			string,
+			text,
 			"cleared %s",
 			g_render_visible_globals.visibility_collection->get_collection_type() == _visibility_collection_type_camera ? "camera" :
 				g_render_visible_globals.visibility_collection->get_collection_type() == _visibility_collection_type_light ? "dynamic light" : "lightmap shadow");
-		display_debug_string(string);
+		display_debug_string(text);
 	}
 }
 
@@ -166,9 +166,6 @@ short render_visible_geometry_add_section(
 		{
 			maximum_section_usage = array_index + 100;
 			data_mine_insert_memory_usage("SECTION LIST", array_index);
-#ifdef DEBUG
-			error(_error_silent, "render section usage hit %d", array_index);
-#endif
 		}
 
 		section->flags = flags;
@@ -259,9 +256,9 @@ short render_visible_geometry_add_section(
 		}
 
 		{
-			geometry_section_info *section_info = render_visible_geometry_get_geometry_section_info(array_index, TEST_BIT(flags, _render_visible_section_instanced_geometry_bit));
+			geometry_section_info *info = render_visible_geometry_get_geometry_section_info(array_index, TEST_BIT(flags, _render_visible_section_instanced_geometry_bit));
 
-			section->geometry_classification = section_info->geometry_classification;
+			section->geometry_classification = info->geometry_classification_OLD;
 		}
 
 		section->lighting_model = render_visible_geometry_get_lighting_model(section->geometry_index, section->lightmap_instance_index, section->extern_info ? section->extern_info->context : NONE);
@@ -277,14 +274,14 @@ short render_visible_geometry_add_section(
 			if (TEST_BIT(section->flags, _render_visible_section_has_subpart_visibilty_bit))
 			{
 				bool is_instance = TEST_BIT(section->flags, _render_visible_section_instanced_geometry_bit);
-				geometry_section_info *section_info = render_visible_geometry_get_geometry_section_info(array_index, is_instance);
+				geometry_section_info *info = render_visible_geometry_get_geometry_section_info(array_index, is_instance);
 				c_visibility_collection *visibility_collection = g_render_visible_globals.visibility_collection;
 
 				section->subpart_visible_bitvector = NULL;
 
-				if (section_info->total_subpart_count > 0)
+				if (info->total_subpart_count > 0)
 				{
-					section->subpart_visible_bitvector = visibility_collection->get_subpart_bitvector_space(section_info->total_subpart_count);
+					section->subpart_visible_bitvector = visibility_collection->get_subpart_bitvector_space(info->total_subpart_count);
 				}
 
 				if (!section->subpart_visible_bitvector)
@@ -296,23 +293,11 @@ short render_visible_geometry_add_section(
 
 			if (debug_visible_section_info)
 			{
-				char string[256];
+				char text[256];
 
-				sprintf(string, "Added %d, model %d, sec %d", array_index, section->geometry_index, section->section_index);
-				display_debug_string(string);
+				sprintf(text, "Added %d, model %d, sec %d", array_index, section->geometry_index, section->section_index);
+				display_debug_string(text);
 			}
-
-#ifdef DEBUG
-			if (geometry_section)
-			{
-				render_part_info part_info;
-
-				for (long part_index = 0; part_index < geometry_section->parts.count; part_index++)
-				{
-					render_visible_geometry_get_geometry_section_part_info(array_index, part_index, section->region_index, &part_info);
-				}
-			}
-#endif
 		}
 		else
 		{
@@ -408,16 +393,16 @@ static unsigned long render_visible_geometry_get_lighting_model(long render_mode
 		{
 			if (lightmap_instance_index != k_render_visible_section_lightmap_instance_none)
 			{
-				render_model_definition *render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, render_model_index);
-				structure_lightmap_scenery_object_info *object_info = TAG_BLOCK_GET_ELEMENT(&group->scenery_object_infos, lightmap_instance_index, structure_lightmap_scenery_object_info);
+				render_model_definition *model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, render_model_index);
+				lightmap_scenery_object_info *object_info = TAG_BLOCK_GET_ELEMENT(&group->scenery_object_infos, lightmap_instance_index, lightmap_scenery_object_info);
 
-				if (render_model->runtime_import_info_checksum == object_info->render_model_checksum)
+				if (model->runtime_import_info_checksum == object_info->render_model_checksum)
 				{
-					structure_lightmap_bucket_reference *bucket_reference = NULL;
-					structure_lightmap_geometry_bucket *bucket;
+					lightmap_bucket_reference *bucket_reference = NULL;
+					lightmap_vertex_buffer_bucket *bucket;
 
-					bucket_reference = TAG_BLOCK_GET_ELEMENT(&group->scenery_object_bucket_references, lightmap_instance_index, structure_lightmap_bucket_reference);
-					bucket = TAG_BLOCK_GET_ELEMENT(&group->geometry_buckets, bucket_reference->bucket_index, structure_lightmap_geometry_bucket);
+					bucket_reference = TAG_BLOCK_GET_ELEMENT(&group->scenery_object_bucket_references, lightmap_instance_index, lightmap_bucket_reference);
+					bucket = TAG_BLOCK_GET_ELEMENT(&group->geometry_buckets, bucket_reference->bucket_index, lightmap_vertex_buffer_bucket);
 
 					if (geometry_cache_block_load(&bucket->block_info))
 					{
@@ -434,11 +419,11 @@ static unsigned long render_visible_geometry_get_lighting_model(long render_mode
 		{
 			if (lightmap_instance_index != k_render_visible_section_lightmap_instance_none)
 			{
-				structure_lightmap_bucket_reference *bucket_reference = NULL;
-				structure_lightmap_geometry_bucket *bucket;
+				lightmap_bucket_reference *bucket_reference = NULL;
+				lightmap_vertex_buffer_bucket *bucket;
 
-				bucket_reference = TAG_BLOCK_GET_ELEMENT(&group->instance_bucket_references, lightmap_instance_index, structure_lightmap_bucket_reference);
-				bucket = TAG_BLOCK_GET_ELEMENT(&group->geometry_buckets, bucket_reference->bucket_index, structure_lightmap_geometry_bucket);
+				bucket_reference = TAG_BLOCK_GET_ELEMENT(&group->instance_bucket_references, lightmap_instance_index, lightmap_bucket_reference);
+				bucket = TAG_BLOCK_GET_ELEMENT(&group->geometry_buckets, bucket_reference->bucket_index, lightmap_vertex_buffer_bucket);
 
 				if (geometry_cache_block_load(&bucket->block_info))
 				{

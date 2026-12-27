@@ -233,7 +233,7 @@ void c_character_physics_component::update(s_character_physics_update_output_dat
 		real_point3d new_position;
 
 		object_set_velocities(m_object_index, &physics_output->new_velocity, NULL);
-		point_from_line3d(&physics_input->position, &physics_output->new_velocity, game_tick_length(), &new_position);
+		point_from_line3d(&physics_input->position, &physics_output->new_velocity, (game_tick_length()), &new_position);
 		object_move_position(m_object_index, &new_position, NULL, NULL, NULL);
 	}
 }

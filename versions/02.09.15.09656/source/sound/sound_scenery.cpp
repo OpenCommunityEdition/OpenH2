@@ -41,11 +41,11 @@ void sound_scenery_render_debug(long sound_scenery_index)
 		sound_scenery->sound_scenery.override_inner_cone_angle : sound_scenery_definition->sound_scenery.runtime_inner_cone_angle;
 	real outer_cone_angle = sound_scenery->sound_scenery.override_outer_cone_angle > 0.0f ?
 		sound_scenery->sound_scenery.override_outer_cone_angle : sound_scenery_definition->sound_scenery.runtime_outer_cone_angle;
-	real_point3d position;
+	real_point3d sound_point;
 	real_vector3d forward;
 
-	object_get_origin(sound_scenery_index, &position);
+	object_get_origin(sound_scenery_index, &sound_point);
 	object_get_orientation(sound_scenery_index, &forward, NULL);
-	render_debug_sound_at_point(sound_scenery->sound_scenery.volume_type, &position, &forward, sound_scenery->sound_scenery.height,
+	render_debug_sound_at_point(sound_scenery->sound_scenery.volume_type, &sound_point, &forward, sound_scenery->sound_scenery.height,
 		minimum_distance, maximum_distance, inner_cone_angle, outer_cone_angle, NULL, NULL);
 }

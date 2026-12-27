@@ -298,11 +298,11 @@ void collision_log_render(void)
 	{
 		char linebuf[2048];
 		short function_index;
-		rectangle2d frame_bounds;
+		rectangle2d screen_bounds;
 		short debug_string_position;
 
-		rasterizer_get_frame_bounds(&frame_bounds);
-		debug_string_position = frame_bounds.y1 - 50;
+		rasterizer_get_frame_bounds(&screen_bounds);
+		debug_string_position = screen_bounds.y1 - 50;
 
 		for (function_index = NUMBER_OF_COLLISION_FUNCTION_TYPES - 1; function_index >= 0; function_index--)
 		{
@@ -425,7 +425,7 @@ void collision_log_render(void)
 					rectangle2d bounds;
 					point2d cursor;
 
-					bounds.x0 = frame_bounds.x0;
+					bounds.x0 = screen_bounds.x0;
 					bounds.y0 = debug_string_position;
 					bounds.x1 = SHORT_MAX;
 					bounds.y1 = SHORT_MAX;

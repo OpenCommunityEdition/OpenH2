@@ -379,8 +379,8 @@ bool behavior_check_collateral_damage(
 	bool friendly_hit = false;
 	short num_enemies = 0;
 	bool enemy;
-	real collateral_radius_squared = max_radius * max_radius;
-	real enemy_radius_squared = enemy_radius * enemy_radius;
+	real collateral_radius_squared = SQR(max_radius);
+	real enemy_radius_squared = SQR(enemy_radius);
 	clump_iterator iterator;
 	clump_actor_iterator clump_actor_iter;
 	actor_datum *other;

@@ -109,7 +109,7 @@ void compute_node_orientations(c_model_animation_graph const *graph, c_animation
 static void internal_compute_node_orientations(c_model_animation_graph const *graph, c_model_animation const *animation, c_animation_data const *animation_data, long total_nodes, real frame_time, real weight, s_animation_inheritence const *node_remap_data, c_static_flags<k_max_nodes_per_animation> const *destination_node_mask, real_orientation *orientation_list, bool subframe_accurate, bool dual_frame, real dual_frame_time, real dual_blend_rate)
 {
 	static profile_section profile_section_internal_compute_node_orientations = { "internal_compute_node_orientations", NONE, true };
-	c_profile_section_scoped section(&profile_section_internal_compute_node_orientations);
+	c_profile_section_scoped profile_scope_internal_compute_node_orientations(&profile_section_internal_compute_node_orientations);
 
 	match_assert(THIS_FILE, 749, animation);
 
@@ -431,19 +431,19 @@ static bool build_object_space_correction_data(c_model_animation_graph const *gr
 					}
 
 					__declspec(align(16)) real_orientation inv_object_orientation;
-					__declspec(align(16)) real_orientation correction_orientation;
 					__declspec(align(16)) real_orientation object_space_orientation;
+					__declspec(align(16)) real_orientation correction_orientation;
 
 					orientation_inverse(&object_orientation, &inv_object_orientation);
-					object_space_node->orientation.decompress(&correction_orientation);
-					orientations_multiply(&inv_object_orientation, &correction_orientation, &object_space_orientation);
+					object_space_node->orientation.decompress(&object_space_orientation);
+					orientations_multiply(&inv_object_orientation, &object_space_orientation, &correction_orientation);
 
 					long child_index = node->first_child_node_index;
 					while (child_index >= 0)
 					{
 						if (child_index < destination_node_count)
 						{
-							g_correction_orientations[child_index] = object_space_orientation;
+							g_correction_orientations[child_index] = correction_orientation;
 							g_correction_rotation_mask.set(child_index, TEST_BIT(object_space_node->component_flags, _orientation_component_rotation));
 							g_correction_translation_mask.set(child_index, TEST_BIT(object_space_node->component_flags, _orientation_component_translation));
 							g_correction_scale_mask.set(child_index, TEST_BIT(object_space_node->component_flags, _orientation_component_scale));

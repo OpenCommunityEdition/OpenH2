@@ -1,0 +1,85 @@
+#ifndef __TAG_GROUP_TAGS_H__
+#define __TAG_GROUP_TAGS_H__
+#pragma once
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+
+/* ---------- constants */
+
+/* The tags of the definitions, all in one place until those have headers of their own. */
+#define BIPED_DEFINITION_TAG 'bipd'
+#define BITMAP_GROUP_TAG 'bitm'
+#define BREAKABLE_SURFACE_DEFINITION_TAG 'bsdt'
+#define CAMERA_TRACK_TAG 'trak'
+#define COLLISION_MODEL_DEFINITION_TAG 'coll'
+#define CONTRAIL_DEFINITION_TAG 'cont'
+#define CREATURE_DEFINITION_TAG 'crea'
+#define DAMAGE_EFFECT_DEFINITION_TAG 'jpt!'
+#define DECORATORS_DEFINITION_TAG 'DECP'
+#define DECORATOR_SET_DEFINITION_TAG 'DECR'
+#define EFFECT_DEFINITION_TAG 'effe'
+#define GAME_GLOBALS_DEFINITION_TAG 'matg'
+#define LIGHT_DEFINITION_TAG 'ligh'
+#define LOOPING_SOUND_DEFINITION_TAG 'lsnd'
+#define MODEL_ANIMATION_GRAPH_TAG 'jmad'
+#define MODEL_DEFINITION_TAG 'hlmt'
+#define OBJECT_DEFINITION_TAG 'obje'
+#define PARTICLE_DEFINITION_TAG 'prt3'
+#define PARTICLE_MODEL_DEFINITION_TAG 'PRTM'
+#define PATCHY_FOG_DEFINITION_TAG 'fpch'
+#define PHYSICS_MODEL_DEFINITION_TAG 'phmo'
+#define PLANAR_FOG_DEFINITION_TAG 'fog '
+#define PROJECTILE_DEFINITION_TAG 'proj'
+#define RENDER_MODEL_DEFINITION_TAG 'mode'
+#define SCENARIO_GROUP_TAG 'scnr'
+#define SHADER_DEFINITION_TAG 'shad'
+#define SKY_DEFINITION_TAG 'sky '
+#define SOUND_CACHE_FILE_GESTALT_TAG 'ugh!'
+#define SOUND_DEFINITION_TAG 'snd!'
+#define STRUCTURE_BSP_TAG 'sbsp'
+#define STRUCTURE_LIGHTMAP_TAG 'ltmp'
+#define UNIT_DEFINITION_TAG 'unit'
+#define VEHICLE_DEFINITION_TAG 'vehi'
+#define WEAPON_DEFINITION_TAG 'weap'
+#define WEATHER_SYSTEM_DEFINITION_TAG 'weat'
+#define WIND_DEFINITION_TAG 'wind'
+
+/* ---------- macros */
+
+#define POINT_PHYSICS_DEFINITION_TAG 'pphy'
+
+#define ANTENNA_DEFINITION_TAG 'ant!'
+
+#define CLOTH_DEFINITION_TAG 'clwd'
+
+#define LIQUID_DEFINITION_TAG 'tdtl'
+
+#define SOUND_EFFECT_TEMPLATE_DEFINITION_TAG '<fx>'
+
+#define GARBAGE_DEFINITION_TAG 'garb'
+
+#define LIGHT_FIXTURE_DEFINITION_TAG 'lifi'
+
+#define CHARACTER_DEFINITION_TAG 'char'
+
+#define LENS_FLARE_DEFINITION_TAG 'lens'
+
+#define LIGHT_VOLUME_DEFINITION_TAG 'MGS2'
+
+#define GLOBAL_LIGHTING_VARIABLES_TAG 'gldf'
+
+#define TEXT_VALUE_PAIR_DEFINITION_TAG 'sily'
+
+#define MULTIPLAYER_VARIANT_SETTINGS_INTERFACE_DEFINITION_TAG 'goof'
+
+#define USER_INTERFACE_SCREEN_WIDGET_DEFINITION_TAG 'wgit'
+
+#define USER_INTERFACE_LIST_SKIN_DEFINITION_TAG 'skin'
+
+#define USER_INTERFACE_GLOBALS_DEFINITION_TAG 'wgtz'
+
+#define USER_INTERFACE_SHARED_GLOBALS_DEFINITION_TAG 'wigl'
+
+#endif // __TAG_GROUP_TAGS_H__

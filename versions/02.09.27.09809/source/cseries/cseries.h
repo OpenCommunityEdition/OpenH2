@@ -18,9 +18,27 @@
 #endif
 
 #define UNSIGNED_CHAR_MAX 255
-#define SHORT_MAX 32767
 #define SHORT_MIN (-32768)
+
+/* The original has these five as enumerators in every file: the tag blocks keep the text of their maximum with all macros replaced, and it has
+these names. So many declarations more change the registers of functions in files that were matched without them, therefore only the files
+that ask for it see them so (docs/matching.md). */
+#ifdef LIMITS_ARE_ENUMERATORS
+#undef LONG_MAX
+enum
+{
+	SHORT_MAX = 32767,
+	UNSIGNED_SHORT_MAX = 65535,
+	LONG_MAX = 2147483647,
+	LONG_BITS = 32,
+	LONG_BITS_BITS = 5
+};
+#else
+#define SHORT_MAX 32767
 #define UNSIGNED_SHORT_MAX 65535
+#define LONG_BITS 32
+#define LONG_BITS_BITS 5
+#endif
 #define UNSIGNED_LONG_MAX 0xFFFFFFFF
 
 enum
@@ -54,14 +72,15 @@ typedef float real;
 
 #define CHAR_BITS 8
 #define SHORT_BITS 16
-#define LONG_BITS 32
-#define LONG_BITS_BITS 5
 
 #define SIZEOF_BITS(value) (CHAR_BITS * sizeof(value))
 #define stricmp csstricmp
 #ifdef DEBUG
 #define memcmp csmemcmp
-#define strcmp strcmp_debug
+#define memcpy csmemcpy
+#define memmove csmemmove
+#define memset csmemset
+#define strcmp(s1, s2) strcmp_debug(s1, s2)
 #define strlen strlen_debug
 #define strncmp strncmp_debug
 #define strncpy strncpy_debug
@@ -123,11 +142,20 @@ typedef float real;
 #define SET_BIT_64(flags, bit, value) ((value) ? ((flags) |= FLAG_64(bit)) : ((flags) &= ~FLAG_64(bit)))
 #define MASK(count) (FLAG(count) - 1)
 
-#define BIT_VECTOR_SIZE_IN_LONGS(bit_count) (((bit_count) + (LONG_BITS - 1)) >> LONG_BITS_BITS)
+#define BIT_VECTOR_SIZE_IN_LONGS(bit_count) ((((bit_count)+(LONG_BITS-1))>>LONG_BITS_BITS))
+#ifdef TAG_BUILD
+#define BIT_VECTOR_SIZE_IN_BYTES(bit_count) (BIT_VECTOR_SIZE_IN_LONGS(bit_count) * sizeof(unsigned long))
+#endif
 #define BIT_VECTOR_TEST_FLAG(vector, bit) (((vector)[(bit) >> LONG_BITS_BITS] & FLAG((bit) & (LONG_BITS - 1))) != 0)
 #define BIT_VECTOR_SET_FLAG(vector, bit, value) \
 	((value) ? ((vector)[(bit) >> LONG_BITS_BITS] |= FLAG((bit) & (LONG_BITS - 1))) \
 		: ((vector)[(bit) >> LONG_BITS_BITS] &= ~FLAG((bit) & (LONG_BITS - 1))))
+
+#ifdef _XBOX
+#define debug_break() __asm { int 3 }
+#else
+#define debug_break() __debugbreak()
+#endif
 
 #ifdef ASSERTS_ENABLED
 
@@ -136,7 +164,7 @@ typedef float real;
 	{ \
 		if (is_debugger_present() || !g_catch_exceptions) \
 		{ \
-			__asm { int 3 } \
+			debug_break(); \
 		} \
 		else if (fatal) \
 		{ \
@@ -231,7 +259,7 @@ void get_localized_data_directory_name(e_language language, char *buffer, long c
 e_region get_current_region(void);
 unsigned long get_xbox_region_from_e_region(e_region region);
 e_region get_e_region_from_xbox_region(unsigned long xbox_region);
-#ifdef DEBUG
+#if defined(DEBUG) && defined(_XBOX)
 void stack_check_initialize(void);
 void stack_check_trigger(byte *caller, long bytes_exceeded, long bytes_requested);
 byte *check_stack(byte *caller, byte *stack_pointer, unsigned long size);

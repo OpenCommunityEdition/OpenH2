@@ -87,9 +87,11 @@ void c_legalese_acceptance_list::item_selected(s_event_record * const &event, lo
 	case 1:
 		user_interface_enter_game_shell(_main_menu_entry_point_default);
 		break;
+#ifdef _XBOX
 	case 0:
 		xbox_dashboard_launch(_dashboard_launch_main_menu);
 		break;
+#endif
 	default:
 		break;
 	}

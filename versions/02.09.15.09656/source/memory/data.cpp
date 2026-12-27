@@ -275,32 +275,32 @@ bool data_persist(s_data_array const *data, c_persist_stream *persist_stream, c_
 
 	if (persist_stream)
 	{
-		s_data_array_persist_header header;
+		s_data_array_persist_header persist_header;
 
-		header.name.set(data->name);
-		header.count = data->count;
-		header.actual_count = data->actual_count;
-		header.size = data->size;
-		header.next_identifier = data->next_identifier;
-		header.signature = data->signature;
+		persist_header.name.set(data->name);
+		persist_header.count = data->count;
+		persist_header.actual_count = data->actual_count;
+		persist_header.size = data->size;
+		persist_header.next_identifier = data->next_identifier;
+		persist_header.signature = data->signature;
 
-		if (!persist_stream->write(&header, sizeof(header)))
+		if (!persist_stream->write(&persist_header, sizeof(persist_header)))
 		{
 			goto done;
 		}
 
-		for (long index = data_next_index((s_data_array *)data, NONE), count = 1;
-			index != NONE;
-			index = data_next_index((s_data_array *)data, index), count++)
+		for (long datum_index = data_next_index((s_data_array *)data, NONE), count = 1;
+			datum_index != NONE;
+			datum_index = data_next_index((s_data_array *)data, datum_index), count++)
 		{
 			if (count > data->actual_count)
 			{
 				goto done;
 			}
 
-			void *datum = (byte *)data->data + DATUM_INDEX_TO_ABSOLUTE_INDEX(index) * data->size;
+			void *datum = (byte *)data->data + DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index) * data->size;
 
-			if (!persist_stream->write(&index, sizeof(index)))
+			if (!persist_stream->write(&datum_index, sizeof(datum_index)))
 			{
 				goto done;
 			}
@@ -351,34 +351,34 @@ bool data_restore(s_data_array *data, c_persist_stream *persist_stream, c_datum_
 
 	if (persist_stream)
 	{
-		s_data_array_persist_header header;
+		s_data_array_persist_header persist_header;
 
-		if (!persist_stream->read(&header, sizeof(header)))
+		if (!persist_stream->read(&persist_header, sizeof(persist_header)))
 		{
 			goto done;
 		}
 
-		if (!header.name.is_equal(data->name))
+		if (!persist_header.name.is_equal(data->name))
 		{
 			goto done;
 		}
 
-		if (header.signature != data->signature)
+		if (persist_header.signature != data->signature)
 		{
 			goto done;
 		}
 
-		if (header.size != data->size)
+		if (persist_header.size != data->size)
 		{
 			goto done;
 		}
 
-		if (header.count > data->maximum_count)
+		if (persist_header.count > data->maximum_count)
 		{
 			goto done;
 		}
 
-		if (header.actual_count > header.count)
+		if (persist_header.actual_count > persist_header.count)
 		{
 			goto done;
 		}
@@ -392,7 +392,7 @@ bool data_restore(s_data_array *data, c_persist_stream *persist_stream, c_datum_
 			data_make_valid(data);
 		}
 
-		for (long datum_count = 0; datum_count < header.actual_count; datum_count++)
+		for (long datum_count = 0; datum_count < persist_header.actual_count; datum_count++)
 		{
 			long index;
 
@@ -441,7 +441,7 @@ bool data_restore(s_data_array *data, c_persist_stream *persist_stream, c_datum_
 			}
 		}
 
-		data->next_identifier = (short)header.next_identifier;
+		data->next_identifier = (short)persist_header.next_identifier;
 		result = true;
 	}
 
@@ -1089,7 +1089,7 @@ static void data_update_protection(s_data_array const *data)
 #ifdef DEBUG
 static void data_set_protection(s_data_array const *data, long unproteced_element_count)
 {
-	c_profile_section_scoped profile(&data_set_protection_section);
+	c_profile_section_scoped profile_scope_data_set_protection(&data_set_protection_section);
 	void *interior_start;
 	long interior_count;
 	void *read_write_start;

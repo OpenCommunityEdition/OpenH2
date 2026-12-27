@@ -206,5 +206,6 @@ void user_interface_parse_normal_string(c_static_wchar_string<256> *text);
 void user_interface_parse_string(wchar_t *text_buffer, long buffer_length);
 void user_interface_text_make_safe(wchar_t *text_buffer, long count);
 void debug_frame_text_bounds(bool enable);
+bool wchar_parse_private_use_characters(wchar_t *string);
 
 #endif // __USER_INTERFACE_TEXT_H__

@@ -20,6 +20,7 @@ from native_sources import HOST, SOURCE
 
 ROOT = Path(__file__).resolve().parents[2]
 PROFILE = ROOT / "config/halo2_xbox_02.09.27.09809_Sep_27_2004_profile/objects.json"
+CONFIGURATION = "sep27"
 WINDOWS = sys.platform == "win32"
 TARGET = "windows" if WINDOWS else "linux"
 ENTRY = "shell/shell_xbox.cpp"
@@ -29,13 +30,14 @@ def inputs():
     units = {}
     for group, spec in json.loads(PROFILE.read_text()).items():
         for name, obj in spec["objects"].items():
-            path = (ROOT / name).relative_to(SOURCE).as_posix()
+            path = (ROOT / name).resolve().relative_to(SOURCE).as_posix()
             if path in units:
                 raise ValueError(f"Repeated Profile source {path}")
             units[path] = dict(group=group, profile_object=obj)
-    files = {p.relative_to(SOURCE).as_posix() for p in SOURCE.rglob("*") if p.suffix in (".cpp", ".c")}
-    if units.keys() != files:
-        raise ValueError(f"Profile/source mismatch: {sorted(files ^ units.keys())}")
+    # The Windows tools share this tree. Only the Xbox Profile manifest owns game units.
+    missing = [path for path in units if not (SOURCE / path).is_file()]
+    if missing:
+        raise ValueError(f"Missing Profile sources: {missing}")
     return units, HOST
 
 
@@ -43,7 +45,7 @@ def flags(c=False, extra=()):
     result = [*compiler(), "-x", "c" if c else "c++", "-std=c11" if c else "-std=c++17",
               "-O1", "-msse2", "-fms-extensions", "-fshort-wchar", "-fasm-blocks",
               "-ffunction-sections", "-fdata-sections", "-w", "-ferror-limit=1", "-fno-color-diagnostics",
-              *extra, "-I", SOURCE]
+              "-D_XBOX", *extra, "-I", SOURCE]
     if not WINDOWS:
         # Align Xbox doubles without making Linux's 12-byte long double
         # an invalid array element. These objects never call the host CRT.
@@ -261,7 +263,7 @@ def inventory(directory, units, host, objects, port):
 
     entry = "_main" if WINDOWS else "main"
     status = "blocked" if "blocked" in units[ENTRY] else "object" if ENTRY in defined.get(entry, []) else "missing"
-    return dict(schema=1, target=TARGET + "-x86", revision=subprocess.check_output(
+    return dict(schema=1, configuration=CONFIGURATION, target=TARGET + "-x86", revision=subprocess.check_output(
                     ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                 compiler=subprocess.check_output([*compiler(), "--version"], text=True).splitlines()[0],
                 entry=dict(source=ENTRY, symbol=entry, status=status),

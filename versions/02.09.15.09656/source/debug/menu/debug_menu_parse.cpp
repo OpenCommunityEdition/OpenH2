@@ -241,7 +241,7 @@ void debug_menu_parse(c_debug_menu *root_menu, char const *file_name)
 		long read_size;
 		long line_count;
 		char *buffer;
-		char *position;
+		char *file_data;
 		char error_message[1024];
 
 		fseek(file, 0, SEEK_END);
@@ -249,15 +249,15 @@ void debug_menu_parse(c_debug_menu *root_menu, char const *file_name)
 		fseek(file, 0, SEEK_SET);
 
 		buffer = (char *)match_malloc(THIS_FILE, 909, size + 1);
-		position = buffer;
+		file_data = buffer;
 		line_count = 1;
 
-		read_size = fread(position, 1, size, file);
+		read_size = fread(file_data, 1, size, file);
 		match_assert(THIS_FILE, 915, read_size <= size);
-		position[read_size] = '\0';
+		file_data[read_size] = '\0';
 		fclose(file);
 
-		debug_menu_build_recursive((char const *&)position, root_menu, &line_count, error_message, sizeof(error_message));
+		debug_menu_build_recursive((char const *&)file_data, root_menu, &line_count, error_message, sizeof(error_message));
 
 		match_free(THIS_FILE, 921, buffer);
 	}
@@ -636,10 +636,10 @@ parse_error:
 
 static void debug_menu_display_error(char const *input_error, bool fatal)
 {
-	char buffer[1024];
+	char error_buffer[1024];
 
-	csnzprintf(buffer, sizeof(buffer), "%s: %s", fatal ? "DEBUG_MENU_ERROR" : "DEBUG_MENU_WARNING", input_error);
-	error(_error_delayed, buffer);
+	csnzprintf(error_buffer, sizeof(error_buffer), "%s: %s", fatal ? "DEBUG_MENU_ERROR" : "DEBUG_MENU_WARNING", input_error);
+	error(_error_delayed, error_buffer);
 }
 
 static void debug_menu_store_string_property(int stack_size, int &stack_index, e_parse_state *parse_stack)

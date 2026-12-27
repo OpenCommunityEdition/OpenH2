@@ -104,7 +104,7 @@ struct s_toruqe_curve
 	real torque_at_2x_max_angular_velocity;
 };
 
-struct s_vehicle_gear_definition
+struct s_vehicle_gear
 {
 	s_toruqe_curve loaded;
 	s_toruqe_curve cruising;
@@ -145,7 +145,7 @@ struct _vehicle_definition
 	real runtime_crouch_transition_velocity;
 	real engine_moment;
 	real engine_max_angular_velocity;
-	tag_block gears;                                 /* s_vehicle_gear_definition */
+	tag_block gears;                                 /* s_vehicle_gear */
 	real flying_torque_scale;
 	real seat_entrance_acceleration_scale;
 	real seat_exit_acceleration_scale;

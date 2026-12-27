@@ -12,6 +12,11 @@
 #include "effects/particle_system_definitions.h"
 #include "math/random_math.h"
 #include "math/real_math.h"
+#ifdef TAG_BUILD
+#include "tag_files/tag_files.h"
+#include "tag_files/tag_group_tags.h"
+#include "tag_files/tag_groups.h"
+#endif
 
 /* ---------- constants */
 
@@ -19,6 +24,145 @@
 
 /* The least time in seconds that a particle lives. */
 #define MINIMUM_PARTICLE_LIFESPAN 0.01f
+
+#ifdef TAG_BUILD
+
+/* ---------- types */
+
+struct c_particle_system_definition_v1
+{
+	tag_reference m_particle;
+	long m_location_index;
+	unsigned short m_coordinate_system;
+	unsigned short m_environment;
+	unsigned short m_disposition;
+	unsigned short m_camera_mode;
+	short m_sort_bias;
+	unsigned short m_flags;
+	tag_block m_emitters;
+};
+
+/* ---------- globals */
+
+extern enum_definition effect_dispositions;
+extern enum_definition effect_environments;
+extern enum_definition effect_camera_modes;
+extern tag_block_definition effect_locations_block;
+extern tag_struct_definition particle_property_scalar_struct_new;
+extern tag_struct_definition particle_property_color_struct_new;
+
+TAG_ENUM(particle_system_coordinate_system_enum, 3)
+{
+	"world",
+	"local",
+	"parent"
+};
+
+TAG_FLAGS(particle_system_flags, c_particle_system_definition::k_particle_system_flag_count)
+{
+	"glow",
+	"cinematics",
+	"looping particle",
+	"disabled for debugging",
+	"inherit effect velocity",
+	"don't render system",
+	"render when zoomed",
+	"spread between ticks",
+	"persistent particle",
+	"expensive visibility"
+};
+
+TAG_ENUM(particle_emission_shape_enum, c_particle_emitter_definition::k_emission_shape_count)
+{
+	"sprayer",
+	"disc",
+	"globe",
+	"implode",
+	"tube",
+	"halo",
+	"impact contour",
+	"impact area",
+	"debris",
+	"line"
+};
+
+static TAG_REFERENCE_DEFINITION(particle_emitter_physics_reference, PARTICLE_MOVEMENT_DEFINITION_TAG);
+
+static unsigned long particle_system_particle_reference_group_tags[] = { PARTICLE_DEFINITION_TAG, PARTICLE_MODEL_DEFINITION_TAG, NONE };
+static tag_reference_definition particle_system_particle_reference = { 0, NONE, particle_system_particle_reference_group_tags };
+
+TAG_BLOCK_CONSTRUCTED(static, particle_system_emitter_definition_block, "particle_system_emitter_definition_block", c_particle_system_definition::k_maximum_emitters_per_definition, sizeof(c_particle_emitter_definition), c_particle_emitter_definition::postprocess, NULL, c_particle_emitter_definition::construct, NULL)
+{
+	{ _field_tag_reference, "particle physics", &particle_emitter_physics_reference },
+	FIELD_EXPLANATION("particle emission rate (particles/tick)", ""),
+	{ _field_struct, "particle emission rate", &particle_property_scalar_struct_new },
+	FIELD_EXPLANATION("particle lifespan(seconds)", ""),
+	{ _field_struct, "particle lifespan", &particle_property_scalar_struct_new },
+	FIELD_EXPLANATION("particle velocity(world units/second)", ""),
+	{ _field_struct, "particle velocity", &particle_property_scalar_struct_new },
+	FIELD_EXPLANATION("particle angular velocity(degrees/second)", ""),
+	{ _field_struct, "particle angular velocity", &particle_property_scalar_struct_new },
+	FIELD_EXPLANATION("particle size(world units)", ""),
+	{ _field_struct, "particle size", &particle_property_scalar_struct_new },
+	FIELD_EXPLANATION("particle tint", ""),
+	{ _field_struct, "particle tint", &particle_property_color_struct_new },
+	FIELD_EXPLANATION("particle alpha", ""),
+	{ _field_struct, "particle alpha", &particle_property_scalar_struct_new },
+	FIELD_EXPLANATION("EMISSION SETTINGS", ""),
+	{ _field_long_enum, "emission shape", &particle_emission_shape_enum },
+	FIELD_EXPLANATION("emission radius(world units)", ""),
+	{ _field_struct, "emission radius", &particle_property_scalar_struct_new },
+	FIELD_EXPLANATION("emission angle(degrees)", ""),
+	{ _field_struct, "emission angle", &particle_property_scalar_struct_new },
+	{ _field_real_point3d, "translational offset" },
+	{ _field_real_euler_angles2d, "relative direction#particle initial velocity direction relative to the location's forward" },
+	FIELD_PAD(8),
+	FIELD_TERMINATOR
+};
+
+static tag_field particle_system_definition_block_fields_v1[] =
+{
+	{ _field_tag_reference, "particle", &particle_system_particle_reference },
+	{ _field_long_block_index, "location", &effect_locations_block },
+	{ _field_enum, "coordinate system", &particle_system_coordinate_system_enum },
+	{ _field_enum, "environment", &effect_environments },
+	{ _field_enum, "disposition", &effect_dispositions },
+	{ _field_enum, "camera mode", &effect_camera_modes },
+	{ _field_short_integer, "sort bias#use values between -10 and 10 to move closer and farther from camera (positive is closer)" },
+	{ _field_word_flags, "flags", &particle_system_flags },
+	{ _field_block, "emitters", &particle_system_emitter_definition_block },
+	FIELD_TERMINATOR
+};
+
+static tag_field particle_system_definition_block_fields_v2[] =
+{
+	{ _field_tag_reference, "particle", &particle_system_particle_reference },
+	{ _field_long_block_index, "location", &effect_locations_block },
+	{ _field_enum, "coordinate system", &particle_system_coordinate_system_enum },
+	{ _field_enum, "environment", &effect_environments },
+	{ _field_enum, "disposition", &effect_dispositions },
+	{ _field_enum, "camera mode", &effect_camera_modes },
+	{ _field_short_integer, "sort bias#use values between -10 and 10 to move closer and farther from camera (positive is closer)" },
+	{ _field_word_flags, "flags", &particle_system_flags },
+	{ _field_real, "LOD in distance#defaults to 0.0" },
+	{ _field_real, "LOD feather in delta#defaults to 0.0" },
+	FIELD_SKIP(4),
+	{ _field_real, "LOD out distance#defaults to 30.0" },
+	{ _field_real, "LOD feather out delta#defaults to 10.0" },
+	FIELD_SKIP(4),
+	{ _field_block, "emitters", &particle_system_emitter_definition_block },
+	FIELD_TERMINATOR
+};
+
+static tag_field_set particle_system_definition_block_new_field_sets[] =
+{
+	TAG_FIELD_SET(particle_system_definition_block_fields_v1, 0, c_particle_system_definition::convert_v1, sizeof(c_particle_system_definition_v1)),
+	TAG_FIELD_SET(particle_system_definition_block_fields_v2, 0, NULL, sizeof(c_particle_system_definition))
+};
+
+TAG_BLOCK_WITH_FIELD_SETS(particle_system_definition_block_new, "particle_system_definition_block_new", c_particle_system_definition::k_maximum_particle_systems_per_block, particle_system_definition_block_new_field_sets, c_particle_system_definition::postprocess, c_particle_system_definition::format, NULL, NULL);
+
+#endif
 
 /* ---------- public code */
 
@@ -247,7 +391,7 @@ void c_particle_emitter_definition::evaluate_constant_particle_color(
 	c_particle_state_list const *particle_states,
 	real_argb_color *result) const
 {
-	match_assert(THIS_FILE, 304, result!=NULL);
+	match_assert(THIS_FILE, 308, result!=NULL);
 
 	if (TEST_BIT(m_constant_properties, _emitter_property_particle_alpha))
 	{
@@ -264,7 +408,7 @@ void c_particle_emitter_definition::evaluate_variable_particle_color(
 	c_particle_state_list const *particle_states,
 	real_argb_color *result) const
 {
-	match_assert(THIS_FILE, 321, result!=NULL);
+	match_assert(THIS_FILE, 325, result!=NULL);
 
 	if (!TEST_BIT(m_constant_properties, _emitter_property_particle_alpha))
 	{
@@ -344,3 +488,152 @@ real c_particle_system_definition::calc_lod_amount(
 
 	return result;
 }
+
+#ifdef TAG_BUILD
+
+void c_particle_emitter_definition::construct(
+	c_particle_emitter_definition *definition)
+{
+	definition->m_emission_rate.get_function().set_function_type(c_function_definition::_function_type_constant);
+	particle_property_set_constant(&definition->m_emission_rate, c_particle_state::_system_age, c_particle_state::_system_random_seed_1, 1.0f, 1.0f);
+	definition->m_emission_rate.set_output_modifier(c_particle_property::_output_modifier_multiply, c_particle_state::_location_lod);
+	particle_property_set_constant(&definition->m_particle_lifespan, c_particle_state::_system_age, c_particle_state::_system_random_seed_2, 2.0f, 2.0f);
+	particle_property_set_constant(&definition->m_particle_velocity, c_particle_state::_system_age, c_particle_state::_system_random_seed_1, 0.5f, 0.5f);
+	particle_property_set_constant(&definition->m_particle_angular_velocity, c_particle_state::_system_age, c_particle_state::_system_random_seed_2, 0.0f, 0.0f);
+	particle_property_set_constant(&definition->m_particle_size, c_particle_state::_system_age, c_particle_state::_system_random_seed_1, 0.25f, 0.25f);
+	particle_property_set_constant(&definition->m_particle_tint, c_particle_state::_system_age, c_particle_state::_system_random_seed_2, 0.0f, 1.0f);
+	definition->m_particle_tint.get_function().set_color_graph_type(c_function_definition::_function_color_graph_type_two_color);
+	definition->m_particle_tint.get_function().set_color(0, 0xffffffff);
+	definition->m_particle_tint.get_function().set_color(1, 0xffffffff);
+	definition->m_particle_tint.get_function().set_color(2, 0xffffffff);
+	definition->m_particle_tint.get_function().set_color(3, 0xffffffff);
+	particle_property_set_constant(&definition->m_particle_alpha, c_particle_state::_system_age, c_particle_state::_system_random_seed_1, 1.0f, 1.0f);
+	particle_property_set_constant(&definition->m_emission_radius, c_particle_state::_system_age, c_particle_state::_system_random_seed_1, 0.0f, 0.0f);
+	particle_property_set_constant(&definition->m_emission_angle, c_particle_state::_system_age, c_particle_state::_system_random_seed_1, 0.0f, 0.0f);
+}
+
+bool c_particle_emitter_definition::postprocess(
+	long tag_index,
+	c_particle_emitter_definition *definition,
+	bool for_editing)
+{
+	if (!for_editing)
+	{
+		/* the emission rate twice, as in the original */
+		definition->m_emission_rate.postprocess(true);
+		definition->m_emission_rate.postprocess(true);
+		definition->m_particle_lifespan.postprocess(true);
+		definition->m_particle_velocity.postprocess(true);
+		definition->m_particle_angular_velocity.postprocess(true);
+		definition->m_particle_size.postprocess(true);
+		definition->m_particle_tint.postprocess(false);
+		definition->m_particle_alpha.postprocess(true);
+		definition->m_emission_radius.postprocess(true);
+		definition->m_emission_angle.postprocess(true);
+
+		definition->m_constant_properties = 0;
+		SET_BIT(definition->m_constant_properties, _emitter_property_particle_alpha, definition->m_particle_alpha.same_for_all_particles());
+		SET_BIT(definition->m_constant_properties, _emitter_property_particle_tint, definition->m_particle_tint.same_for_all_particles());
+		SET_BIT(definition->m_constant_properties, _emitter_property_particle_size, definition->m_particle_size.same_for_all_particles());
+
+		definition->m_used_particle_states = 0;
+		definition->m_used_particle_states |= definition->m_particle_alpha.get_used_particle_states();
+		definition->m_used_particle_states |= definition->m_particle_tint.get_used_particle_states();
+		definition->m_used_particle_states |= definition->m_particle_size.get_used_particle_states();
+	}
+
+	return true;
+}
+
+bool c_particle_system_definition::convert_v1(
+	unsigned long version,
+	tag_field const *old_fields,
+	long old_count,
+	long old_element_size,
+	void *old_elements,
+	tag_field const *new_fields,
+	long new_count,
+	long new_element_size,
+	void *new_elements)
+{
+	c_particle_system_definition_v1 *old_definition = (c_particle_system_definition_v1 *)old_elements;
+	c_particle_system_definition *new_definition = (c_particle_system_definition *)new_elements;
+
+	tag_block_move(&new_definition->m_emitters, &old_definition->m_emitters);
+	new_definition->m_camera_mode = old_definition->m_camera_mode;
+	new_definition->m_coordinate_system = old_definition->m_coordinate_system;
+	new_definition->m_disposition = old_definition->m_disposition;
+	new_definition->m_environment = old_definition->m_environment;
+	new_definition->m_flags = old_definition->m_flags;
+	new_definition->m_location_index = old_definition->m_location_index;
+	new_definition->m_sort_bias = old_definition->m_sort_bias;
+	tag_reference_set(&new_definition->m_particle, old_definition->m_particle.group_tag, old_definition->m_particle.name);
+
+	return true;
+}
+
+char *c_particle_system_definition::format(
+	long tag_index,
+	tag_block *block,
+	long element_index,
+	char *string,
+	long string_size)
+{
+	c_particle_system_definition const *definition = TAG_BLOCK_GET_ELEMENT(block, element_index, c_particle_system_definition const);
+
+	if (strlen(definition->m_particle.name) > 0)
+	{
+		csstrnzcpy(string, tag_name_strip_path(definition->m_particle.name), string_size);
+	}
+
+	return string;
+}
+
+bool c_particle_system_definition::postprocess(
+	long tag_index,
+	c_particle_system_definition *definition,
+	bool for_editing)
+{
+	if (!for_editing)
+	{
+		if (realcmp(definition->m_lod_out_distance, 0.0f))
+		{
+			definition->m_lod_out_distance = 30.0f;
+		}
+
+		if (realcmp(definition->m_lod_out_feather_distance, 0.0f))
+		{
+			definition->m_lod_out_feather_distance = 10.0f;
+		}
+
+		if (definition->m_camera_mode == 0)
+		{
+			/* the more particles there are, the farther away they fade in */
+			real total_emission_rate = 0.0f;
+
+			for (long emitter_index = 0; emitter_index < definition->m_emitters.count; emitter_index++)
+			{
+				total_emission_rate += definition->get_emitter(emitter_index)->get_max_emission_rate();
+			}
+
+			real density = PIN((total_emission_rate - 2.0f) * (1.0f / 3.0f), 0.0f, 1.0f);
+
+			if (realcmp(definition->m_lod_in_distance, 0.0f))
+			{
+				definition->m_lod_in_distance = -0.1f * density;
+			}
+
+			if (realcmp(definition->m_lod_in_feather_distance, 0.0f))
+			{
+				definition->m_lod_in_feather_distance = (1.0f - density) * 1.0f + density * 3.0f;
+			}
+		}
+
+		definition->m_inverse_lod_in_feather_distance = realcmp(definition->m_lod_in_feather_distance, 0.0f) ? 1.0f : 1.0f / definition->m_lod_in_feather_distance;
+		definition->m_inverse_lod_out_feather_distance = realcmp(definition->m_lod_out_feather_distance, 0.0f) ? 1.0f : 1.0f / definition->m_lod_out_feather_distance;
+	}
+
+	return true;
+}
+
+#endif

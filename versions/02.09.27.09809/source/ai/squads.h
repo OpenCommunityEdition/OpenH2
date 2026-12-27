@@ -125,7 +125,7 @@ struct actor_starting_location_definition
 	short character_palette_index;
 	short weapon_palette_index;
 	short secondary_weapon_palette_index;
-	byte unknown26[0x2];
+	byte pad26[0x2];
 	short vehicle_type_index;
 	short seat_preference;
 	short grenade_type;
@@ -149,11 +149,11 @@ struct squad_definition
 	short normal_diff_count;
 	short insane_diff_count;
 	short major_upgrade;
-	byte unknown32[0x2];
+	byte pad32[0x2];
 	short vehicle_type_index;
 	short character_palette_index;
 	short initial_zone_index;
-	byte unknown3A[0x2];
+	byte pad3a[0x2];
 	short weapon_palette_index;
 	short secondary_weapon_palette_index;
 	short grenade_type;

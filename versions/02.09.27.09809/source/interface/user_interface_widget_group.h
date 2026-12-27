@@ -35,7 +35,7 @@ struct s_screen_local_string_reference
 
 struct s_screen_local_string_list
 {
-	long unknown0;
+	long section_name;
 
 	/* s_screen_local_string_reference */
 	tag_block strings;
@@ -53,7 +53,7 @@ struct s_user_interface_screen_widget_definition
 	tag_block panes;
 
 	short shape_group_index;
-	short unknown2A;
+	short pad2A;
 	string_id header_string_id;
 
 	/* s_screen_local_string_list */
@@ -61,6 +61,13 @@ struct s_user_interface_screen_widget_definition
 
 	/* tag_reference */
 	tag_block local_bitmaps;
+
+	real_rgb_color source_color;
+	real_rgb_color destination_color;
+	real accumulate_zoom_scale_x;
+	real accumulate_zoom_scale_y;
+	real refraction_scale_x;
+	real refraction_scale_y;
 };
 
 struct s_single_animation_reference
@@ -108,6 +115,8 @@ struct s_user_interface_tag_globals
 
 /* ---------- prototypes */
 
+long user_interface_widget_definition_load(char const *name);
+long user_interface_widget_definition_loaded(char const *name);
 s_user_interface_tag_globals const *user_interface_globals_definition_get(long index);
 s_user_interface_shared_globals const *user_interface_shared_globals_definition_get(long index);
 s_user_interface_screen_widget_definition const *user_interface_widget_definition_get(long index);

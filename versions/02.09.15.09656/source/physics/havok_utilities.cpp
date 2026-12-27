@@ -612,8 +612,8 @@ void havok_calculate_features_in_simple_shape_phantom(long havok_component_index
 						if (IN_RANGE(sphere_index, 0, m_sphere_test_count - 1))
 						{
 							hkConvexShape const *sphere_shape = static_cast<hkConvexShape const *>(body_a.getShape());
-							real_point3d sphere_center;
-							real_point3d_from_hkVector4(&sphere_center, &body_a.getTransform().getTranslation());
+							real_point3d sphere_position;
+							real_point3d_from_hkVector4(&sphere_position, &body_a.getTransform().getTranslation());
 
 							hkContactPoint const *contact_point = &point.m_contact;
 							real_point3d contact_point_position;
@@ -650,7 +650,7 @@ void havok_calculate_features_in_simple_shape_phantom(long havok_component_index
 												m_havok_sphere_tests[sphere_index].is_moving_surface = calculate_conveyor_surface_velocity(surface->material_index, &m_havok_sphere_tests[sphere_index].moving_surface_velocity);
 											}
 
-											if (plane3d_distance_to_point(&plane, &sphere_center) > 0.0f)
+											if (plane3d_distance_to_point(&plane, &sphere_position) > 0.0f)
 											{
 												m_havok_sphere_tests[sphere_index].collision_normal = plane.n;
 											}
@@ -664,12 +664,12 @@ void havok_calculate_features_in_simple_shape_phantom(long havok_component_index
 										{
 											structure_instanced_geometry_instance const *instance = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_instances, index_value, structure_instanced_geometry_instance);
 											structure_instanced_geometry_definition const *instanced_geometry_definition = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_definitions, instance->definition_block_index, structure_instanced_geometry_definition);
-											collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->collision_bsp.surfaces, sub_index_value, collision_surface);
+											collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->bsp.surfaces, sub_index_value, collision_surface);
 											real_plane3d plane;
 
-											bsp3d_get_plane_from_designator(&instanced_geometry_definition->collision_bsp.bsp3d, surface->plane_designator, &plane);
+											bsp3d_get_plane_from_designator(&instanced_geometry_definition->bsp.bsp3d, surface->plane_designator, &plane);
 											matrix4x3_transform_plane(&instance->world_transform, &plane, &plane);
-											if (plane3d_distance_to_point(&plane, &sphere_center) > 0.0f)
+											if (plane3d_distance_to_point(&plane, &sphere_position) > 0.0f)
 											{
 												m_havok_sphere_tests[sphere_index].collision_normal = plane.n;
 											}
@@ -1191,13 +1191,13 @@ bool calculate_closest_point_and_normal_on_havok_component(long havok_component_
 		havok_prepare_fpu_for_update();
 
 		hkSphereShape sphere(0.05f);
-		hkSimpleShapePhantomCinfo phantom_info;
+		hkSimpleShapePhantomCinfo construction_info;
 
-		phantom_info.m_transform.getRotation().setIdentity();
-		hkVector4_from_real_point3d(&phantom_info.m_transform.getTranslation(), origin);
-		phantom_info.m_shape = &sphere;
+		construction_info.m_transform.getRotation().setIdentity();
+		hkVector4_from_real_point3d(&construction_info.m_transform.getTranslation(), origin);
+		construction_info.m_shape = &sphere;
 
-		hkSimpleShapePhantom phantom(phantom_info);
+		hkSimpleShapePhantom phantom(construction_info);
 		hkCollidable *origin_collidable = phantom.getCollidable();
 		hkShape const *origin_shape = origin_collidable->getShape();
 		real distance = k_real_max;

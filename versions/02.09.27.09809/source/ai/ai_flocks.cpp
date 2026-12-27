@@ -90,6 +90,101 @@ flock_datum *flock_iterator_next(flock_iterator *iterator);
 void flock_boid_iterator_new(long flock_index, flock_boid_iterator *iterator);
 creature_datum *flock_boid_iterator_next(flock_boid_iterator *iterator);
 
+/* ---------- tag definitions */
+
+#ifdef TAG_BUILD
+
+extern tag_block_definition scenario_trigger_volume_block;
+extern tag_block_definition scenario_structure_bsp_reference_block;
+
+static bool flock_definition_postprocess(long tag_index, void *element, bool for_editing);
+
+static TAG_REFERENCE_DEFINITION(flock_definition_creature_reference, CREATURE_DEFINITION_TAG);
+
+TAG_BLOCK(flock_source_block, k_max_sources_per_flock, sizeof(struct flock_source), NULL, NULL, NULL)
+{
+	{ _field_real_vector3d, "position" },
+	{ _field_real_euler_angles2d, "starting yaw, pitch:degrees" },
+	{ _field_real, "radius" },
+	{ _field_real, "weight#probability of producing at this source" },
+	FIELD_TERMINATOR
+};
+
+TAG_BLOCK(flock_sink_block, k_max_sinks_per_flock, sizeof(struct flock_sink), NULL, NULL, NULL)
+{
+	{ _field_real_vector3d, "position" },
+	{ _field_real, "radius" },
+	FIELD_TERMINATOR
+};
+
+TAG_FLAGS(flock_definition_flags, k_flock_flags_count)
+{
+	"hard boundaries on volume",
+	"flock initially stopped"
+};
+
+GLOBAL_TAG_BLOCK(flock_definition_block, k_max_flock_definitions_per_map, sizeof(struct flock_definition), flock_definition_postprocess, NULL, NULL)
+{
+	{ _field_short_block_index, "bsp", &scenario_structure_bsp_reference_block },
+	FIELD_PAD(2),
+	FIELD_USELESS_PAD(32),
+	{ _field_short_block_index, "bounding volume", &scenario_trigger_volume_block },
+	{ _field_word_flags, "flags", &flock_definition_flags },
+	{ _field_real, "ecology margin:wus#distance from ecology boundary that creature begins to be repulsed" },
+	FIELD_USELESS_PAD(16),
+	{ _field_block, "sources", &flock_source_block },
+	{ _field_block, "sinks", &flock_sink_block },
+	{ _field_real, "production frequency:boids/sec#How frequently boids are produced at one of the sources (limited by the max boid count)" },
+	{ _field_real_bounds, "scale" },
+	FIELD_USELESS_PAD(12),
+	{ _field_tag_reference, "creature^", &flock_definition_creature_reference, 'sort' },
+	{ _field_short_integer_bounds, "boid count" },
+	FIELD_USELESS_PAD(24),
+	FIELD_EXPLANATION("Flock parameters", 
+		"Recommended initial values (for a sentinel-sized unit): \n"
+		"\tneighborhood radius= 6.0 \n"
+		"\tavoidance radius= 3 \n"
+		" forward scale= 0.5 \n"
+		" alignment scale= 0.5 \n"
+		" avoidance scale= 1.0 \n"
+		" leveling force scale= 0.1 \n"
+		" perception angle= 120 \n"
+		" average throttle= 0.75 \n"
+		" maximum throttle= 1.0 \n"
+		" position scale= 1.0 \n"
+		" position min radius= 3 \n"
+		" position max radius = 9"),
+	FIELD_EXPLANATION("Let me give you a piece of free advice.", "Flocks with a neighborhood radius of 0 don't FLOCK, per se (in the creature-creature interaction kind of way), but they are much cheaper. The best thing is to have a non-zero radius for small flocks, and a zero radius for large flocks (or for 'flow-flocks', ones with sources and sinks that are intended to create a steady flow of something). Note also that for flocks with a 0 neighborhood radius, the parameters for avoidance, alignment, position and perception angle are ignored entirely."),
+	{ _field_real, "neighborhood radius:world units#distance within which one boid is affected by another" },
+	{ _field_real, "avoidance radius:world units#distance that a boid tries to maintain from another" },
+	{ _field_real, "forward scale:[0..1]#weight given to boid's desire to fly straight ahead" },
+	{ _field_real, "alignment scale:[0..1]#weight given to boid's desire to align itself with neighboring boids" },
+	{ _field_real, "avoidance scale:[0..1]#weight given to boid's desire to avoid collisions with other boids, when within the avoidance radius" },
+	{ _field_real, "leveling force scale:[0..1]#weight given to boids desire to fly level" },
+	{ _field_real, "sink scale:[0..1]#weight given to boid's desire to fly towards its sinks" },
+	{ _field_angle, "perception angle:degrees#angle-from-forward within which one boid can perceive and react to another" },
+	{ _field_real, "average throttle:[0..1]#throttle at which boids will naturally fly" },
+	{ _field_real, "maximum throttle:[0..1]#maximum throttle applicable" },
+	{ _field_real, "position scale:[0..1]#weight given to boid's desire to be near flock center" },
+	{ _field_real, "position min radius:wus#distance to flock center beyond which an attracting force is applied" },
+	{ _field_real, "position max radius:wus#distance to flock center at which the maximum attracting force is applied" },
+	{ _field_real, "movement weight threshold#The threshold of accumulated weight over which movement occurs" },
+	{ _field_real, "danger radius:wus#distance within which boids will avoid a dangerous object (e.g. the player)" },
+	{ _field_real, "danger scale#weight given to boid's desire to avoid danger" },
+	FIELD_EXPLANATION("Perlin noise parameters", 
+		"Recommended initial values: \n"
+		"\trandom offset scale= 0.2 \n"
+		"\toffset period bounds= 1, 3"),
+	{ _field_real, "random offset scale:[0..1]#weight given to boid's random heading offset" },
+	{ _field_real_bounds, "random offset period:seconds" },
+	FIELD_USELESS_PAD(24),
+	FIELD_USELESS_PAD(4),
+	{ _field_string_id, "flock name" },
+	FIELD_TERMINATOR
+};
+
+#endif
+
 /* ---------- globals */
 
 s_data_array *flocks_data;
@@ -98,6 +193,15 @@ static real const k_max_accumulation = 3.0f;
 static real debug_flock_radius_scale = 1.0f;
 
 /* ---------- code */
+
+#ifdef TAG_BUILD
+
+static bool flock_definition_postprocess(long tag_index, void *element, bool for_editing)
+{
+	return true;
+}
+
+#endif
 
 void flocks_initialize(void)
 {
@@ -665,12 +769,12 @@ void accumulate_danger_vector(
 			{
 				real accum = 0.0f;
 				real_point3d origin;
-				real_vector3d boid_to_object;
+				real_vector3d boid_to_player;
 				real distance;
 
 				object_get_origin(player->unit_index, &origin);
-				vector_from_points3d(position, &origin, &boid_to_object);
-				distance = normalize3d(&boid_to_object);
+				vector_from_points3d(position, &origin, &boid_to_player);
+				distance = normalize3d(&boid_to_player);
 				if (distance < danger_radius)
 				{
 					accum = 1.0f;
@@ -682,7 +786,7 @@ void accumulate_danger_vector(
 
 				if (accum > 0.0f)
 				{
-					point_from_line3d((real_point3d *)normal_ref, &boid_to_object, -accum, (real_point3d *)normal_ref);
+					point_from_line3d((real_point3d *)normal_ref, &boid_to_player, -accum, (real_point3d *)normal_ref);
 					if (accum > max_accum)
 					{
 						max_accum = accum;

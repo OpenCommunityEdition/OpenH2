@@ -192,18 +192,18 @@ static void string_id_read_from_cache_file(unsigned long index, char *string)
 	csstrnzcpy(string, &g_string_id_storage[storage_index], k_string_id_length);
 }
 
-char *string_id_get_string(string_id id, char *text)
+char *string_id_get_string(string_id id, char *buffer)
 {
 	unsigned long index = STRING_ID_INDEX(id);
 
-	csmemset(text, 0, k_string_id_length);
+	csmemset(buffer, 0, k_string_id_length);
 	match_vwarn(THIS_FILE, 5503, index < g_string_id_count, "string id out of range");
 	if (index < g_string_id_count)
 	{
-		string_id_read_from_cache_file(index, text);
+		string_id_read_from_cache_file(index, buffer);
 	}
 
-	return text;
+	return buffer;
 }
 
 char const *string_id_get_string_const(string_id id)

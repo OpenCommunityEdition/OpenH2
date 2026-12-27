@@ -34,6 +34,11 @@
 #include "units/units.h"
 #include "units/vehicles.h"
 
+#ifdef TAG_BUILD
+#include "scenario/scenario_object_definitions.h"
+#include "tag_files/tag_files.h"
+#endif
+
 #include <stddef.h>
 
 /* ---------- constants */
@@ -89,6 +94,11 @@ object_type_definition object_data_definition =
 	NULL,														/* reset */
 	NULL,														/* notify_impulse_sound */
 	object_render_debug,										/* render_debug */
+#ifdef TAG_BUILD
+	NULL,														/* placement_tag_block_definition */
+	NULL,														/* palette_tag_block_definition */
+	&object_export_functions,									/* export_functions */
+#endif
 	{ &object_data_definition }									/* part_definitions */
 };
 
@@ -129,6 +139,11 @@ object_type_definition unit_data_definition =
 	NULL,														/* reset */
 	unit_notify_impulse_sound,									/* notify_impulse_sound */
 	unit_render_debug,											/* render_debug */
+#ifdef TAG_BUILD
+	NULL,														/* placement_tag_block_definition */
+	NULL,														/* palette_tag_block_definition */
+	&unit_export_functions,										/* export_functions */
+#endif
 	{ &object_data_definition, &unit_data_definition }			/* part_definitions */
 };
 
@@ -169,6 +184,11 @@ object_type_definition biped_data_definition =
 	biped_reset,												/* reset */
 	NULL,														/* notify_impulse_sound */
 	biped_render_debug,											/* render_debug */
+#ifdef TAG_BUILD
+	&scenario_biped_block,										/* placement_tag_block_definition */
+	&scenario_biped_palette_block,								/* palette_tag_block_definition */
+	&biped_export_functions,									/* export_functions */
+#endif
 	{ &object_data_definition, &unit_data_definition, &biped_data_definition }	/* part_definitions */
 };
 
@@ -209,6 +229,11 @@ object_type_definition vehicle_data_definition =
 	vehicle_reset,												/* reset */
 	NULL,														/* notify_impulse_sound */
 	vehicle_render_debug,										/* render_debug */
+#ifdef TAG_BUILD
+	&scenario_vehicle_block,									/* placement_tag_block_definition */
+	&scenario_vehicle_palette_block,							/* palette_tag_block_definition */
+	&vehicle_export_functions,									/* export_functions */
+#endif
 	{ &object_data_definition, &unit_data_definition, &vehicle_data_definition }	/* part_definitions */
 };
 
@@ -249,6 +274,11 @@ object_type_definition item_data_definition =
 	NULL,														/* reset */
 	NULL,														/* notify_impulse_sound */
 	NULL,														/* render_debug */
+#ifdef TAG_BUILD
+	NULL,														/* placement_tag_block_definition */
+	NULL,														/* palette_tag_block_definition */
+	NULL,														/* export_functions */
+#endif
 	{ &object_data_definition, &item_data_definition }			/* part_definitions */
 };
 
@@ -289,6 +319,11 @@ object_type_definition weapon_data_definition =
 	NULL,														/* reset */
 	NULL,														/* notify_impulse_sound */
 	NULL,														/* render_debug */
+#ifdef TAG_BUILD
+	&scenario_weapon_block,										/* placement_tag_block_definition */
+	&scenario_weapon_palette_block,								/* palette_tag_block_definition */
+	&weapon_export_functions,									/* export_functions */
+#endif
 	{ &object_data_definition, &item_data_definition, &weapon_data_definition }	/* part_definitions */
 };
 
@@ -329,6 +364,11 @@ object_type_definition equipment_data_definition =
 	NULL,														/* reset */
 	NULL,														/* notify_impulse_sound */
 	NULL,														/* render_debug */
+#ifdef TAG_BUILD
+	&scenario_equipment_block,									/* placement_tag_block_definition */
+	&scenario_equipment_palette_block,							/* palette_tag_block_definition */
+	NULL,														/* export_functions */
+#endif
 	{ &object_data_definition, &item_data_definition, &equipment_data_definition }	/* part_definitions */
 };
 
@@ -369,6 +409,11 @@ object_type_definition garbage_data_definition =
 	NULL,														/* reset */
 	NULL,														/* notify_impulse_sound */
 	NULL,														/* render_debug */
+#ifdef TAG_BUILD
+	NULL,														/* placement_tag_block_definition */
+	NULL,														/* palette_tag_block_definition */
+	NULL,														/* export_functions */
+#endif
 	{ &object_data_definition, &item_data_definition, &garbage_data_definition }	/* part_definitions */
 };
 
@@ -409,6 +454,11 @@ object_type_definition projectile_data_definition =
 	NULL,														/* reset */
 	NULL,														/* notify_impulse_sound */
 	NULL,														/* render_debug */
+#ifdef TAG_BUILD
+	NULL,														/* placement_tag_block_definition */
+	NULL,														/* palette_tag_block_definition */
+	&projectile_export_functions,								/* export_functions */
+#endif
 	{ &object_data_definition, &projectile_data_definition }	/* part_definitions */
 };
 
@@ -449,6 +499,11 @@ object_type_definition scenery_data_definition =
 	NULL,														/* reset */
 	NULL,														/* notify_impulse_sound */
 	NULL,														/* render_debug */
+#ifdef TAG_BUILD
+	&scenario_scenery_block,									/* placement_tag_block_definition */
+	&scenario_scenery_palette_block,							/* palette_tag_block_definition */
+	NULL,														/* export_functions */
+#endif
 	{ &object_data_definition, &scenery_data_definition }		/* part_definitions */
 };
 
@@ -489,6 +544,11 @@ object_type_definition sound_scenery_data_definition =
 	NULL,														/* reset */
 	NULL,														/* notify_impulse_sound */
 	sound_scenery_render_debug,									/* render_debug */
+#ifdef TAG_BUILD
+	&scenario_sound_scenery_block,								/* placement_tag_block_definition */
+	&scenario_sound_scenery_palette_block,						/* palette_tag_block_definition */
+	NULL,														/* export_functions */
+#endif
 	{ &object_data_definition, &sound_scenery_data_definition }	/* part_definitions */
 };
 
@@ -529,6 +589,11 @@ object_type_definition crate_data_definition =
 	NULL,														/* reset */
 	NULL,														/* notify_impulse_sound */
 	NULL,														/* render_debug */
+#ifdef TAG_BUILD
+	&scenario_crate_block,										/* placement_tag_block_definition */
+	&scenario_crate_palette_block,								/* palette_tag_block_definition */
+	&crate_export_functions,									/* export_functions */
+#endif
 	{ &object_data_definition, &crate_data_definition }			/* part_definitions */
 };
 
@@ -569,6 +634,11 @@ object_type_definition device_data_definition =
 	NULL,														/* reset */
 	NULL,														/* notify_impulse_sound */
 	device_render_debug,										/* render_debug */
+#ifdef TAG_BUILD
+	NULL,														/* placement_tag_block_definition */
+	NULL,														/* palette_tag_block_definition */
+	&device_export_functions,									/* export_functions */
+#endif
 	{ &object_data_definition, &device_data_definition }		/* part_definitions */
 };
 
@@ -609,6 +679,11 @@ object_type_definition machine_data_definition =
 	NULL,														/* reset */
 	NULL,														/* notify_impulse_sound */
 	machine_render_debug,										/* render_debug */
+#ifdef TAG_BUILD
+	&scenario_machine_block,									/* placement_tag_block_definition */
+	&scenario_machine_palette_block,							/* palette_tag_block_definition */
+	NULL,														/* export_functions */
+#endif
 	{ &object_data_definition, &device_data_definition, &machine_data_definition }	/* part_definitions */
 };
 
@@ -649,6 +724,11 @@ object_type_definition control_data_definition =
 	NULL,														/* reset */
 	NULL,														/* notify_impulse_sound */
 	NULL,														/* render_debug */
+#ifdef TAG_BUILD
+	&scenario_control_block,									/* placement_tag_block_definition */
+	&scenario_control_palette_block,							/* palette_tag_block_definition */
+	NULL,														/* export_functions */
+#endif
 	{ &object_data_definition, &device_data_definition, &control_data_definition }	/* part_definitions */
 };
 
@@ -689,6 +769,11 @@ object_type_definition light_fixture_data_definition =
 	NULL,														/* reset */
 	NULL,														/* notify_impulse_sound */
 	NULL,														/* render_debug */
+#ifdef TAG_BUILD
+	&scenario_light_fixture_block,								/* placement_tag_block_definition */
+	&scenario_light_fixture_palette_block,						/* palette_tag_block_definition */
+	NULL,														/* export_functions */
+#endif
 	{ &object_data_definition, &device_data_definition, &light_fixture_data_definition }	/* part_definitions */
 };
 
@@ -729,6 +814,11 @@ object_type_definition creature_data_definition =
 	NULL,														/* reset */
 	NULL,														/* notify_impulse_sound */
 	creature_render_debug,										/* render_debug */
+#ifdef TAG_BUILD
+	&scenario_creature_block,									/* placement_tag_block_definition */
+	&scenario_creature_palette_block,							/* palette_tag_block_definition */
+	NULL,														/* export_functions */
+#endif
 	{ &object_data_definition, &creature_data_definition }		/* part_definitions */
 };
 
@@ -1326,10 +1416,10 @@ static bool should_render_debug_object(long object_index)
 	{
 		if (debug_objects_type_mask == 0 || TEST_BIT(debug_objects_type_mask, object_get_type(object_index)))
 		{
-			bool is_first_person_object;
+			bool first_person_only;
 
-			render_object_should_be_visible(object_index, &is_first_person_object);
-			if (!is_first_person_object)
+			render_object_should_be_visible(object_index, &first_person_only);
+			if (!first_person_only)
 			{
 				should_render = true;
 			}
@@ -1377,6 +1467,26 @@ void object_type_fix_transform(long object_index, real_point3d *position, real_v
 e_object_type object_type_search_from_name(char const *tag_name)
 {
 	e_object_type object_type = _object_type_none;
+
+#ifdef TAG_BUILD
+	unsigned long const table[] =
+	{
+		LIGHT_FIXTURE_DEFINITION_TAG,
+		DEVICE_DEFINITION_TAG,
+		CONTROL_DEFINITION_TAG,
+		MACHINE_DEFINITION_TAG,
+		SOUND_SCENERY_DEFINITION_TAG
+	};
+
+	for (unsigned long group_index = 0; group_index < NUMBEROF(table); group_index++)
+	{
+		if (tag_exists(table[group_index], tag_name))
+		{
+			object_type = object_type_from_group_tag(table[group_index]);
+			match_assert(THIS_FILE, 1778, object_type != _object_type_none);
+		}
+	}
+#endif
 
 	if (object_type == _object_type_none)
 	{

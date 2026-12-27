@@ -693,7 +693,7 @@ private:
 	struct s_local_state_data_host_handoff
 	{
 		bool host_leaving;
-		dword handoff_eligible_peer_mask;
+		dword handoff_eligable_peer_mask;
 		dword handoff_selection_timestamp;
 		long handoff_peer_index;
 		bool handoff_initiated;

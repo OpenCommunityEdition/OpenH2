@@ -526,7 +526,7 @@ bool object_damage_update(long object_index)
 				simulation_action_object_update(object_index, FLAG(_simulation_object_update_shield_vitality_bit));
 				awake = true;
 			}
-			else if (maximum_shield_vitality > object->object.shield_vitality)
+			else if (object->object.shield_vitality < maximum_shield_vitality)
 			{
 				if (object->object.shield_stun_ticks == 0)
 				{
@@ -614,7 +614,7 @@ bool object_damage_update(long object_index)
 				body_recharge_fraction = damage_info->body_recharge_fraction;
 			}
 
-			if (body_recharge_fraction > object->object.body_vitality && body_recharge_velocity > 0.0f)
+			if (object->object.body_vitality < body_recharge_fraction && body_recharge_velocity > 0.0f)
 			{
 				if (object->object.body_stun_ticks == 0)
 				{
@@ -1076,11 +1076,11 @@ static bool area_effect_damage_test_obstruction(long object_index, real_point3d 
 		obstructed = true;
 
 		{
-			real_vector3d core_axis;
+			real_vector3d axis;
 
-			vector_from_points3d(&damage_data->epicenter, closest_point, &core_axis);
-			normalize3d(perpendicular3d(&core_axis, &x_axis));
-			normalize3d(cross_product3d(&core_axis, &x_axis, &y_axis));
+			vector_from_points3d(&damage_data->epicenter, closest_point, &axis);
+			normalize3d(perpendicular3d(&axis, &x_axis));
+			normalize3d(cross_product3d(&axis, &x_axis, &y_axis));
 		}
 
 		for (long core_index = 0; core_index < NUMBER_OF_AREA_OF_EFFECT_CORE_RAYS; core_index++)
@@ -1263,26 +1263,26 @@ static void area_of_effect_cause_damage_to_object(s_damage_data *damage_data, lo
 		}
 		else
 		{
-			real const distance_epsilon = 0.05f * 0.05f;
+			real const distance_squared_epsilon = 0.05f * 0.05f;
 			c_havok_component *havok_component = NULL;
-			real_point3d center_of_mass;
+			real_point3d object_center;
 
 			if (object->object.havok_component_index != NONE
 				&& (havok_component = havok_component_get(object->object.havok_component_index)) != NULL
 				&& havok_component->get_rigid_body_count() != 0
 				&& !havok_component_has_any_fixed_rigid_bodies(havok_component))
 			{
-				havok_component->get_rigid_body_world_center_of_mass(0, &center_of_mass);
+				havok_component->get_rigid_body_world_center_of_mass(0, &object_center);
 			}
 			else
 			{
-				center_of_mass = object->object.bounding_sphere_center;
+				object_center = object->object.bounding_sphere_center;
 			}
 
-			vector_from_points3d(&damage_data->epicenter, &center_of_mass, &damage_data->aoe_force_direction);
+			vector_from_points3d(&damage_data->epicenter, &object_center, &damage_data->aoe_force_direction);
 			normalize3d(&damage_data->aoe_force_direction);
 
-			if (distance_squared3d(&closest_point_on_object, &damage_data->epicenter) < distance_epsilon)
+			if (distance_squared3d(&closest_point_on_object, &damage_data->epicenter) < distance_squared_epsilon)
 			{
 				negate_vector3d(&closest_normal_on_object, &closest_normal_on_object);
 				add_vectors3d(&damage_data->aoe_force_direction, &closest_normal_on_object, &damage_data->aoe_force_direction);
@@ -1311,7 +1311,7 @@ static void area_of_effect_cause_damage_to_object(s_damage_data *damage_data, lo
 				{
 					scale_by_distance = true;
 				}
-				else if (damage_effect_definition->damage.area_of_effect_outer_cone_angle > angle_from_cone_forward)
+				else if (angle_from_cone_forward < damage_effect_definition->damage.area_of_effect_outer_cone_angle)
 				{
 					real angle_theta;
 
@@ -1380,7 +1380,7 @@ static void area_of_effect_cause_damage_to_object(s_damage_data *damage_data, lo
 			}
 		}
 
-		damage_data->area_of_effect_emp = damage_effect_definition->emp_radius > damage_data->area_of_effect_distance;
+		damage_data->area_of_effect_emp = damage_data->area_of_effect_distance < damage_effect_definition->emp_radius;
 
 		if (damage_data->area_of_effect_intensity > 0.0f || damage_data->area_of_effect_emp || damage_data->shake_scale > 0.0f)
 		{
@@ -2297,7 +2297,7 @@ static void object_damage_body(long object_index, damage_definition const *damag
 		}
 	}
 
-	if (body_damage > response_data->damage_info->minimum_body_stun_damage)
+	if (response_data->damage_info->minimum_body_stun_damage < body_damage)
 	{
 		real body_stun_time = response_data->damage_info->body_stun_time;
 
@@ -2447,7 +2447,7 @@ static void object_damage_shield(long object_index, damage_definition const *dam
 			object->object.damage_flags.set(_object_passed_shield_damage_threshold_bit, true);
 		}
 
-		if (shield_damage > response_data->damage_info->minimum_shield_stun_damage ||
+		if (response_data->damage_info->minimum_shield_stun_damage < shield_damage ||
 			(object->object.shield_vitality == 0.0f && total_damage > _real_epsilon) ||
 			(damage_definition->side_effect == _damage_side_effect_emp && damage_data->area_of_effect_emp))
 		{
@@ -2703,7 +2703,7 @@ void object_apply_damage_aftermath(long object_index, s_damage_aftermath_result_
 				normalize3d(&direction);
 				scale_vector3d(&direction, acceleration_magnitude, &object_acceleration);
 
-				real const minimum_havok_object_acceleration = 0.3f;
+				static real const minimum_havok_object_acceleration = 0.3f;
 
 				if (!TEST_MASK(FLAG(object_type), _object_mask_unit | _object_mask_machine | _object_mask_crate | _object_mask_creature)
 					|| acceleration_magnitude > minimum_havok_object_acceleration)
@@ -2862,7 +2862,7 @@ static real compute_total_damage(s_damage_data *damage_data, s_damage_effect_def
 
 				if (TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()))
 				{
-					unit_datum const *unit = (unit_datum const *)object;
+					unit_datum const *unit = unit_get(object_index);
 
 					if (unit->unit.flags.test(_unit_only_takes_damage_from_players_team_bit) && owner_unit->unit.team_index != _campaign_team_player)
 					{
@@ -3005,11 +3005,11 @@ static void damage_spawn_damage_effect_from_marker_name(long definition_index, l
 static void destroy_child_objects_from_marker_name(long object_index, string_id marker_name)
 {
 	object_datum const *object = object_get(object_index);
-	object_definition const *object_definition = object_definition_get(object->definition_index);
+	object_definition const *definition = object_definition_get(object->definition_index);
 
-	if (object_definition->object.model.index != NONE)
+	if (definition->object.model.index != NONE)
 	{
-		s_model_definition const *model = model_definition_get(object_definition->object.model.index);
+		s_model_definition const *model = model_definition_get(definition->object.model.index);
 		long variant_count = model->variants.count;
 		long variant_index;
 
@@ -3705,7 +3705,7 @@ static void damage_section_deplete(s_model_damage_info const *damage_info, long 
 				{
 					/* the section is above the threshold */
 				}
-				else if (response->total_damage_threshold > section_relative_damage && !TEST_BIT(response->response_flags, _damage_response_fire_only_under_threshold_bit))
+				else if (section_relative_damage < response->total_damage_threshold && !TEST_BIT(response->response_flags, _damage_response_fire_only_under_threshold_bit))
 				{
 					/* the section is below the threshold */
 				}

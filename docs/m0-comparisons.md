@@ -136,7 +136,11 @@ advances the [sep27 seed](../versions/02.09.27.09809/source/math/random_math.h#L
 three times from 42. The [game tick](../versions/02.09.27.09809/source/game/game.cpp#L1749-L1786)
 can consume a different number of draws depending on player actions.
 
-## Retail evidence still needed
+## TU Debug evidence still needed
+
+Use the retail ISO for input data. Collect expected behaviour from the
+[TU Debug executable](phase-1.md#establish-the-reference). Record both
+identities separately. Keep 2004 replays for code verification only.
 
 Local checks cover the [disc inventory and admission](m0-retail.md) and
 [selected matchmaking decisions](m0-network-services.md#client-cases).

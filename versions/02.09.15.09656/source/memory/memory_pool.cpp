@@ -462,7 +462,7 @@ void memory_pool_dump_to_file(s_memory_pool *pool, char const *dump_prefix)
 {
 #ifdef DEBUG
 	char filename[256];
-	FILE *file;
+	FILE *dump_file;
 
 	if (!pool->debug)
 	{
@@ -475,8 +475,8 @@ void memory_pool_dump_to_file(s_memory_pool *pool, char const *dump_prefix)
 
 	csnzprintf(filename, sizeof(filename), "d:\\%s_memory_dump.txt", dump_prefix);
 
-	file = fopen(filename, "w");
-	if (file)
+	dump_file = fopen(filename, "w");
+	if (dump_file)
 	{
 		s_memory_pool_block *previous_block = NULL;
 		long block_count = 0;
@@ -485,11 +485,11 @@ void memory_pool_dump_to_file(s_memory_pool *pool, char const *dump_prefix)
 		long min_size = LONG_MAX;
 		long max_size = 0;
 
-		fprintf(file, "MEMORY POOL DUMP FOR '%s'\n", dump_prefix);
-		fprintf(file, "=========================\n");
-		fprintf(file, "\n\n");
-		fprintf(file, "pool '%s' size %d free %d\n", pool->name.get_string(), pool->size, pool->free_size);
-		fprintf(file, "\n");
+		fprintf(dump_file, "MEMORY POOL DUMP FOR '%s'\n", dump_prefix);
+		fprintf(dump_file, "=========================\n");
+		fprintf(dump_file, "\n\n");
+		fprintf(dump_file, "pool '%s' size %d free %d\n", pool->name.get_string(), pool->size, pool->free_size);
+		fprintf(dump_file, "\n");
 
 		/* list the blocks from the oldest to the newest */
 		while (true)
@@ -523,7 +523,7 @@ void memory_pool_dump_to_file(s_memory_pool *pool, char const *dump_prefix)
 					file_name = separator ? separator + 1 : header->file;
 				}
 
-				fprintf(file, "block@0x%08x size: %7d time: %10d from: %s(%d)\n", &oldest_block[1], size, header->timestamp, file_name, header->line);
+				fprintf(dump_file, "block@0x%08x size: %7d time: %10d from: %s(%d)\n", &oldest_block[1], size, header->timestamp, file_name, header->line);
 
 				block_count++;
 				total_size += size;
@@ -552,9 +552,9 @@ void memory_pool_dump_to_file(s_memory_pool *pool, char const *dump_prefix)
 
 		average = block_count == 0 ? 0 : total_size / block_count;
 
-		fprintf(file, "\n");
-		fprintf(file, "%d blocks %d bytes (min/avg/max %d/%d/%d)\n", block_count, total_size, min_size, average, max_size);
-		fclose(file);
+		fprintf(dump_file, "\n");
+		fprintf(dump_file, "%d blocks %d bytes (min/avg/max %d/%d/%d)\n", block_count, total_size, min_size, average, max_size);
+		fclose(dump_file);
 
 		if (data_mine_tracking_event(_event_file_upload))
 		{

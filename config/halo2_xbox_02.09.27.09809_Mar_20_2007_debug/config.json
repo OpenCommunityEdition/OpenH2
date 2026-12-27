@@ -1,0 +1,105 @@
+{
+    // TU 1.5 retains the 2004 version string. The executable dates this build to March 2007.
+    "name": "tu15_debug",
+    "title": "02.09.27.09809_TU1.5, Mar 20 2007, halo2debug.xbe (TU 1.5 Debug, reconstructed map)",
+    "executable": "halo2debug",
+    "reconstructed_map": true,
+    "sha256": {
+        "xbe": "f07b30f9e6d53786f5d5d5659579b2ac4490aefa20b31d30814c1fbe35f681aa",
+        // map.txt is the exact reconstructed halo2debug.map, including CRLF. Record corrections in symbols.txt.
+        "map": "3189cd705a993e4f0fa60d4d7fc71b43480e35d6ad44413b9c285d42f20f7099"
+    },
+    "libraries": [
+        "executable",
+        "blamlibXboxCache_Debug",
+        "graphicslibXboxCache_Debug",
+        "libtiffXboxCache_Debug",
+        "networkinglibXboxCache_Debug",
+        "objectslibXboxCache_Debug",
+        "zlibXboxCache_Debug"
+    ],
+    "progress_categories": {
+        "blamlib": "blamlib",
+        "executable": "executable",
+        "graphicslib": "graphicslib",
+        "libtiff": "libtiff",
+        "networkinglib": "networkinglib",
+        "objectslib": "objectslib",
+        "zlib": "zlib"
+    },
+    "extracted_data": {
+        "scenario_signatures.inl": {"symbol": "_k_scenario_signatures", "size": "0xE38"},
+        "campaign_scenario_names.inl": {"symbol": "_k_campaign_scenario_names", "size": "0x3C", "type": "strings"},
+        "damaged_media_english.inl": {"symbol": "_k_damaged_media_bitmap_english", "size": "0x53D"},
+        "damaged_media_japanese.inl": {"symbol": "_k_damaged_media_bitmap_japanese", "size": "0xA94"},
+        "damaged_media_german.inl": {"symbol": "_k_damaged_media_bitmap_german", "size": "0x4EE"},
+        "damaged_media_french.inl": {"symbol": "_k_damaged_media_bitmap_french", "size": "0x59F"},
+        "damaged_media_spanish.inl": {"symbol": "_k_damaged_media_bitmap_spanish", "size": "0x4A5"},
+        "damaged_media_italian.inl": {"symbol": "_k_damaged_media_bitmap_italian", "size": "0x455"},
+        "damaged_media_korean.inl": {"symbol": "_k_damaged_media_bitmap_korean", "size": "0x787"},
+        "damaged_media_traditional_chinese.inl": {"symbol": "_k_damaged_media_bitmap_traditional_chinese", "size": "0x951"},
+        "fallback_font_data.inl": {"symbol": "?k_fallback_font_data@@3QBEB", "size": "0x4393A"},
+        "saved_game_image.inl": {"symbol": "_k_game_variant_metadata_image", "size": "0x1000"},
+        "screen_vertex_shader_code.inl": {"symbol": "_k_screen_vertex_shader_code", "size": "0x154", "type": "long"},
+        "ui_progress_samples.inl": {"symbol": "_rasterizer_ui_progress_samples", "size": "0x530", "type": "word"}
+    },
+    // Offsets of the language switches in each callback. The update dialog
+    // selects the failed or pending message inside each language case.
+    "dialog_text": {
+        "setter": "?set_title_and_message@c_screen_error_dialog@@QAEXPB_W0@Z",
+        "tables": {
+            "LOCAL_MISSING_MAP_MESSAGES": "_k_local_missing_map_messages",
+            "REMOTE_MISSING_MAP_MESSAGES": "_k_remote_missing_map_messages"
+        },
+        "callbacks": [
+            {
+                "symbol": "?banned_players_dialog_update@@YA_NPAVc_screen_error_dialog@@W4e_ui_error@@@Z",
+                "switches": [
+                    {"offset": "0xDB", "messages": ["TEMPORARY_SUSPENSION"]},
+                    {"offset": "0x1F56", "messages": ["PERMANENT_SUSPENSION"]}
+                ]
+            },
+            {
+                "symbol": "?matchmaking_files_dialog_update@@YA_NPAVc_screen_error_dialog@@W4e_ui_error@@@Z",
+                "switches": [
+                    {"offset": "0xAD", "messages": ["MATCHMAKING_UPDATE_FAILED", "MATCHMAKING_UPDATE_PENDING"]}
+                ]
+            }
+        ]
+    },
+    "source_cflags": {
+        "versions/02.09.27.09809_TU1.5/source/interface/": "game_size",
+        "versions/02.09.27.09809_TU1.5/source/interface/debug_menu/": "game"
+    },
+    // Debug retains datum_get, display_assert and __cdecl (@@YA), but optimizes with frame pointers.
+    // /O2 /Oy- reproduces the register use and frames in bitstream, color_math and adler32.
+    // Only hkconstraintsolver2 calls __security_check_cookie. The 2.3.0 runtime pool
+    // matches with HK_DEBUG, and all 54 heap functions with COMPILING_ROCKALL_LIBRARY.
+    // singular_value_decomposition reserves 0x888D0 bytes without a probe. The exact limit is unknown.
+    // D3D8I texture-stage wrappers omit the _DEBUG parameter checks seen in Sep 15 symbols.
+    "cflags": {
+        "game": {
+            "flags": [
+                "/nologo", "/O2", "/Oy-", "/Gy", "/GF", "/arch:SSE", "/D_XBOX", "/DDEBUG", "/DASSERTS_ENABLED",
+                "/I..\\..\\source", "/Z7", "/Gs1000000", "/TP", "/GX", "/Zc:wchar_t", "/DHK_DEBUG",
+                "/DCOMPILING_ROCKALL_LIBRARY"
+            ]
+        },
+        "game_size": {
+            "base": "game",
+            "flags": ["/Os"]
+        },
+        "library": {
+            "flags": ["/nologo", "/TC", "/O2", "/Oy-", "/Gs1000000", "/Gy", "/GF", "/arch:SSE", "/D_XBOX"]
+        },
+        "libtiff": {
+            "base": "library",
+            "flags": ["/DMSDOS", "/Dopen=_open", "/Dclose=_close", "/Dread=_read", "/Dwrite=_write", "/Dlseek=_lseek",
+                      "/Dfstat=_fstat"]
+        },
+        "zlib": {
+            "base": "library",
+            "flags": ["/DZ_PREFIX", "/DzlibVersion=blam_zlibVersion", "/DzError=blam_zError", "/DDEF_MEM_LEVEL=8"]
+        }
+    }
+}

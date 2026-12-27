@@ -19,10 +19,26 @@ enum
 	NUMBER_OF_GEOMETRY_DETAIL_LEVELS = 6
 };
 
+#ifdef TAG_BUILD
+enum
+{
+	_render_model_force_carmack_reverse_bit = 1,
+	_render_model_force_node_maps_bit,
+	_render_model_geometry_postprocessed_bit
+};
+
+enum e_render_model_section_flags
+{
+	_render_model_section_geometry_postprocessed_bit = 0,
+
+	NUMBER_OF_RENDER_MODEL_SECTION_FLAGS
+};
+#else
 enum
 {
 	_render_model_force_node_maps_bit = 2
 };
+#endif
 
 /* These index section_indices; the sixth level is never used by name. */
 enum
@@ -46,7 +62,7 @@ struct render_model_definition
 	word flags;
 	word pad06;
 	long runtime_import_info_checksum;
-	byte unknown0c[8];
+	tag_block import_info;
 
 	/* geometry_compression_info */
 	tag_block compression_info;
@@ -70,7 +86,8 @@ struct render_model_definition
 	/* render_model_node */
 	tag_block nodes;
 
-	byte unknown50[8];
+	/* char */
+	tag_block old_node_map;
 
 	/* render_model_marker_group */
 	tag_block marker_groups;
@@ -91,7 +108,7 @@ struct render_model_definition
 struct render_model_region
 {
 	c_old_string_id name;
-	byte unknown04[4];
+	short old_node_map_bounds[2]; /* offset and size */
 
 	/* render_model_permutation */
 	tag_block permutations;
@@ -105,10 +122,15 @@ struct render_model_permutation
 
 struct render_model_section
 {
-	byte unknown00[4];
+	short geometry_classification;
+	word pad02;
 	geometry_section_info section_info;
 	short rigid_node_index;
+#ifdef TAG_BUILD
+	c_flags_no_init<e_render_model_section_flags, word, NUMBER_OF_RENDER_MODEL_SECTION_FLAGS> flags;
+#else
 	word pad2e;
+#endif
 
 	/* render_model_section_data */
 	tag_block section_data;
@@ -120,17 +142,22 @@ struct render_model_section
 struct render_model_section_data
 {
 	geometry_section section;
+#ifdef TAG_BUILD
+	geometry_point_data point_data;
+#else
 	byte unknown44[32];
+#endif
 
 	/* byte: the index in the model of every node the section uses */
 	tag_block node_map;
 
-	byte unknown6c[4];
+	long pad6c;
 };
 
 struct render_model_section_group
 {
-	byte unknown00[4];
+	word detail_level_flags;
+	word pad02;
 
 	/* render_model_compound_node */
 	tag_block compound_nodes;
@@ -149,7 +176,7 @@ struct render_model_node
 	short parent_node_index;
 	short first_child_node_index;
 	short next_sibling_node_index;
-	word pad0a;
+	short import_node_index;
 	real_point3d default_translation;
 	real_quaternion default_rotation;
 	real_matrix4x3 default_inverse_matrix;
@@ -193,7 +220,7 @@ struct render_model_node_render_leaves
 /* What precomputed radiance transfer needs. */
 struct prt_info
 {
-	short sh_order;
+	short m_sh_order;
 	short number_of_clusters;
 	short pca_vectors_per_cluster;
 	short number_of_rays;

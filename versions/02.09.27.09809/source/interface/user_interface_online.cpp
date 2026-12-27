@@ -40,10 +40,12 @@
 
 /* ---------- prototypes */
 
+#ifdef _XBOX
 extern "C"
 {
 	long __stdcall XOnlineFriendsJoinGame(dword dwUserIndex, _XONLINE_FRIEND const *pFriend);
 }
+#endif
 
 void accept_clan_request_from_target_online_user_without_verification(e_controller_index controller_index);
 static void confirm_accept_cross_game_invite(e_controller_index controller_index);
@@ -54,7 +56,7 @@ static bool leaving_party_upon_squad_join_item_selection_callback(e_controller_i
 static void warn_about_bringing_party_upon_squad_join(e_controller_index controller_index);
 static bool bringing_party_upon_squad_join_item_selection_callback(e_controller_index controller_index, short selected_index);
 static bool join_clan_leave_current_clan_first_callback(e_controller_index controller_index);
-static void terminate_clan_membership_for_self_and_accept_clan_request_callback(c_screen_xbox_live_task_progress_dialog *dialog);
+void terminate_clan_membership_for_self_and_accept_clan_request_callback(c_screen_xbox_live_task_progress_dialog *dialog);
 static bool confirmed_promotion_of_target_player_to_clan_superuser(e_controller_index controller_index);
 static void delete_pending_messages_from_target_player(e_controller_index controller_index);
 
@@ -150,6 +152,7 @@ void accept_game_invite_from_target_online_player(
 		{
 			_XONLINE_FRIEND online_friend;
 			online_build_online_friend_from_online_user(&online_friend, &target_player.online_user);
+#ifdef _XBOX
 			online_friend.dwFriendState |= XONLINE_FRIENDSTATE_FLAG_RECEIVEDINVITE;
 			online_friend.dwFriendState |= XONLINE_FRIENDSTATE_FLAG_ONLINE;
 			target_player.online_friend = online_friend;
@@ -161,6 +164,7 @@ void accept_game_invite_from_target_online_player(
 			online_respond_to_game_invitation(controller_index, &target_player.online_friend, _invitation_response_accept);
 			target_player.online_friend.dwFriendState = XONLINE_FRIENDSTATE_FLAG_ONLINE;
 			user_interface_set_target_player(&target_player, _clan_info_task_clear);
+#endif
 		}
 		else
 		{
@@ -184,7 +188,7 @@ void accept_game_invite_from_target_online_player(
 		break;
 
 	default:
-		match_unreachable(THIS_FILE, 223);
+		match_unreachable(THIS_FILE, 216);
 		break;
 	}
 }
@@ -207,11 +211,13 @@ void decline_game_invite_from_target_online_player(
 			csmemcpy(&online_friend.sessionID, &session_id, sizeof(session_id));
 			online_friend.dwTitleID = message->title_id;
 			csmemcpy(&online_friend.gameinviteTime, &message->sent_time, sizeof(online_friend.gameinviteTime));
+#ifdef _XBOX
 			online_friend.dwFriendState |= XONLINE_FRIENDSTATE_FLAG_RECEIVEDINVITE;
 			online_friend.dwFriendState |= XONLINE_FRIENDSTATE_FLAG_ONLINE;
 			target_player.online_friend = online_friend;
 			target_player.type = _target_online_player_type_online_friend;
 			online_respond_to_game_invitation(controller_index, &target_player.online_friend, _invitation_response_decline);
+#endif
 		}
 		else
 		{
@@ -223,11 +229,13 @@ void decline_game_invite_from_target_online_player(
 		console_printf("declining invitation to join %s's game...", user_interface_get_target_player_gamertag(&target_player));
 		if (message != NULL && session_id != 0)
 		{
+#ifdef _XBOX
 			target_player.online_friend.dwFriendState |= XONLINE_FRIENDSTATE_FLAG_RECEIVEDINVITE;
 			csmemcpy(&target_player.online_friend.sessionID, &session_id, sizeof(session_id));
 			target_player.online_friend.dwTitleID = message->title_id;
 			csmemcpy(&target_player.online_friend.gameinviteTime, &message->sent_time, sizeof(target_player.online_friend.gameinviteTime));
 			online_respond_to_game_invitation(controller_index, &target_player.online_friend, _invitation_response_decline);
+#endif
 		}
 		else
 		{
@@ -236,7 +244,7 @@ void decline_game_invite_from_target_online_player(
 		break;
 
 	default:
-		match_unreachable(THIS_FILE, 294);
+		match_unreachable(THIS_FILE, 287);
 		break;
 	}
 }
@@ -252,9 +260,11 @@ void cancel_game_invite_to_target_online_player(e_controller_index controller_in
 		{
 			_XONLINE_FRIEND online_friend;
 			online_build_online_friend_from_online_user(&online_friend, &target_player.online_user);
+#ifdef _XBOX
 			online_friend.dwFriendState |= XONLINE_FRIENDSTATE_FLAG_SENTINVITE;
 			target_player.online_friend = online_friend;
 			target_player.type = _target_online_player_type_online_friend;
+#endif
 		}
 		/* fall through */
 
@@ -264,7 +274,7 @@ void cancel_game_invite_to_target_online_player(e_controller_index controller_in
 		break;
 
 	default:
-		match_unreachable(THIS_FILE, 328);
+		match_unreachable(THIS_FILE, 321);
 		break;
 	}
 }
@@ -286,7 +296,7 @@ void accept_friend_request_from_target_online_player(e_controller_index controll
 		break;
 
 	default:
-		match_unreachable(THIS_FILE, 350);
+		match_unreachable(THIS_FILE, 343);
 		break;
 	}
 
@@ -311,7 +321,7 @@ void decline_friend_request_from_target_online_player(e_controller_index control
 		break;
 
 	default:
-		match_unreachable(THIS_FILE, 375);
+		match_unreachable(THIS_FILE, 368);
 		break;
 	}
 
@@ -336,7 +346,7 @@ void decline_and_block_friend_request_from_target_online_player(e_controller_ind
 		break;
 
 	default:
-		match_unreachable(THIS_FILE, 400);
+		match_unreachable(THIS_FILE, 393);
 		break;
 	}
 
@@ -361,7 +371,7 @@ void cancel_friend_request_to_target_online_player(e_controller_index controller
 		break;
 
 	default:
-		match_unreachable(THIS_FILE, 425);
+		match_unreachable(THIS_FILE, 418);
 		break;
 	}
 
@@ -419,7 +429,7 @@ void accept_clan_request_from_target_online_user_without_verification(e_controll
 {
 	s_xuid const *xuid = user_interface_get_join_or_leave_clan_xuid();
 
-	if (xuid != NULL && xuid->userid != 0)
+	if (xuid != NULL && XUID_VALID(*xuid))
 	{
 		long task_index = online_clan_answer_membership_request(controller_index, xuid, _online_peer_reply_yes);
 		if (task_index != NONE)
@@ -438,7 +448,7 @@ void decline_clan_request_from_target_online_user(e_controller_index controller_
 {
 	s_xuid const *xuid = user_interface_get_join_or_leave_clan_xuid();
 
-	if (xuid != NULL && xuid->userid != 0)
+	if (xuid != NULL && XUID_VALID(*xuid))
 	{
 		long task_index = online_clan_answer_membership_request(controller_index, xuid, _online_peer_reply_no);
 		if (task_index != NONE)
@@ -457,7 +467,7 @@ void decline_and_block_clan_request_from_target_online_user(e_controller_index c
 {
 	s_xuid const *xuid = user_interface_get_join_or_leave_clan_xuid();
 
-	if (xuid != NULL && xuid->userid != 0)
+	if (xuid != NULL && XUID_VALID(*xuid))
 	{
 		long task_index = online_clan_answer_membership_request(controller_index, xuid, _online_peer_reply_never);
 		if (task_index != NONE)
@@ -478,7 +488,7 @@ void cancel_clan_request_to_target_online_user(e_controller_index controller_ind
 	user_interface_get_target_player(&target_player);
 	s_xuid const *target_xuid = user_interface_get_target_player_xuid(&target_player);
 
-	if (target_xuid->userid != 0)
+	if (XUID_VALID(*target_xuid))
 	{
 		s_online_clan clan;
 		if (online_menu_get_clan(&clan))
@@ -527,7 +537,7 @@ void change_clan_member_privilege_level_for_target_online_user(
 		target_xuid = user_interface_get_target_player_xuid(&target_player);
 		str_gamertag = user_interface_get_target_player_gamertag(&target_player);
 		user_interface_get_target_player_clan(&target_clan, &member_info_target);
-		bool member_known = member_info_target.xuid.userid != 0;
+		bool member_known = XUID_VALID(member_info_target.xuid);
 		bool in_friends_list;
 		bool clanmate;
 		dword title_id;
@@ -549,7 +559,7 @@ void change_clan_member_privilege_level_for_target_online_user(
 			my_privilege = my_member.properties.privilege_level;
 			e_game_clan_privilege_level target_privilege = member_info_target.properties.privilege_level;
 
-			if (target_xuid != NULL && target_xuid->userid != 0)
+			if (target_xuid != NULL && XUID_VALID(*target_xuid))
 			{
 				if (clan_join_requested || my_member.properties.privilege_level >= _game_clan_privilege_level_staff)
 				{
@@ -667,6 +677,7 @@ void terminate_clan_membership_for_self_and_accept_clan_request(e_controller_ind
 	_XONLINE_USER account;
 	user_interface_controller_get_xbox_live_account(controller_index, &account);
 
+#ifdef _XBOX
 	if (account.xuid.userid != 0 &&
 		account.szGamertag[0] != '\0' &&
 		user_interface_controller_get_xbox_live_clan(controller_index, &clan) &&
@@ -687,6 +698,7 @@ void terminate_clan_membership_for_self_and_accept_clan_request(e_controller_ind
 		}
 	}
 	else
+#endif
 	{
 		error(_error_silent, "invalid data for player #%d attempting to leave clan", controller_index);
 	}
@@ -697,7 +709,7 @@ void user_interface_initiate_join_to_online_friend_game_session(
 	e_controller_index controller_index,
 	e_join_friend_game_session_state state)
 {
-	match_assert(THIS_FILE, 825, online_friend!=NULL);
+	match_assert(THIS_FILE, 818, online_friend!=NULL);
 
 	dword presence_flags = online_buddylist_get_friend_presence_stats_flags(online_friend);
 	bool should_leave_party;
@@ -752,7 +764,7 @@ void user_interface_initiate_join_to_online_friend_game_session(
 
 	if (proceed_with_join)
 	{
-		match_assert(THIS_FILE, 884, life_cycle!=_life_cycle_state_matchmaking && life_cycle!=_life_cycle_state_start_match && life_cycle!=_life_cycle_state_in_match);
+		match_assert(THIS_FILE, 877, life_cycle!=_life_cycle_state_matchmaking && life_cycle!=_life_cycle_state_start_match && life_cycle!=_life_cycle_state_in_match);
 
 		if (am_squad_leader || state == _join_friend_game_session_state_join_after_delegating)
 		{
@@ -775,7 +787,7 @@ void user_interface_initiate_join_to_online_friend_game_session(
 					launch_mode = _join_at_next_map_launch_leave_squad;
 					c_screen_squad_leader_player_select *screen = static_cast<c_screen_squad_leader_player_select *>(
 						load_console_dialog(FLAG(controller_index), c_screen_squad_leader_player_select::load));
-					match_assert(THIS_FILE, 914, screen!=NULL);
+					match_assert(THIS_FILE, 907, screen!=NULL);
 					screen->set_join_target_online_friend_squad_upon_delegation(true);
 					proceed_with_join = false;
 				}
@@ -822,9 +834,9 @@ void user_interface_initiate_join_to_online_friend_game_session(
 	}
 	else if (proceed_with_join)
 	{
-		match_assert(THIS_FILE, 965, life_cycle!=_life_cycle_state_matchmaking && life_cycle!=_life_cycle_state_start_match && life_cycle!=_life_cycle_state_in_match);
-
 		bool joining_game = user_interface_get_target_player_joining_game();
+
+		match_assert(THIS_FILE, 958, life_cycle!=_life_cycle_state_matchmaking && life_cycle!=_life_cycle_state_start_match && life_cycle!=_life_cycle_state_in_match);
 
 		if (TEST_BIT(presence_flags, _online_presence_received_game_invite_same_title_bit) ||
 			TEST_BIT(presence_flags, _online_presence_received_game_invite_bit))
@@ -837,6 +849,7 @@ void user_interface_initiate_join_to_online_friend_game_session(
 			if (joining_game)
 			{
 				user_interface_set_target_player_joining_game(false);
+#ifdef _XBOX
 				long result = XOnlineFriendsJoinGame(controller_index, online_friend);
 				if (result >= 0)
 				{
@@ -846,6 +859,7 @@ void user_interface_initiate_join_to_online_friend_game_session(
 				{
 					NETWORK_EVENT(_network_event_level_error, ("online:friends: XOnlineFriendsJoinGame() failed w/ error %s", online_error_get_string(result)));
 				}
+#endif
 			}
 
 			confirm_accept_cross_game_invite(controller_index);
@@ -868,9 +882,9 @@ void user_interface_initiate_join_to_online_friend_game_session(
 				}
 				else
 				{
-					bool notify = true;
+					bool leave_immediately = true;
 					user_interface_networking_set_xbox_voluntarily_left_session(true);
-					user_interface_leave_squad(notify);
+					user_interface_leave_squad(leave_immediately);
 				}
 			}
 			else
@@ -913,7 +927,7 @@ static bool end_friendship_callback(e_controller_index controller_index)
 		break;
 
 	default:
-		match_unreachable(THIS_FILE, 1042);
+		match_unreachable(THIS_FILE, 1076);
 		break;
 	}
 
@@ -959,7 +973,7 @@ static bool leaving_party_upon_squad_join_item_selection_callback(e_controller_i
 	bool result = true;
 	s_target_online_player target_player;
 	user_interface_get_target_player(&target_player);
-	match_assert(THIS_FILE, 1175, target_player.type==_target_online_player_type_online_friend);
+	match_assert(THIS_FILE, 1143, target_player.type==_target_online_player_type_online_friend);
 
 	switch (selected_index)
 	{
@@ -998,7 +1012,7 @@ static bool bringing_party_upon_squad_join_item_selection_callback(e_controller_
 	bool result = true;
 	s_target_online_player target_player;
 	user_interface_get_target_player(&target_player);
-	match_assert(THIS_FILE, 1232, target_player.type==_target_online_player_type_online_friend);
+	match_assert(THIS_FILE, 1200, target_player.type==_target_online_player_type_online_friend);
 
 	switch (selected_index)
 	{
@@ -1055,9 +1069,9 @@ static bool join_clan_leave_current_clan_first_callback(e_controller_index contr
 	return result;
 }
 
-static void terminate_clan_membership_for_self_and_accept_clan_request_callback(c_screen_xbox_live_task_progress_dialog *dialog)
+void terminate_clan_membership_for_self_and_accept_clan_request_callback(c_screen_xbox_live_task_progress_dialog *dialog)
 {
-	match_assert(THIS_FILE, 1308, dialog!=NULL);
+	match_assert(THIS_FILE, 1276, dialog!=NULL);
 
 	long online_task_index = dialog->get_task_index();
 	bool done = false;

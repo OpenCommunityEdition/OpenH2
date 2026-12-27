@@ -80,6 +80,12 @@ static short const director_script_camera_record_camera_modes[k_number_of_direct
 	_camera_orbiting
 };
 
+#ifdef TAG_BUILD
+#define k_camera_filename_format "%s_%s.txt"
+#else
+#define k_camera_filename_format "d:\\%s_%s.txt"
+#endif
+
 /* ---------- types */
 
 struct s_director_variable_definition
@@ -335,10 +341,10 @@ void director_update(real dt)
 
 			if (user_index == players_first_active_user() && debug_camera_director && controls.active)
 			{
-				s_observer_command observer_command;
+				s_observer_command debug_command;
 
-				flying_camera_update(&debug_flying_camera, &controls, &observer_command);
-				observer_build_result_from_point_and_vectors(&g_debug_camera_director_observer, &observer_command.focus_position, &observer_command.forward, &observer_command.up);
+				flying_camera_update(&debug_flying_camera, &controls, &debug_command);
+				observer_build_result_from_point_and_vectors(&g_debug_camera_director_observer, &debug_command.focus_position, &debug_command.forward, &debug_command.up);
 				csmemset(&controls, 0, sizeof(controls));
 			}
 
@@ -403,10 +409,10 @@ void director_debug_camera(bool enable)
 		flying_camera_new_from_point_and_vector(&debug_flying_camera, &director->command.focus_position, &director->command.forward);
 
 		s_camera_control controls = { 0 };
-		s_observer_command observer_command;
+		s_observer_command debug_command;
 
-		flying_camera_update(&debug_flying_camera, &controls, &observer_command);
-		observer_build_result_from_point_and_vectors(&g_debug_camera_director_observer, &observer_command.focus_position, &observer_command.forward, &observer_command.up);
+		flying_camera_update(&debug_flying_camera, &controls, &debug_command);
+		observer_build_result_from_point_and_vectors(&g_debug_camera_director_observer, &debug_command.focus_position, &debug_command.forward, &debug_command.up);
 	}
 
 	debug_camera_director = enable;
@@ -458,7 +464,7 @@ void director_save_camera_named(char const *name)
 	char filename[256];
 	FILE *camera_file;
 
-	csnzprintf(filename, sizeof(filename), "d:\\%s_%s.txt", name, scenario_get_name());
+	csnzprintf(filename, sizeof(filename), k_camera_filename_format, name, scenario_get_name());
 
 	camera_file = fopen(filename, "w");
 	if (camera_file)
@@ -487,7 +493,7 @@ void director_load_camera_named(char const *name)
 	char filename[255];
 	FILE *camera_file;
 
-	csnzprintf(filename, sizeof(filename), "d:\\%s_%s.txt", name, scenario_get_name());
+	csnzprintf(filename, sizeof(filename), k_camera_filename_format, name, scenario_get_name());
 
 	camera_file = fopen(filename, "r");
 	if (camera_file)

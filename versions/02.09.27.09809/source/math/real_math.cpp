@@ -3,6 +3,7 @@
 #include "cseries/cseries.h"
 #include "math/geometry.h"
 #include "math/periodic_functions.h"
+#include "math/color_math.h"
 #include "math/real_math.h"
 
 #include <xmmintrin.h>
@@ -139,10 +140,12 @@ void real_math_reset_precision(void)
 #ifdef DEBUG
 	__asm fwait
 
+#ifdef _XBOX
 	unsigned long mxcsr = _mm_getcsr();
 	mxcsr &= ~_MM_EXCEPT_MASK;
 	mxcsr &= ~(_MM_MASK_INVALID | _MM_MASK_DIV_ZERO | _MM_MASK_OVERFLOW);
 	_mm_setcsr(mxcsr);
+#endif
 #endif
 }
 #endif
@@ -1166,7 +1169,7 @@ bool fast_vector_intersects_sphere(real_point3d const *point, real_vector3d cons
 					return true;
 				}
 
-				return disc_over_4 > neg_a_minus_b_over_2 * neg_a_minus_b_over_2;
+				return neg_a_minus_b_over_2 * neg_a_minus_b_over_2 < disc_over_4;
 			}
 		}
 	}
@@ -1284,13 +1287,13 @@ bool point_in_triangle3d(real_point3d const *point, real_point3d const *p0, real
 
 			if (up > -k_real_epsilon)
 			{
-				real_vector2d v;
-				project_point3d((real_point3d const *)&e1, projection_axis, projection_sign, (real_point2d *)&v);
+				real_vector2d v2;
+				project_point3d((real_point3d const *)&e1, projection_axis, projection_sign, (real_point2d *)&v2);
 
-				real pv = cross_product2d(&p, &v);
+				real pv = cross_product2d(&p, &v2);
 				if (pv > -k_real_epsilon)
 				{
-					real uv = cross_product2d(&u, &v);
+					real uv = cross_product2d(&u, &v2);
 					if ((uv < -k_real_epsilon || uv > k_real_epsilon) && up + pv <= uv + k_real_epsilon)
 					{
 						real oouv = 1.0f / uv;
@@ -2490,7 +2493,7 @@ bool accelerate_to_position(real *position_reference, real *velocity_reference, 
 {
 	real position = *position_reference;
 	real velocity = *velocity_reference;
-	real velocity_maximum_squared = velocity_maximum * velocity_maximum;
+	real velocity_maximum_squared = SQR(velocity_maximum);
 	real position_delta_desired = position_desired - position;
 	bool done = false;
 
@@ -2941,7 +2944,7 @@ void real_rectangle2d_clamp_bounds(real_rectangle2d *clampee, real_rectangle2d c
 	{
 		if (n & 1)
 		{
-			if (clampee->n[n] > clamper->n[n])
+			if (clamper->n[n] < clampee->n[n])
 			{
 				clampee->n[n] = clamper->n[n];
 			}
@@ -3014,7 +3017,7 @@ void rectangle2d_compute_nearest_point(real_rectangle2d const *bounds, real_poin
 		{
 			closest_point->n[dimension_index] = bounds->m[dimension_index][0];
 		}
-		else if (point->n[dimension_index] > bounds->m[dimension_index][1])
+		else if (bounds->m[dimension_index][1] < point->n[dimension_index])
 		{
 			closest_point->n[dimension_index] = bounds->m[dimension_index][1];
 		}
@@ -3037,7 +3040,7 @@ void rectangle3d_compute_nearest_point(real_rectangle3d const *bounds, real_poin
 		{
 			closest_point->n[dimension_index] = bounds->m[dimension_index][0];
 		}
-		else if (point->n[dimension_index] > bounds->m[dimension_index][1])
+		else if (bounds->m[dimension_index][1] < point->n[dimension_index])
 		{
 			closest_point->n[dimension_index] = bounds->m[dimension_index][1];
 		}
@@ -3295,7 +3298,7 @@ void plane2d_distance_to_polygon(real_plane2d const *plane, long point_count, re
 			*min = distance;
 		}
 
-		if (distance > *max)
+		if (*max < distance)
 		{
 			*max = distance;
 		}
@@ -3319,7 +3322,7 @@ void plane3d_distance_to_polygon(real_plane3d const *plane, long point_count, re
 			*min = distance;
 		}
 
-		if (distance > *max)
+		if (*max < distance)
 		{
 			*max = distance;
 		}
@@ -3551,8 +3554,8 @@ bool find_closest_point_on_2planes(real_point3d const *point, real_plane3d const
 		double denominator = l.n[ax_p];
 		match_assert(THIS_FILE, 4351, abs(denominator)>0.0);
 
-		double d0 = plane0->d - (double_point.x * normal0.i + double_point.y * normal0.j + double_point.z * normal0.k);
-		double d1 = plane1->d - (double_point.x * normal1.i + double_point.y * normal1.j + double_point.z * normal1.k);
+		double d0 = plane0->d - dot_product3d((double_vector3d const *)&double_point, &normal0);
+		double d1 = plane1->d - dot_product3d((double_vector3d const *)&double_point, &normal1);
 
 		double_point3d p;
 		p.n[ax_p] = 0.0;
@@ -3580,7 +3583,7 @@ bool find_closest_point_on_2planes(real_point3d const *point, real_plane3d const
 #endif
 
 		/* an original bug: l is no unit vector and t is not divided by its squared length, so the result stops short of the closest point */
-		double t = dot_product3d((double_vector3d const *)&double_point, &l) - dot_product3d((double_vector3d const *)&q, &l);
+		double t = (double_point.x * l.i + double_point.y * l.j + double_point.z * l.k) - (q.x * l.i + q.y * l.j + q.z * l.k);
 
 		result->x = (real)(t * l.i + q.x);
 		result->y = (real)(t * l.j + q.y);
@@ -3732,7 +3735,7 @@ real normalize3d_with_default(real_vector3d *v, real_vector3d const *default_vec
 	return magnitude;
 }
 
-/* The angles are packed in a point: x is the roll, y the yaw and z the pitch. */
+/* The angles are packed in a point: x is the pitch, y the yaw and z the roll. */
 void quaternion_to_euler_angles(real_quaternion const *quaternion, real_point3d *euler)
 {
 	match_assert(THIS_FILE, 4551, quaternion);
@@ -3743,7 +3746,7 @@ void quaternion_to_euler_angles(real_quaternion const *quaternion, real_point3d 
 	real sqy = quaternion->v.j * quaternion->v.j;
 	real sqz = quaternion->v.k * quaternion->v.k;
 
-	euler->y = atan2(2.0f * (quaternion->v.i * quaternion->v.j + quaternion->v.k * quaternion->w), sqx - sqy - sqz + sqw);
+	euler->y = atan2(2.0f * ((quaternion->v.i * quaternion->v.j) + (quaternion->v.k * quaternion->w)), sqx - sqy - sqz + sqw);
 	euler->z = atan2(2.0f * (quaternion->v.j * quaternion->v.k + quaternion->v.i * quaternion->w), -sqx - sqy + sqz + sqw);
 	euler->x = 0.0f;
 
@@ -3821,7 +3824,7 @@ void matrix4x3_inverse_kinematics_adjust_matrices(real_matrix4x3 *desired_hand_m
 			real longest_reach_factor = 0.98f;
 			real longest_reach = (shoulder_to_elbow_distance + elbow_to_hand_distance) * longest_reach_factor;
 
-			if (shoulder_to_hand_distance > longest_reach)
+			if (longest_reach < shoulder_to_hand_distance)
 			{
 				desired_hand_matrix->position.x = plane_i.i * longest_reach + shoulder_matrix->position.x;
 				desired_hand_matrix->position.y = plane_i.j * longest_reach + shoulder_matrix->position.y;

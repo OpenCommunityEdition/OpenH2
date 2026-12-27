@@ -30,7 +30,8 @@
 enum
 {
 	k_max_flight_hints_per_area = 50,
-	k_max_points_per_flight_hint = 10
+	k_max_points_per_flight_hint = 10,
+	k_max_flight_hint_references_per_area = 10
 };
 
 enum
@@ -839,3 +840,75 @@ static bool flight_hint_build_3d_path(
 
 	return result;
 }
+
+#ifdef TAG_BUILD
+/* gives every area of the current structure the points of the flight hints that most of its firing positions can see */
+void flight_hints_generate_area_references(void)
+{
+	pathfinding_data *pf_data = global_pathfinding_data_get();
+
+	if (pf_data != NULL && pf_data->user_hints.count > 0)
+	{
+		tag_block *flight_hints = &TAG_BLOCK_GET_ELEMENT(&pf_data->user_hints, 0, user_hint_data)->flight_hints;
+
+		if (flight_hints->count > 0)
+		{
+			scenario *scenario = global_scenario_get();
+
+			for (short zone_index = 0; zone_index < scenario->ai_zones.count; zone_index++)
+			{
+				zone_definition *zone = TAG_BLOCK_GET_ELEMENT(&scenario->ai_zones, zone_index, zone_definition);
+
+				if (zone->runtime_structure_bsp_reference_index == global_structure_bsp_index)
+				{
+					for (short area_index = 0; area_index < zone->areas.count; area_index++)
+					{
+						area_definition *area = TAG_BLOCK_GET_ELEMENT(&zone->areas, area_index, area_definition);
+						short reference_count = 0;
+
+						if (area->count > 0)
+						{
+							tag_block_delete_all_elements(&area->flight_hint_references);
+							tag_block_resize(&area->flight_hint_references, k_max_flight_hint_references_per_area);
+
+							for (short hint_index = 0; hint_index < flight_hints->count && reference_count < k_max_flight_hint_references_per_area; hint_index++)
+							{
+								user_flight_hint *hint = TAG_BLOCK_GET_ELEMENT(flight_hints, hint_index, user_flight_hint);
+
+								for (short point_index = 0; point_index < hint->points.count && reference_count < k_max_flight_hint_references_per_area; point_index++)
+								{
+									user_hint_flight_point *hint_point = TAG_BLOCK_GET_ELEMENT(&hint->points, point_index, user_hint_flight_point);
+									short visible_count = 0;
+
+									for (short firing_position_index = area->starting_index; firing_position_index < area->starting_index + area->count; firing_position_index++)
+									{
+										firing_position_definition *firing_position = TAG_BLOCK_GET_ELEMENT(&zone->firing_points, firing_position_index, firing_position_definition);
+										real_point3d position;
+
+										ai_point_get_position(&firing_position->position, &position);
+										if (flight_test_points(&hint_point->point, &position, NONE, NONE))
+										{
+											visible_count++;
+										}
+									}
+
+									if ((real)visible_count / (real)area->count > 0.75f)
+									{
+										flight_hint_reference *reference = TAG_BLOCK_GET_ELEMENT(&area->flight_hint_references, reference_count, flight_hint_reference);
+
+										reference->flight_hint_index = hint_index;
+										reference->point_index = point_index;
+										reference_count++;
+									}
+								}
+							}
+						}
+
+						tag_block_resize(&area->flight_hint_references, reference_count);
+					}
+				}
+			}
+		}
+	}
+}
+#endif

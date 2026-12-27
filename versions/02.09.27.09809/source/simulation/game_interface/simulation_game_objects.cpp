@@ -726,7 +726,7 @@ void c_simulation_object_entity_definition::object_apply_update(long object_inde
 long c_simulation_object_entity_definition::object_creation_required_bits()
 {
 	long required_bits = 92;
-	required_bits += simulation_definition_table_index_bits();
+	required_bits += simulation_definition_index_bits();
 	return required_bits;
 }
 
@@ -736,7 +736,7 @@ void c_simulation_object_entity_definition::object_creation_encode(s_simulation_
 	match_assert(THIS_FILE, 938, packet);
 
 	packet->push_structure("object-creation", NONE, 0);
-	simulation_write_definition_index("object-definition-index", packet, object_creation_data->object_definition_index);
+	simulation_definition_index_encode("object-definition-index", packet, object_creation_data->object_definition_index);
 	packet->write_bool("object-scenario-datum-index-exists", object_creation_data->scenario_datum_index != NONE);
 	if (object_creation_data->scenario_datum_index != NONE)
 	{
@@ -765,7 +765,7 @@ bool c_simulation_object_entity_definition::object_creation_decode(s_simulation_
 	match_assert(THIS_FILE, 984, packet);
 
 	packet->push_structure("object-creation", NONE, 0);
-	object_creation_data->object_definition_index = simulation_read_definition_index("object-definition-index", packet);
+	object_creation_data->object_definition_index = simulation_definition_index_decode("object-definition-index", packet);
 	if (packet->read_bool("object-scenario-datum-index-exists"))
 	{
 		object_creation_data->scenario_datum_index = packet->read_integer("object-scenario-datum-index", 13);

@@ -36,6 +36,7 @@
 
 enum
 {
+	MAXIMUM_DEVICE_GROUPS_PER_SCENARIO = 128,
 	MAXIMUM_DEVICE_GROUPS_PER_MAP = 1024,
 	MAXIMUM_EDITOR_DEVICE_GROUPS = 5 * MAXIMUM_DEVICE_GROUPS_PER_MAP
 };
@@ -186,7 +187,7 @@ bool device_update(long device_index)
 
 			if (game_ticks_to_seconds(device->device.delay_ticks) >= device_definition->device.delay_time ||
 				device->device.position != 0.0f ||
-				device->device.position > position_group->desired_value)
+				position_group->desired_value < device->device.position)
 			{
 				real old_position_velocity = device->device.position_velocity;
 				real old_position = device->device.position;
@@ -910,6 +911,19 @@ static void create_initial_device_groups(void)
 		long new_group_index = device_group_new(device_group->initial_value, flags);
 		match_assert(THIS_FILE, 1192, DATUM_INDEX_TO_ABSOLUTE_INDEX(new_group_index)==group_index);
 	}
+
+#ifdef TAG_BUILD
+	/* the editor gets a group for each that can still be added */
+	if (game_in_editor())
+	{
+		for (long group_index = scenario->device_groups.count; group_index < MAXIMUM_DEVICE_GROUPS_PER_SCENARIO; group_index++)
+		{
+			long new_group_index = device_group_new(0.0f, 0);
+
+			match_assert(THIS_FILE, 1202, DATUM_INDEX_TO_ABSOLUTE_INDEX(new_group_index)==group_index);
+		}
+	}
+#endif
 }
 
 static void clear_device_animation_control(s_device_animation_control *control)
@@ -936,17 +950,17 @@ static bool update_device_animation_control(long device_index, s_device_animatio
 		real step_size = control->exit_position - control->current_position;
 		real distance_traveled = fabs(control->current_position - control->start_position);
 
-		if (!realcmp_epsilon(step_size, 0.0f, k_device_position_epsilon))
+		if (!_realcmp(step_size, 0.0f, k_device_position_epsilon))
 		{
 			real cruising_time = game_tick_length();
 
-			if (control->acceleration_distance > distance_traveled)
+			if (distance_traveled < control->acceleration_distance)
 			{
 				real remaining_distance = control->acceleration_distance - distance_traveled;
 				real current_velocity_squared = control->current_velocity * control->current_velocity;
 				real cruise_velocity_squared = control->cruise_velocity * control->cruise_velocity;
 
-				if (!realcmp_epsilon(remaining_distance, 0.0f, k_device_position_epsilon))
+				if (!_realcmp(remaining_distance, 0.0f, k_device_position_epsilon))
 				{
 					real acceleration = (cruise_velocity_squared - current_velocity_squared) / (2.0f * remaining_distance);
 
@@ -957,7 +971,7 @@ static bool update_device_animation_control(long device_index, s_device_animatio
 			{
 				real remaining_distance = fabs(step_size);
 
-				if (!realcmp_epsilon(remaining_distance, 0.0f, k_device_position_epsilon))
+				if (!_realcmp(remaining_distance, 0.0f, k_device_position_epsilon))
 				{
 					real acceleration = -(control->current_velocity * control->current_velocity) / (2.0f * remaining_distance);
 
@@ -1256,7 +1270,7 @@ static void setup_device_animation_control(s_device_animation_control *control, 
 	control->cruise_velocity = 0.0f;
 	control->total_time = total_time;
 
-	if (!realcmp(total_time, 0.0f) && !realcmp_epsilon(total_displacement, 0.0f, k_device_position_epsilon))
+	if (!realcmp(total_time, 0.0f) && !_realcmp(total_displacement, 0.0f, k_device_position_epsilon))
 	{
 		control->current_position = start_pos;
 		control->start_position = start_pos;

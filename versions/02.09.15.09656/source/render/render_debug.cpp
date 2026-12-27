@@ -764,27 +764,27 @@ void render_debug_cylinder(bool immediate, real_point3d const *base, real_vector
 
 	if (render_debug_draw_immediately(color))
 	{
-		real_point3d bottom_ring_points[CIRCLE_DIVISIONS + 1];
-		real_point3d top_ring_points[CIRCLE_DIVISIONS + 1];
+		real_point3d top_points[CIRCLE_DIVISIONS + 1];
+		real_point3d bottom_points[CIRCLE_DIVISIONS + 1];
 		short segment_index;
 
-		render_debug_build_pill_points(base, height, width, top_ring_points, bottom_ring_points, NULL, NULL, NULL, NULL);
+		render_debug_build_pill_points(base, height, width, bottom_points, top_points, NULL, NULL, NULL, NULL);
 
 		for (segment_index = 0; segment_index < CIRCLE_DIVISIONS; segment_index++)
 		{
-			render_debug_line(immediate, &bottom_ring_points[segment_index], &bottom_ring_points[segment_index + 1], color);
-			render_debug_line(immediate, &top_ring_points[segment_index], &top_ring_points[segment_index + 1], color);
+			render_debug_line(immediate, &top_points[segment_index], &top_points[segment_index + 1], color);
+			render_debug_line(immediate, &bottom_points[segment_index], &bottom_points[segment_index + 1], color);
 		}
 
 		for (segment_index = 0; segment_index < CIRCLE_DIVISIONS; segment_index += QUARTER_CIRCLE_DIVISIONS)
 		{
-			render_debug_line(immediate, &bottom_ring_points[segment_index], &top_ring_points[segment_index], color);
+			render_debug_line(immediate, &top_points[segment_index], &bottom_points[segment_index], color);
 		}
 
 		for (segment_index = 0; segment_index < HALF_CIRCLE_DIVISIONS; segment_index += QUARTER_CIRCLE_DIVISIONS)
 		{
-			render_debug_line(immediate, &bottom_ring_points[segment_index], &bottom_ring_points[segment_index + HALF_CIRCLE_DIVISIONS], color);
-			render_debug_line(immediate, &top_ring_points[segment_index], &top_ring_points[segment_index + HALF_CIRCLE_DIVISIONS], color);
+			render_debug_line(immediate, &top_points[segment_index], &top_points[segment_index + HALF_CIRCLE_DIVISIONS], color);
+			render_debug_line(immediate, &bottom_points[segment_index], &bottom_points[segment_index + HALF_CIRCLE_DIVISIONS], color);
 		}
 	}
 	else

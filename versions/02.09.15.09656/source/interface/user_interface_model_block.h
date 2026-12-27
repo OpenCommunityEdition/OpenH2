@@ -25,14 +25,14 @@ struct s_ui_model_scene_reference
 	short animation_index;
 	short intro_animation_delay_milliseconds;
 	short render_depth_bias;
-	short unknownA;
+	short padA;
 	tag_block objects;             /* s_ui_model_scene_name_reference */
 	tag_block lights;              /* s_ui_model_scene_name_reference */
 	real_vector3d camera_offset_scale;
 	real_point3d camera_position;
 	real fov_degrees;
 	rectangle2d bounds;
-	byte unknown40[0xC];
+	byte unused_animation_names[0xC];
 };
 
 class c_model_widget : public c_user_interface_widget

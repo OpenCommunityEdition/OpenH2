@@ -193,7 +193,7 @@ void display_error_dialog_ok_cancel(
 	parameters.initialize(controller_mask, channel, window_index, &c_screen_error_dialog_ok_cancel::load);
 	c_screen_error_dialog_ok_cancel *screen = static_cast<c_screen_error_dialog_ok_cancel *>(parameters.load());
 
-	match_assert(THIS_FILE, 83, screen != NULL);
+	match_assert(THIS_FILE, 82, screen != NULL);
 
 	if (screen != NULL)
 	{
@@ -316,10 +316,10 @@ void c_screen_error_dialog::set_error(e_ui_error error_code, e_error_display_dat
 
 c_screen_widget *c_screen_error_dialog_ok::load(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_error_dialog_ok *screen = UI_NEW(THIS_FILE, 337)
+	c_screen_error_dialog_ok *screen = UI_NEW(THIS_FILE, 238)
 		c_screen_error_dialog_ok(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
 
-	match_assert(THIS_FILE, 294, screen != NULL);
+	match_assert(THIS_FILE, 239, screen != NULL);
 
 	if (screen != NULL)
 	{
@@ -389,7 +389,7 @@ bool c_screen_error_dialog_ok::handle_event(s_event_record *event)
 {
 	bool handled = false;
 
-	match_assert(THIS_FILE, 389, event!=NULL);
+	match_assert(THIS_FILE, 334, event!=NULL);
 
 	if (event->type == _event_type_automation && event->event_value == _automation_mode_matchmaking)
 	{
@@ -423,8 +423,8 @@ c_error_dialog_ok_cancel_list::c_error_dialog_ok_cancel_list(short controller_ma
 	m_cancel_button_clicked_callback(NULL),
 	m_item_selected_slot(this, &c_error_dialog_ok_cancel_list::item_selected)
 {
-	m_list_data = user_interface_data_new_tracked("error ok/cancel list", k_number_of_error_dialog_options, sizeof(s_list_item_datum), THIS_FILE, 432);
-	match_assert(THIS_FILE, 433, m_list_data!=NULL);
+	m_list_data = user_interface_data_new_tracked("error ok/cancel list", k_number_of_error_dialog_options, sizeof(s_list_item_datum), THIS_FILE, 377);
+	match_assert(THIS_FILE, 378, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
 	for (long index = 0; index < m_list_data->maximum_count; index++)
@@ -437,7 +437,7 @@ c_error_dialog_ok_cancel_list::c_error_dialog_ok_cancel_list(short controller_ma
 
 void c_error_dialog_ok_cancel_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
 {
-	match_assert(THIS_FILE, 451, item!=NULL);
+	match_assert(THIS_FILE, 396, item!=NULL);
 
 	long datum_index = item->get_data_index();
 	short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
@@ -495,7 +495,7 @@ void c_error_dialog_ok_cancel_list::item_selected(s_event_record *const &event_r
 		}
 		break;
 	default:
-		match_unreachable(THIS_FILE, 515);
+		match_unreachable(THIS_FILE, 460);
 		break;
 	}
 
@@ -512,10 +512,10 @@ void c_error_dialog_ok_cancel_list::item_selected(s_event_record *const &event_r
 
 c_screen_widget *c_screen_error_dialog_ok_cancel::load(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_error_dialog_ok_cancel *screen = UI_NEW(THIS_FILE, 536)
+	c_screen_error_dialog_ok_cancel *screen = UI_NEW(THIS_FILE, 481)
 		c_screen_error_dialog_ok_cancel(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
 
-	match_assert(THIS_FILE, 537, screen != NULL);
+	match_assert(THIS_FILE, 482, screen != NULL);
 
 	if (screen != NULL)
 	{
@@ -601,8 +601,8 @@ bool c_screen_error_dialog_ok_cancel::handle_automation_event(s_event_record *ev
 {
 	bool handled = false;
 
-	match_assert(THIS_FILE, 646, event!=NULL);
-	match_assert(THIS_FILE, 648, event->type==_event_type_automation);
+	match_assert(THIS_FILE, 591, event!=NULL);
+	match_assert(THIS_FILE, 593, event->type==_event_type_automation);
 
 	if (event->event_value == _automation_mode_matchmaking)
 	{

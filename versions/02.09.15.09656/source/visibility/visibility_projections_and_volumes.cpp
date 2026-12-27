@@ -33,7 +33,7 @@ enum
 #define SQUARE(x) ((x) * (x))
 
 #define vertex_on_plane(plane, vertex) \
-	realcmp_epsilon(plane3d_distance_to_point(plane, vertex), 0.0f, 0.01f)
+	_realcmp(plane3d_distance_to_point(plane, vertex), 0.0f, 0.01f)
 
 /* ---------- globals */
 

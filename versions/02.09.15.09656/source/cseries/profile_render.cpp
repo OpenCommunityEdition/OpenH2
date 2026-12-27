@@ -276,32 +276,32 @@ bool compare_profile_render_globals_values(long value_index0, long value_index1,
 
 void profile_render_dump_current_frame_info(real frame_msec)
 {
-	unsigned long error;
-	s_file_reference file;
-	char fullpath[256];
+	unsigned long error_code;
+	s_file_reference dump_file;
+	char dump_name[256];
 
-	profile_generate_dump_file_reference(&file, ".txt");
-	file_reference_get_fullpath(&file, fullpath);
+	profile_generate_dump_file_reference(&dump_file, ".txt");
+	file_reference_get_fullpath(&dump_file, dump_name);
 
-	if (file_create(&file) && file_open(&file, FLAG(_permission_write_bit), &error))
+	if (file_create(&dump_file) && file_open(&dump_file, FLAG(_permission_write_bit), &error_code))
 	{
-		long value_indices[k_profile_render_value_count];
+		long index_list[k_profile_render_value_count];
 
-		terminal_printf(global_real_argb_violet, "profile dumping %s", fullpath);
+		terminal_printf(global_real_argb_violet, "profile dumping %s", dump_name);
 
-		file_printf(&file, "map name: %s\r\nframe time: %.2f ms\r\n", scenario_get_name(), frame_msec);
-		file_printf(&file, "section\t                                              times / # occurrences\r\n");
+		file_printf(&dump_file, "map name: %s\r\nframe time: %.2f ms\r\n", scenario_get_name(), frame_msec);
+		file_printf(&dump_file, "section\t                                              times / # occurrences\r\n");
 
 		for (long index = 0; index < k_profile_render_value_count; index++)
 		{
-			value_indices[index] = index;
+			index_list[index] = index;
 		}
 
-		qsort_4byte(value_indices, profile_render_globals.value_count, compare_profile_render_globals_values, NULL);
+		qsort_4byte(index_list, profile_render_globals.value_count, compare_profile_render_globals_values, NULL);
 
 		for (long index = 0; index < profile_render_globals.value_count; index++)
 		{
-			long value_index = value_indices[index];
+			long value_index = index_list[index];
 			profile_value const *value = &profile_render_globals.values[value_index];
 
 			switch (value->display_type)
@@ -309,15 +309,15 @@ void profile_render_dump_current_frame_info(real frame_msec)
 			case _profile_display_type_time:
 				if (value->current_occurrence != 0 || value->peak_occurrence != 0)
 				{
-					file_printf(&file, "%-50s   %6.2f / %4ld\r\n", value->name, value->current_value, value->current_occurrence);
+					file_printf(&dump_file, "%-50s   %6.2f / %4ld\r\n", value->name, value->current_value, value->current_occurrence);
 				}
 				else
 				{
-					file_printf(&file, "%-50s   %6.2f\r\n", value->name, value->current_value);
+					file_printf(&dump_file, "%-50s   %6.2f\r\n", value->name, value->current_value);
 				}
 				break;
 			case _profile_display_type_count:
-				file_printf(&file, "%-50s   %6.2f\r\n", value->name, value->current_value);
+				file_printf(&dump_file, "%-50s   %6.2f\r\n", value->name, value->current_value);
 				break;
 			default:
 				match_unreachable(THIS_FILE, 419);
@@ -325,10 +325,10 @@ void profile_render_dump_current_frame_info(real frame_msec)
 			}
 		}
 
-		file_close(&file);
+		file_close(&dump_file);
 	}
 
-	main_save_core_name(fullpath);
+	main_save_core_name(dump_name);
 }
 
 void profile_render(void)

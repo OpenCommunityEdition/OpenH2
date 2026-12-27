@@ -194,7 +194,7 @@ static long bsp3d_clip_polygon_to_leaves_recursive(
 
 	for (vertex_index = 0; vertex_index < vertex_count; vertex_index++)
 	{
-		if (!realcmp_epsilon(plane3d_distance_to_point(plane, &vertices[vertex_index]), 0.0f, epsilon))
+		if (!_realcmp(plane3d_distance_to_point(plane, &vertices[vertex_index]), 0.0f, epsilon))
 		{
 			break;
 		}

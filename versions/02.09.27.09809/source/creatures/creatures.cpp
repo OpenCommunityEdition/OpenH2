@@ -521,12 +521,12 @@ void creature_accelerate(long creature_index, real_vector3d const *acceleration)
 		|| creature_definition->creature.physics.flags.test(s_character_physics_definition::_climb_any_surface_bit)
 		|| creature->creature.physics.get_mode() == c_character_physics_component::_mode_flying)
 	{
-		real_vector3d rotation_axis;
+		real_vector3d angular_acceleration_axis;
 
-		normalize3d(cross_product3d(global_up3d, acceleration, &rotation_axis));
+		normalize3d(cross_product3d(global_up3d, acceleration, &angular_acceleration_axis));
 		point_from_line3d(
 			(real_point3d *)&creature->object.angular_velocity,
-			&rotation_axis,
+			&angular_acceleration_axis,
 			(_real_random(get_random_seed_address(), "creature-random-rotation", THIS_FILE, 641) * (0.5f * _pi) * magnitude3d(acceleration)),
 			(real_point3d *)&creature->object.angular_velocity);
 	}
@@ -962,7 +962,7 @@ static bool creature_try_to_impact(long creature_index)
 						&& collision.type == _collision_result_object
 						&& object_get_type(collision.object_index) == _object_type_biped)
 					{
-						if (closest_collision_t > collision.t)
+						if (collision.t < closest_collision_t)
 						{
 							impact_biped_index = collision.object_index;
 							impact_node_index = collision.node_index;

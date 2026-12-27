@@ -34,18 +34,22 @@ struct s_transport_globals
 	void *transport_function_context[k_transport_maximum_transition_functions];
 };
 
+#ifdef _XBOX
 struct XONLINE_STARTUP_PARAMS
 {
 	dword dwReserved;
 };
+#endif
 
 /* ---------- prototypes */
 
+#ifdef _XBOX
 extern "C"
 {
 	long __stdcall XOnlineStartup(XONLINE_STARTUP_PARAMS const *pxosp);
 	long __stdcall XOnlineCleanup(void);
 }
+#endif
 
 static bool transport_network_available(void);
 static void transport_startup(void);
@@ -119,10 +123,13 @@ bool transport_available(void)
 
 static bool transport_network_available(void)
 {
+#ifdef _XBOX
 	static dword previous_link_status = 0;
+#endif
 	static long x_link_status_override = NONE;
 
 	bool connection_live = transport_globals.initialized;
+#ifdef _XBOX
 	dword link_status = XNetGetEthernetLinkStatus();
 	if (previous_link_status != link_status)
 	{
@@ -133,6 +140,7 @@ static bool transport_network_available(void)
 	{
 		connection_live = false;
 	}
+#endif
 	if (x_link_status_override != NONE)
 	{
 		connection_live = x_link_status_override > 0;
@@ -170,6 +178,7 @@ void transport_global_update(void)
 long transport_get_packet_overhead(long transport_type)
 {
 	long overhead = 0;
+#ifdef _XBOX
 	switch (transport_type)
 	{
 	case _transport_type_udp:
@@ -184,12 +193,29 @@ long transport_get_packet_overhead(long transport_type)
 		overhead = XBOX_PACKET_HEADER_SIZE + XBOX_PACKET_TCP_OVERHEAD_SIZE + XBOX_PACKET_TRAILER_SIZE;
 		break;
 	}
+#else
+	switch (transport_type)
+	{
+	case _transport_type_udp:
+	case _transport_type_vdp:
+		overhead = IP_PACKET_HEADER_SIZE + UDP_PACKET_HEADER_SIZE;
+		break;
+
+	case _transport_type_tcp:
+		overhead = IP_PACKET_HEADER_SIZE + TCP_PACKET_HEADER_SIZE;
+		break;
+	}
+#endif
 	return overhead;
 }
 
 long transport_get_packet_maximum_payload(long transport_type)
 {
+#ifdef _XBOX
 	long maximum_payload = XBOX_MAXIMUM_PAYLOAD_SIZE;
+#else
+	long maximum_payload = PC_MAXIMUM_PAYLOAD_SIZE;
+#endif
 	return maximum_payload;
 }
 
@@ -199,11 +225,14 @@ static void transport_startup(void)
 	{
 		bool success = true;
 		bool winsock_initialized = false;
+#ifdef _XBOX
 		bool xnet_started = false;
 		bool xonline_started = false;
+#endif
 		WSAData info = { 0 };
 		long status;
 
+#ifdef _XBOX
 		if (success)
 		{
 			XNetStartupParams xnsp = { 0 };
@@ -250,12 +279,17 @@ static void transport_startup(void)
 				success = false;
 			}
 		}
+#endif
 
 		if (success)
 		{
+#ifdef _XBOX
 			DEBUG_XBOX_MEMORY_CONSUMER("WSAStartup", 346);
+#endif
 			status = WSAStartup(0x0002, &info);
+#ifdef _XBOX
 			xbox_memory_consumer_end();
+#endif
 
 			if (status == 0)
 			{
@@ -268,6 +302,7 @@ static void transport_startup(void)
 			}
 		}
 
+#ifdef _XBOX
 		if (success)
 		{
 			XONLINE_STARTUP_PARAMS xosp = { 0 };
@@ -285,6 +320,7 @@ static void transport_startup(void)
 				success = false;
 			}
 		}
+#endif
 
 		if (success)
 		{
@@ -305,18 +341,22 @@ static void transport_startup(void)
 		{
 			NETWORK_EVENT(_network_event_level_critical, ("transport: transport_startup() failed!"));
 
+#ifdef _XBOX
 			if (xonline_started)
 			{
 				XOnlineCleanup();
 			}
+#endif
 			if (winsock_initialized)
 			{
 				WSACleanup();
 			}
+#ifdef _XBOX
 			if (xnet_started)
 			{
 				XNetCleanup();
 			}
+#endif
 		}
 	}
 }
@@ -337,8 +377,12 @@ static void transport_shutdown(void)
 		transport_qos_shutdown();
 		transport_security_shutdown();
 		transport_globals.started = false;
+#ifdef _XBOX
 		XOnlineCleanup();
+#endif
 		WSACleanup();
+#ifdef _XBOX
 		XNetCleanup();
+#endif
 	}
 }

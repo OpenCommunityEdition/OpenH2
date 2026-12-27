@@ -18,6 +18,7 @@
 #include "memory/static_arrays.h"
 #include "saved_games/game_state.h"
 #include "scenario/scenario.h"
+#include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
 
 #include <string.h>
@@ -72,11 +73,72 @@ struct order_completion_condition_definition
 	short a;
 	real x;
 	short trigger_volume_index;
-	byte unknown0E[0x2];
+	byte pad0e[0x2];
 	char exit_condition_script[32];
 	short exit_condition_script_index;
 	dword flags;
 };
+
+#ifdef TAG_BUILD
+struct orders_area_reference_definition_v1
+{
+	long flags;
+	short zone_index;
+	short area_index;
+};
+
+struct area_reference_definition
+{
+	short area_index;
+	word pad;
+	long deprecated;
+	byte pad08[0x2C];
+};
+
+struct order_completion_definition
+{
+	short combination_rule;
+	short next_order_index;
+	byte pad04[0x30];
+	tag_block conditions;                         /* order_completion_condition_definition */
+};
+
+struct orders_definition_v1
+{
+	char name[32];
+	short style;
+	dword flags;
+	short force_combat_status;
+	byte pad2a[0xA];
+	char script_name[32];
+	short enter_script_index;
+	short follow_squad_index;
+	real follow_radius;
+	tag_block old_area_set;                       /* area_reference_definition */
+	tag_block area_set;                           /* orders_area_reference_definition */
+	byte pad74[0x24];
+	tag_block completions;                        /* order_completion_definition */
+	byte pada4[0x30];
+	tag_block order_endings;                      /* order_ending_definition */
+};
+
+struct orders_definition_v2
+{
+	char name[32];
+	short style;
+	dword flags;
+	short force_combat_status;
+	byte pad2a[0xA];
+	char script_name[32];
+	short enter_script_index;
+	short follow_squad_index;
+	real follow_radius;
+	tag_block area_set;                           /* orders_area_reference_definition */
+	tag_block special_movement;                   /* special_movement_definition */
+	byte pad74[0xC];
+	tag_block order_endings;                      /* order_ending_definition */
+};
+#endif
 
 /* ---------- prototypes */
 
@@ -84,15 +146,477 @@ bool orders_complete(order_ending_definition *ending, long squad_index, long squ
 bool squad_condition_satisfied(order_completion_condition_definition *condition, long squad_index, bool *error_occurred);
 bool group_condition_satisfied(order_completion_condition_definition *condition, long squad_group_index, bool *error_occurred);
 bool players_in_trigger_volume(short trigger_volume_index, bool all);
+#ifndef TAG_BUILD
 static void verify_script_index(short index, char const *name);
+#endif
 bool ai_verify_order(long order_index, bool report_errors);
 bool ai_verify_trigger(long trigger_index, bool report_errors);
+
+/* ---------- tag definitions */
+
+#ifdef TAG_BUILD
+
+extern tag_block_definition style_palette_block;
+extern tag_block_definition scenario_trigger_volume_block;
+extern tag_block_definition squad_groups_block;
+extern tag_block_definition squads_block;
+extern tag_block_definition areas_block;
+extern tag_block_definition zone_block;
+extern tag_block_definition special_movement_block;
+extern tag_block_definition order_completion_block;
+extern tag_block_definition order_ending_block;
+
+static char *format_order_completion_condition(long tag_index, tag_block *block, long element_index, char *string, long size);
+static tag_block *custom_area_block_search(long tag_index, tag_field const *field, void const *block_index_reference, void const *parent_element);
+static bool custom_area_block_matches(tag_field const *field, tag_block_definition const *block_definition);
+static char *format_area_reference(long tag_index, tag_block *block, long element_index, char *string, long size);
+static bool translate_area_reference_v1_v2(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
+static bool translate_orders_v1_v3(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
+static bool translate_orders_v2_v3(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
+
+TAG_ENUM(order_completion_condition_rule_type_enum, k_condition_type_count)
+{
+	"A or greater alive",
+	"A or fewer alive",
+	"X or greater strength",
+	"X or less strength",
+	"If enemy sighted",
+	"After A ticks",
+	"If alerted by squad A",
+	"Script ref TRUE",
+	"Script ref FALSE",
+	"If player in trigger volume",
+	"If ALL players in trigger volume",
+	"Combat status A or more",
+	"Combat status A or less",
+	"Arrived",
+	"In vehicle",
+	"Sighted player",
+	"A or greater fighting",
+	"A or fewer fighting",
+	"Player within X world units",
+	"Player shot more than X seconds ago",
+	"Game safe to save"
+};
+
+TAG_FLAGS(order_completion_condition_flags, 1)
+{
+	"NOT!"
+};
+
+TAG_BLOCK(order_completion_condition, 5, sizeof(struct order_completion_condition_definition), NULL, format_order_completion_condition, NULL)
+{
+	{ _field_enum, "rule type^", &order_completion_condition_rule_type_enum },
+	{ _field_short_block_index, "squad", &squads_block },
+	{ _field_short_block_index, "squad group", &squad_groups_block },
+	{ _field_short_integer, "a" },
+	FIELD_USELESS_PAD(4),
+	FIELD_USELESS_PAD(12),
+	{ _field_real, "x" },
+	FIELD_USELESS_PAD(8),
+	{ _field_short_block_index, "trigger volume", &scenario_trigger_volume_block },
+	FIELD_PAD(2),
+	FIELD_USELESS_PAD(8),
+	{ _field_string, "Exit condition script", NULL, 'hsbl' },
+	{ _field_short_integer, "" },
+	FIELD_PAD(2),
+	FIELD_USELESS_PAD(36),
+	{ _field_long_flags, "flags", &order_completion_condition_flags },
+	FIELD_TERMINATOR
+};
+
+GLOBAL_TAG_ENUM(trigger_combination_rule_enum, k_trigger_combination_rule_count)
+{
+	"OR",
+	"AND"
+};
+
+static s_block_index_custom_search_definition zone_set_area_search = { custom_area_block_search, custom_area_block_matches };
+
+TAG_ENUM(zone_set_area_type_enum, k_zone_set_type_count)
+{
+	"deault",
+	"search",
+	"goal"
+};
+
+static tag_field zone_set_fields_v1[] =
+{
+	{ _field_long_integer, "flags" },
+	{ _field_short_block_index, "zone^", &zone_block },
+	{ _field_short_block_index_custom_search, "area^", &zone_set_area_search },
+	FIELD_TERMINATOR
+};
+
+static tag_field zone_set_fields_v2[] =
+{
+	{ _field_enum, "area type", &zone_set_area_type_enum },
+	FIELD_PAD(2),
+	{ _field_short_block_index, "zone^", &zone_block },
+	{ _field_short_block_index_custom_search, "area^", &zone_set_area_search },
+	FIELD_TERMINATOR
+};
+
+static tag_field_set zone_set_block_field_sets[] =
+{
+	TAG_FIELD_SET(zone_set_fields_v1, 0, translate_area_reference_v1_v2, sizeof(orders_area_reference_definition_v1)),
+	TAG_FIELD_SET(zone_set_fields_v2, 0, NULL, sizeof(struct orders_area_reference_definition))
+};
+
+static TAG_BLOCK_WITH_FIELD_SETS(zone_set_block, "zone_set_block", 32, zone_set_block_field_sets, NULL, format_area_reference, NULL, NULL);
+
+static TAG_BLOCK_WITH_FIELD_SETS(secondary_zone_set_block, "secondary_zone_set_block", 32, zone_set_block_field_sets, NULL, format_area_reference, NULL, NULL);
+
+TAG_FLAGS(trigger_flags, NUMBER_OF_TRIGGER_FLAGS)
+{
+	"Latch ON when triggered"
+};
+
+GLOBAL_TAG_BLOCK(triggers_block, 256, sizeof(struct trigger_definition), NULL, NULL, NULL)
+{
+	{ _field_custom, NULL, (void *)NONE, 'filt' },
+	{ _field_string, "name^" },
+	{ _field_long_flags, "trigger flags", &trigger_flags },
+	{ _field_enum, "combination rule", &trigger_combination_rule_enum },
+	FIELD_PAD(2),
+	FIELD_USELESS_PAD(24),
+	{ _field_block, "conditions", &order_completion_condition },
+	FIELD_TERMINATOR
+};
+
+TAG_FLAGS(trigger_reference_flags, NUMBER_OF_ORDER_TRIGGER_REFERENCE_FLAGS)
+{
+	"not"
+};
+
+TAG_ENUM(order_dialogue_type_enum, 12)
+{
+	"none",
+	"advance",
+	"charge",
+	"fall_back",
+	"retreat",
+	"moveone",
+	"arrival",
+	"enter_vehicle",
+	"exit_vehicle",
+	"follow_player",
+	"leave_player",
+	"support"
+};
+
+GLOBAL_TAG_BLOCK(trigger_references, 10, sizeof(struct order_trigger_reference), NULL, NULL, NULL)
+{
+	{ _field_long_flags, "Trigger flags", &trigger_reference_flags },
+	{ _field_short_block_index, "trigger^", &triggers_block },
+	FIELD_PAD(2),
+	FIELD_TERMINATOR
+};
+
+TAG_FLAGS(orders_flags, NUMBER_OF_ORDER_FLAGS)
+{
+	"locked",
+	"always active",
+	"debug on",
+	"strict area def",
+	"follow closest player",
+	"follow squad",
+	"active camo",
+	"suppress combat until engaged",
+	"inhibit vehicle use"
+};
+
+TAG_ENUM(orders_force_combat_status_enum, 5)
+{
+	"NONE",
+	"Asleep",
+	"Idle",
+	"Alert",
+	"Combat"
+};
+
+TAG_BLOCK(area_set_block, 32, sizeof(struct area_reference_definition), NULL, NULL, NULL)
+{
+	{ _field_short_block_index, "area^", &areas_block },
+	FIELD_PAD(2),
+	{ _field_long_integer, "deprecated" },
+	FIELD_PAD(44),
+	FIELD_TERMINATOR
+};
+
+TAG_BLOCK(order_completion_block, 5, sizeof(struct order_completion_definition), NULL, NULL, NULL)
+{
+	{ _field_enum, "combination rule", &trigger_combination_rule_enum },
+	{ _field_short_block_index, "next order^", &orders_block },
+	FIELD_PAD(48),
+	{ _field_block, "conditions", &order_completion_condition },
+	FIELD_TERMINATOR
+};
+
+TAG_BLOCK(secondary_set_trigger_block, 1, sizeof(struct secondary_set_triggers), NULL, NULL, NULL)
+{
+	{ _field_enum, "combination rule", &trigger_combination_rule_enum },
+	{ _field_enum, "dialogue type#when this ending is triggered, launch a dialogue event of the given type", &order_dialogue_type_enum },
+	{ _field_block, "triggers", &trigger_references },
+	FIELD_TERMINATOR
+};
+
+static tag_field orders_v1[] =
+{
+	{ _field_string, "name^" },
+	{ _field_short_block_index, "Style", &style_palette_block },
+	FIELD_PAD(2),
+	{ _field_long_flags, "flags", &orders_flags },
+	{ _field_enum, "Force combat status", &orders_force_combat_status_enum },
+	FIELD_PAD(2),
+	FIELD_PAD(8),
+	{ _field_string, "Entry Script", NULL, 'hsbl' },
+	FIELD_SKIP(2),
+	{ _field_short_block_index, "Follow squad", &squads_block },
+	{ _field_real, "follow radius" },
+	{ _field_block, "DEPRECATED", &area_set_block },
+	{ _field_block, "Area references", &zone_set_block },
+	FIELD_PAD(36),
+	{ _field_block, "DEPRECATED", &order_completion_block },
+	FIELD_PAD(48),
+	{ _field_block, "Order endings", &order_ending_block },
+	FIELD_TERMINATOR
+};
+
+static tag_field orders_v2[] =
+{
+	{ _field_custom, NULL, (void *)NONE, 'filt' },
+	{ _field_string, "name^" },
+	{ _field_short_block_index, "Style", &style_palette_block },
+	FIELD_PAD(2),
+	{ _field_long_flags, "flags", &orders_flags },
+	{ _field_enum, "Force combat status", &orders_force_combat_status_enum },
+	FIELD_PAD(2),
+	FIELD_PAD(8),
+	{ _field_string, "Entry Script", NULL, 'hsbl' },
+	FIELD_SKIP(2),
+	{ _field_short_block_index, "Follow squad", &squads_block },
+	{ _field_real, "follow radius" },
+	{ _field_block, "Area references", &zone_set_block },
+	{ _field_block, "Special movement", &special_movement_block },
+	FIELD_PAD(12),
+	{ _field_block, "Order endings", &order_ending_block },
+	FIELD_TERMINATOR
+};
+
+static tag_field orders_v3[] =
+{
+	{ _field_custom, NULL, (void *)NONE, 'filt' },
+	{ _field_string, "name^" },
+	{ _field_short_block_index, "Style", &style_palette_block },
+	FIELD_PAD(2),
+	{ _field_long_flags, "flags", &orders_flags },
+	{ _field_enum, "Force combat status", &orders_force_combat_status_enum },
+	FIELD_PAD(2),
+	{ _field_string, "Entry Script", NULL, 'hsbl' },
+	FIELD_SKIP(2),
+	{ _field_short_block_index, "Follow squad", &squads_block },
+	{ _field_real, "follow radius" },
+	{ _field_block, "Primary area set", &zone_set_block },
+	{ _field_block, "Secondary area set", &secondary_zone_set_block },
+	{ _field_block, "Secondary set trigger", &secondary_set_trigger_block },
+	{ _field_block, "Special movement", &special_movement_block },
+	FIELD_USELESS_PAD(12),
+	{ _field_block, "Order endings", &order_ending_block },
+	FIELD_TERMINATOR
+};
+
+static tag_field_set orders_block_field_sets[] =
+{
+	TAG_FIELD_SET(orders_v1, 0, translate_orders_v1_v3, sizeof(orders_definition_v1)),
+	TAG_FIELD_SET(orders_v2, 0, translate_orders_v2_v3, sizeof(struct orders_definition_v2)),
+	TAG_FIELD_SET(orders_v3, 0, NULL, sizeof(struct orders_definition))
+};
+
+TAG_BLOCK_WITH_FIELD_SETS(orders_block, "orders_block", 300, orders_block_field_sets, NULL, NULL, NULL, NULL);
+
+TAG_BLOCK(order_ending_block, 12, sizeof(struct order_ending_definition), NULL, NULL, NULL)
+{
+	{ _field_short_block_index, "next order^", &orders_block },
+	{ _field_enum, "combination rule", &trigger_combination_rule_enum },
+	{ _field_real, "delay time" },
+	{ _field_enum, "dialogue type#when this ending is triggered, launch a dialogue event of the given type", &order_dialogue_type_enum },
+	FIELD_PAD(2),
+	FIELD_USELESS_PAD(16),
+	{ _field_block, "triggers", &trigger_references },
+	FIELD_TERMINATOR
+};
+
+#endif
 
 /* ---------- globals */
 
 c_static_flags<k_maximum_triggers> *g_trigger_activations;
 
 /* ---------- code */
+
+#ifdef TAG_BUILD
+
+static char *format_order_completion_condition(long tag_index, tag_block *block, long element_index, char *string, long size)
+{
+	order_completion_condition_definition *condition = TAG_BLOCK_GET_ELEMENT(block, element_index, order_completion_condition_definition);
+
+	if (TEST_BIT(condition->flags, _condition_inverted_bit))
+	{
+		csnzprintf(string, size, "NOT %s", order_completion_condition_rule_type_enum_strings[condition->rule_type]);
+	}
+	else
+	{
+		csnzprintf(string, size, "%s", order_completion_condition_rule_type_enum_strings[condition->rule_type]);
+	}
+
+	return string;
+}
+
+static tag_block *custom_area_block_search(long tag_index, tag_field const *field, void const *block_index_reference, void const *parent_element)
+{
+	tag_block *result = NULL;
+
+	if (tag_get_group_tag(tag_index) == SCENARIO_GROUP_TAG)
+	{
+		scenario *scenario = (struct scenario *)tag_get(SCENARIO_GROUP_TAG, tag_index);
+		orders_area_reference_definition const *area_reference = (orders_area_reference_definition const *)parent_element;
+
+		if (area_reference->zone_index != NONE)
+		{
+			zone_definition *zone = TAG_BLOCK_GET_ELEMENT(&scenario->ai_zones, area_reference->zone_index, zone_definition);
+
+			result = &zone->areas;
+		}
+	}
+
+	return result;
+}
+
+static bool custom_area_block_matches(tag_field const *field, tag_block_definition const *block_definition)
+{
+	return block_definition == &areas_block;
+}
+
+static char *format_area_reference(long tag_index, tag_block *block, long element_index, char *string, long size)
+{
+	orders_area_reference_definition *area_reference = TAG_BLOCK_GET_ELEMENT(block, element_index, orders_area_reference_definition);
+
+	if (tag_get_group_tag(tag_index) == SCENARIO_GROUP_TAG)
+	{
+		scenario *scenario = (struct scenario *)tag_get(SCENARIO_GROUP_TAG, tag_index);
+
+		if (area_reference->zone_index >= 0 && area_reference->zone_index < scenario->ai_zones.count)
+		{
+			zone_definition *zone = TAG_BLOCK_GET_ELEMENT(&scenario->ai_zones, area_reference->zone_index, zone_definition);
+
+			if (area_reference->area_index == NONE)
+			{
+				csnzprintf(string, size, "NONE (%s)", zone->name);
+			}
+			else if (area_reference->area_index >= 0 && area_reference->area_index < zone->areas.count)
+			{
+				area_definition *area = TAG_BLOCK_GET_ELEMENT(&zone->areas, area_reference->area_index, area_definition);
+
+				csnzprintf(string, size, "%s (%s)", area->name, zone->name);
+			}
+			else
+			{
+				csnzprintf(string, size, "Invalid area (%s)", zone->name);
+			}
+		}
+		else
+		{
+			csstrnzcpy(string, "Invalid zone", size);
+		}
+	}
+	else
+	{
+		csnzprintf(string, size, "zone %d: area %d", area_reference->zone_index, area_reference->area_index);
+	}
+
+	return string;
+}
+
+static bool translate_area_reference_v1_v2(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements)
+{
+	orders_area_reference_definition_v1 *old_reference = (orders_area_reference_definition_v1 *)old_elements;
+	orders_area_reference_definition *new_reference = (orders_area_reference_definition *)new_elements;
+
+	if (version == 0 && old_element_size == sizeof(orders_area_reference_definition_v1))
+	{
+		new_reference->zone_index = old_reference->zone_index;
+		new_reference->area_index = old_reference->area_index;
+		new_reference->area_type = old_reference->flags > 0 ? _zone_set_search : _zone_set_default;
+	}
+	else
+	{
+		match_assert(THIS_FILE, 296, 0);
+		return false;
+	}
+
+	return true;
+}
+
+static bool translate_orders_v1_v3(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements)
+{
+	orders_definition_v1 *old_orders = (orders_definition_v1 *)old_elements;
+	orders_definition *new_orders = (orders_definition *)new_elements;
+
+	if (version == 0 && old_element_size == sizeof(orders_definition_v1))
+	{
+		tag_block_delete_all_elements(&old_orders->old_area_set);
+		tag_block_delete_all_elements(&old_orders->completions);
+
+		csstrnzcpy(new_orders->name, old_orders->name, sizeof(new_orders->name));
+		csstrnzcpy(new_orders->script_name, old_orders->script_name, sizeof(new_orders->script_name));
+		new_orders->style = old_orders->style;
+		new_orders->flags = old_orders->flags;
+		new_orders->force_combat_status = old_orders->force_combat_status;
+		new_orders->enter_script_index = old_orders->enter_script_index;
+		new_orders->follow_squad_index = old_orders->follow_squad_index;
+		new_orders->follow_radius = old_orders->follow_radius;
+		tag_block_move(&new_orders->primary_area_set, &old_orders->area_set);
+		tag_block_move(&new_orders->order_endings, &old_orders->order_endings);
+	}
+	else
+	{
+		match_assert(THIS_FILE, 462, 0);
+		return false;
+	}
+
+	return true;
+}
+
+static bool translate_orders_v2_v3(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements)
+{
+	orders_definition_v2 *old_orders = (orders_definition_v2 *)old_elements;
+	orders_definition *new_orders = (orders_definition *)new_elements;
+
+	if (version == 1 && old_element_size == sizeof(orders_definition_v2))
+	{
+		csstrnzcpy(new_orders->name, old_orders->name, sizeof(new_orders->name));
+		new_orders->style = old_orders->style;
+		new_orders->flags = old_orders->flags;
+		new_orders->force_combat_status = old_orders->force_combat_status;
+		csstrnzcpy(new_orders->script_name, old_orders->script_name, sizeof(new_orders->script_name));
+		new_orders->enter_script_index = old_orders->enter_script_index;
+		new_orders->follow_squad_index = old_orders->follow_squad_index;
+		new_orders->follow_radius = old_orders->follow_radius;
+		tag_block_move(&new_orders->primary_area_set, &old_orders->area_set);
+		tag_block_move(&new_orders->special_movement, &old_orders->special_movement);
+		tag_block_move(&new_orders->order_endings, &old_orders->order_endings);
+	}
+	else
+	{
+		match_assert(THIS_FILE, 548, 0);
+		return false;
+	}
+
+	return true;
+}
+
+#endif
 
 void orders_initialize(void)
 {
@@ -660,13 +1184,13 @@ bool group_condition_satisfied(order_completion_condition_definition *condition,
 
 bool players_in_trigger_volume(short trigger_volume_index, bool all)
 {
-	c_data_iterator<player_datum> iterator;
+	c_data_iterator<player_datum> player_iterator;
 	bool result = false;
 
-	iterator.begin(player_data);
-	while (iterator.next())
+	player_iterator.begin(player_data);
+	while (player_iterator.next())
 	{
-		player_datum *player = iterator.get_datum();
+		player_datum *player = player_iterator.get_datum();
 		bool inside = scenario_trigger_volume_test_object(trigger_volume_index, player->unit_index);
 
 		if (all)
@@ -688,6 +1212,13 @@ void run_entry_script(long ai_index, short order_index)
 {
 	orders_definition *orders = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_orders, order_index, orders_definition);
 
+#ifdef TAG_BUILD
+	if (orders->enter_script_index == NONE && strlen(orders->script_name) > 0)
+	{
+		orders->enter_script_index = hs_find_script_by_name(orders->script_name);
+	}
+#endif
+
 	if (orders->enter_script_index != NONE)
 	{
 		global_script_context.current_squad_index = ai_index;
@@ -696,7 +1227,51 @@ void run_entry_script(long ai_index, short order_index)
 	}
 }
 
-bool orders_verify_script_references(orders_definition *orders, bool report_errors)
+#ifdef TAG_BUILD
+
+bool orders_verify_script_references(orders_definition *orders, bool suppress_errors)
+{
+	bool valid = true;
+
+	orders->enter_script_index = NONE;
+	if (strlen(orders->script_name) > 0)
+	{
+		orders->enter_script_index = hs_find_script_by_name(orders->script_name);
+		if (orders->enter_script_index == NONE && !suppress_errors)
+		{
+			error(_error_category_design, _error_silent, "AI ERROR: Entry script %s not found for orders %s", orders->script_name, orders->name);
+			valid = false;
+		}
+	}
+
+	return valid;
+}
+
+bool trigger_verify_script_references(trigger_definition *trigger, bool suppress_errors)
+{
+	bool valid = true;
+
+	for (long i = 0; i < trigger->conditions.count; i++)
+	{
+		order_completion_condition_definition *condition = TAG_BLOCK_GET_ELEMENT(&trigger->conditions, i, order_completion_condition_definition);
+
+		if (condition->rule_type == _condition_script_ref_true || condition->rule_type == _condition_script_ref_false)
+		{
+			condition->exit_condition_script_index = hs_find_script_by_name(condition->exit_condition_script);
+			if (condition->exit_condition_script_index == NONE && !suppress_errors)
+			{
+				error(_error_category_design, _error_silent, "AI ERROR: Condition script '%s' not found for trigger %s", condition->exit_condition_script, trigger->name);
+				valid = false;
+			}
+		}
+	}
+
+	return valid;
+}
+
+#else
+
+bool orders_verify_script_references(orders_definition *orders, bool suppress_errors)
 {
 	bool valid = true;
 
@@ -714,7 +1289,7 @@ static void verify_script_index(short index, char const *name)
 		csnzprintf(temporary, sizeof(temporary), "script '%s'(%d) doesn't match actual script index '%d'", name, index, hs_find_script_by_name(name)));
 }
 
-bool trigger_verify_script_references(trigger_definition *trigger, bool report_errors)
+bool trigger_verify_script_references(trigger_definition *trigger, bool suppress_errors)
 {
 	bool valid = true;
 
@@ -730,6 +1305,8 @@ bool trigger_verify_script_references(trigger_definition *trigger, bool report_e
 
 	return valid;
 }
+
+#endif
 
 short orders_get_by_name(char const *name)
 {
@@ -805,9 +1382,9 @@ bool ai_verify_order(long order_index, bool report_errors)
 
 	for (short i = 0; i < orders->primary_area_set.count; i++)
 	{
-		order_area_reference *area_ref = true
-			? TAG_BLOCK_GET_ELEMENT(&orders->primary_area_set, i, order_area_reference)
-			: TAG_BLOCK_GET_ELEMENT(&orders->secondary_area_set, i, order_area_reference);
+		orders_area_reference_definition *area_ref = true
+			? TAG_BLOCK_GET_ELEMENT(&orders->primary_area_set, i, orders_area_reference_definition)
+			: TAG_BLOCK_GET_ELEMENT(&orders->secondary_area_set, i, orders_area_reference_definition);
 
 		if (area_ref->zone_index < 0 || area_ref->zone_index >= scenario->ai_zones.count)
 		{
@@ -834,9 +1411,9 @@ bool ai_verify_order(long order_index, bool report_errors)
 
 	for (short i = 0; i < orders->secondary_area_set.count; i++)
 	{
-		order_area_reference *area_ref = false
-			? TAG_BLOCK_GET_ELEMENT(&orders->primary_area_set, i, order_area_reference)
-			: TAG_BLOCK_GET_ELEMENT(&orders->secondary_area_set, i, order_area_reference);
+		orders_area_reference_definition *area_ref = false
+			? TAG_BLOCK_GET_ELEMENT(&orders->primary_area_set, i, orders_area_reference_definition)
+			: TAG_BLOCK_GET_ELEMENT(&orders->secondary_area_set, i, orders_area_reference_definition);
 
 		if (area_ref->zone_index < 0 || area_ref->zone_index >= scenario->ai_zones.count)
 		{

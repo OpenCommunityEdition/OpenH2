@@ -17,6 +17,16 @@ enum
 	RECORDED_ANIMATION_UNIT_CONTROL_DATA_VERSION = 4
 };
 
+#ifdef TAG_BUILD
+enum
+{
+	_recorded_animation_version_1 = 1,
+	_recorded_animation_version_2,
+	_recorded_animation_version_3,
+	_recorded_animation_version_4
+};
+#endif
+
 /* ---------- structures */
 
 struct recorded_animation_definition

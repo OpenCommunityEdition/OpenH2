@@ -319,10 +319,12 @@ void c_render_primitive_list::render_primitives(long primitive_list_index, long 
 			}
 		}
 
+#ifdef _XBOX
 		match_assert(THIS_FILE, 335, rendered_geometry);
 		match_assert(THIS_FILE, 336, rendered_geometry->pass_implementation);
 
 		if (rendered_geometry->pass_implementation->vertex_shader_index != NONE)
+#endif
 		{
 			rasterizer_profile_begin_shader(shader_index);
 

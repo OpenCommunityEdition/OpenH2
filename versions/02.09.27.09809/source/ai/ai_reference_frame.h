@@ -18,6 +18,7 @@ enum
 
 struct collision_bsp;
 struct pathfinding_data;
+struct scenario;
 
 /* ---------- types */
 
@@ -32,16 +33,22 @@ struct ai_point3d
 struct ai_reference_frame
 {
 	long object_index;
-	byte unknown4[0x2];
+	short object_ref_index;
 	short node_index;
-	byte unknown8[0x2];
+	short structure_bsp_index;
 	char projection_axis;
 	bool projection_sign;
-	byte unknownC[0x4];
+	short unknownC;
+	short unknownE;
 };
 
 /* ---------- prototypes */
 
+#ifdef TAG_BUILD
+void ai_reference_frames_build(scenario *scenario, bool assign);
+void ai_reference_frames_initialize_for_new_structure_bsp(void);
+void ai_reference_frames_rebuild(scenario *scenario, bool pathfinding_regenerated);
+#endif
 bool environment_object_refresh_reference_frame(pathfinding_data *data, long object_index);
 short ai_reference_frame_get(long object_index, dword bsp_reference);
 collision_bsp const *ai_reference_frame_get_collision_bsp(short ai_reference_frame_index);

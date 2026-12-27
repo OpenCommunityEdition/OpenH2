@@ -82,7 +82,7 @@ struct s_hs_compile_state
 	long reference_count;
 	long unit_seat_count;
 	long script_root_expression_indices[k_maximum_hs_scripts_per_scenario];
-	long syntax_node_flags[BIT_VECTOR_SIZE_IN_LONGS(k_maximum_hs_syntax_nodes_per_scenario)];
+	long allocated_syntax_nodes[BIT_VECTOR_SIZE_IN_LONGS(k_maximum_hs_syntax_nodes_per_scenario)];
 };
 
 /* ---------- prototypes */
@@ -896,13 +896,13 @@ static void hs_compile_capture_state(scenario *scenario, s_hs_compile_state *com
 		compile_state->script_root_expression_indices[script_index] = script->root_expression_index;
 	}
 
-	csmemset(compile_state->syntax_node_flags, 0, sizeof(compile_state->syntax_node_flags));
+	csmemset(compile_state->allocated_syntax_nodes, 0, sizeof(compile_state->allocated_syntax_nodes));
 
 	for (long expression_index = data_next_index(g_hs_syntax_data, NONE); expression_index!=NONE; expression_index = data_next_index(g_hs_syntax_data, expression_index))
 	{
 		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(expression_index);
 
-		BIT_VECTOR_SET_FLAG(compile_state->syntax_node_flags, absolute_index, true);
+		BIT_VECTOR_SET_FLAG(compile_state->allocated_syntax_nodes, absolute_index, true);
 	}
 }
 
@@ -924,7 +924,7 @@ static void hs_compile_restore_state(scenario *scenario, s_hs_compile_state cons
 	{
 		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(expression_index);
 
-		if (!BIT_VECTOR_TEST_FLAG(compile_state->syntax_node_flags, absolute_index))
+		if (!BIT_VECTOR_TEST_FLAG(compile_state->allocated_syntax_nodes, absolute_index))
 		{
 			datum_delete(g_hs_syntax_data, expression_index);
 		}

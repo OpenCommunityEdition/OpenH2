@@ -144,15 +144,15 @@ long visibility_volume_test_sphere(visibility_volume const *volume, real_point3d
 
 long visibility_volume_test_box(visibility_volume const *volume, real_rectangle3d const *bounds, bool test_frustum_against_cube)
 {
-	if (bounds->x0 > volume->world_bounds.x1)
+	if (volume->world_bounds.x1 < bounds->x0)
 	{
 		return _visibility_none;
 	}
-	if (bounds->y0 > volume->world_bounds.y1)
+	if (volume->world_bounds.y1 < bounds->y0)
 	{
 		return _visibility_none;
 	}
-	if (bounds->z0 > volume->world_bounds.z1)
+	if (volume->world_bounds.z1 < bounds->z0)
 	{
 		return _visibility_none;
 	}
@@ -210,11 +210,11 @@ long visibility_volume_test_box(visibility_volume const *volume, real_rectangle3
 			long out_flags;
 			real_point3d const *wv = &volume->world_vertices[vertex_index];
 
-			out_flags = bounds->x0 >= wv->x ? FLAG(_vertex_out_left_bit) : _vertex_out_no_bits;
+			out_flags = wv->x <= bounds->x0 ? FLAG(_vertex_out_left_bit) : _vertex_out_no_bits;
 			out_flags |= wv->x >= bounds->x1 ? FLAG(_vertex_out_right_bit) : _vertex_out_no_bits;
-			out_flags |= bounds->y0 >= wv->y ? FLAG(_vertex_out_top_bit) : _vertex_out_no_bits;
+			out_flags |= wv->y <= bounds->y0 ? FLAG(_vertex_out_top_bit) : _vertex_out_no_bits;
 			out_flags |= wv->y >= bounds->y1 ? FLAG(_vertex_out_bottom_bit) : _vertex_out_no_bits;
-			out_flags |= bounds->z0 >= wv->z ? FLAG(_vertex_out_near_bit) : _vertex_out_no_bits;
+			out_flags |= wv->z <= bounds->z0 ? FLAG(_vertex_out_near_bit) : _vertex_out_no_bits;
 			out_flags |= wv->z >= bounds->z1 ? FLAG(_vertex_out_far_bit) : _vertex_out_no_bits;
 
 			and_flags &= out_flags;

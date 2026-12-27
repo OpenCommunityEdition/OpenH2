@@ -110,8 +110,8 @@ void simulation_entity_delete(long entity_index, long object_index)
 		c_simulation_entity_database *entity_database = world->get_entity_database();
 		s_simulation_entity *entity = entity_database->entity_get(entity_index);
 
-		match_assert(THIS_FILE, 164, entity->object_index==object_index);
-		match_assert(THIS_FILE, 165, entity->exists_in_gameworld);
+		match_assert(THIS_FILE, 142, entity->object_index==object_index);
+		match_assert(THIS_FILE, 143, entity->exists_in_gameworld);
 
 		if (entity_database->entity_is_local(entity_index))
 		{
@@ -129,11 +129,11 @@ void simulation_entity_delete(long entity_index, long object_index)
 			else if (object_index != NONE)
 			{
 				object_datum *object = object_get(object_index);
-				match_vassert(THIS_FILE, 192, false, csnzprintf(temporary, sizeof(temporary), "simulation:entity: object 0x%08x (%s) deleted with non-local entity 0x%08x type %d", object_index, tag_name_strip_path(tag_get_name(object->definition_index)), entity_index, entity->entity_type));
+				match_vassert(THIS_FILE, 170, false, csnzprintf(temporary, sizeof(temporary), "simulation:entity: object 0x%08x (%s) deleted with non-local entity 0x%08x type %d", object_index, tag_name_strip_path(tag_get_name(object->definition_index)), entity_index, entity->entity_type));
 			}
 			else
 			{
-				match_vassert(THIS_FILE, 197, false, csnzprintf(temporary, sizeof(temporary), "simulation:entity: game engine entity deleted with non-local entity 0x%08x type %d", entity_index, entity->entity_type));
+				match_vassert(THIS_FILE, 175, false, csnzprintf(temporary, sizeof(temporary), "simulation:entity: game engine entity deleted with non-local entity 0x%08x type %d", entity_index, entity->entity_type));
 			}
 #endif
 

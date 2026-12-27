@@ -74,6 +74,11 @@ void player_configuration_cache_update(void);
 
 /* ---------- inline functions */
 
+inline bool online_xuid_is_valid(s_xuid const *xuid)
+{
+	return XUID_VALID(*xuid);
+}
+
 inline bool online_xuid_is_team(s_xuid const *xuid)
 {
 	return (xuid->userid >> 48) == 0xfefe;

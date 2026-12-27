@@ -2,9 +2,11 @@
 
 /* The original was compiled with a precompiled header. Its contents are not known; the optimizer orders two calls here by the number of declarations
    it has seen, and these bring enough of them. */
-#include <xtl.h>
+#ifdef _XBOX
+#include "cseries/system_headers.h"
 #include <xonline.h>
 #include <string>
+#endif
 
 #include "cseries/cseries.h"
 #include "ai/ai.h"
@@ -358,22 +360,22 @@ void player_positions_initialize_for_new_structure_bsp(void)
 	if (players_globals->bsp_switch_trigger_volume_index != NONE)
 	{
 		scenario *scenario = global_scenario_get();
-		scenario_bsp_switch_trigger_volume *switch_trigger = TAG_BLOCK_GET_ELEMENT(&scenario->bsp_switch_trigger_volumes, players_globals->bsp_switch_trigger_volume_index, scenario_bsp_switch_trigger_volume);
-		player_datum *switching_player = player_get(players_globals->bsp_switch_player_index);
+		scenario_bsp_switch_trigger_volume *trigger = TAG_BLOCK_GET_ELEMENT(&scenario->bsp_switch_trigger_volumes, players_globals->bsp_switch_trigger_volume_index, scenario_bsp_switch_trigger_volume);
+		player_datum const *switching_player = player_get(players_globals->bsp_switch_player_index);
 
-		if (switch_trigger->cutscene_flag_indices[1] != NONE)
+		if (trigger->cutscene_flag_indices[1] != NONE)
 		{
-			real_point3d const *destination = &TAG_BLOCK_GET_ELEMENT(&scenario->cutscene_flags, switch_trigger->cutscene_flag_indices[1], scenario_cutscene_flag)->position;
+			real_point3d const *destination = &TAG_BLOCK_GET_ELEMENT(&scenario->cutscene_flags, trigger->cutscene_flag_indices[1], scenario_cutscene_flag)->position;
 			real_point3d const *source;
 			real_vector3d offset;
 
-			if (switch_trigger->cutscene_flag_indices[0] != NONE)
+			if (trigger->cutscene_flag_indices[0] != NONE)
 			{
-				source = &TAG_BLOCK_GET_ELEMENT(&scenario->cutscene_flags, switch_trigger->cutscene_flag_indices[0], scenario_cutscene_flag)->position;
+				source = &TAG_BLOCK_GET_ELEMENT(&scenario->cutscene_flags, trigger->cutscene_flag_indices[0], scenario_cutscene_flag)->position;
 			}
 			else
 			{
-				scenario_trigger_volume *trigger_volume = TAG_BLOCK_GET_ELEMENT(&scenario->trigger_volumes, switch_trigger->trigger_volume_index, scenario_trigger_volume);
+				scenario_trigger_volume *trigger_volume = TAG_BLOCK_GET_ELEMENT(&scenario->trigger_volumes, trigger->trigger_volume_index, scenario_trigger_volume);
 
 				match_assert(THIS_FILE, 424, trigger_volume->object_name_index==NONE);
 				source = &trigger_volume->position;
@@ -383,11 +385,11 @@ void player_positions_initialize_for_new_structure_bsp(void)
 			object_marker_begin();
 
 			{
-				c_data_iterator<player_datum> iterator;
-				iterator.begin(player_data);
-				while (iterator.next())
+				c_data_iterator<player_datum> player_iterator;
+				player_iterator.begin(player_data);
+				while (player_iterator.next())
 				{
-					player_datum *player = iterator.get_datum();
+					player_datum *player = player_iterator.get_datum();
 
 					if (player->unit_index != NONE)
 					{
@@ -410,62 +412,62 @@ void player_positions_initialize_for_new_structure_bsp(void)
 
 		if (players_globals->players_in_game_count > 1)
 		{
-			real_point3d good_point;
-			real_point3d good_vehicle_point;
+			real_point3d safe_point;
+			real_point3d vehicle_garage_point;
 			bool use_good_point = false;
 			bool use_good_vehicle_point = false;
 
-			if (switch_trigger->cutscene_flag_indices[2] != NONE)
+			if (trigger->cutscene_flag_indices[2] != NONE)
 			{
-				scenario_cutscene_flag *flag = TAG_BLOCK_GET_ELEMENT(&scenario->cutscene_flags, switch_trigger->cutscene_flag_indices[2], scenario_cutscene_flag);
+				scenario_cutscene_flag *cutscene_flag = TAG_BLOCK_GET_ELEMENT(&scenario->cutscene_flags, trigger->cutscene_flag_indices[2], scenario_cutscene_flag);
 				real offset = 0.0f;
-				real_point3d point = flag->position;
+				real_point3d test_point = cutscene_flag->position;
 
 				/* an original bug: neither offset nor point changes, so a flag inside of a wall makes this loop endless */
 				while (offset < 0.3f)
 				{
-					if (!collision_test_point(FLAG(_collision_test_structure_bit) | FLAG(_collision_test_instanced_geometry_bit) | FLAG(_collision_test_front_facing_surfaces_bit), &point, NONE, NONE))
+					if (!collision_test_point(FLAG(_collision_test_structure_bit) | FLAG(_collision_test_instanced_geometry_bit) | FLAG(_collision_test_front_facing_surfaces_bit), &test_point, NONE, NONE))
 					{
 						use_good_point = true;
-						good_point = point;
+						safe_point = test_point;
 						break;
 					}
 				}
 			}
 
-			if (switch_trigger->cutscene_flag_indices[3] != NONE)
+			if (trigger->cutscene_flag_indices[3] != NONE)
 			{
-				scenario_cutscene_flag *flag = TAG_BLOCK_GET_ELEMENT(&scenario->cutscene_flags, switch_trigger->cutscene_flag_indices[3], scenario_cutscene_flag);
+				scenario_cutscene_flag *cutscene_flag = TAG_BLOCK_GET_ELEMENT(&scenario->cutscene_flags, trigger->cutscene_flag_indices[3], scenario_cutscene_flag);
 				real offset = 0.0f;
-				real_point3d point = flag->position;
+				real_point3d test_point = cutscene_flag->position;
 
 				/* an original bug: neither offset nor point changes, so a flag inside of a wall makes this loop endless */
 				while (offset < 0.3f)
 				{
-					if (!collision_test_point(FLAG(_collision_test_structure_bit) | FLAG(_collision_test_instanced_geometry_bit) | FLAG(_collision_test_front_facing_surfaces_bit), &point, NONE, NONE))
+					if (!collision_test_point(FLAG(_collision_test_structure_bit) | FLAG(_collision_test_instanced_geometry_bit) | FLAG(_collision_test_front_facing_surfaces_bit), &test_point, NONE, NONE))
 					{
 						use_good_vehicle_point = true;
-						good_vehicle_point = point;
-						good_vehicle_point.z += 1.0f;
+						vehicle_garage_point = test_point;
+						vehicle_garage_point.z += 1.0f;
 						break;
 					}
 				}
 			}
 
 			{
-				real_point3d base;
+				real_point3d biped_position;
 				real height;
 				real width;
 
-				biped_get_physics_pill(switching_player->unit_index, &base, &height, &width);
+				biped_get_physics_pill(switching_player->unit_index, &biped_position, &height, &width);
 
 				if (use_good_point)
 				{
-					good_point.z += width;
+					safe_point.z += width;
 				}
-				else if (!collision_test_point(FLAG(_collision_test_structure_bit) | FLAG(_collision_test_instanced_geometry_bit) | FLAG(_collision_test_front_facing_surfaces_bit), &base, NONE, NONE))
+				else if (!collision_test_point(FLAG(_collision_test_structure_bit) | FLAG(_collision_test_instanced_geometry_bit) | FLAG(_collision_test_front_facing_surfaces_bit), &biped_position, NONE, NONE))
 				{
-					good_point = base;
+					safe_point = biped_position;
 					use_good_point = true;
 				}
 			}
@@ -481,7 +483,7 @@ void player_positions_initialize_for_new_structure_bsp(void)
 					if (player_index != players_globals->bsp_switch_player_index)
 					{
 						ai_handle_player_bsp_teleport(player_index, global_structure_bsp_index_get());
-						player_teleport_on_bsp_switch(player_index, switching_player->unit_index, &good_point, use_good_vehicle_point ? &good_vehicle_point : NULL);
+						player_teleport_on_bsp_switch(player_index, switching_player->unit_index, &safe_point, use_good_vehicle_point ? &vehicle_garage_point : NULL);
 					}
 				}
 			}
@@ -552,9 +554,9 @@ void players_detach_from_map(void)
 
 long player_new(long player_array_index, game_player_options const *options)
 {
-	match_assert(THIS_FILE, 640, player_array_index>=0 && player_array_index<k_maximum_players);
-	match_assert(THIS_FILE, 642, options);
-	match_assert(THIS_FILE, 643, options->valid);
+	match_assert(THIS_FILE, 641, player_array_index>=0 && player_array_index<k_maximum_players);
+	match_assert(THIS_FILE, 643, options);
+	match_assert(THIS_FILE, 644, options->valid);
 
 	players_verify();
 
@@ -590,7 +592,7 @@ void player_set_configuration(long player_index, s_player_configuration const *c
 	s_player_configuration previous_configuration;
 	s_player_configuration clean_configuration_data;
 
-	match_assert(THIS_FILE, 783, configuration_data);
+	match_assert(THIS_FILE, 784, configuration_data);
 
 	previous_desired_configuration = player->desired_configuration;
 	previous_configuration = player->configuration;
@@ -697,8 +699,8 @@ static void player_validate_configuration(long player_index, s_player_configurat
 
 	game_engine_player_configuration_cleanup(player_index, configuration_data);
 
-	match_assert(THIS_FILE, 768, configuration_data->team_index==NONE || (configuration_data->team_index>=0 && configuration_data->team_index<k_maximum_teams));
-	match_assert(THIS_FILE, 769, configuration_data->appearance.player_character_type==NONE || (configuration_data->appearance.player_character_type>=0 && configuration_data->appearance.player_character_type<globals->player_representation.count));
+	match_assert(THIS_FILE, 769, configuration_data->team_index==NONE || (configuration_data->team_index>=0 && configuration_data->team_index<k_maximum_teams));
+	match_assert(THIS_FILE, 770, configuration_data->appearance.player_character_type==NONE || (configuration_data->appearance.player_character_type>=0 && configuration_data->appearance.player_character_type<globals->player_representation.count));
 }
 
 void player_left_game(long player_index)
@@ -711,13 +713,13 @@ void player_rejoined_game(long player_index, game_player_options const *options)
 {
 	player_datum *player = player_get(player_index);
 
-	match_assert(THIS_FILE, 850, memcmp(&player->player_identifier, &options->player_identifier, sizeof(player->player_identifier))==0);
-	match_assert(THIS_FILE, 851, TEST_BIT(player->flags, _player_left_game_bit));
-	match_assert(THIS_FILE, 852, player->machine_index==NONE);
-	match_assert(THIS_FILE, 853, player->user_index==NONE);
-	match_assert(THIS_FILE, 854, player->controller_index==k_no_controller);
-	match_assert(THIS_FILE, 855, player->unit_index==NONE);
-	match_assert(THIS_FILE, 856, !options->player_left_game);
+	match_assert(THIS_FILE, 851, memcmp(&player->player_identifier, &options->player_identifier, sizeof(player->player_identifier))==0);
+	match_assert(THIS_FILE, 852, TEST_BIT(player->flags, _player_left_game_bit));
+	match_assert(THIS_FILE, 853, player->machine_index==NONE);
+	match_assert(THIS_FILE, 854, player->user_index==NONE);
+	match_assert(THIS_FILE, 855, player->controller_index==k_no_controller);
+	match_assert(THIS_FILE, 856, player->unit_index==NONE);
+	match_assert(THIS_FILE, 857, !options->player_left_game);
 
 	player_reset(player_index, false, options);
 
@@ -771,7 +773,7 @@ void player_setup_object_appearance(long player_index, object_placement_data *ou
 {
 	player_datum *player = player_get(player_index);
 
-	match_assert(THIS_FILE, 932, out_placement_data);
+	match_assert(THIS_FILE, 933, out_placement_data);
 
 	out_placement_data->emblem_info = player->configuration.appearance.emblem_info;
 	if (false)
@@ -797,19 +799,19 @@ static void player_reset(long player_index, bool initial_creation, game_player_o
 	player_datum *player = player_get(player_index);
 	long machine_index = NONE;
 
-	match_assert(THIS_FILE, 968, options);
-	match_assert(THIS_FILE, 969, options->valid);
+	match_assert(THIS_FILE, 969, options);
+	match_assert(THIS_FILE, 970, options->valid);
 
 	if (options->player_left_game)
 	{
-		match_assert(THIS_FILE, 973, options->user_index==NONE);
-		match_assert(THIS_FILE, 974, options->controller_index==k_no_controller);
-		match_assert(THIS_FILE, 975, memcmp(&options->machine_identifier, g_zero_buffer, sizeof(s_machine_identifier))==0);
+		match_assert(THIS_FILE, 974, options->user_index==NONE);
+		match_assert(THIS_FILE, 975, options->controller_index==k_no_controller);
+		match_assert(THIS_FILE, 976, memcmp(&options->machine_identifier, g_zero_buffer, sizeof(s_machine_identifier))==0);
 	}
 	else
 	{
-		match_assert(THIS_FILE, 981, options->user_index>=0 && options->user_index<k_number_of_users);
-		match_assert(THIS_FILE, 982, options->controller_index>=0 && options->controller_index<k_number_of_controllers);
+		match_assert(THIS_FILE, 982, options->user_index>=0 && options->user_index<k_number_of_users);
+		match_assert(THIS_FILE, 983, options->controller_index>=0 && options->controller_index<k_number_of_controllers);
 
 		for (long test_machine_index = 0; test_machine_index < k_maximum_machines; test_machine_index++)
 		{
@@ -821,17 +823,17 @@ static void player_reset(long player_index, bool initial_creation, game_player_o
 			}
 		}
 
-		match_assert(THIS_FILE, 996, machine_index!=NONE);
+		match_assert(THIS_FILE, 997, machine_index!=NONE);
 	}
 
 	for (long test_controller_index = 0; test_controller_index < k_number_of_controllers; test_controller_index++)
 	{
-		match_assert(THIS_FILE, 1004, players_globals->player_controller_mapping[test_controller_index]!=player_index);
+		match_assert(THIS_FILE, 1005, players_globals->player_controller_mapping[test_controller_index]!=player_index);
 	}
 
 	for (long test_user_index = 0; test_user_index < k_number_of_users; test_user_index++)
 	{
-		match_assert(THIS_FILE, 1009, players_globals->player_user_mapping[test_user_index]!=player_index);
+		match_assert(THIS_FILE, 1010, players_globals->player_user_mapping[test_user_index]!=player_index);
 	}
 
 	{
@@ -843,8 +845,8 @@ static void player_reset(long player_index, bool initial_creation, game_player_o
 
 			if (iterator.get_index() != player_index)
 			{
-				match_assert(THIS_FILE, 1024, test_player!=player);
-				match_assert(THIS_FILE, 1025, memcmp(&test_player->player_identifier, &options->player_identifier, sizeof(test_player->player_identifier))!=0);
+				match_assert(THIS_FILE, 1025, test_player!=player);
+				match_assert(THIS_FILE, 1026, memcmp(&test_player->player_identifier, &options->player_identifier, sizeof(test_player->player_identifier))!=0);
 			}
 		}
 	}
@@ -888,8 +890,8 @@ static void player_reset(long player_index, bool initial_creation, game_player_o
 
 	if (player->machine_index != NONE && player->machine_index == players_globals->local_machine_index)
 	{
-		match_assert(THIS_FILE, 1084, players_globals->local_machine_exists);
-		match_assert(THIS_FILE, 1085, memcmp(&players_globals->local_machine_identifier, &options->machine_identifier, sizeof(s_machine_identifier))==0);
+		match_assert(THIS_FILE, 1085, players_globals->local_machine_exists);
+		match_assert(THIS_FILE, 1086, memcmp(&players_globals->local_machine_identifier, &options->machine_identifier, sizeof(s_machine_identifier))==0);
 
 		player_set_user(player_index, options->user_index);
 		player_set_controller(player_index, options->controller_index);
@@ -915,12 +917,12 @@ void player_swap(long player1_index, long player2_index)
 	long player2_old_index = NONE;
 	long player2_new_index = NONE;
 
-	match_assert(THIS_FILE, 1121, player1!=NULL || player2!=NULL);
+	match_assert(THIS_FILE, 1122, player1!=NULL || player2!=NULL);
 
 	if (player1 != NULL)
 	{
-		match_assert(THIS_FILE, 1126, TEST_BIT(player1->flags, _player_left_game_bit));
-		match_assert(THIS_FILE, 1127, player1->unit_index==NONE);
+		match_assert(THIS_FILE, 1127, TEST_BIT(player1->flags, _player_left_game_bit));
+		match_assert(THIS_FILE, 1128, player1->unit_index==NONE);
 
 		player1_old_index = datum_absolute_index_to_index(player_data, player1_index);
 		player1_copy = *player1;
@@ -929,8 +931,8 @@ void player_swap(long player1_index, long player2_index)
 
 	if (player2 != NULL)
 	{
-		match_assert(THIS_FILE, 1136, TEST_BIT(player2->flags, _player_left_game_bit));
-		match_assert(THIS_FILE, 1137, player2->unit_index==NONE);
+		match_assert(THIS_FILE, 1137, TEST_BIT(player2->flags, _player_left_game_bit));
+		match_assert(THIS_FILE, 1138, player2->unit_index==NONE);
 
 		player2_old_index = datum_absolute_index_to_index(player_data, player2_index);
 		player2_copy = *player2;
@@ -976,7 +978,7 @@ void player_delete(long player_index)
 {
 	player_datum *player = player_get(player_index);
 
-	match_assert(THIS_FILE, 1191, TEST_BIT(player->flags, _player_left_game_bit));
+	match_assert(THIS_FILE, 1192, TEST_BIT(player->flags, _player_left_game_bit));
 
 	ai_player_state_delete(player_index);
 	player_set_unit_index(player_index, NONE);
@@ -990,8 +992,8 @@ void player_delete(long player_index)
 
 void players_get_machines(unsigned long *machine_valid_mask, s_machine_identifier *machine_identifiers)
 {
-	match_assert(THIS_FILE, 1219, machine_valid_mask);
-	match_assert(THIS_FILE, 1220, machine_identifiers);
+	match_assert(THIS_FILE, 1220, machine_valid_mask);
+	match_assert(THIS_FILE, 1221, machine_identifiers);
 
 	*machine_valid_mask = players_globals->machine_valid_mask;
 	csmemcpy(machine_identifiers, players_globals->machine_identifiers, sizeof(players_globals->machine_identifiers));
@@ -1002,8 +1004,8 @@ void players_set_machines(unsigned long new_machine_valid_mask, s_machine_identi
 	unsigned long old_machine_valid_mask;
 	s_machine_identifier old_machine_identifiers[k_maximum_machines];
 
-	match_assert(THIS_FILE, 1240, VALID_BITS(new_machine_valid_mask, k_maximum_machines));
-	match_assert(THIS_FILE, 1241, new_machine_identifiers);
+	match_assert(THIS_FILE, 1241, VALID_BITS(new_machine_valid_mask, k_maximum_machines));
+	match_assert(THIS_FILE, 1242, new_machine_identifiers);
 
 	for (long machine_index = 0; machine_index < k_maximum_machines; machine_index++)
 	{
@@ -1013,7 +1015,7 @@ void players_set_machines(unsigned long new_machine_valid_mask, s_machine_identi
 			{
 				if (other_machine_index != machine_index && TEST_BIT(new_machine_valid_mask, other_machine_index))
 				{
-					match_assert(THIS_FILE, 1255, memcmp(&new_machine_identifiers[machine_index], &new_machine_identifiers[other_machine_index], sizeof(struct s_machine_identifier))!=0);
+					match_assert(THIS_FILE, 1256, memcmp(&new_machine_identifiers[machine_index], &new_machine_identifiers[other_machine_index], sizeof(struct s_machine_identifier))!=0);
 				}
 			}
 		}
@@ -1050,15 +1052,15 @@ void players_set_machines(unsigned long new_machine_valid_mask, s_machine_identi
 			{
 				player_datum *player = player_iterator.get_datum();
 
-				match_assert(THIS_FILE, 1302, TEST_BIT(player->flags, _player_left_game_bit)==(player->machine_index==NONE));
+				match_assert(THIS_FILE, 1303, TEST_BIT(player->flags, _player_left_game_bit)==(player->machine_index==NONE));
 
 				if (player->machine_index != NONE)
 				{
 					long new_machine_index = new_machine_indices[player->machine_index];
 
-					match_assert(THIS_FILE, 1308, player->machine_index>=0 && player->machine_index<k_maximum_machines);
-					match_assert(THIS_FILE, 1309, TEST_BIT(old_machine_valid_mask, player->machine_index));
-					match_assert(THIS_FILE, 1310, memcmp(&player->machine_identifier, &old_machine_identifiers[player->machine_index], sizeof(player->machine_identifier))==0);
+					match_assert(THIS_FILE, 1309, player->machine_index>=0 && player->machine_index<k_maximum_machines);
+					match_assert(THIS_FILE, 1310, TEST_BIT(old_machine_valid_mask, player->machine_index));
+					match_assert(THIS_FILE, 1311, memcmp(&player->machine_identifier, &old_machine_identifiers[player->machine_index], sizeof(player->machine_identifier))==0);
 
 					if (new_machine_index == NONE)
 					{
@@ -1078,21 +1080,21 @@ void players_set_machines(unsigned long new_machine_valid_mask, s_machine_identi
 			{
 				player_datum *player = player_iterator.get_datum();
 
-				match_assert(THIS_FILE, 1334, TEST_BIT(player->flags, _player_left_game_bit)==(player->machine_index==NONE));
+				match_assert(THIS_FILE, 1335, TEST_BIT(player->flags, _player_left_game_bit)==(player->machine_index==NONE));
 
 				if (player->machine_index != NONE)
 				{
 					long new_machine_index = new_machine_indices[player->machine_index];
 
-					match_assert(THIS_FILE, 1340, player->machine_index>=0 && player->machine_index<k_maximum_machines);
-					match_assert(THIS_FILE, 1341, TEST_BIT(old_machine_valid_mask, player->machine_index));
-					match_assert(THIS_FILE, 1342, memcmp(&player->machine_identifier, &old_machine_identifiers[player->machine_index], sizeof(player->machine_identifier))==0);
+					match_assert(THIS_FILE, 1341, player->machine_index>=0 && player->machine_index<k_maximum_machines);
+					match_assert(THIS_FILE, 1342, TEST_BIT(old_machine_valid_mask, player->machine_index));
+					match_assert(THIS_FILE, 1343, memcmp(&player->machine_identifier, &old_machine_identifiers[player->machine_index], sizeof(player->machine_identifier))==0);
 
 					if (new_machine_index != NONE)
 					{
-						match_assert(THIS_FILE, 1347, new_machine_index>=0 && new_machine_index<k_maximum_machines);
-						match_assert(THIS_FILE, 1348, TEST_BIT(players_globals->machine_valid_mask, new_machine_index));
-						match_assert(THIS_FILE, 1349, memcmp(&player->machine_identifier, &players_globals->machine_identifiers[new_machine_index], sizeof(player->machine_identifier))==0);
+						match_assert(THIS_FILE, 1348, new_machine_index>=0 && new_machine_index<k_maximum_machines);
+						match_assert(THIS_FILE, 1349, TEST_BIT(players_globals->machine_valid_mask, new_machine_index));
+						match_assert(THIS_FILE, 1350, memcmp(&player->machine_identifier, &players_globals->machine_identifiers[new_machine_index], sizeof(player->machine_identifier))==0);
 
 						player->machine_index = (short)new_machine_index;
 					}
@@ -1134,7 +1136,7 @@ void players_set_machines(unsigned long new_machine_valid_mask, s_machine_identi
 
 bool players_get_local_machine(s_machine_identifier *local_machine_identifier)
 {
-	match_assert(THIS_FILE, 1401, local_machine_identifier);
+	match_assert(THIS_FILE, 1402, local_machine_identifier);
 
 	if (players_globals->local_machine_exists)
 	{
@@ -1156,7 +1158,7 @@ void players_set_local_machine(s_machine_identifier const *local_machine_identif
 			if (TEST_BIT(players_globals->machine_valid_mask, test_machine_index)
 				&& csmemcmp(local_machine_identifier, &players_globals->machine_identifiers[test_machine_index], sizeof(s_machine_identifier)) == 0)
 			{
-				match_assert(THIS_FILE, 1426, local_machine_index==NONE);
+				match_assert(THIS_FILE, 1427, local_machine_index==NONE);
 				local_machine_index = test_machine_index;
 			}
 		}
@@ -1177,8 +1179,8 @@ void players_set_local_machine(s_machine_identifier const *local_machine_identif
 			}
 		}
 
-		match_assert(THIS_FILE, 1450, players_globals->player_user_count==0);
-		match_assert(THIS_FILE, 1451, players_globals->player_controller_count==0);
+		match_assert(THIS_FILE, 1451, players_globals->player_user_count==0);
+		match_assert(THIS_FILE, 1452, players_globals->player_controller_count==0);
 
 		players_globals->local_machine_exists = local_machine_exists;
 		players_globals->local_machine_index = local_machine_index;
@@ -1203,9 +1205,9 @@ void players_set_local_machine(s_machine_identifier const *local_machine_identif
 
 				if (player->machine_index == players_globals->local_machine_index)
 				{
-					match_assert(THIS_FILE, 1478, player->machine_user_index>=0 && player->machine_user_index<k_maximum_machines);
-					match_assert(THIS_FILE, 1479, player->machine_controller_index>=0 && player->machine_controller_index<k_number_of_controllers);
-					match_assert(THIS_FILE, 1480, memcmp(&player->machine_identifier, &players_globals->local_machine_identifier, sizeof(player->machine_identifier))==0);
+					match_assert(THIS_FILE, 1479, player->machine_user_index>=0 && player->machine_user_index<k_maximum_machines);
+					match_assert(THIS_FILE, 1480, player->machine_controller_index>=0 && player->machine_controller_index<k_number_of_controllers);
+					match_assert(THIS_FILE, 1481, memcmp(&player->machine_identifier, &players_globals->local_machine_identifier, sizeof(player->machine_identifier))==0);
 
 					player_set_user(player_iterator.get_index(), player->machine_user_index);
 					player_set_controller(player_iterator.get_index(), player->machine_controller_index);
@@ -1219,8 +1221,8 @@ void players_set_local_machine(s_machine_identifier const *local_machine_identif
 
 s_machine_identifier const *players_get_machine_identifier(long machine_index)
 {
-	match_assert(THIS_FILE, 1498, machine_index>=0 && machine_index<k_maximum_machines);
-	match_assert(THIS_FILE, 1499, TEST_BIT(players_globals->machine_valid_mask, machine_index));
+	match_assert(THIS_FILE, 1499, machine_index>=0 && machine_index<k_maximum_machines);
+	match_assert(THIS_FILE, 1500, TEST_BIT(players_globals->machine_valid_mask, machine_index));
 
 	return &players_globals->machine_identifiers[machine_index];
 }
@@ -1262,7 +1264,7 @@ void player_set_unit_index(long player_index, long unit_index)
 		{
 			unit_datum *new_unit = unit_get(unit_index);
 
-			match_assert(THIS_FILE, 1549, new_unit->unit.player_index==NONE);
+			match_assert(THIS_FILE, 1550, new_unit->unit.player_index==NONE);
 
 			new_unit->unit.player_index = player_index;
 			new_unit->unit.last_player_index = NONE;
@@ -1319,7 +1321,7 @@ bool player_compute_emblem_function_value(long player_index, string_id function_
 
 bool player_appearance_compute_emblem_function_value(s_player_appearance const *player_appearance, string_id function_name, real *function_value)
 {
-	match_assert(THIS_FILE, 1626, player_appearance);
+	match_assert(THIS_FILE, 1627, player_appearance);
 
 	real result = 0.0f;
 	bool success = false;
@@ -1359,7 +1361,7 @@ short players_get_respawn_failure(void)
 
 void player_interaction_clear(s_player_interaction *interaction)
 {
-	match_assert(THIS_FILE, 1824, interaction);
+	match_assert(THIS_FILE, 1825, interaction);
 
 	csmemset(interaction, 0, sizeof(*interaction));
 	interaction->object_index = NONE;
@@ -1381,7 +1383,7 @@ bool player_interaction_valid(s_player_interaction const *interaction)
 
 void player_action_context_clear(s_player_action_context *action_context)
 {
-	match_assert(THIS_FILE, 1851, action_context);
+	match_assert(THIS_FILE, 1852, action_context);
 
 	csmemset(action_context, 0, sizeof(*action_context));
 	player_interaction_clear(&action_context->interaction);
@@ -1402,7 +1404,7 @@ void player_action_clear(player_action *action)
 {
 	s_aim_assist_targeting_result *aim_assist = &action->aim_assist_data;
 
-	match_assert(THIS_FILE, 1876, action);
+	match_assert(THIS_FILE, 1877, action);
 
 	csmemset(action, 0, sizeof(*action));
 	action->desired_weapon_set.set_identifier = NONE;
@@ -1457,7 +1459,7 @@ void players_update_before_game(struct simulation_update const *update)
 	profile_attribute_enter_private(_profile_system_game, _profile_game_subsystem_players);
 	profile_enter(profile_section_players_update_before_game);
 
-	match_assert(THIS_FILE, 1990, update);
+	match_assert(THIS_FILE, 1991, update);
 
 	players_verify();
 	players_update_activation();
@@ -1475,7 +1477,7 @@ void players_update_before_game(struct simulation_update const *update)
 		{
 			unit_datum *unit = unit_get(player->unit_index);
 
-			match_assert(THIS_FILE, 2045, unit->unit.player_index==player_iterator.get_index());
+			match_assert(THIS_FILE, 2046, unit->unit.player_index==player_iterator.get_index());
 		}
 
 		if (!TEST_BIT(player->flags, _player_left_game_bit)
@@ -1490,7 +1492,7 @@ void players_update_before_game(struct simulation_update const *update)
 			{
 				if (game_is_authoritative() && game_engine_should_spawn_player(player_iterator.get_index()))
 				{
-					match_assert(THIS_FILE, 2064, multiplayer_player_indices_count<k_maximum_multiplayer_players);
+					match_assert(THIS_FILE, 2065, multiplayer_player_indices_count<k_maximum_multiplayer_players);
 					multiplayer_player_indices_to_spawn[multiplayer_player_indices_count] = player_iterator.get_index();
 					multiplayer_player_indices_count++;
 				}
@@ -1521,7 +1523,7 @@ void players_update_before_game(struct simulation_update const *update)
 	{
 		long player_to_spawn_num = 0;
 
-		match_assert(THIS_FILE, 2098, game_is_multiplayer());
+		match_assert(THIS_FILE, 2099, game_is_multiplayer());
 
 		if (multiplayer_player_indices_count > 1)
 		{
@@ -1585,7 +1587,7 @@ void players_update_before_game(struct simulation_update const *update)
 		{
 			long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
-			match_assert(THIS_FILE, 2172, absolute_index>=0 && absolute_index<k_maximum_players);
+			match_assert(THIS_FILE, 2173, absolute_index>=0 && absolute_index<k_maximum_players);
 
 			if (TEST_BIT(update->valid_player_mask, absolute_index) && player_action_valid(&update->player_actions[absolute_index]))
 			{
@@ -1854,7 +1856,7 @@ void players_update_after_game(struct simulation_update const *update)
 		{
 			unit_datum *unit = unit_get(player->unit_index);
 
-			match_assert(THIS_FILE, 2302, unit->unit.player_index==player_iterator.get_index());
+			match_assert(THIS_FILE, 2303, unit->unit.player_index==player_iterator.get_index());
 		}
 
 		if (TEST_BIT(player->flags, _player_play_coop_spawn_effect_bit))
@@ -2028,7 +2030,7 @@ bool players_user_is_active(long user_index)
 
 	if (user_index != NONE)
 	{
-		match_assert(THIS_FILE, 2513, user_index>=0 && user_index<k_number_of_users);
+		match_assert(THIS_FILE, 2514, user_index>=0 && user_index<k_number_of_users);
 		active = players_globals->player_user_mapping[user_index] != NONE;
 	}
 
@@ -2093,7 +2095,7 @@ long player_index_from_controller_index(e_controller_index controller_index)
 
 	if (controller_index != NONE)
 	{
-		match_assert(THIS_FILE, 2591, controller_index>=0 && controller_index<k_number_of_controllers);
+		match_assert(THIS_FILE, 2592, controller_index>=0 && controller_index<k_number_of_controllers);
 		player_index = players_globals->player_controller_mapping[controller_index];
 	}
 
@@ -2106,7 +2108,7 @@ long player_index_from_user_index(long user_index)
 
 	if (user_index != NONE)
 	{
-		match_assert(THIS_FILE, 2605, user_index>=0 && user_index<k_number_of_users);
+		match_assert(THIS_FILE, 2606, user_index>=0 && user_index<k_number_of_users);
 		player_index = players_globals->player_user_mapping[user_index];
 	}
 
@@ -2128,7 +2130,7 @@ long player_index_from_unit_index(long unit_index)
 
 void player_died(long player_index)
 {
-	c_profile_section_scoped profile_scope(&profile_section_player_died);
+	c_profile_section_scoped profile_scope_player_died(&profile_section_player_died);
 	player_datum *player = player_get(player_index);
 
 	player->dead_unit_index = player->unit_index;
@@ -2313,7 +2315,7 @@ static bool player_teleport_internal(long player_index, long source_unit_index, 
 	real const k_minimum_source_distance_for_vehicle = 2.0f;
 	real const k_default_fix_fudge_factor = 1.0f;
 
-	match_assert(THIS_FILE, 2881, source_unit_index==NONE || game_is_cooperative());
+	match_assert(THIS_FILE, 2882, source_unit_index==NONE || game_is_cooperative());
 
 	if (source_unit_index != NONE && object_get_ultimate_parent(source_unit_index) != source_unit_index)
 	{
@@ -2323,7 +2325,7 @@ static bool player_teleport_internal(long player_index, long source_unit_index, 
 		bool const parent_is_vehicle = TEST_FLAG(_object_mask_vehicle, object_get_type(ultimate_parent_index));
 		real minimum_source_distance = parent_is_vehicle ? k_minimum_source_distance_for_vehicle : k_minimum_source_distance_for_biped;
 
-		match_assert(THIS_FILE, 2893, parent_is_vehicle || biped->object.parent_object_index==NONE);
+		match_assert(THIS_FILE, 2894, parent_is_vehicle || biped->object.parent_object_index==NONE);
 
 		real_vector3d best_adjustment_vector = source_parent_object->object.translational_velocity;
 		best_adjustment_vector.k = 0.0f;
@@ -2346,8 +2348,8 @@ static bool player_teleport_internal(long player_index, long source_unit_index, 
 			real safe_width = biped_definition_get(biped->definition_index)->biped.physics.collision_radius;
 			real scale = safe_width * 3.0f + source_parent_object->object.bounding_sphere_radius;
 
-			match_assert(THIS_FILE, 2927, magnitude3d(&best_adjustment_vector));
-			match_assert(THIS_FILE, 2928, scale);
+			match_assert(THIS_FILE, 2928, magnitude3d(&best_adjustment_vector));
+			match_assert(THIS_FILE, 2929, scale);
 
 			negate_vector3d(&best_adjustment_vector, &best_adjustment_vector);
 			normalize3d(&best_adjustment_vector);
@@ -2410,7 +2412,7 @@ static bool player_teleport_internal(long player_index, long source_unit_index, 
 		scenario *scenario = global_scenario_get();
 		short trigger_volume_index;
 
-		match_assert(THIS_FILE, 3003, player->unit_index!=NONE);
+		match_assert(THIS_FILE, 3004, player->unit_index!=NONE);
 
 		for (trigger_volume_index = 0; trigger_volume_index < scenario->bsp_switch_trigger_volumes.count; trigger_volume_index++)
 		{
@@ -2435,22 +2437,22 @@ static bool player_teleport_internal(long player_index, long source_unit_index, 
 
 		if (source_unit_index != NONE)
 		{
-			real_vector3d facing = unit_get(source_unit_index)->object.forward;
+			real_vector3d forward = unit_get(source_unit_index)->object.forward;
 
-			biped->unit.desired_facing_vector = facing;
-			biped->unit.desired_aiming_vector = facing;
-			biped->unit.desired_looking_vector = facing;
+			biped->unit.desired_facing_vector = forward;
+			biped->unit.desired_aiming_vector = forward;
+			biped->unit.desired_looking_vector = forward;
 
 			if (player->user_index != NONE)
 			{
-				player_control_set_facing(player->user_index, &facing);
+				player_control_set_facing(player->user_index, &forward);
 			}
 
 			if (TEST_FLAG(_object_mask_biped, object_get_type(source_unit_index)) && TEST_FLAG(_object_mask_biped, object_get_type(player->unit_index)))
 			{
-				real_vector3d local_space_velocity;
+				real_vector3d source_unit_local_velocity;
 
-				if (object_get_early_mover_local_space_velcotiy(source_unit_index, &local_space_velocity, false))
+				if (object_get_early_mover_local_space_velcotiy(source_unit_index, &source_unit_local_velocity, false))
 				{
 					biped_datum *destination_biped = biped_get(player->unit_index);
 					biped_datum *source_biped = biped_get(source_unit_index);
@@ -2459,7 +2461,7 @@ static bool player_teleport_internal(long player_index, long source_unit_index, 
 					destination_biped->object.physics_flags.set(_object_in_local_physics_bit, source_biped->object.physics_flags.test(_object_in_local_physics_bit));
 					destination_biped->object.local_physics_space_object_index = source_biped->object.local_physics_space_object_index;
 					destination_biped->biped.physics.copy_localized_physics(&source_biped->biped.physics);
-					object_set_velocities(player->unit_index, &local_space_velocity, NULL);
+					object_set_velocities(player->unit_index, &source_unit_local_velocity, NULL);
 				}
 			}
 		}
@@ -2487,15 +2489,15 @@ bool player_teleport(long player_index, long source_unit_index, real_point3d con
 
 	if (biped)
 	{
-		real_point3d adjusted_position;
+		real_point3d offset_position;
 
 		if (biped->object.parent_object_index != NONE)
 		{
 			unit_action_submit(unit_index, _unit_action_vehicle_exit_immediate);
 		}
 
-		point_from_line3d(position, global_up3d, (get_havok_constants()->havok_collision_tolerance), &adjusted_position);
-		success = player_teleport_internal(player_index, source_unit_index, &adjusted_position, false);
+		point_from_line3d(position, global_up3d, (get_havok_constants()->havok_collision_tolerance), &offset_position);
+		success = player_teleport_internal(player_index, source_unit_index, &offset_position, false);
 	}
 
 	return success;
@@ -2645,7 +2647,7 @@ static void player_pseudo_kill(long player_index, long source_unit_index)
 		unit_datum *unit = unit_get(unit_index);
 
 		player_died(player_index);
-		match_assert(THIS_FILE, 3281, unit->unit.player_index==NONE);
+		match_assert(THIS_FILE, 3282, unit->unit.player_index==NONE);
 
 		object_deactivate(unit_index);
 		object_set_hidden(unit_index, true);
@@ -2675,7 +2677,7 @@ long find_best_starting_location_index(long player_index, long unit_definition_i
 	short best_starting_location_index = NONE;
 	real best_starting_location_rating = -1000.0f;
 	unsigned long const *game_instance_bits = (unsigned long const *)&game_options_get()->game_instance;
-	unsigned long seed = (game_instance_bits[0] ^ game_instance_bits[1] ^ FLAG(DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index))) + player->spawn_count;
+	unsigned long destructively_modified_random_seed = (game_instance_bits[0] ^ game_instance_bits[1] ^ FLAG(DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index))) + player->spawn_count;
 	s_spawn_influencer_proxy_collection proxy_collection;
 
 	game_engine_populate_spawn_influencer_proxy_collection(player_index, &proxy_collection);
@@ -2683,7 +2685,7 @@ long find_best_starting_location_index(long player_index, long unit_definition_i
 	for (starting_location_index = 0; starting_location_index < scenario->players.count; starting_location_index++)
 	{
 		scenario_player *starting_location = TAG_BLOCK_GET_ELEMENT(&scenario->players, starting_location_index, scenario_player);
-		real rating = game_engine_rate_starting_location(player_index, starting_location, use_seed, &seed, &proxy_collection);
+		real rating = game_engine_rate_starting_location(player_index, starting_location, use_seed, &destructively_modified_random_seed, &proxy_collection);
 
 		if (rating > best_starting_location_rating && game_engine_validate_starting_location(player_index, unit_definition_index, starting_location))
 		{
@@ -2706,7 +2708,7 @@ static void player_predict_spawn(long player_index)
 
 	if (player->user_index != NONE)
 	{
-		c_profile_section_scoped profile_scope(&profile_section_player_predict_spawn);
+		c_profile_section_scoped profile_scope_player_predict_spawn(&profile_section_player_predict_spawn);
 		static unsigned long next_prediction_time = 0;
 		unsigned long const k_prediction_interval = 250;
 		unsigned long current_time = system_milliseconds();
@@ -2784,28 +2786,28 @@ static void player_set_user(long player_index, long user_index)
 	{
 		if (user_index == NONE)
 		{
-			match_assert(THIS_FILE, 3454, player->user_index>=0 && player->user_index<k_number_of_users);
-			match_assert(THIS_FILE, 3455, players_globals->player_user_mapping[player->user_index]==player_index);
+			match_assert(THIS_FILE, 3455, player->user_index>=0 && player->user_index<k_number_of_users);
+			match_assert(THIS_FILE, 3456, players_globals->player_user_mapping[player->user_index]==player_index);
 
 			player_control_set_unit_index(player->user_index, NONE);
 			first_person_weapon_detach_unit(player->user_index);
 
-			match_assert(THIS_FILE, 3461, players_globals->player_user_count>0);
+			match_assert(THIS_FILE, 3462, players_globals->player_user_count>0);
 			players_globals->player_user_mapping[player->user_index] = NONE;
 			players_globals->player_user_count--;
 			player->user_index = NONE;
 		}
 		else
 		{
-			match_assert(THIS_FILE, 3468, user_index>=0 && user_index<k_number_of_users);
-			match_assert(THIS_FILE, 3471, players_globals->player_user_mapping[user_index]==NONE);
+			match_assert(THIS_FILE, 3469, user_index>=0 && user_index<k_number_of_users);
+			match_assert(THIS_FILE, 3472, players_globals->player_user_mapping[user_index]==NONE);
 
 			player_set_user(player_index, NONE);
 
-			match_assert(THIS_FILE, 3478, player->user_index==NONE);
+			match_assert(THIS_FILE, 3479, player->user_index==NONE);
 			player->user_index = (short)user_index;
 
-			match_assert(THIS_FILE, 3481, players_globals->player_user_count<k_number_of_users);
+			match_assert(THIS_FILE, 3482, players_globals->player_user_count<k_number_of_users);
 			players_globals->player_user_mapping[user_index] = player_index;
 			players_globals->player_user_count++;
 
@@ -2823,25 +2825,25 @@ static void player_set_controller(long player_index, e_controller_index controll
 	{
 		if (controller_index == k_no_controller)
 		{
-			match_assert(THIS_FILE, 3506, player->controller_index>=0 && player->controller_index<k_number_of_controllers);
-			match_assert(THIS_FILE, 3507, players_globals->player_controller_mapping[player->controller_index]==player_index);
+			match_assert(THIS_FILE, 3507, player->controller_index>=0 && player->controller_index<k_number_of_controllers);
+			match_assert(THIS_FILE, 3508, players_globals->player_controller_mapping[player->controller_index]==player_index);
 
-			match_assert(THIS_FILE, 3509, players_globals->player_controller_count>0);
+			match_assert(THIS_FILE, 3510, players_globals->player_controller_count>0);
 			players_globals->player_controller_mapping[player->controller_index] = NONE;
 			players_globals->player_controller_count--;
 			player->controller_index = k_no_controller;
 		}
 		else
 		{
-			match_assert(THIS_FILE, 3516, controller_index>=0 && controller_index<k_number_of_controllers);
-			match_assert(THIS_FILE, 3519, players_globals->player_controller_mapping[controller_index]==NONE);
+			match_assert(THIS_FILE, 3517, controller_index>=0 && controller_index<k_number_of_controllers);
+			match_assert(THIS_FILE, 3520, players_globals->player_controller_mapping[controller_index]==NONE);
 
 			player_set_controller(player_index, k_no_controller);
 
-			match_assert(THIS_FILE, 3526, player->controller_index==k_no_controller);
+			match_assert(THIS_FILE, 3527, player->controller_index==k_no_controller);
 			player->controller_index = controller_index;
 
-			match_assert(THIS_FILE, 3529, players_globals->player_controller_count<k_number_of_controllers);
+			match_assert(THIS_FILE, 3530, players_globals->player_controller_count<k_number_of_controllers);
 			players_globals->player_controller_mapping[controller_index] = player_index;
 			players_globals->player_controller_count++;
 		}
@@ -2856,9 +2858,9 @@ bool player_spawn(long player_index)
 
 	if (!game_is_predicted())
 	{
-		match_assert(THIS_FILE, 3549, !TEST_BIT(player->flags, _player_left_game_bit));
-		match_assert(THIS_FILE, 3550, TEST_BIT(player->flags, _player_active_in_game_bit));
-		match_assert(THIS_FILE, 3551, player->unit_index==NONE);
+		match_assert(THIS_FILE, 3550, !TEST_BIT(player->flags, _player_left_game_bit));
+		match_assert(THIS_FILE, 3551, TEST_BIT(player->flags, _player_active_in_game_bit));
+		match_assert(THIS_FILE, 3552, player->unit_index==NONE);
 	}
 
 	if (game_is_campaign())
@@ -2875,7 +2877,7 @@ bool player_spawn(long player_index)
 
 	if (stored_unit_index != NONE)
 	{
-		match_assert(THIS_FILE, 3572, game_is_campaign());
+		match_assert(THIS_FILE, 3573, game_is_campaign());
 		object_activate(stored_unit_index);
 		object_set_hidden(stored_unit_index, false);
 		player_set_unit_index(player_index, stored_unit_index);
@@ -2904,12 +2906,12 @@ bool player_spawn(long player_index)
 			{
 				scenario *scenario = global_scenario_get();
 				scenario_player *starting_location = TAG_BLOCK_GET_ELEMENT(&scenario->players, best_starting_location_index, scenario_player);
-				real player_facing;
+				real local_facing;
 
 				object_placement_data_new(&placement_data, unit_definition_index, NONE, NULL);
 				placement_data.variant_name = unit_variant_name;
-				scenario_player_get_position_and_facing(starting_location, &placement_data.position, &player_facing);
-				vector3d_from_angle(&placement_data.forward, player_facing);
+				scenario_player_get_position_and_facing(starting_location, &placement_data.position, &local_facing);
+				vector3d_from_angle(&placement_data.forward, local_facing);
 				placement_data.up = *global_up3d;
 				placement_data.creator_player_index = player_index;
 				placement_data.creator_team_index = player->configuration.team_index;
@@ -3003,7 +3005,7 @@ bool player_spawn(long player_index)
 
 	if (success)
 	{
-		match_assert(THIS_FILE, 3737, player->unit_index!=NONE);
+		match_assert(THIS_FILE, 3738, player->unit_index!=NONE);
 
 		csmemset(player->powerup_durations, 0, sizeof(player->powerup_durations));
 		SET_FLAG(player->flags, _player_griefer_boot_latch_bit, false);
@@ -3487,10 +3489,10 @@ static void player_build_facing_vector_from_throttle(
 	real_vector3d facing_vector;
 	real_vector2d throttle;
 
-	match_assert(THIS_FILE, 4398, desired_aiming_vector);
-	match_assert(THIS_FILE, 4399, desired_throttle);
-	match_assert(THIS_FILE, 4400, out_facing_vector);
-	match_assert(THIS_FILE, 4401, out_throttle);
+	match_assert(THIS_FILE, 4399, desired_aiming_vector);
+	match_assert(THIS_FILE, 4400, desired_throttle);
+	match_assert(THIS_FILE, 4401, out_facing_vector);
+	match_assert(THIS_FILE, 4402, out_throttle);
 
 	facing_vector = *desired_aiming_vector;
 	throttle = *desired_throttle;
@@ -3498,13 +3500,13 @@ static void player_build_facing_vector_from_throttle(
 	if (player_should_rotate_facing(player_index))
 	{
 		biped_datum *player_biped = biped_get(player->unit_index);
-		real_vector3d desired_axes[2];
+		real_vector3d movement_axes[2];
 		real_vector3d facing_axes[2];
 		real_vector3d movement_direction;
 
-		player_build_axes_from_desired_facing(desired_aiming_vector, &player_biped->object.forward, desired_axes);
-		scale_vector3d(&desired_axes[0], desired_throttle->i, &movement_direction);
-		point_from_line3d((real_point3d *)&movement_direction, &desired_axes[1], (desired_throttle->j), (real_point3d *)&movement_direction);
+		player_build_axes_from_desired_facing(desired_aiming_vector, &player_biped->object.forward, movement_axes);
+		scale_vector3d(&movement_axes[0], desired_throttle->i, &movement_direction);
+		point_from_line3d((real_point3d *)&movement_direction, &movement_axes[1], (desired_throttle->j), (real_point3d *)&movement_direction);
 		biped_move_calculate_controlled_by_aiming(&movement_direction, desired_aiming_vector, &player_biped->object.forward, NONE, false, &facing_vector, NULL);
 		player_build_axes_from_desired_facing(&facing_vector, &player_biped->object.forward, facing_axes);
 		throttle.i = dot_product3d(&movement_direction, &facing_axes[0]);
@@ -3512,10 +3514,10 @@ static void player_build_facing_vector_from_throttle(
 		limit2d(&throttle, 1.0f);
 	}
 
-	match_assert_valid_real_normal3d(THIS_FILE, 4444, &facing_vector);
-	match_assert_valid_real_vector2d(THIS_FILE, 4445, &throttle);
-	match_assert(THIS_FILE, 4446, throttle.i>=-1.0f && throttle.i<=+1.0f);
-	match_assert(THIS_FILE, 4447, throttle.j>=-1.0f && throttle.j<=+1.0f);
+	match_assert_valid_real_normal3d(THIS_FILE, 4445, &facing_vector);
+	match_assert_valid_real_vector2d(THIS_FILE, 4446, &throttle);
+	match_assert(THIS_FILE, 4447, throttle.i>=-1.0f && throttle.i<=+1.0f);
+	match_assert(THIS_FILE, 4448, throttle.j>=-1.0f && throttle.j<=+1.0f);
 
 	*out_facing_vector = facing_vector;
 	out_throttle->i = throttle.i;
@@ -3528,10 +3530,10 @@ static void player_build_axes_from_desired_facing(
 	real_vector3d const *current_facing_vector,
 	real_vector3d *axes)
 {
-	match_assert(THIS_FILE, 4340, desired_facing_vector);
-	match_assert(THIS_FILE, 4341, current_facing_vector);
-	match_assert_valid_real_normal3d(THIS_FILE, 4342, desired_facing_vector);
-	match_assert_valid_real_normal3d(THIS_FILE, 4343, current_facing_vector);
+	match_assert(THIS_FILE, 4341, desired_facing_vector);
+	match_assert(THIS_FILE, 4342, current_facing_vector);
+	match_assert_valid_real_normal3d(THIS_FILE, 4343, desired_facing_vector);
+	match_assert_valid_real_normal3d(THIS_FILE, 4344, current_facing_vector);
 
 	axes[0] = *desired_facing_vector;
 	axes[0].k = 0.0f;
@@ -3603,18 +3605,18 @@ void players_compute_combined_pvs(unsigned long *combined_pvs, bool local_only, 
 			unsigned long player_active_pvs[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
 			long pvs_size_bytes = BIT_VECTOR_SIZE_IN_LONGS(structure_bsp->clusters.count) * sizeof(unsigned long);
 
-			match_assert(THIS_FILE, 4538, pvs_size_bytes<=sizeof(player_active_pvs));
+			match_assert(THIS_FILE, 4539, pvs_size_bytes<=sizeof(player_active_pvs));
 
 			structure_bsp_compute_cluster_active_pvs(structure_bsp, player->cluster_index, player_active_pvs, (short)pvs_size_bytes);
 
 			if (activation_reason)
 			{
-				unsigned long *cluster_pvs = structure_bsp_get_cluster_pvs(structure_bsp, player->cluster_index);
+				unsigned long *player_pvs = structure_bsp_get_cluster_pvs(structure_bsp, player->cluster_index);
 				long cluster_index;
 
 				for (cluster_index = 0; cluster_index < structure_bsp->clusters.count; cluster_index++)
 				{
-					if (!BIT_VECTOR_TEST_FLAG(combined_pvs, cluster_index) && BIT_VECTOR_TEST_FLAG(cluster_pvs, cluster_index))
+					if (!BIT_VECTOR_TEST_FLAG(combined_pvs, cluster_index) && BIT_VECTOR_TEST_FLAG(player_pvs, cluster_index))
 					{
 						if (BIT_VECTOR_TEST_FLAG(player_active_pvs, cluster_index))
 						{
@@ -3692,7 +3694,7 @@ void player_approve_pickup_weapon(long player_index, long weapon_index, unit_wea
 	long current_weapon_indices[k_unit_weapon_set_count];
 	long desired_weapon_indices[k_unit_weapon_set_count];
 
-	match_assert(THIS_FILE, 4638, pickup_result);
+	match_assert(THIS_FILE, 4639, pickup_result);
 
 	for (long weapon_set_index = 0; weapon_set_index < k_unit_weapon_set_count; weapon_set_index++)
 	{
@@ -3906,7 +3908,7 @@ void player_find_action_context(long player_index, s_player_action_context *out_
 {
 	player_datum *player = player_get(player_index);
 
-	match_assert(THIS_FILE, 4943, out_action_context);
+	match_assert(THIS_FILE, 4944, out_action_context);
 
 	player_action_context_clear(out_action_context);
 
@@ -4004,8 +4006,8 @@ static void player_consider_vehicle_interaction(long player_index, long vehicle_
 				{
 					s_player_interaction interaction;
 
-					match_assert(THIS_FILE, 5097, found_unit_index!=NONE);
-					match_assert(THIS_FILE, 5098, found_seat_index!=NONE);
+					match_assert(THIS_FILE, 5098, found_unit_index!=NONE);
+					match_assert(THIS_FILE, 5099, found_seat_index!=NONE);
 
 					csmemset(&interaction, 0, sizeof(interaction));
 
@@ -4053,12 +4055,12 @@ static bool player_evaluate_interaction(long player_index, s_player_interaction 
 	player_datum *player = player_get(player_index);
 	bool success = false;
 
-	match_assert(THIS_FILE, 5037, interaction);
-	match_assert(THIS_FILE, 5038, current_interaction);
-	match_assert(THIS_FILE, 5039, player_interaction_valid(interaction));
-	match_assert(THIS_FILE, 5040, player_interaction_valid(current_interaction));
-	match_assert(THIS_FILE, 5041, object_try_and_get(interaction->object_index)!=NULL);
-	match_assert(THIS_FILE, 5042, player->unit_index!=NONE);
+	match_assert(THIS_FILE, 5038, interaction);
+	match_assert(THIS_FILE, 5039, current_interaction);
+	match_assert(THIS_FILE, 5040, player_interaction_valid(interaction));
+	match_assert(THIS_FILE, 5041, player_interaction_valid(current_interaction));
+	match_assert(THIS_FILE, 5042, object_try_and_get(interaction->object_index)!=NULL);
+	match_assert(THIS_FILE, 5043, player->unit_index!=NONE);
 
 	if (interaction->type > current_interaction->type)
 	{
@@ -4067,14 +4069,14 @@ static bool player_evaluate_interaction(long player_index, s_player_interaction 
 	else if (interaction->type == current_interaction->type)
 	{
 		real_point3d unit_origin;
-		real_point3d new_interaction_origin;
-		real_point3d current_interaction_origin;
+		real_point3d new_object_origin;
+		real_point3d old_object_origin;
 
 		object_get_origin(player->unit_index, &unit_origin);
-		object_get_origin(current_interaction->object_index, &current_interaction_origin);
-		object_get_origin(interaction->object_index, &new_interaction_origin);
+		object_get_origin(current_interaction->object_index, &old_object_origin);
+		object_get_origin(interaction->object_index, &new_object_origin);
 
-		success = distance_squared3d(&unit_origin, &new_interaction_origin) < distance_squared3d(&unit_origin, &current_interaction_origin);
+		success = distance_squared3d(&unit_origin, &new_object_origin) < distance_squared3d(&unit_origin, &old_object_origin);
 	}
 
 	if (success)
@@ -4180,7 +4182,7 @@ bool player_interaction_exists(long player_index, unsigned long object_type_mask
 {
 	bool interaction_exists = false;
 
-	match_assert(THIS_FILE, 5276, player_interaction_valid(interaction));
+	match_assert(THIS_FILE, 5277, player_interaction_valid(interaction));
 
 	object_datum const *object = (object_datum const *)object_try_and_get_unsafe_and_verify_type(interaction->object_index, _object_mask_all);
 	if (object != NULL)
@@ -4196,7 +4198,7 @@ static bool player_try_to_swap_weapons(long player_index, bool primary_weapon, s
 	player_datum const *player = player_get(player_index);
 	bool handled = false;
 
-	match_assert(THIS_FILE, 5295, player_interaction_valid(interaction));
+	match_assert(THIS_FILE, 5296, player_interaction_valid(interaction));
 
 	if ((interaction->type == _player_interaction_pick_up_weapon || interaction->type == _player_interaction_pick_up_multiplayer_weapon)
 		&& player_interaction_exists(player_index, _object_mask_weapon, interaction))
@@ -4332,7 +4334,7 @@ static bool player_handle_interaction_press(long player_index, s_player_interact
 	player_datum const *player = player_get(player_index);
 	bool handled = false;
 
-	match_assert(THIS_FILE, 5464, player_interaction_valid(interaction));
+	match_assert(THIS_FILE, 5465, player_interaction_valid(interaction));
 
 	switch (interaction->type)
 	{
@@ -4365,7 +4367,7 @@ static bool player_handle_interaction_held(long player_index, s_player_interacti
 	player_datum const *player = player_get(player_index);
 	bool handled = false;
 
-	match_assert(THIS_FILE, 5504, player_interaction_valid(interaction));
+	match_assert(THIS_FILE, 5505, player_interaction_valid(interaction));
 
 	switch (interaction->type)
 	{
@@ -4514,7 +4516,7 @@ static void player_handle_powerup_equipment(long player_index, long equipment_in
 				player_powerup_type = _player_powerup_full_spectrum_vision;
 				break;
 			default:
-				match_unreachable(THIS_FILE, 5672);
+				match_unreachable(THIS_FILE, 5673);
 			}
 
 			picked_up = player_handle_powerup(player_index, player_powerup_type, powerup_duration);
@@ -4548,7 +4550,7 @@ bool player_handle_powerup(long player_index, short powerup_type, short duration
 	player_datum *player = player_get(player_index);
 	bool handled = false;
 
-	match_assert(THIS_FILE, 5713, powerup_type>=0 && powerup_type<k_player_powerup_count);
+	match_assert(THIS_FILE, 5714, powerup_type>=0 && powerup_type<k_player_powerup_count);
 
 	if (powerup_type == _player_powerup_active_camouflage)
 	{
@@ -4583,7 +4585,7 @@ void player_handle_powerup_minor(long player_index, short powerup_type, short mi
 {
 	player_datum *player = player_get(player_index);
 
-	match_assert(THIS_FILE, 5758, powerup_type>=0 && powerup_type<k_player_powerup_count);
+	match_assert(THIS_FILE, 5759, powerup_type>=0 && powerup_type<k_player_powerup_count);
 
 	if (player->powerup_durations[powerup_type] == 0)
 	{
@@ -4741,19 +4743,21 @@ void players_validate_configuration(void)
 
 void players_build_persistent_player_options(game_options *options)
 {
-	long player_count = 0;
+	match_assert(THIS_FILE, 5980, options);
 
-	players_get_machines(&options->machines.machine_valid_mask, options->machines.machine_identifiers);
+	options->machines.machine_valid_mask = players_globals->machine_valid_mask;
+	csmemcpy(options->machines.machine_identifiers, players_globals->machine_identifiers, sizeof(options->machines.machine_identifiers));
 	options->machines.local_machine_exists = players_globals->local_machine_exists;
 	options->machines.local_machine_identifier = players_globals->local_machine_identifier;
+	long player_count = 0;
 	csmemset(options->players, 0, sizeof(options->players));
 
-	c_data_iterator<player_datum> player_iterator;
+	c_data_iterator<player_datum> iterator;
 
-	player_iterator.begin(player_data);
-	while (player_iterator.next() && player_count < NUMBEROF(options->players))
+	iterator.begin(player_data);
+	while (iterator.next() && player_count < NUMBEROF(options->players))
 	{
-		player_datum const *player = player_iterator.get_datum();
+		player_datum const *player = iterator.get_datum();
 		game_player_options *player_options = &options->players[player_count++];
 
 		player_options->valid = true;
@@ -4770,7 +4774,7 @@ void players_store_persistent_campaign_data_on_game_won(game_options *options)
 {
 	bool is_dervish = false;
 
-	match_assert(THIS_FILE, 6031, game_is_campaign());
+	match_assert(THIS_FILE, 6080, game_is_campaign());
 
 	for (long player_index = 0; player_index < k_maximum_players; player_index++)
 	{
@@ -4942,7 +4946,7 @@ s_persistent_campaign_player const *players_get_persistent_campaign_player_from_
 	s_persistent_campaign_player const *result = NULL;
 	bool is_dervish = false;
 
-	match_assert(THIS_FILE, 6176, game_is_campaign());
+	match_assert(THIS_FILE, 6225, game_is_campaign());
 
 	if (global_scenario_get()->players.count > 0)
 	{
@@ -5213,11 +5217,25 @@ void test_player_teleport(long user_index, long source_user_index)
 	}
 }
 
+#ifdef DEBUG
+bool player_spawn_in_editor(long player_index)
+{
+	player_datum *player = player_get(player_index);
+
+	match_assert(THIS_FILE, 6557, game_in_editor());
+
+	player_set_configuration(player_index, &player->desired_configuration);
+	players_update_activation();
+
+	return player_spawn(player_index);
+}
+#endif
+
 static void player_leave_game_internal(long player_index)
 {
 	player_datum *player = player_get(player_index);
 
-	match_assert(THIS_FILE, 6526, !TEST_BIT(player->flags, _player_left_game_bit));
+	match_assert(THIS_FILE, 6575, !TEST_BIT(player->flags, _player_left_game_bit));
 
 	if (player->unit_index != NONE)
 	{
@@ -5252,8 +5270,8 @@ static void player_leave_game_internal(long player_index)
 		{
 			unit_datum const *unit = iterator.get_datum();
 
-			match_assert(THIS_FILE, 6567, unit->unit.player_index!=player_index);
-			match_assert(THIS_FILE, 6568, unit->unit.predicted_player_index!=player_index);
+			match_assert(THIS_FILE, 6616, unit->unit.player_index!=player_index);
+			match_assert(THIS_FILE, 6617, unit->unit.predicted_player_index!=player_index);
 		}
 	}
 #endif
@@ -5272,7 +5290,7 @@ static void player_leave_game_internal(long player_index)
 	player->left_game_time = game_time_get();
 	SET_FLAG(player->flags, _player_active_in_game_bit, false);
 
-	match_assert(THIS_FILE, 6594, players_globals->players_in_game_count>0);
+	match_assert(THIS_FILE, 6643, players_globals->players_in_game_count>0);
 	players_globals->players_in_game_count--;
 
 	game_engine_player_left(player_index);
@@ -5283,11 +5301,11 @@ static void players_verify(void)
 {
 	if (game_in_progress())
 	{
-		match_assert(THIS_FILE, 6610, VALID_BITS(players_globals->machine_valid_mask, k_maximum_machines));
+		match_assert(THIS_FILE, 6659, VALID_BITS(players_globals->machine_valid_mask, k_maximum_machines));
 
 		if (players_globals->players_in_game_count > 0)
 		{
-			match_assert(THIS_FILE, 6613, players_globals->machine_valid_mask!=0);
+			match_assert(THIS_FILE, 6662, players_globals->machine_valid_mask!=0);
 		}
 
 		for (long machine_index = 0; machine_index < k_maximum_machines; machine_index++)
@@ -5298,7 +5316,7 @@ static void players_verify(void)
 				{
 					if (other_machine_index != machine_index && TEST_BIT(players_globals->machine_valid_mask, other_machine_index))
 					{
-						match_assert(THIS_FILE, 6631, memcmp(&players_globals->machine_identifiers[machine_index], &players_globals->machine_identifiers[other_machine_index], sizeof(struct s_machine_identifier))!=0);
+						match_assert(THIS_FILE, 6680, memcmp(&players_globals->machine_identifiers[machine_index], &players_globals->machine_identifiers[other_machine_index], sizeof(struct s_machine_identifier))!=0);
 					}
 				}
 			}
@@ -5308,15 +5326,15 @@ static void players_verify(void)
 		{
 			if (players_globals->local_machine_index != NONE)
 			{
-				match_assert(THIS_FILE, 6643, players_globals->local_machine_index>=0 && players_globals->local_machine_index<k_maximum_machines);
-				match_assert(THIS_FILE, 6644, TEST_BIT(players_globals->machine_valid_mask, players_globals->local_machine_index));
-				match_assert(THIS_FILE, 6645, memcmp(&players_globals->machine_identifiers[players_globals->local_machine_index], &players_globals->local_machine_identifier, sizeof(s_machine_identifier))==0);
+				match_assert(THIS_FILE, 6692, players_globals->local_machine_index>=0 && players_globals->local_machine_index<k_maximum_machines);
+				match_assert(THIS_FILE, 6693, TEST_BIT(players_globals->machine_valid_mask, players_globals->local_machine_index));
+				match_assert(THIS_FILE, 6694, memcmp(&players_globals->machine_identifiers[players_globals->local_machine_index], &players_globals->local_machine_identifier, sizeof(s_machine_identifier))==0);
 			}
 		}
 		else
 		{
-			match_assert(THIS_FILE, 6650, players_globals->local_machine_index==NONE);
-			match_assert(THIS_FILE, 6651, memcmp(&players_globals->local_machine_identifier, g_zero_buffer, sizeof(players_globals->local_machine_identifier))==0);
+			match_assert(THIS_FILE, 6699, players_globals->local_machine_index==NONE);
+			match_assert(THIS_FILE, 6700, memcmp(&players_globals->local_machine_identifier, g_zero_buffer, sizeof(players_globals->local_machine_identifier))==0);
 		}
 
 		{
@@ -5334,44 +5352,44 @@ static void players_verify(void)
 
 				if (TEST_BIT(player->flags, _player_left_game_bit))
 				{
-					match_assert(THIS_FILE, 6670, player->machine_index==NONE);
-					match_assert(THIS_FILE, 6671, memcmp(&player->machine_identifier, g_zero_buffer, sizeof(player->machine_identifier))==0);
-					match_assert(THIS_FILE, 6672, player->machine_user_index==NONE);
-					match_assert(THIS_FILE, 6673, player->machine_controller_index==k_no_controller);
+					match_assert(THIS_FILE, 6719, player->machine_index==NONE);
+					match_assert(THIS_FILE, 6720, memcmp(&player->machine_identifier, g_zero_buffer, sizeof(player->machine_identifier))==0);
+					match_assert(THIS_FILE, 6721, player->machine_user_index==NONE);
+					match_assert(THIS_FILE, 6722, player->machine_controller_index==k_no_controller);
 				}
 				else
 				{
-					match_assert(THIS_FILE, 6678, player->machine_index>=0 && player->machine_index<k_maximum_machines);
-					match_assert(THIS_FILE, 6679, TEST_BIT(players_globals->machine_valid_mask, player->machine_index));
-					match_assert(THIS_FILE, 6680, memcmp(&player->machine_identifier, &players_globals->machine_identifiers[player->machine_index], sizeof(player->machine_identifier))==0);
+					match_assert(THIS_FILE, 6727, player->machine_index>=0 && player->machine_index<k_maximum_machines);
+					match_assert(THIS_FILE, 6728, TEST_BIT(players_globals->machine_valid_mask, player->machine_index));
+					match_assert(THIS_FILE, 6729, memcmp(&player->machine_identifier, &players_globals->machine_identifiers[player->machine_index], sizeof(player->machine_identifier))==0);
 
-					match_assert(THIS_FILE, 6683, player->machine_user_index>=0 && player->machine_user_index<k_number_of_users);
-					match_assert(THIS_FILE, 6684, !TEST_BIT(machine_user_mask[player->machine_index], player->machine_user_index));
+					match_assert(THIS_FILE, 6732, player->machine_user_index>=0 && player->machine_user_index<k_number_of_users);
+					match_assert(THIS_FILE, 6733, !TEST_BIT(machine_user_mask[player->machine_index], player->machine_user_index));
 					SET_BIT(machine_user_mask[player->machine_index], player->machine_user_index, true);
 
-					match_assert(THIS_FILE, 6687, player->machine_controller_index>=0 && player->machine_controller_index<k_number_of_controllers);
-					match_assert(THIS_FILE, 6688, !TEST_BIT(machine_controller_mask[player->machine_index], player->machine_controller_index));
+					match_assert(THIS_FILE, 6736, player->machine_controller_index>=0 && player->machine_controller_index<k_number_of_controllers);
+					match_assert(THIS_FILE, 6737, !TEST_BIT(machine_controller_mask[player->machine_index], player->machine_controller_index));
 					SET_BIT(machine_controller_mask[player->machine_index], player->machine_controller_index, true);
 
 					if (player->user_index != NONE)
 					{
-						match_assert(THIS_FILE, 6694, player->user_index>=0 && player->user_index<k_number_of_users);
-						match_assert(THIS_FILE, 6695, players_globals->player_user_mapping[player->user_index]==player_iterator.get_index());
+						match_assert(THIS_FILE, 6743, player->user_index>=0 && player->user_index<k_number_of_users);
+						match_assert(THIS_FILE, 6744, players_globals->player_user_mapping[player->user_index]==player_iterator.get_index());
 
-						match_assert(THIS_FILE, 6697, player->controller_index>=0 && player->controller_index<k_number_of_controllers);
-						match_assert(THIS_FILE, 6698, players_globals->player_controller_mapping[player->controller_index]==player_iterator.get_index());
+						match_assert(THIS_FILE, 6746, player->controller_index>=0 && player->controller_index<k_number_of_controllers);
+						match_assert(THIS_FILE, 6747, players_globals->player_controller_mapping[player->controller_index]==player_iterator.get_index());
 
-						match_assert(THIS_FILE, 6700, player->user_index==player->machine_user_index);
-						match_assert(THIS_FILE, 6701, player->controller_index==player->machine_controller_index);
+						match_assert(THIS_FILE, 6749, player->user_index==player->machine_user_index);
+						match_assert(THIS_FILE, 6750, player->controller_index==player->machine_controller_index);
 
-						match_assert(THIS_FILE, 6703, players_globals->local_machine_exists);
-						match_assert(THIS_FILE, 6704, player->machine_index==players_globals->local_machine_index);
-						match_assert(THIS_FILE, 6705, memcmp(&player->machine_identifier, &players_globals->local_machine_identifier, sizeof(player->machine_identifier))==0);
+						match_assert(THIS_FILE, 6752, players_globals->local_machine_exists);
+						match_assert(THIS_FILE, 6753, player->machine_index==players_globals->local_machine_index);
+						match_assert(THIS_FILE, 6754, memcmp(&player->machine_identifier, &players_globals->local_machine_identifier, sizeof(player->machine_identifier))==0);
 					}
 					else
 					{
-						match_assert(THIS_FILE, 6709, player->controller_index==k_no_controller);
-						match_assert(THIS_FILE, 6710, player->machine_index!=players_globals->local_machine_index);
+						match_assert(THIS_FILE, 6758, player->controller_index==k_no_controller);
+						match_assert(THIS_FILE, 6759, player->machine_index!=players_globals->local_machine_index);
 					}
 				}
 
@@ -5385,7 +5403,7 @@ static void players_verify(void)
 
 						if (other_player_iterator.get_index() != player_iterator.get_index())
 						{
-							match_assert(THIS_FILE, 6725, memcmp(&player->player_identifier, &other_player->player_identifier, sizeof(player->player_identifier))!=0);
+							match_assert(THIS_FILE, 6774, memcmp(&player->player_identifier, &other_player->player_identifier, sizeof(player->player_identifier))!=0);
 						}
 					}
 				}
@@ -5401,20 +5419,20 @@ static void players_verify(void)
 				{
 					player_datum *player = player_get(players_globals->player_user_mapping[user_index]);
 
-					match_assert(THIS_FILE, 6743, !TEST_BIT(player->flags, _player_left_game_bit));
+					match_assert(THIS_FILE, 6792, !TEST_BIT(player->flags, _player_left_game_bit));
 
-					match_assert(THIS_FILE, 6745, player->user_index==user_index);
-					match_assert(THIS_FILE, 6746, player->controller_index>=0 && player->controller_index<k_number_of_controllers);
+					match_assert(THIS_FILE, 6794, player->user_index==user_index);
+					match_assert(THIS_FILE, 6795, player->controller_index>=0 && player->controller_index<k_number_of_controllers);
 
-					match_assert(THIS_FILE, 6748, players_globals->local_machine_index!=NONE);
-					match_assert(THIS_FILE, 6749, player->machine_index==players_globals->local_machine_index);
-					match_assert(THIS_FILE, 6750, player->machine_user_index==player->user_index);
-					match_assert(THIS_FILE, 6751, player->machine_controller_index==player->controller_index);
+					match_assert(THIS_FILE, 6797, players_globals->local_machine_index!=NONE);
+					match_assert(THIS_FILE, 6798, player->machine_index==players_globals->local_machine_index);
+					match_assert(THIS_FILE, 6799, player->machine_user_index==player->user_index);
+					match_assert(THIS_FILE, 6800, player->machine_controller_index==player->controller_index);
 
 					user_count++;
 				}
 			}
-			match_assert(THIS_FILE, 6756, players_globals->player_user_count==user_count);
+			match_assert(THIS_FILE, 6805, players_globals->player_user_count==user_count);
 		}
 
 		{
@@ -5426,20 +5444,20 @@ static void players_verify(void)
 				{
 					player_datum *player = player_get(players_globals->player_controller_mapping[controller_index]);
 
-					match_assert(THIS_FILE, 6770, !TEST_BIT(player->flags, _player_left_game_bit));
+					match_assert(THIS_FILE, 6819, !TEST_BIT(player->flags, _player_left_game_bit));
 
-					match_assert(THIS_FILE, 6772, player->controller_index==controller_index);
-					match_assert(THIS_FILE, 6773, player->user_index>=0 && player->user_index<k_number_of_users);
+					match_assert(THIS_FILE, 6821, player->controller_index==controller_index);
+					match_assert(THIS_FILE, 6822, player->user_index>=0 && player->user_index<k_number_of_users);
 
-					match_assert(THIS_FILE, 6775, players_globals->local_machine_index!=NONE);
-					match_assert(THIS_FILE, 6776, player->machine_index==players_globals->local_machine_index);
-					match_assert(THIS_FILE, 6777, player->machine_user_index==player->user_index);
-					match_assert(THIS_FILE, 6778, player->machine_controller_index==player->controller_index);
+					match_assert(THIS_FILE, 6824, players_globals->local_machine_index!=NONE);
+					match_assert(THIS_FILE, 6825, player->machine_index==players_globals->local_machine_index);
+					match_assert(THIS_FILE, 6826, player->machine_user_index==player->user_index);
+					match_assert(THIS_FILE, 6827, player->machine_controller_index==player->controller_index);
 
 					controller_count++;
 				}
 			}
-			match_assert(THIS_FILE, 6783, players_globals->player_controller_count==controller_count);
+			match_assert(THIS_FILE, 6832, players_globals->player_controller_count==controller_count);
 		}
 	}
 }
@@ -5451,8 +5469,8 @@ static void players_remap_local_machine(s_machine_identifier const *local_machin
 	long player_to_user_table[k_maximum_players];
 	e_controller_index player_to_controller_table[k_maximum_players];
 
-	match_assert(THIS_FILE, 6802, local_machine_identifier);
-	match_assert(THIS_FILE, 6803, local_players);
+	match_assert(THIS_FILE, 6851, local_machine_identifier);
+	match_assert(THIS_FILE, 6852, local_players);
 
 	players_verify();
 
@@ -5479,7 +5497,7 @@ static void players_remap_local_machine(s_machine_identifier const *local_machin
 				long player_absolute_index = player_iterator.get_absolute_index();
 				player_datum *player = player_iterator.get_datum();
 
-				match_assert(THIS_FILE, 6833, player_absolute_index>=0 && player_absolute_index<k_maximum_players);
+				match_assert(THIS_FILE, 6893, player_absolute_index>=0 && player_absolute_index<k_maximum_players);
 
 				if (player_to_local_player_table[player_absolute_index] == NONE)
 				{
@@ -5491,8 +5509,8 @@ static void players_remap_local_machine(s_machine_identifier const *local_machin
 						{
 							bool match = false;
 
-							match_assert(THIS_FILE, 6849, local_player->user_index>=0 && local_player->user_index<k_number_of_users);
-							match_assert(THIS_FILE, 6850, local_player->controller_index>=0 && local_player->controller_index<k_number_of_controllers);
+							match_assert(THIS_FILE, 6909, local_player->user_index>=0 && local_player->user_index<k_number_of_users);
+							match_assert(THIS_FILE, 6910, local_player->controller_index>=0 && local_player->controller_index<k_number_of_controllers);
 
 							switch (pass_index)
 							{
@@ -5516,9 +5534,9 @@ static void players_remap_local_machine(s_machine_identifier const *local_machin
 								player_to_user_table[player_absolute_index] = local_player->user_index;
 								player_to_controller_table[player_absolute_index] = local_player->controller_index;
 
-								match_assert(THIS_FILE, 6879, !TEST_BIT(local_player_used_mask, local_player_index));
-								match_assert(THIS_FILE, 6880, !TEST_BIT(local_user_mask, local_player->user_index));
-								match_assert(THIS_FILE, 6881, !TEST_BIT(local_controller_mask, local_player->controller_index));
+								match_assert(THIS_FILE, 6939, !TEST_BIT(local_player_used_mask, local_player_index));
+								match_assert(THIS_FILE, 6940, !TEST_BIT(local_user_mask, local_player->user_index));
+								match_assert(THIS_FILE, 6941, !TEST_BIT(local_controller_mask, local_player->controller_index));
 
 								SET_BIT(local_player_used_mask, local_player_index, true);
 								SET_BIT(local_user_mask, local_player->user_index, true);
@@ -5542,7 +5560,7 @@ static void players_remap_local_machine(s_machine_identifier const *local_machin
 				long player_absolute_index = player_iterator.get_absolute_index();
 				player_datum *player = player_iterator.get_datum();
 
-				match_assert(THIS_FILE, 6905, player_absolute_index>=0 && player_absolute_index<k_maximum_players);
+				match_assert(THIS_FILE, 6965, player_absolute_index>=0 && player_absolute_index<k_maximum_players);
 
 				if (player_to_local_player_table[player_absolute_index] == NONE && player->user_index != NONE)
 				{
@@ -5564,7 +5582,7 @@ static void players_remap_local_machine(s_machine_identifier const *local_machin
 							}
 						}
 					}
-					match_assert(THIS_FILE, 6939, controller_index!=k_no_controller);
+					match_assert(THIS_FILE, 6999, controller_index!=k_no_controller);
 
 					/* its own user, then any */
 					for (pass_index = 0; pass_index < k_number_of_remap_user_passes && user_index == NONE; pass_index++)
@@ -5579,13 +5597,13 @@ static void players_remap_local_machine(s_machine_identifier const *local_machin
 							}
 						}
 					}
-					match_assert(THIS_FILE, 6961, user_index!=NONE);
+					match_assert(THIS_FILE, 7021, user_index!=NONE);
 
 					player_to_user_table[player_absolute_index] = user_index;
 					player_to_controller_table[player_absolute_index] = controller_index;
 
-					match_assert(THIS_FILE, 6966, !TEST_BIT(local_user_mask, user_index));
-					match_assert(THIS_FILE, 6967, !TEST_BIT(local_controller_mask, controller_index));
+					match_assert(THIS_FILE, 7026, !TEST_BIT(local_user_mask, user_index));
+					match_assert(THIS_FILE, 7027, !TEST_BIT(local_controller_mask, controller_index));
 
 					SET_BIT(local_user_mask, user_index, true);
 					SET_BIT(local_controller_mask, controller_index, true);
@@ -5596,10 +5614,10 @@ static void players_remap_local_machine(s_machine_identifier const *local_machin
 
 	if (players_globals->local_machine_index != NONE)
 	{
-		match_assert(THIS_FILE, 6978, players_globals->local_machine_exists);
-		match_assert(THIS_FILE, 6979, players_globals->local_machine_index>=0 && players_globals->local_machine_index<k_maximum_machines);
-		match_assert(THIS_FILE, 6980, TEST_BIT(players_globals->machine_valid_mask, players_globals->local_machine_index));
-		match_assert(THIS_FILE, 6981, memcmp(&players_globals->machine_identifiers[players_globals->local_machine_index], &players_globals->local_machine_identifier, sizeof(players_globals->local_machine_identifier))==0);
+		match_assert(THIS_FILE, 7038, players_globals->local_machine_exists);
+		match_assert(THIS_FILE, 7039, players_globals->local_machine_index>=0 && players_globals->local_machine_index<k_maximum_machines);
+		match_assert(THIS_FILE, 7040, TEST_BIT(players_globals->machine_valid_mask, players_globals->local_machine_index));
+		match_assert(THIS_FILE, 7041, memcmp(&players_globals->machine_identifiers[players_globals->local_machine_index], &players_globals->local_machine_identifier, sizeof(players_globals->local_machine_identifier))==0);
 
 		{
 			c_data_iterator<player_datum> player_iterator;
@@ -5611,8 +5629,8 @@ static void players_remap_local_machine(s_machine_identifier const *local_machin
 
 				if (player->user_index != NONE)
 				{
-					match_assert(THIS_FILE, 6994, player->machine_index==players_globals->local_machine_index);
-					match_assert(THIS_FILE, 6995, memcmp(&player->machine_identifier, &players_globals->local_machine_identifier, sizeof(player->machine_identifier))==0);
+					match_assert(THIS_FILE, 7054, player->machine_index==players_globals->local_machine_index);
+					match_assert(THIS_FILE, 7055, memcmp(&player->machine_identifier, &players_globals->local_machine_identifier, sizeof(player->machine_identifier))==0);
 
 					player->machine_identifier = *local_machine_identifier;
 				}
@@ -5643,12 +5661,12 @@ static void players_remap_local_machine(s_machine_identifier const *local_machin
 			long player_absolute_index = player_iterator.get_absolute_index();
 			player_datum *player = player_iterator.get_datum();
 
-			match_assert(THIS_FILE, 7027, player_absolute_index>=0 && player_absolute_index<k_maximum_players);
+			match_assert(THIS_FILE, 7087, player_absolute_index>=0 && player_absolute_index<k_maximum_players);
 
 			if (player->user_index != NONE)
 			{
-				match_assert(THIS_FILE, 7031, player_to_user_table[player_absolute_index]>=0 && player_to_user_table[player_absolute_index]<k_number_of_users);
-				match_assert(THIS_FILE, 7032, player_to_controller_table[player_absolute_index]>=0 && player_to_controller_table[player_absolute_index]<k_number_of_controllers);
+				match_assert(THIS_FILE, 7091, player_to_user_table[player_absolute_index]>=0 && player_to_user_table[player_absolute_index]<k_number_of_users);
+				match_assert(THIS_FILE, 7092, player_to_controller_table[player_absolute_index]>=0 && player_to_controller_table[player_absolute_index]<k_number_of_controllers);
 
 				if (player->user_index == player_to_user_table[player_absolute_index] &&
 					player->controller_index == player_to_controller_table[player_absolute_index])
@@ -5676,26 +5694,29 @@ static void players_remap_local_machine(s_machine_identifier const *local_machin
 			long player_absolute_index = player_iterator.get_absolute_index();
 			player_datum *player = player_iterator.get_datum();
 
-			match_assert(THIS_FILE, 7064, player_absolute_index>=0 && player_absolute_index<k_maximum_players);
+			match_assert(THIS_FILE, 7124, player_absolute_index>=0 && player_absolute_index<k_maximum_players);
 
 			if (player_to_user_table[player_absolute_index] != NONE)
 			{
+				match_assert(THIS_FILE, 7127, player_to_user_table[player_absolute_index]>=0 && player_to_user_table[player_absolute_index]<k_number_of_users);
+				match_assert(THIS_FILE, 7128, player_to_controller_table[player_absolute_index]>=0 && player_to_controller_table[player_absolute_index]<k_number_of_controllers);
+
 				player->machine_identifier = *local_machine_identifier;
 				player->machine_index = (short)players_globals->local_machine_index;
 
 				if (player->user_index != NONE)
 				{
-					match_assert(THIS_FILE, 7074, player->user_index==player_to_user_table[player_absolute_index]);
-					match_assert(THIS_FILE, 7075, player->user_index==player->machine_user_index);
-					match_assert(THIS_FILE, 7076, player->controller_index==player_to_controller_table[player_absolute_index]);
-					match_assert(THIS_FILE, 7077, player->controller_index==player->machine_controller_index);
+					match_assert(THIS_FILE, 7137, player->user_index==player_to_user_table[player_absolute_index]);
+					match_assert(THIS_FILE, 7138, player->user_index==player->machine_user_index);
+					match_assert(THIS_FILE, 7139, player->controller_index==player_to_controller_table[player_absolute_index]);
+					match_assert(THIS_FILE, 7140, player->controller_index==player->machine_controller_index);
 				}
 				else
 				{
-					match_assert(THIS_FILE, 7082, player->machine_user_index==NONE);
-					match_assert(THIS_FILE, 7083, player->machine_controller_index==k_no_controller);
-					match_assert(THIS_FILE, 7084, player->user_index==NONE);
-					match_assert(THIS_FILE, 7085, player->controller_index==k_no_controller);
+					match_assert(THIS_FILE, 7145, player->machine_user_index==NONE);
+					match_assert(THIS_FILE, 7146, player->machine_controller_index==k_no_controller);
+					match_assert(THIS_FILE, 7147, player->user_index==NONE);
+					match_assert(THIS_FILE, 7148, player->controller_index==k_no_controller);
 
 					player->machine_user_index = (short)player_to_user_table[player_absolute_index];
 					player->machine_controller_index = player_to_controller_table[player_absolute_index];
@@ -5790,7 +5811,7 @@ bool clan_identifier_is_valid(s_clan_identifier const *clan_id)
 
 void player_configuration_initialize(s_player_configuration *player_data)
 {
-	match_assert(THIS_FILE, 7206, player_data);
+	match_assert(THIS_FILE, 7269, player_data);
 
 	csmemset(player_data, 0, sizeof(*player_data));
 	player_appearance_initialize(&player_data->appearance);
@@ -5807,7 +5828,7 @@ void player_configuration_initialize(s_player_configuration *player_data)
 
 void player_information_initialize(s_player_information *player_data)
 {
-	match_assert(THIS_FILE, 7223, player_data);
+	match_assert(THIS_FILE, 7286, player_data);
 
 	csmemset(&player_data->identifier, 0, sizeof(player_data->identifier));
 	player_configuration_initialize(&player_data->configuration);

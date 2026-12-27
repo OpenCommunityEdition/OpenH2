@@ -11,11 +11,15 @@
 #include "render/render_debug.h"
 #include "scenario/scenario.h"
 #include "scenario/wind.h"
+#include "tag_files/tag_defaults.h"
+#include "tag_files/tag_group_tags.h"
+#include "tag_files/tag_groups.h"
 
 /* ---------- constants */
 
 #define THIS_FILE "\\halo2\\source\\physics\\point_physics.cpp"
 
+#define SQUARE_CENTIMETERS_PER_SQUARE_METER 10000.0f
 #define KILOGRAMS_PER_GRAM 0.001f
 #define SPHERE_VOLUME_OVER_RADIUS_CUBED 4.1887903f
 #define CUBIC_CENTIMETERS_PER_WORLD_UNIT_CUBED 28316848.0f
@@ -75,7 +79,58 @@ struct point_physics_definition
 real point_physics_definition_get_mass(point_physics_definition *physics, real radius);
 point_physics_definition *point_physics_definition_interpolate(point_physics_definition const *physics1, point_physics_definition const *physics2, real t, point_physics_definition *result);
 
+#ifdef TAG_BUILD
+static bool point_physics_postprocess(long tag_index, point_physics_definition *definition, bool for_editing);
+#endif
 static void render_debug_point_physics(point_physics_definition const *definition, real_point3d const *position, real radius);
+
+/* ---------- definitions */
+
+#ifdef TAG_BUILD
+TAG_REFERENCE_DEFINITION(global_point_physics_reference, POINT_PHYSICS_DEFINITION_TAG);
+
+TAG_FLAGS(point_physics_flags, NUMBER_OF_POINT_PHYSICS_DEFINITION_FLAGS)
+{
+	"UNUSED",
+	"collides with structures",
+	"collides with water surface",
+	"uses simple wind#the wind on this point won't have high-frequency variations",
+	"uses damped wind#the wind on this point will be artificially slow",
+	"no gravity#the point is not affected by gravity"
+};
+
+TAG_GROUP_FULL(point_physics, POINT_PHYSICS_DEFINITION_TAG, 1, sizeof(struct point_physics_definition), FLAG(_tag_group_can_be_reloaded_bit), NONE, NULL, point_physics_postprocess, NULL, NULL, handle_missing_point_physics)
+{
+	{ _field_long_flags, "flags", &point_physics_flags },
+	FIELD_PAD(7 * sizeof(long)),
+	{ _field_real, "density:g/mL" },
+	{ _field_real, "air friction" },
+	{ _field_real, "water friction" },
+	{ _field_real, "surface friction#when hitting the ground or interior, percentage of velocity lost in one collision" },
+	{ _field_real, "elasticity#0.0 is inelastic collisions (no bounce) 1.0 is perfectly elastic (reflected velocity equals incoming velocity)" },
+	FIELD_PAD(3 * sizeof(long)),
+	FIELD_EXPLANATION("Densities (g/mL)",
+		"air        0.0011 (g/mL)\n"
+		"snow       0.128\n"
+		"cork       0.24\n"
+		"cedar      0.43\n"
+		"oak        0.866\n"
+		"ice        0.897\n"
+		"water      1.0\n"
+		"soil       1.1\n"
+		"cotton     1.491\n"
+		"dry earth  1.52\n"
+		"sand       1.7\n"
+		"granite    2.4\n"
+		"glass      2.5\n"
+		"iron       7.65\n"
+		"steel      7.77\n"
+		"lead       11.37\n"
+		"uranium    18.74\n"
+		"gold       19.3\n"),
+	FIELD_TERMINATOR
+};
+#endif
 
 /* ---------- globals */
 
@@ -103,6 +158,25 @@ void point_physics_initialize_for_new_map(void)
 void point_physics_dispose_from_old_map(void)
 {
 }
+
+#ifdef TAG_BUILD
+static bool point_physics_postprocess(
+	long tag_index,
+	point_physics_definition *definition,
+	bool for_editing)
+{
+	if (!for_editing)
+	{
+		definition->air_friction *= SQUARE_CENTIMETERS_PER_SQUARE_METER;
+		definition->water_friction *= SQUARE_CENTIMETERS_PER_SQUARE_METER;
+		definition->runtime_water_buoyancy_scale = 1.0f;
+		definition->runtime_air_buoyancy_scale = 1.0f;
+		definition->runtime_mass_over_radius_cubed = KILOGRAMS_PER_GRAM * definition->density * SPHERE_VOLUME_OVER_RADIUS_CUBED * CUBIC_CENTIMETERS_PER_WORLD_UNIT_CUBED;
+	}
+
+	return true;
+}
+#endif
 
 real point_physics_definition_get_mass(
 	point_physics_definition *physics,

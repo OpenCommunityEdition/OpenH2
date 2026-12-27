@@ -74,6 +74,10 @@ bool nonheap_compare_function(void const *key1, void const *key2);
 void debug_memory_manager_initialize(void);
 void debug_memory_manager_dispose(void);
 bool debug_pointer_valid(void *pointer);
+#ifndef _XBOX
+long debug_memory_get_minidump_block_count(void);
+void debug_memory_write_to_minidump_stream(class c_minidump_stream *minidump_stream);
+#endif
 unsigned int debug_get_used_memory_size(void *pointer, char const *source_file, long source_line);
 void *debug_realloc(void *old_user_pointer, unsigned int new_size, long alignment_bits, char const *source_file, long source_line, char const *type, char const *subtype, char const *name);
 void debug_track_nonheap_alloc(void const *nonheap_resource, unsigned int size, debug_memory_type memory_type, char const *source_file, long source_line, char const *type, char const *subtype, char const *name);

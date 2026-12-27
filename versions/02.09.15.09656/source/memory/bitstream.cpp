@@ -14,6 +14,10 @@
 
 #define THIS_FILE "\\halo2\\source\\memory\\bitstream.cpp"
 
+/* ---------- macros */
+
+#define strnlen csstrnlen
+
 enum
 {
 	k_bitstream_debug_sentinel = 'debg',
@@ -508,8 +512,7 @@ void c_bitstream::write_string(char const *debug_string, char const *string, lon
 	match_assert(THIS_FILE, 722, writing());
 	match_assert(THIS_FILE, 723, string);
 	match_assert(THIS_FILE, 724, max_string_size>0);
-	match_vassert(THIS_FILE, 725, csstrnlen(string, max_string_size) < max_string_size,
-		"strnlen(string, max_string_size)<max_string_size");
+	match_assert(THIS_FILE, 725, strnlen(string, max_string_size)<max_string_size);
 
 	if (m_structure_descriptions_enabled)
 	{

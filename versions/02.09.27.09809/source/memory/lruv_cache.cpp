@@ -246,18 +246,18 @@ bool lruv_persist(s_lruv_cache const *cache, c_persist_stream *persist_stream)
 
 	if (persist_stream)
 	{
-		s_lruv_persist_header header;
+		s_lruv_persist_header persist_header;
 
-		header.name = cache->name;
-		header.hole_algorithm = cache->hole_algorithm;
-		header.page_count = cache->page_count;
-		header.page_size_bits = cache->page_size_bits;
-		header.frame_index = cache->frame_index;
-		header.first_block_index = cache->first_block_index;
-		header.last_block_index = cache->last_block_index;
-		header.signature = cache->signature;
+		persist_header.name = cache->name;
+		persist_header.hole_algorithm = cache->hole_algorithm;
+		persist_header.page_count = cache->page_count;
+		persist_header.page_size_bits = cache->page_size_bits;
+		persist_header.frame_index = cache->frame_index;
+		persist_header.first_block_index = cache->first_block_index;
+		persist_header.last_block_index = cache->last_block_index;
+		persist_header.signature = cache->signature;
 
-		if (!persist_stream->write(&header, sizeof(header)))
+		if (!persist_stream->write(&persist_header, sizeof(persist_header)))
 		{
 			goto done;
 		}
@@ -268,9 +268,9 @@ bool lruv_persist(s_lruv_cache const *cache, c_persist_stream *persist_stream)
 		}
 
 		{
-			unsigned long footer_signature = LRUV_CACHE_FOOTER_SIGNATURE;
+			unsigned long lruv_persist_footer_tag = LRUV_CACHE_FOOTER_SIGNATURE;
 
-			if (!persist_stream->write(&footer_signature, sizeof(footer_signature)))
+			if (!persist_stream->write(&lruv_persist_footer_tag, sizeof(lruv_persist_footer_tag)))
 			{
 				goto done;
 			}
@@ -289,37 +289,37 @@ bool lruv_restore(s_lruv_cache *cache, c_persist_stream *persist_stream, bool al
 
 	if (persist_stream)
 	{
-		s_lruv_persist_header header;
+		s_lruv_persist_header persist_header;
 
-		if (!persist_stream->read(&header, sizeof(header)))
+		if (!persist_stream->read(&persist_header, sizeof(persist_header)))
 		{
 			goto done;
 		}
 
-		if (header.signature != cache->signature)
+		if (persist_header.signature != cache->signature)
 		{
 			goto done;
 		}
 
-		if (!header.name.is_equal(cache->name.get_string()))
+		if (!persist_header.name.is_equal(cache->name.get_string()))
 		{
 			goto done;
 		}
 
 		/* The header is compared with itself, not with the cache. */
-		if (header.page_size_bits != header.page_size_bits)
+		if (persist_header.page_size_bits != persist_header.page_size_bits)
 		{
 			goto done;
 		}
 
-		if (!IN_RANGE(header.hole_algorithm, 0, k_number_of_lruv_hole_algorithms - 1))
+		if (!IN_RANGE(persist_header.hole_algorithm, 0, k_number_of_lruv_hole_algorithms - 1))
 		{
 			goto done;
 		}
 
-		if (allow_resize && header.page_count > cache->page_count)
+		if (allow_resize && persist_header.page_count > cache->page_count)
 		{
-			lruv_resize(cache, header.page_count);
+			lruv_resize(cache, persist_header.page_count);
 		}
 
 		if (!data_restore(cache->blocks, persist_stream, NULL))
@@ -327,30 +327,30 @@ bool lruv_restore(s_lruv_cache *cache, c_persist_stream *persist_stream, bool al
 			goto done;
 		}
 
-		cache->frame_index = header.frame_index;
-		cache->first_block_index = header.first_block_index;
-		cache->last_block_index = header.last_block_index;
-		cache->hole_algorithm = header.hole_algorithm;
+		cache->frame_index = persist_header.frame_index;
+		cache->first_block_index = persist_header.first_block_index;
+		cache->last_block_index = persist_header.last_block_index;
+		cache->hole_algorithm = persist_header.hole_algorithm;
 
 		{
-			unsigned long footer_signature = LRUV_CACHE_FOOTER_SIGNATURE;
+			unsigned long lruv_persist_footer_tag = LRUV_CACHE_FOOTER_SIGNATURE;
 
-			if (!persist_stream->read(&footer_signature, sizeof(footer_signature)))
+			if (!persist_stream->read(&lruv_persist_footer_tag, sizeof(lruv_persist_footer_tag)))
 			{
 				goto done;
 			}
 		}
 
-		if (header.page_count > cache->page_count)
+		if (persist_header.page_count > cache->page_count)
 		{
-			c_data_iterator<s_lruv_cache_block> iterator;
+			c_data_iterator<s_lruv_cache_block> block_iterator;
 
-			iterator.begin(cache->blocks);
-			while (iterator.next())
+			block_iterator.begin(cache->blocks);
+			while (block_iterator.next())
 			{
-				s_lruv_cache_block *block = iterator.get_datum();
+				s_lruv_cache_block *block = block_iterator.get_datum();
 
-				if (block->first_page_index + block->page_count > header.page_count)
+				if (block->first_page_index + block->page_count > persist_header.page_count)
 				{
 					goto done;
 				}
@@ -487,7 +487,9 @@ long lruv_block_new(s_lruv_cache *cache, long size, long minimum_age)
 						block_index = block->next_block_index;
 						page_index = block->first_page_index + block->page_count;
 
+#ifdef _XBOX
 						_mm_prefetch((char const *)&((s_lruv_cache_block *)cache->blocks->data)[DATUM_INDEX_TO_ABSOLUTE_INDEX(block_index)], _MM_HINT_T0);
+#endif
 					}
 					else
 					{
@@ -509,7 +511,9 @@ long lruv_block_new(s_lruv_cache *cache, long size, long minimum_age)
 					{
 						s_lruv_cache_hole *hole = &holes[hole_index];
 
+#ifdef _XBOX
 						_mm_prefetch((char const *)&holes[(hole_index + 1) % k_maximum_lruv_cache_holes], _MM_HINT_T0);
+#endif
 
 						if (last_used_frame_index > hole->last_used_frame_index)
 						{
@@ -872,20 +876,20 @@ bool lruv_has_locked_proc(s_lruv_cache const *cache)
 
 void lruv_debug_to_file(char const *path, char const *failed_allocation_name, long failed_allocation_size, s_lruv_cache *cache, lruv_header_proc header_proc, lruv_name_block_proc name_block_proc)
 {
-	FILE *file;
+	FILE *stream;
 
 	lruv_cache_verify(cache, true);
 
-	file = fopen(path, "w+");
-	if (file)
+	stream = fopen(path, "w+");
+	if (stream)
 	{
 		long block_index;
 		long page_index;
 
-		fprintf(file, "%s\n", shell_get_version());
-		fprintf(file, "%s (v1: only blocks used this frame are locked)\n", cache->name.get_string());
-		header_proc(file);
-		fprintf(file, "\n#%d pages, each #%d bytes\n#%d blocks at frame index #%d\nfailed allocation of \"%s\" was #%d bytes (#%d pages)\n\n",
+		fprintf(stream, "%s\n", shell_get_version());
+		fprintf(stream, "%s (v1: only blocks used this frame are locked)\n", cache->name.get_string());
+		header_proc(stream);
+		fprintf(stream, "\n#%d pages, each #%d bytes\n#%d blocks at frame index #%d\nfailed allocation of \"%s\" was #%d bytes (#%d pages)\n\n",
 			cache->page_count,
 			FLAG(cache->page_size_bits),
 			cache->blocks->actual_count,
@@ -936,11 +940,11 @@ void lruv_debug_to_file(char const *path, char const *failed_allocation_name, lo
 				}
 			}
 
-			fprintf(file, "%s % 5d% 5d %s\n", locked ? "L" : " ", page_count, age >= 0 && age < 9999 ? age : 9999, name ? name : "");
+			fprintf(stream, "%s % 5d% 5d %s\n", locked ? "L" : " ", page_count, age >= 0 && age < 9999 ? age : 9999, name ? name : "");
 		}
 
-		fprintf(file, "\n");
-		fclose(file);
+		fprintf(stream, "\n");
+		fclose(stream);
 	}
 }
 
@@ -1078,19 +1082,18 @@ void lruv_render_page_usage(s_lruv_cache *cache, char const *header, lruv_page_u
 			{
 				long x = render.camera.window_bounds.x0 + page_index % row_width;
 				long y = render.camera.window_bounds.y0 + y_start + 10 * (page_index / row_width * row_count + row);
-				point2d start;
-				point2d end;
+				point2d line_point[2];
 				real_argb_color color_argb;
 
-				start.x = x;
-				start.y = y;
-				end.x = x;
-				end.y = y + 10;
+				line_point[0].x = x;
+				line_point[0].y = y;
+				line_point[1].x = x;
+				line_point[1].y = y + 10;
 
 				color_argb.rgb = *color;
 				color_argb.alpha = 1.0f;
 
-				rasterizer_debug_line_screenspace(&start, &end, &color_argb, NULL);
+				rasterizer_debug_line_screenspace(&line_point[0], &line_point[1], &color_argb, NULL);
 			}
 		}
 	}

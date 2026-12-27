@@ -223,7 +223,7 @@ bool rasterizer_visible_section_part_build(
 
 		switch (visible_section->geometry_classification)
 		{
-		case _geometry_classification_worldspace:
+		case _geometry_classification_world:
 			geometry->geometry_type = _rendered_geometry_type_rigid;
 			break;
 		case _geometry_classification_rigid_boned:
@@ -247,7 +247,7 @@ bool rasterizer_visible_section_part_build(
 		match_assert(THIS_FILE, 266, geometry->implementation_index!=(byte)NONE);
 
 		geometry->pass_implementation = shader_get_pass_implementation(shader_index, level_of_detail, layer_index, pass_index, geometry->implementation_index);
-		geometry->vertex_shader_class = rasterizer_get_vertex_shader_class(geometry->pass_implementation->vertex_shader_index, section_info->geometry_classification,
+		geometry->vertex_shader_class = rasterizer_get_vertex_shader_class(geometry->pass_implementation->vertex_shader_index, section_info->geometry_classification_OLD,
 			geometry_part_type_is_opaque(part->type) ? section_info->opaque_maximum_nodes_per_vertex : section_info->transparent_maximum_nodes_per_vertex);
 		geometry->extern_info = visible_section->extern_info;
 		success = success && rasterizer_vertex_shader_classification_exists(geometry->pass_implementation->vertex_shader_index, geometry->vertex_shader_class);
@@ -409,7 +409,7 @@ void rasterizer_visible_section_part_render(
 				}
 			}
 
-			bool refraction = TEST_BIT(geometry->pass_implementation->flags, _shader_pass_implementation_refraction_bit);
+			bool refraction = TEST_BIT(geometry->pass_implementation->required_texture_externs, _shader_pass_implementation_refraction_bit);
 			if (refraction)
 			{
 				c_water_renderer::render_refraction();
@@ -685,9 +685,9 @@ static long rasterizer_visible_section_submit_indices(
 
 	if (!subparts)
 	{
-		index_count = part->strip_length;
+		index_count = part->indices_length;
 		rasterizer_submit_indices(strips ? D3DPT_TRIANGLESTRIP : D3DPT_TRIANGLELIST,
-			TAG_BLOCK_GET_ELEMENT(&section->indices, part->strip_start_index, word), part->strip_length, shader_index);
+			TAG_BLOCK_GET_ELEMENT(&section->indices, part->indices_start_index, word), part->indices_length, shader_index);
 	}
 	else if (strips)
 	{
@@ -697,8 +697,8 @@ static long rasterizer_visible_section_submit_indices(
 			{
 				geometry_subpart const *subpart = TAG_BLOCK_GET_ELEMENT(&section->subparts, subpart_index, geometry_subpart);
 
-				index_count += subpart->strip_length;
-				rasterizer_submit_indices(D3DPT_TRIANGLESTRIP, TAG_BLOCK_GET_ELEMENT(&section->indices, subpart->strip_start_index, word), subpart->strip_length, shader_index);
+				index_count += subpart->indices_length;
+				rasterizer_submit_indices(D3DPT_TRIANGLESTRIP, TAG_BLOCK_GET_ELEMENT(&section->indices, subpart->indices_start_index, word), subpart->indices_length, shader_index);
 			}
 		}
 	}
@@ -715,19 +715,19 @@ static long rasterizer_visible_section_submit_indices(
 
 				if (range_start == NONE)
 				{
-					range_start = subpart->strip_start_index;
-					range_end = subpart->strip_start_index + subpart->strip_length - 1;
+					range_start = subpart->indices_start_index;
+					range_end = subpart->indices_start_index + subpart->indices_length - 1;
 				}
-				else if (subpart->strip_start_index != range_end + 1)
+				else if (subpart->indices_start_index != range_end + 1)
 				{
 					rasterizer_submit_indices(D3DPT_TRIANGLELIST, TAG_BLOCK_GET_ELEMENT(&section->indices, range_start, word), range_end - range_start + 1, shader_index);
 					index_count += range_end - range_start + 1;
-					range_start = subpart->strip_start_index;
-					range_end = subpart->strip_start_index + subpart->strip_length - 1;
+					range_start = subpart->indices_start_index;
+					range_end = subpart->indices_start_index + subpart->indices_length - 1;
 				}
 				else
 				{
-					range_end = subpart->strip_start_index + subpart->strip_length - 1;
+					range_end = subpart->indices_start_index + subpart->indices_length - 1;
 				}
 			}
 		}

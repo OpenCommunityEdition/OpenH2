@@ -95,6 +95,9 @@ struct rasterizer_vertex_buffer;
 /* ---------- prototypes */
 
 void rasterizer_profile_set_mode(long mode);
+#ifdef TAG_BUILD
+void rasterizer_profile_set_shader_dirty_flag(void);
+#endif
 char const *rasterizer_profile_get_description(long profile);
 char const *rasterizer_profile_get_stall_description(long stall_type);
 real rasterizer_profile_query_gpu_time(long profile, long *occurrence);

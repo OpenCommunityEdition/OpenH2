@@ -547,13 +547,13 @@ void *tag_get(unsigned long expected_group_tag, long tag_index)
 		group->parent_group_tags[0] != expected_group_tag &&
 		group->parent_group_tags[1] != expected_group_tag)
 	{
-		char expected_group_string[16];
-		char group_string[16];
+		char group_tag_string[16];
+		char instance_tag_string[16];
 
 		match_vassert(THIS_FILE, 642, false, csnzprintf(temporary, sizeof(temporary),
 			"expected tag group '%s' but got '%s' for %08x",
-			tag_to_string(expected_group_tag, expected_group_string),
-			tag_to_string(tag_instance->group_tag, group_string),
+			tag_to_string(expected_group_tag, group_tag_string),
+			tag_to_string(tag_instance->group_tag, instance_tag_string),
 			tag_index));
 	}
 
@@ -1016,7 +1016,7 @@ real cache_file_map_progress_helper(e_scenario_type scenario_type, char const *m
 unsigned long compute_realtime_checksum(char *buffer, int len)
 {
 	/* The checksum of an odd number of quadwords starts with this. */
-	byte odd_seed[8] = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80 };
+	byte xor_code[8] = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80 };
 
 	__asm
 	{
@@ -1026,7 +1026,7 @@ unsigned long compute_realtime_checksum(char *buffer, int len)
 		pxor mm2, mm2
 		test ecx, 1
 		je even_count
-		movq mm2, odd_seed
+		movq mm2, xor_code
 	even_count:
 		mov eax, 0
 		test ecx, ecx

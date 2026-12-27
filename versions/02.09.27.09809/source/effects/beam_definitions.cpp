@@ -24,7 +24,11 @@
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_files.h"
 
-#include <xtl.h>
+#ifdef TAG_BUILD
+#include "effects/effect_definitions.h"
+#endif
+
+#include "cseries/system_headers.h"
 
 /* ---------- constants */
 
@@ -37,6 +41,13 @@ enum
 	/* The first of the constants that hold the axes of the particles. */
 	k_beam_axes_register = 78
 };
+
+#ifdef TAG_BUILD
+enum
+{
+	k_kilo = 1024
+};
+#endif
 
 /* ---------- types */
 
@@ -60,6 +71,32 @@ static s_queued_beam g_queued_beams[k_maximum_queued_beams];
 /* ---------- prototypes */
 
 static real beam_shader_context_function(long context, string_id name);
+
+#ifdef TAG_BUILD
+static void beam_function_initialize(c_function_definition *function, real minimum, real maximum);
+
+extern tag_reference_definition global_shader_reference;
+
+TAG_BLOCK_CONSTRUCTED(extern, beam_block, "beam_block", k_kilo, sizeof(c_beam_definition), NULL, NULL, c_beam_definition::construct, NULL)
+{
+	{ _field_tag_reference, "shader", &global_shader_reference },
+	{ _field_short_block_index, "location", &effect_locations_block },
+	FIELD_PAD(2),
+	FIELD_EXPLANATION("COLOR", "tint color of the beam"),
+	{ _field_struct, "color", &color_function_struct },
+	FIELD_EXPLANATION("ALPHA", "how much to fade out beam"),
+	{ _field_struct, "alpha", &scalar_function_struct },
+	FIELD_EXPLANATION("WIDTH", "how wide in world units"),
+	{ _field_struct, "width", &scalar_function_struct },
+	FIELD_EXPLANATION("LENGTH", "how long in world units"),
+	{ _field_struct, "length", &scalar_function_struct },
+	FIELD_EXPLANATION("YAW", "rotate the marker"),
+	{ _field_struct, "yaw", &scalar_function_struct },
+	FIELD_EXPLANATION("PITCH", "rotate the marker"),
+	{ _field_struct, "pitch", &scalar_function_struct },
+	FIELD_TERMINATOR
+};
+#endif
 
 /* ---------- code */
 
@@ -106,10 +143,10 @@ void c_beam_definition::render(
 
 		if (!realcmp(pitch, 0.0f) || !realcmp(yaw, 0.0f))
 		{
-			real_matrix3x3 rotation;
+			real_matrix3x3 rotate_matrix;
 
-			matrix3x3_from_angles(&rotation, yaw, pitch, 0.0f);
-			matrix3x3_transform_vector(&rotation, &pending_beam->direction, &pending_beam->direction);
+			matrix3x3_from_angles(&rotate_matrix, yaw, pitch, 0.0f);
+			matrix3x3_transform_vector(&rotate_matrix, &pending_beam->direction, &pending_beam->direction);
 		}
 
 		if (render_debug_beams)
@@ -123,15 +160,15 @@ void c_beam_definition::render(
 
 			if (node)
 			{
-				real_vector3d vector;
+				real_vector3d forward;
 				long *beam_index = (long *)node->render_func_data;
 
 				*beam_index = g_queued_beam_count;
-				vector_from_points3d(&global_window_parameters.camera.position, &pending_beam->position, &vector);
+				vector_from_points3d(&global_window_parameters.camera.position, &pending_beam->position, &forward);
 				node->sort_layer = _transparent_sort_layer_default;
 				node->sort_order = m_shader.index;
 				node->render_func = render_transparent;
-				node->z_sort = -dot_product3d(&global_window_parameters.camera.forward, &vector);
+				node->z_sort = -dot_product3d(&global_window_parameters.camera.forward, &forward);
 				node->centroid = pending_beam->position;
 
 				if (rasterizer_debug_options.karma_events_detailed)
@@ -206,10 +243,11 @@ void c_beam_definition::render_internal(
 	long pass_index,
 	long beam_index) const
 {
+#ifdef _XBOX
 	s_shader_pass_postprocess_implementation_new const *postprocess_implementation = shader_get_pass_implementation(m_shader.index, level_of_detail, layer_index, pass_index, 0);
 	real_argb_color color;
-	real_vector4d texcoords;
-	real_vector4d sprite_corner;
+	real_vector4d texcoord_expander;
+	real_vector4d corner_expander;
 	real_vector4d axes[3];
 	real width;
 	real height;
@@ -224,8 +262,8 @@ void c_beam_definition::render_internal(
 	color.red = PIN(color.red, 0.0f, 1.0f);
 	color.green = PIN(color.green, 0.0f, 1.0f);
 	color.blue = PIN(color.blue, 0.0f, 1.0f);
-	set_real_vector4d(&texcoords, 0.0f, 0.0f, 1.0f, 1.0f);
-	set_real_vector4d(&sprite_corner, 0.0f, -width * 0.5f, height, width);
+	set_real_vector4d(&texcoord_expander, 0.0f, 0.0f, 1.0f, 1.0f);
+	set_real_vector4d(&corner_expander, 0.0f, -width * 0.5f, height, width);
 
 	rasterizer_submit_renderstate(D3DRS_STIPPLEENABLE, FALSE);
 
@@ -251,5 +289,35 @@ void c_beam_definition::render_internal(
 	rasterizer_submit_vertex_declaration(_rasterizer_vertex_declaration_particle_drawprim);
 	rasterizer_upload_particle_system_constants();
 	rasterizer_particle_group_setup();
-	rasterizer_particle_group_add_directed(&position, &direction, 1.0f, 0.0f, real_argb_color_to_pixel32(&color), 0.0f, 0, &texcoords, &texcoords, &sprite_corner);
+	rasterizer_particle_group_add_directed(&position, &direction, 1.0f, 0.0f, real_argb_color_to_pixel32(&color), 0.0f, 0, &texcoord_expander, &texcoord_expander, &corner_expander);
+#endif
 }
+
+#ifdef TAG_BUILD
+static void beam_function_initialize(
+	c_function_definition *function,
+	real minimum,
+	real maximum)
+{
+	function->set_function_type(1);
+	function->set_ranged(!realcmp(minimum, maximum));
+	function->set_clamp_range_min(minimum);
+	function->set_clamp_range_max(maximum);
+}
+
+void c_beam_definition::construct(
+	c_beam_definition *beam)
+{
+	beam_function_initialize(&beam->m_color, 0.0f, 0.0f);
+	beam->m_color.set_color_graph_type(1);
+	beam->m_color.set_color(0, (unsigned long)NONE);
+	beam->m_color.set_color(1, (unsigned long)NONE);
+	beam->m_color.set_color(2, (unsigned long)NONE);
+	beam->m_color.set_color(3, (unsigned long)NONE);
+	beam_function_initialize(&beam->m_alpha, 1.0f, 1.0f);
+	beam_function_initialize(&beam->m_width, 0.2f, 0.2f);
+	beam_function_initialize(&beam->m_length, 1.0f, 1.0f);
+	beam_function_initialize(&beam->m_yaw, 0.0f, 0.0f);
+	beam_function_initialize(&beam->m_pitch, 0.0f, 0.0f);
+}
+#endif

@@ -41,7 +41,11 @@ enum
 
 /* ---------- prototypes */
 
+#ifdef _XBOX
 extern "C" long __stdcall CompareFileTime(s_file_time const *file_time_1, s_file_time const *file_time_2);
+#else
+extern "C" __declspec(dllimport) long __stdcall CompareFileTime(s_file_time const *file_time_1, s_file_time const *file_time_2);
+#endif
 
 /* ---------- public code */
 

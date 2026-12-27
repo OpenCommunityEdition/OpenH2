@@ -86,7 +86,7 @@ void c_simulation_damage_aftermath_event_definition::minimum_required_bits(
 	match_assert(THIS_FILE, 117, out_minimum_required_bits);
 
 	*out_minimum_required_bits = 64;
-	*out_minimum_required_bits += simulation_definition_table_index_bits();
+	*out_minimum_required_bits += simulation_definition_index_bits();
 }
 
 real c_simulation_damage_aftermath_event_definition::calculate_relevance(
@@ -127,7 +127,7 @@ void c_simulation_damage_aftermath_event_definition::event_payload_encode(
 	match_assert(THIS_FILE, 222, payload);
 	match_assert(THIS_FILE, 223, packet);
 
-	simulation_write_definition_index("damage-definition-index", packet, damage_aftermath_data->damage_definition_index);
+	simulation_definition_index_encode_raw("damage-definition-index", packet, &damage_aftermath_data->damage_definition_index);
 	packet->write_integer("damage-owner-player-index", damage_aftermath_data->damage_owner_player_absolute_index + 1, 5);
 	packet->write_bool("direction-valid", damage_aftermath_data->direction_valid);
 	if (damage_aftermath_data->direction_valid)
@@ -163,7 +163,7 @@ bool c_simulation_damage_aftermath_event_definition::event_payload_decode(
 	match_assert(THIS_FILE, 299, payload);
 	match_assert(THIS_FILE, 300, packet);
 
-	damage_aftermath_data->damage_definition_index = simulation_read_definition_index("damage-definition-index", packet);
+	simulation_definition_index_decode_raw("damage-definition-index", packet, &damage_aftermath_data->damage_definition_index);
 	damage_aftermath_data->damage_owner_player_absolute_index = (short)(packet->read_integer("damage-owner-player-index", 5) - 1);
 	damage_aftermath_data->flags = 0;
 	damage_aftermath_data->direction_valid = packet->read_bool("direction-valid");
@@ -515,7 +515,7 @@ void c_simulation_breakable_surface_damage_event_definition::minimum_required_bi
 	match_assert(THIS_FILE, 798, out_minimum_required_bits);
 
 	*out_minimum_required_bits = 151;
-	*out_minimum_required_bits += simulation_definition_table_index_bits();
+	*out_minimum_required_bits += simulation_definition_index_bits();
 }
 
 real c_simulation_breakable_surface_damage_event_definition::calculate_relevance(
@@ -562,7 +562,7 @@ void c_simulation_breakable_surface_damage_event_definition::event_payload_encod
 		packet->write_unit_vector("direction", &simulation_breakable_surface_damage_event_data->direction);
 	}
 	simulation_write_quantized_position(packet, &simulation_breakable_surface_damage_event_data->epicenter, 13, false);
-	simulation_write_definition_index("damage-definition-index", packet, simulation_breakable_surface_damage_event_data->damage_definition_index);
+	simulation_definition_index_encode("damage-definition-index", packet, simulation_breakable_surface_damage_event_data->damage_definition_index);
 }
 
 bool c_simulation_breakable_surface_damage_event_definition::event_payload_decode(
@@ -590,7 +590,7 @@ bool c_simulation_breakable_surface_damage_event_definition::event_payload_decod
 		simulation_breakable_surface_damage_event_data->direction = *global_up3d;
 	}
 	simulation_read_quantized_position(packet, &simulation_breakable_surface_damage_event_data->epicenter, 13);
-	simulation_breakable_surface_damage_event_data->damage_definition_index = simulation_read_definition_index("damage-definition-index", packet);
+	simulation_breakable_surface_damage_event_data->damage_definition_index = simulation_definition_index_decode("damage-definition-index", packet);
 
 	return true;
 }

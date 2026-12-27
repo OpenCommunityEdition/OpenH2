@@ -612,6 +612,14 @@ public:
 		csstrnzcpy(m_string, string, k_maximum_count);
 	}
 
+#ifdef STATIC_STRING_HAS_VPRINT
+	/* only for cache_file_builder.cpp: one more declaration here changes the registers of functions in many other files */
+	void vprint(char const *format, va_list arguments)
+	{
+		cvsnzprintf(m_string, k_maximum_count, format, arguments);
+	}
+#endif
+
 	char const *append(char const *string)
 	{
 		csstrnzcat(m_string, string, k_maximum_count);
@@ -720,8 +728,8 @@ public:
 		va_list arglist;
 		long current_length = length();
 
-		match_assert(STATIC_ARRAYS_H, 568, format);
-		match_assert(STATIC_ARRAYS_H, 569, current_length>=0 && current_length<NUMBEROF(m_string));
+		match_assert(STATIC_ARRAYS_H, 524, format);
+		match_assert(STATIC_ARRAYS_H, 525, current_length>=0 && current_length<NUMBEROF(m_string));
 
 		va_start(arglist, format);
 		uvsnzprintf(m_string + current_length, k_maximum_count - current_length, format, arglist);

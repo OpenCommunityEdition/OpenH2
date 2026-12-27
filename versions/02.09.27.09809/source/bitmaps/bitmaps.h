@@ -15,7 +15,7 @@
 
 enum
 {
-	BITMAP_SIGNATURE = 'bitm'
+	k_bitmap_signature = 'bitm'
 };
 
 enum
@@ -92,6 +92,11 @@ enum
 
 	/* The caller sets base_address. */
 	_bitmap_preallocated_bit,
+
+#ifdef TAG_BUILD
+	/* Set together with _bitmap_swizzled_bit when the pixels are written for the game. The name is a guess. */
+	_bitmap_swizzled_by_tool_bit,
+#endif
 
 	k_bitmap_flag_count
 };
@@ -187,8 +192,8 @@ struct bitmap_data
 	byte lod_bias;
 
 	c_enum<e_bitmap_cache_usage, byte, _bitmap_cache_usage_default, k_bitmap_cache_usage_count> usage;
-	long unknown18;
-	long pixels_offset[k_texture_size_count];
+	long pixels_offset;
+	long cache_pixels_offset[k_texture_size_count];
 	long cache_block_index[k_texture_size_count];
 	long pixels_size[k_texture_size_count];
 	void *cache_base_address[k_texture_size_count];
@@ -266,16 +271,16 @@ inline ENUM_POSTFIX_INCREMENT(e_bitmap_cache_usage)
 
 inline real texture_size_get_mipmap_offset(e_texture_size texture_size)
 {
-	real mipmap_offsets[k_texture_size_count] =
+	real mipmap_offset_table[k_texture_size_count] =
 	{
 		k_texture_size_standard_mipmap_offset,
 		k_texture_size_medium_mipmap_offset,
 		k_texture_size_low_mipmap_offset
 	};
 
-	match_assert(BITMAPS_H, 195, (texture_size >= k_texture_size_first) && (texture_size < k_texture_size_count));
+	match_assert(BITMAPS_H, 196, (texture_size >= k_texture_size_first) && (texture_size < k_texture_size_count));
 
-	return mipmap_offsets[texture_size];
+	return mipmap_offset_table[texture_size];
 }
 
 inline bool low_detail_format_is_d3d(s_low_detail_format *low_detail_format)

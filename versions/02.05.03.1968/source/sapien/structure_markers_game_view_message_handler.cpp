@@ -1,0 +1,44 @@
+/* ---------- headers */
+
+#include "stdafx.h"
+#include "sapien/assert_cast.h"
+#include "sapien/create_tool_move.h"
+#include "sapien/game_view_message.h"
+#include "sapien/scenario_block_field_extractor.h"
+#include "math/real_math.h"
+#include "scenario/scenario.h"
+
+/* ---------- types */
+
+/* Draws the markers of the structure while a block of the scenario is open in the game view. */
+class structure_markers_game_view_message_handler : public self_registered_game_view_message_handler
+{
+private:
+	virtual bool can_handle_type(game_view_message_descriptor const &descriptor)
+	{
+		return dynamic_cast<scenario_block_field_extractor *>(descriptor.field_extractor) != NULL;
+	}
+
+	virtual void process_post(game_view_message const &message)
+	{
+		scenario_block_field_extractor *field_extractor = assert_cast<scenario_block_field_extractor *>(message.field_extractor);
+		structure_bsp *bsp = global_structure_bsp_get();
+
+		if (message.type == _game_view_message_render)
+		{
+			render_structure_markers();
+		}
+	}
+
+	virtual void cleanup_handler();
+};
+
+/* ---------- globals */
+
+static structure_markers_game_view_message_handler structure_markers_handler;
+
+/* ---------- code */
+
+void structure_markers_game_view_message_handler::cleanup_handler()
+{
+}

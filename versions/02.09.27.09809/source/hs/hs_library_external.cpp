@@ -15,6 +15,7 @@
 #include "game/players.h"
 #include "hs/hs.h"
 #include "hs/hs_library_external.h"
+#include "hs/hs_library_internal.h"
 #include "hs/hs_runtime.h"
 #include "hs/object_lists.h"
 #include "input/controllers.h"
@@ -65,6 +66,7 @@ struct s_automation_mode_name
 /* ---------- prototypes */
 
 bool hs_trigger_volume_test_objects(short trigger_volume_index, long object_list_index, bool and);
+bool hs_unit_can_see_object(long unit_index, long object_index, real degrees);
 static void hs_object_iterate_names_containing(char const *name_string, void (*iterator)(short));
 static void hs_object_orient(long object_index, short flag_index, bool set_position, bool set_facing);
 void hs_objects_predict(long object_list_index, bool low_detail);
@@ -375,13 +377,13 @@ void hs_object_destroy_all_type_mask(long mask)
 {
 	if (TEST_BIT(mask, _object_type_vehicle))
 	{
-		c_data_iterator<player_datum> iterator;
+		c_data_iterator<player_datum> player_iterator;
 
-		iterator.begin(player_data);
+		player_iterator.begin(player_data);
 
-		while (iterator.next())
+		while (player_iterator.next())
 		{
-			player_datum *player = iterator.get_datum();
+			player_datum *player = player_iterator.get_datum();
 
 			if (player->unit_index != NONE && object_get_ultimate_parent(player->unit_index) != player->unit_index)
 			{
@@ -659,16 +661,16 @@ void hs_objects_predict_low(long object_list_index)
 
 void hs_position_predict(real x, real y, real z)
 {
-	structure_bsp *structure_bsp = global_structure_bsp_get();
-	real_point3d point;
+	structure_bsp *structure = global_structure_bsp_get();
+	real_point3d position;
 	location location;
 
-	set_real_point3d(&point, x, y, z);
-	scenario_location_from_point(&location, &point);
+	set_real_point3d(&position, x, y, z);
+	scenario_location_from_point(&location, &position);
 
-	if (location.cluster_index >= 0 && location.cluster_index < structure_bsp->clusters.count)
+	if (location.cluster_index >= 0 && location.cluster_index < structure->clusters.count)
 	{
-		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&structure_bsp->clusters, location.cluster_index, structure_cluster);
+		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, location.cluster_index, structure_cluster);
 
 		if (geometry_cache_debug_options.block_warning)
 		{
@@ -842,9 +844,9 @@ void hs_map_info(void)
 
 		if (structure_bsp_index != NONE)
 		{
-			scenario_structure_bsp_reference *reference = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->structure_bsp_references, structure_bsp_index, scenario_structure_bsp_reference);
+			scenario_structure_bsp_reference *structure_bsp_reference = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->structure_bsp_references, structure_bsp_index, scenario_structure_bsp_reference);
 
-			console_printf("bsp: #%d ('%s')", structure_bsp_index, tag_get_name(reference->structure_bsp.index));
+			console_printf("bsp: #%d ('%s')", structure_bsp_index, tag_get_name(structure_bsp_reference->structure_bsp.index));
 		}
 		else
 		{

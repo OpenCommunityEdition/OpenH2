@@ -375,41 +375,41 @@ void player_effect_start(long user_index, long damage_effect_definition_index, s
 				{
 					if (response->screen_flash.duration > 0.05f && response->screen_flash.max_intensity > 0.05f)
 					{
-						screen_flash_definition screen_flash = response->screen_flash;
+						screen_flash_definition adjusted_screen_flash = response->screen_flash;
 
 						if (shielded)
 						{
-							screen_flash.screen_flash_color.alpha = 1.0f;
-							screen_flash.screen_flash_color.red = 0.0f;
-							screen_flash.screen_flash_color.green = 0.6f;
-							screen_flash.screen_flash_color.blue = 0.8f;
+							adjusted_screen_flash.screen_flash_color.alpha = 1.0f;
+							adjusted_screen_flash.screen_flash_color.red = 0.0f;
+							adjusted_screen_flash.screen_flash_color.green = 0.6f;
+							adjusted_screen_flash.screen_flash_color.blue = 0.8f;
 						}
 						else
 						{
-							screen_flash.screen_flash_color.alpha = 1.0f;
-							screen_flash.screen_flash_color.red = 1.0f;
-							screen_flash.screen_flash_color.green = 0.0f;
-							screen_flash.screen_flash_color.blue = 0.0f;
+							adjusted_screen_flash.screen_flash_color.alpha = 1.0f;
+							adjusted_screen_flash.screen_flash_color.red = 1.0f;
+							adjusted_screen_flash.screen_flash_color.green = 0.0f;
+							adjusted_screen_flash.screen_flash_color.blue = 0.0f;
 						}
 
-						if (screen_flash.duration > 0.5f && unit->unit.parent_seat_index == NONE)
+						if (adjusted_screen_flash.duration > 0.5f && unit->unit.parent_seat_index == NONE)
 						{
-							screen_flash.duration = 0.8f;
-							screen_flash.max_intensity = 0.6f;
-							screen_flash.priority = _screen_flash_medium_priority;
-							screen_flash.type = _screen_flash_type_lighten;
-							screen_flash.fade_function = _transition_function_early;
+							adjusted_screen_flash.duration = 0.8f;
+							adjusted_screen_flash.max_intensity = 0.6f;
+							adjusted_screen_flash.priority = _screen_flash_medium_priority;
+							adjusted_screen_flash.type = _screen_flash_type_lighten;
+							adjusted_screen_flash.fade_function = _transition_function_early;
 						}
 						else
 						{
-							screen_flash.duration = shielded ? 0.2f : 0.3f;
-							screen_flash.max_intensity = 0.3f;
-							screen_flash.priority = _screen_flash_medium_priority;
-							screen_flash.type = _screen_flash_type_lighten;
-							screen_flash.fade_function = _transition_function_linear;
+							adjusted_screen_flash.duration = shielded ? 0.2f : 0.3f;
+							adjusted_screen_flash.max_intensity = 0.3f;
+							adjusted_screen_flash.priority = _screen_flash_medium_priority;
+							adjusted_screen_flash.type = _screen_flash_type_lighten;
+							adjusted_screen_flash.fade_function = _transition_function_linear;
 						}
 
-						player_effect_update_screen_flash(user_index, datum, &screen_flash, transition_function_evaluate(_transition_function_very_early, damage_scale));
+						player_effect_update_screen_flash(user_index, datum, &adjusted_screen_flash, transition_function_evaluate(_transition_function_very_early, damage_scale));
 					}
 
 					rumble_player_impulse(user_index, damage_effect_definition_index, response_class_index, shake_scale);

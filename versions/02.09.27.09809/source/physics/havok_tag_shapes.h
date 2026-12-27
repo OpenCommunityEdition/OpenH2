@@ -66,6 +66,34 @@ public:
 		return m_capacityAndDeallocateFlag & CAPACITY_MASK;
 	}
 
+#ifdef TAG_BUILD
+	T *begin()
+	{
+		return m_data;
+	}
+
+	void swap(hkArray<T> &array)
+	{
+		T *data = m_data;
+		m_data = array.m_data;
+		array.m_data = data;
+		int size = m_size;
+		m_size = array.m_size;
+		array.m_size = size;
+		int capacity_and_flag = m_capacityAndDeallocateFlag;
+		m_capacityAndDeallocateFlag = array.m_capacityAndDeallocateFlag;
+		array.m_capacityAndDeallocateFlag = capacity_and_flag;
+	}
+
+	static __forceinline void copy(T *destination, T const *source, int count)
+	{
+		for (int index = 0; index < count; index++)
+		{
+			destination[index] = source[index];
+		}
+	}
+#endif
+
 protected:
 	enum
 	{
@@ -92,6 +120,11 @@ public:
 
 	hkInplaceArray(bool finish, T *data) :
 		hkArray<T>(finish, data)
+	{
+	}
+
+	explicit hkInplaceArray(int size) :
+		hkArray<T>(m_storage, size, N)
 	{
 	}
 
@@ -143,9 +176,16 @@ class hkRayHitCollector;
 struct hkCollisionInput;
 struct hkShapeRayCastInput;
 struct hkShapeRayCastOutput;
+#ifdef TAG_BUILD
+struct hkConvexVerticesShapeCinfo;
+#endif
 
 typedef hkUint16 hkVertexId;
 typedef hkUint32 hkShapeKey;
+
+#ifdef TAG_BUILD
+extern hkReal hkConvexShapeDefaultRadius;
+#endif
 
 /* ---------- shapes */
 
@@ -237,6 +277,13 @@ public:
 	virtual hkBool castRay(hkShapeRayCastInput const &input, hkShapeRayCastOutput &output) const = 0;
 	virtual hkClass const *getClass() const;
 
+#ifdef TAG_BUILD
+	void setRadius(hkReal radius)
+	{
+		m_radius = radius;
+	}
+#endif
+
 protected:
 	hkConvexShape(bool finish) :
 		hkSphereRepShape(finish)
@@ -255,6 +302,8 @@ class hkSphereShape :
 	public hkConvexShape
 {
 public:
+	hkSphereShape(hkReal radius);
+
 	hkSphereShape(bool finish) :
 		hkConvexShape(finish)
 	{
@@ -281,6 +330,8 @@ class hkCapsuleShape :
 	public hkConvexShape
 {
 public:
+	hkCapsuleShape(hkVector4 const &vertexA, hkVector4 const &vertexB, hkReal radius);
+
 	hkCapsuleShape(bool finish) :
 		hkConvexShape(finish)
 	{
@@ -311,6 +362,9 @@ class hkBoxShape :
 	public hkConvexShape
 {
 public:
+#ifdef TAG_BUILD
+	hkBoxShape(hkVector4 const &halfExtents, hkReal radius = hkConvexShapeDefaultRadius);
+#endif
 	hkBoxShape(bool finish) :
 		hkConvexShape(finish)
 	{
@@ -339,6 +393,16 @@ class hkTriangleShape :
 	public hkConvexShape
 {
 public:
+#ifdef TAG_BUILD
+	__forceinline hkTriangleShape(hkVector4 const &v0, hkVector4 const &v1, hkVector4 const &v2, hkReal radius = hkConvexShapeDefaultRadius) :
+		hkConvexShape(true, NULL)
+	{
+		m_radius = radius;
+		m_vertexA = v0;
+		m_vertexB = v1;
+		m_vertexC = v2;
+	}
+#endif
 	hkTriangleShape(bool finish) :
 		hkConvexShape(finish)
 	{
@@ -377,6 +441,9 @@ public:
 		hkVector4 z;
 	};
 
+#ifdef TAG_BUILD
+	hkConvexVerticesShape(hkConvexVerticesShapeCinfo const &cinfo);
+#endif
 	hkConvexVerticesShape(bool finish) :
 		hkConvexShape(finish),
 		m_rotatedVertices(finish),
@@ -422,6 +489,8 @@ public:
 	{
 	}
 
+	hkMultiSphereShape(hkVector4 const *spheres, int numSpheres);
+
 	hkMultiSphereShape(bool finish, void *user_data) :
 		hkSphereRepShape(finish, user_data)
 	{
@@ -458,6 +527,8 @@ public:
 	HK_DECLARE_NONVIRTUAL_CLASS_ALLOCATOR(HK_MEMORY_CLASS_CDINFO, hkTransformShape);
 #pragma pop_macro("HK_ASSERT")
 
+	hkTransformShape(hkShape const *childShape);
+
 	hkTransformShape(bool finish) :
 		hkShape()
 	{
@@ -474,6 +545,11 @@ public:
 	hkShape const *getChildShape() const
 	{
 		return m_childShape;
+	}
+
+	hkTransform &getTransform()
+	{
+		return m_transform;
 	}
 
 	void getAabb(hkTransform const &localToWorld, hkReal tolerance, hkAabb &out) const;
@@ -537,6 +613,9 @@ public:
 		hkUint32 m_collisionFilterInfo;
 	};
 
+#ifdef TAG_BUILD
+	hkListShape(hkShape *shapeArray[], int numShapes);
+#endif
 	hkListShape(bool finish) :
 		hkShapeCollection(finish),
 		m_childInfo(finish)
@@ -562,6 +641,7 @@ public:
 	virtual hkShapeKey getNextKey(hkShapeKey oldKey) const;
 	virtual hkUint32 getCollisionFilterInfo(hkShapeKey key) const;
 	virtual hkShape const *getChildShape(hkShapeKey key, AllocBuffer &buffer) const;
+	hkShape const *getChildShape(int index) const;
 	virtual hkShape const *acquireChildShape(hkShapeKey key);
 	virtual void releaseChildShape(hkShapeKey key);
 	virtual void getAabb(hkTransform const &localToWorld, hkReal tolerance, hkAabb &out) const;
@@ -641,6 +721,7 @@ protected:
 		m_shapeCollection->removeReference();
 	}
 
+public:
 	hkShapeCollection const *m_shapeCollection;
 };
 
@@ -648,6 +729,9 @@ class hkMoppBvTreeShape :
 	public hkBvTreeShape
 {
 public:
+#ifdef TAG_BUILD
+	hkMoppBvTreeShape(hkShapeCollection const *shapeCollection, hkMoppCode const *code);
+#endif
 	hkMoppBvTreeShape(bool finish) :
 		hkBvTreeShape(finish)
 	{
@@ -699,6 +783,36 @@ public:
 
 /* ---------- inline code */
 
+/* The asserts of the arrays are on lines 14 and 21 of the SDK's hkArray.inl. */
+#ifdef DEBUG
+#define HK_ARRAY_ASSERT(line, id, expression) \
+	HK_MULTILINE_MACRO_BEGIN \
+		if (!(expression)) \
+		{ \
+			hkError::getInstance().assertMessage("Assert failed", id, #expression, \
+				"..\\..\\external_libraries\\havok2\\sdk\\include\\hkbase/htl/hkArray.inl", line); \
+		} \
+	HK_MULTILINE_MACRO_END
+#else
+#define HK_ARRAY_ASSERT(line, id, expression)
+#endif
+
+template <typename T>
+inline T &hkArray<T>::operator[](int i)
+{
+	HK_ARRAY_ASSERT(14, 0x394e9c6c, i >= 0 && i < m_size);
+	return m_data[i];
+}
+
+template <typename T>
+inline T const &hkArray<T>::operator[](int i) const
+{
+	HK_ARRAY_ASSERT(21, 0x264718f3, i >= 0 && i < m_size);
+	return m_data[i];
+}
+
+#undef HK_ARRAY_ASSERT
+
 template <typename T>
 inline void hkArray<T>::releaseMemory()
 {
@@ -706,6 +820,11 @@ inline void hkArray<T>::releaseMemory()
 	{
 		hkDeallocateChunk<T>(m_data, getCapacity(), HK_MEMORY_CLASS_ARRAY);
 	}
+}
+
+inline hkShape const *hkListShape::getChildShape(int index) const
+{
+	return m_childInfo[index].m_shape;
 }
 
 #endif // __HAVOK_TAG_SHAPES_H__

@@ -5,6 +5,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "memory/bitstream.h"
 
 /* ---------- constants */
 
@@ -26,7 +27,6 @@ enum e_simulation_game_position_update_result
 
 /* ---------- forward declarations */
 
-class c_bitstream;
 class c_replication_outgoing_event;
 class c_simulation_event_definition;
 struct s_simulation_view_telemetry_data;
@@ -43,5 +43,65 @@ void simulation_write_definition_index(char const *description, c_bitstream *pac
 long simulation_read_definition_index(char const *description, c_bitstream *packet);
 real simulation_calculate_position_relevance(real_point3d const *position, real zero_relevance_distance, s_simulation_view_telemetry_data const *telemetry_data);
 real simulation_calculate_entity_relevance(long entity_count, long const *entity_indices, real zero_relevance_distance, s_simulation_view_telemetry_data const *telemetry_data, bool *out_player_in_set);
+
+/* ---------- inline code */
+
+#ifdef TAG_BUILD
+
+/* only a cache file has the table of definitions, so the programs that load tags send the tag index itself */
+
+inline long simulation_definition_index_bits(void)
+{
+	return LONG_BITS;
+}
+
+inline void simulation_definition_index_encode(char const *description, c_bitstream *packet, long definition_index)
+{
+	packet->write_integer(description, definition_index, LONG_BITS);
+}
+
+inline long simulation_definition_index_decode(char const *description, c_bitstream *packet)
+{
+	return packet->read_integer(description, LONG_BITS);
+}
+
+inline void simulation_definition_index_encode_raw(char const *description, c_bitstream *packet, long const *definition_index)
+{
+	packet->write_raw_data(description, definition_index, LONG_BITS);
+}
+
+inline void simulation_definition_index_decode_raw(char const *description, c_bitstream *packet, long *definition_index)
+{
+	packet->read_raw_data(description, definition_index, LONG_BITS);
+}
+
+#else
+
+inline long simulation_definition_index_bits(void)
+{
+	return simulation_definition_table_index_bits();
+}
+
+inline void simulation_definition_index_encode(char const *description, c_bitstream *packet, long definition_index)
+{
+	simulation_write_definition_index(description, packet, definition_index);
+}
+
+inline long simulation_definition_index_decode(char const *description, c_bitstream *packet)
+{
+	return simulation_read_definition_index(description, packet);
+}
+
+inline void simulation_definition_index_encode_raw(char const *description, c_bitstream *packet, long const *definition_index)
+{
+	simulation_write_definition_index(description, packet, *definition_index);
+}
+
+inline void simulation_definition_index_decode_raw(char const *description, c_bitstream *packet, long *definition_index)
+{
+	*definition_index = simulation_read_definition_index(description, packet);
+}
+
+#endif
 
 #endif // __SIMULATION_GAME_INTERNAL_H__

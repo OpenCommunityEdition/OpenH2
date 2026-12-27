@@ -120,35 +120,35 @@ bool rasterizer_lens_flare_submit(long lens_flare_index, bool first_person, long
 			}
 			else
 			{
-				real_vector3d camera_to_lens_flare;
+				real_vector3d eye_to_corona_vector;
 				real distance;
 
-				vector_from_points3d(&render.camera.position, position, &camera_to_lens_flare);
-				distance = dot_product3d(&render.camera.forward, &camera_to_lens_flare);
+				vector_from_points3d(&render.camera.position, position, &eye_to_corona_vector);
+				distance = dot_product3d(&render.camera.forward, &eye_to_corona_vector);
 
 				if (lens_flare->near_fade_distance == lens_flare->far_fade_distance || distance < lens_flare->far_fade_distance)
 				{
 					long occlusion_index = NONE;
-					s_rasterizer_occlusion_attachment_info attachment_info;
-					s_lens_flare_user_data user_data;
+					s_rasterizer_occlusion_attachment_info occlusion_attachment_info;
+					s_lens_flare_user_data lens_flare_user_data;
 
-					csmemset(&attachment_info, 0, sizeof(attachment_info));
-					attachment_info.first_person = first_person;
-					attachment_info.player_window_index = render.player_window_index;
-					attachment_info.type = attachment_type;
-					attachment_info.index = attachment_index;
-					attachment_info.subindex = marker_index;
+					csmemset(&occlusion_attachment_info, 0, sizeof(occlusion_attachment_info));
+					occlusion_attachment_info.first_person = first_person;
+					occlusion_attachment_info.player_window_index = render.player_window_index;
+					occlusion_attachment_info.type = attachment_type;
+					occlusion_attachment_info.index = attachment_index;
+					occlusion_attachment_info.subindex = marker_index;
 
-					rasterizer_lens_flare_set_user_data(lens_flare_index, position, forward, external_color, brightness_scale, function_input, marker_scale, &user_data);
-					occlusion_index = rasterizer_occlusion_submit(&attachment_info, &user_data, sizeof(user_data));
+					rasterizer_lens_flare_set_user_data(lens_flare_index, position, forward, external_color, brightness_scale, function_input, marker_scale, &lens_flare_user_data);
+					occlusion_index = rasterizer_occlusion_submit(&occlusion_attachment_info, &lens_flare_user_data, sizeof(lens_flare_user_data));
 					if (occlusion_index != NONE)
 					{
 						long inner_occlusion_index = NONE;
 
 						if (lens_flare->occlusion_inner_radius_scale_enum != _lens_flare_occlusion_inner_radius_scale_none)
 						{
-							attachment_info.type = _rasterizer_occlusion_attachment_type_lens_flare_inner;
-							inner_occlusion_index = rasterizer_occlusion_submit(&attachment_info, &user_data, sizeof(user_data));
+							occlusion_attachment_info.type = _rasterizer_occlusion_attachment_type_lens_flare_inner;
+							inner_occlusion_index = rasterizer_occlusion_submit(&occlusion_attachment_info, &lens_flare_user_data, sizeof(lens_flare_user_data));
 						}
 						rasterizer_occlusion_link(occlusion_index, inner_occlusion_index);
 						result = true;
@@ -484,10 +484,10 @@ static long rasterizer_lens_flare_draw_func(void const *occlusion, void *user_da
 	real_rgb_color external_color;
 	real_vector3d forward;
 	real marker_scale;
-	real brightness_scale;
-	real function_input;
+	real external_brightness;
+	real external_input;
 
-	rasterizer_lens_flare_get_user_data(&lens_flare_definition_index, &position, &forward, &external_color, &brightness_scale, &function_input, &marker_scale, user_data);
+	rasterizer_lens_flare_get_user_data(&lens_flare_definition_index, &position, &forward, &external_color, &external_brightness, &external_input, &marker_scale, user_data);
 	if (lens_flare_definition_index != NONE)
 	{
 		lens_flare_definition const *lens_flare = (lens_flare_definition const *)tag_get(LENS_FLARE_DEFINITION_TAG, lens_flare_definition_index);
@@ -509,7 +509,7 @@ static long rasterizer_lens_flare_draw_func(void const *occlusion, void *user_da
 				real inner_corona_brightness;
 				real_vector3d eye_to_corona_vector;
 				real eye_to_corona_distance;
-				real_vector3d axis;
+				real_vector3d reflection_vector;
 
 				corona_color.red = 1.0f;
 				corona_color.green = 1.0f;
@@ -519,9 +519,9 @@ static long rasterizer_lens_flare_draw_func(void const *occlusion, void *user_da
 
 				vector_from_points3d(&render.camera.position, &position, &eye_to_corona_vector);
 				eye_to_corona_distance = dot_product3d(&render.camera.forward, &eye_to_corona_vector);
-				scale_vector3d(&render.camera.forward, eye_to_corona_distance, &axis);
-				subtract_vectors3d(&axis, &eye_to_corona_vector, &axis);
-				scale_vector3d(&axis, 2.0f, &axis);
+				scale_vector3d(&render.camera.forward, eye_to_corona_distance, &reflection_vector);
+				subtract_vectors3d(&reflection_vector, &eye_to_corona_vector, &reflection_vector);
+				scale_vector3d(&reflection_vector, 2.0f, &reflection_vector);
 
 				if (lens_flare->near_fade_distance != lens_flare->far_fade_distance)
 				{
@@ -538,7 +538,7 @@ static long rasterizer_lens_flare_draw_func(void const *occlusion, void *user_da
 					corona_brightness *= PIN(-dot_product3d(&forward, &eye_to_corona_vector) * falloff_scale + falloff_offset, 0.0f, 1.0f);
 				}
 
-				corona_brightness *= PIN(brightness_scale, 0.0f, 1.0f);
+				corona_brightness *= PIN(external_brightness, 0.0f, 1.0f);
 				inner_corona_brightness = corona_brightness * inner_occlusion_fraction;
 				corona_brightness *= occlusion_fraction;
 
@@ -592,8 +592,8 @@ static long rasterizer_lens_flare_draw_func(void const *occlusion, void *user_da
 						real reflection_brightness = 1.0f;
 						real reflection_radius = marker_scale;
 
-						reflection_brightness *= PIN((reflection->brightness_upper_bounds - reflection->brightness_lower_bounds) * function_input + reflection->brightness_lower_bounds, 0.0f, 1.0f);
-						reflection_radius *= (reflection->radius_upper_bounds - reflection->radius_lower_bounds) * function_input + reflection->radius_lower_bounds;
+						reflection_brightness *= PIN((reflection->brightness_upper_bounds - reflection->brightness_lower_bounds) * external_input + reflection->brightness_lower_bounds, 0.0f, 1.0f);
+						reflection_radius *= (reflection->radius_upper_bounds - reflection->radius_lower_bounds) * external_input + reflection->radius_lower_bounds;
 						if (!TEST_BIT(reflection->flags, _lens_flare_reflection_not_affected_by_inner_occlusion_bit))
 						{
 							reflection_brightness *= corona_brightness;
@@ -644,7 +644,7 @@ static long rasterizer_lens_flare_draw_func(void const *occlusion, void *user_da
 								reflection_radius *= eye_to_corona_distance;
 							}
 
-							point_from_line3d(&position, &axis, (reflection->offset), &reflection_position);
+							point_from_line3d(&position, &reflection_vector, (reflection->offset), &reflection_position);
 							failed = rasterizer_widget_set_texture(0, lens_flare->bitmap.index, reflection->bitmap_index, 0);
 							if (!failed)
 							{
@@ -707,17 +707,17 @@ static real rasterizer_lens_flare_evaluate_corona_rotation_function(long functio
 	real dy = 0.0f;
 	real rotation = 0.0f;
 	real_vector3d vector;
-	real_vector3d tangent;
+	real_vector3d temp_vector;
 
 	switch (function)
 	{
 	case _lens_flare_corona_rotation_function_none:
 		break;
 	case _lens_flare_corona_rotation_function_eye_in_light_space:
-		cross_product3d(forward, &render.projection.view_to_world.forward, &tangent);
-		cross_product3d(&tangent, forward, &tangent);
+		cross_product3d(forward, &render.projection.view_to_world.forward, &temp_vector);
+		cross_product3d(&temp_vector, forward, &temp_vector);
 		vector = render.camera.forward;
-		dy = dot_product3d(&vector, &tangent);
+		dy = dot_product3d(&vector, &temp_vector);
 		dx = -dot_product3d(&vector, forward);
 		break;
 	case _lens_flare_corona_rotation_function_light_in_eye_space:
@@ -726,10 +726,10 @@ static real rasterizer_lens_flare_evaluate_corona_rotation_function(long functio
 		dx = -dot_product3d(&vector, &render.projection.view_to_world.up);
 		break;
 	case _lens_flare_corona_rotation_function_eye_to_light_in_light_space:
-		cross_product3d(forward, &render.projection.view_to_world.forward, &tangent);
-		cross_product3d(&tangent, forward, &tangent);
+		cross_product3d(forward, &render.projection.view_to_world.forward, &temp_vector);
+		cross_product3d(&temp_vector, forward, &temp_vector);
 		vector_from_points3d(&render.camera.position, position, &vector);
-		dy = dot_product3d(&vector, &tangent);
+		dy = dot_product3d(&vector, &temp_vector);
 		dx = -dot_product3d(&vector, forward);
 		break;
 	case _lens_flare_corona_rotation_function_eye_to_light_in_eye_space:

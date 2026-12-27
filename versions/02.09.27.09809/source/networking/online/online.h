@@ -69,6 +69,15 @@ struct s_xuid
 };
 #pragma pack(pop)
 
+/* ---------- macros */
+
+/* without Xbox Live there are no identifiers of users */
+#ifdef _XBOX
+#define XUID_VALID(xuid) ((xuid).userid != 0)
+#else
+#define XUID_VALID(xuid) false
+#endif
+
 /* ---------- inline code */
 
 inline bool online_users_are_identical(s_xuid const *a, s_xuid const *b, bool include_guest_index)
@@ -77,9 +86,14 @@ inline bool online_users_are_identical(s_xuid const *a, s_xuid const *b, bool in
 
 	if (a != NULL && b != NULL)
 	{
+#ifdef _XBOX
 		identical = include_guest_index
 			? a->userid == b->userid && (a->user_flags & k_online_xuid_guest_mask) == (b->user_flags & k_online_xuid_guest_mask)
 			: a->userid == b->userid;
+#else
+		/* the Windows programs have no guests of accounts */
+		identical = a->userid == b->userid;
+#endif
 	}
 
 	return identical;
@@ -87,7 +101,11 @@ inline bool online_users_are_identical(s_xuid const *a, s_xuid const *b, bool in
 
 inline bool online_xuid_is_guest(s_xuid const *xuid)
 {
+#ifdef _XBOX
 	return (xuid->user_flags & k_online_xuid_guest_mask) != 0;
+#else
+	return false;
+#endif
 }
 
 inline void online_xuid_build_fake(s_xuid *xuid, long fake_index)

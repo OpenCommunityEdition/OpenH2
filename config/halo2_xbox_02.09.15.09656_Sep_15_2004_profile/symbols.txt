@@ -376,7 +376,7 @@ _biped_exit_seat_end_section = 0x0062FA88 bipeds.obj size:0x618
 _biped_move_section = 0x006306B8 bipeds.obj size:0x618
 
 # bitmap_palettes.obj
-?global_vector_palette@@3PAKA = 0x006538A0 bitmap_palettes.obj size:0x400
+?global_vector_palette@@3PAKA = 0x006538A0 bitmap_palettes.obj size:0x400 raw
 
 # bitmaps.obj
 _k_texture_size_standard_mipmap_offset = 0x00503990 bitmaps.obj size:0x4
@@ -8530,7 +8530,7 @@ _k_real_epsilon = 0x00594DA0 user_interface_utilities.obj size:0x4
 # vehicles.obj
 _turn_rate_scale_when_boosting = 0x0062E820 vehicles.obj size:0x4
 ?air_friction_force_scale@?N@??update_human_plane_physics@@YGXJPAUs_havok_vehicle_physics_instance@@@Z@4MA = 0x00867F58 vehicles.obj size:0x4
-?$S29@?N@??update_human_plane_physics@@YGXJPAUs_havok_vehicle_physics_instance@@@Z@4IA = 0x00867F5C vehicles.obj size:0x4
+?$S23@?N@??update_human_plane_physics@@YGXJPAUs_havok_vehicle_physics_instance@@@Z@4IA = 0x00867F5C vehicles.obj size:0x4
 
 # visibility_projections_and_volumes.obj
 ?warn@?L@??visibility_volume_build@@YG_NPBUvisibility_projection@@JPBTreal_rectangle2d@@PAUvisibility_volume@@@Z@4_NA = 0x0065BA99 visibility_projections_and_volumes.obj size:0x1

@@ -461,17 +461,17 @@ static void machine_update_havok_rigid_bodies(long machine_index, bool teleport)
 				&& havok_component->get_physics_model_rigid_body_index_count(rigid_body_index) > 0)
 			{
 				long physics_model_rigid_body_index = havok_component->get_physics_model_rigid_body_index(rigid_body_index, 0);
-				s_physics_model_rigid_body const *rigid_body = TAG_BLOCK_GET_ELEMENT(&instance.physics_model->rigid_bodies, physics_model_rigid_body_index, s_physics_model_rigid_body const);
+				s_physics_model_rigid_body const *physics_model_rigid_body = TAG_BLOCK_GET_ELEMENT(&instance.physics_model->rigid_bodies, physics_model_rigid_body_index, s_physics_model_rigid_body const);
 
 				if (teleport)
 				{
 					havok_component->set_rigid_body_linear_velocity(rigid_body_index, global_zero_vector3d);
 					havok_component->set_rigid_body_angular_velocity(rigid_body_index, global_zero_vector3d);
-					havok_component->set_rigid_body_transform(rigid_body_index, instance.get_node_matrix(rigid_body->node_index));
+					havok_component->set_rigid_body_transform(rigid_body_index, instance.get_node_matrix(physics_model_rigid_body->node_index));
 				}
 				else
 				{
-					havok_component->rigid_body_apply_hard_keyframe(rigid_body_index, instance.get_node_matrix(rigid_body->node_index));
+					havok_component->rigid_body_apply_hard_keyframe(rigid_body_index, instance.get_node_matrix(physics_model_rigid_body->node_index));
 				}
 			}
 		}

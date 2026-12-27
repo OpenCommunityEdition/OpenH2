@@ -11,6 +11,16 @@
 /* ---------- forward declarations */
 
 class hkShape;
+#ifdef TAG_BUILD
+
+/* ---------- constants */
+
+enum
+{
+	k_character_physics_dead_size = 0,
+	k_character_physics_sentinel_size = 0
+};
+#endif
 
 /* ---------- types */
 
@@ -93,5 +103,15 @@ struct s_character_physics_definition
 
 void character_physics_definition_fixup(s_character_physics_definition *character_physics_definition);
 hkShape const *character_physics_definition_get_shape(s_character_physics_definition const *character_physics_definition, s_character_physics_definition::e_shape_type type);
+
+#ifdef TAG_BUILD
+bool character_physics_ground_definition_postprocess(long tag_index, s_character_physics_ground_definition *ground_definition, bool for_editing);
+bool character_physics_definition_postprocess(long tag_index, s_character_physics_definition *character_physics_definition, bool for_editing);
+
+/* ---------- globals */
+
+extern tag_struct_definition character_physics_struct;
+extern tag_block_definition pills_block;
+#endif
 
 #endif // __CHARACTER_PHYSICS_DEFINITIONS_H__

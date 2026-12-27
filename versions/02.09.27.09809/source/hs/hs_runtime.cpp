@@ -979,19 +979,19 @@ void hs_runtime_initialize_for_new_map(void)
 
 void hs_runtime_dispose_from_old_map(void)
 {
-	c_data_iterator<hs_global_runtime> iterator;
+	c_data_iterator<hs_global_runtime> hs_global_runtime_iterator;
 
 	data_make_invalid(hs_thread_data);
 
-	iterator.begin(hs_global_data);
-	while (iterator.next())
+	hs_global_runtime_iterator.begin(hs_global_data);
+	while (hs_global_runtime_iterator.next())
 	{
-		if (DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.get_index()) < k_hs_external_global_count)
+		if (DATUM_INDEX_TO_ABSOLUTE_INDEX(hs_global_runtime_iterator.get_index()) < k_hs_external_global_count)
 		{
 		}
 		else
 		{
-			datum_delete(hs_global_data, iterator.get_index());
+			datum_delete(hs_global_data, hs_global_runtime_iterator.get_index());
 		}
 	}
 

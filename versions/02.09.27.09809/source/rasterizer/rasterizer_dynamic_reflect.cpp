@@ -8,14 +8,16 @@
 #include "rasterizer/rasterizer_dynamic_reflect.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
+#ifdef _XBOX
 #include "rasterizer/xbox/rasterizer_xbox_pixel_shader.h"
+#endif
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_targets.h"
 #include "render/render_cameras.h"
 #include "tag_files/string_ids.h"
 
-#include <xtl.h>
+#include "cseries/system_headers.h"
 
 /* ---------- constants */
 
@@ -178,6 +180,7 @@ void rasterizer_dynamic_reflect_end_face(long face)
 
 static void rasterizer_dynamic_reflect_copy_face(long face)
 {
+#ifdef _XBOX
 	match_assert(THIS_FILE, 207, (face >= 0) && (face < k_faces_per_cube_count));
 
 	rasterizer_set_target((short)(face + _rasterizer_target_dynamic_environment_map_face0), 0, true);
@@ -252,4 +255,5 @@ static void rasterizer_dynamic_reflect_copy_face(long face)
 
 	rasterizer_submit_texture(0, NULL);
 	rasterizer_set_vertex_shader(0);
+#endif
 }

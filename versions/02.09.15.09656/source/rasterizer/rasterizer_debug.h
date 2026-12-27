@@ -28,7 +28,7 @@ struct structure_cluster_data;
 void rasterizer_debug_begin(bool depth_buffer);
 void rasterizer_debug_end(void);
 void rasterizer_debug_begin_screenspace(void);
-void rasterizer_debug_line_screenspace(point2d const *point0, point2d const *point1, real_argb_color const *color0, real_argb_color const *color1);
+void rasterizer_debug_line_screenspace(point2d const *p0, point2d const *p1, real_argb_color const *color0, real_argb_color const *color1);
 void rasterizer_debug_end_screenspace(void);
 void rasterizer_debug_linestrip_screenspace(point2d const *points, short point_count, real_argb_color const *color);
 bool rasterizer_debug_get_cluster_vertex_position(structure_cluster_data const *cluster_data, long vertex_index, real_point3d *position);

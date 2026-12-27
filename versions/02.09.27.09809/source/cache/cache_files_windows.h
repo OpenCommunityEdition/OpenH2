@@ -47,18 +47,56 @@ void cache_files_copy_stop(char const *map_name);
 e_cache_file_load_action cache_files_get_load_action(char const *map_name);
 e_cache_file_status cache_files_get_file_status(char const *map_name);
 void cache_file_copy_texture_cache_termination_proc(void *ptr, void *user_data);
+#ifdef TAG_BUILD
+inline void cache_file_map_clear_all_failures(void)
+{
+}
+#else
 void cache_file_map_clear_all_failures(void);
+#endif
 char const *shared_database_type_get_string(e_shared_resource_database_type database_type);
+#ifdef TAG_BUILD
+inline void cache_files_copy_do_work(void)
+{
+}
+#else
 void cache_files_copy_do_work(void);
+#endif
 bool cache_files_copy_in_progress(void);
 real cache_files_individual_map_progress(char const *map_name);
 void cache_files_copy_halt(void);
 long cache_file_get_maximum_size(e_scenario_type scenario_type);
 long cache_file_round_up_read_size(long size);
+#ifdef TAG_BUILD
+bool build_cache_file_begin(char const *scenario_name);
+bool build_cache_file_add_resource(void const *buffer, long buffer_size, long *file_offset);
+long build_cache_file_size(void);
+unsigned long build_cache_file_checksum(void);
+bool build_cache_file_end(s_cache_file_header *header);
+void build_cache_file_cancel(void);
+#endif
 
 /* ---------- globals */
 
 extern bool display_precache_progress;
 extern bool g_log_precache_progress;
+
+#ifdef TAG_BUILD
+
+/* ---------- inline code */
+
+/* The tools read the maps where they are: there is nothing to copy first. */
+
+inline e_cache_file_status cache_files_get_file_status(char const *map_name)
+{
+	return _cache_file_loaded;
+}
+
+inline real cache_files_individual_map_progress(char const *map_name)
+{
+	return 1.0f;
+}
+
+#endif
 
 #endif // __CACHE_FILES_WINDOWS_H__

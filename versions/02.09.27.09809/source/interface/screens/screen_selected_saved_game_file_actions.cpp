@@ -227,11 +227,13 @@ void c_saved_game_file_actions_list::edit_variant(e_controller_index controller_
 
 	bool default_variant = saved_game_is_default_from_saved_game_file_index(edit_variant_index);
 
+#ifndef TAG_BUILD
 	if (default_variant)
 	{
 		user_interface_play_sound(_user_interface_sound_effect_error);
 	}
 	else
+#endif
 	{
 		c_screen_widget_setup_parameters parameters;
 		parameters.initialize(FLAG(controller_index), _user_interface_channel_gameshell_screen, _console_window, &c_screen_variant_editing_options::load);

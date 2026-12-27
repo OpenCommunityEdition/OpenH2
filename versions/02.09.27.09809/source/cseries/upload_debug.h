@@ -53,6 +53,15 @@ void create_and_upload_bug_files(char const *bug_name);
 void create_and_upload_bug_files_no_minidump(char const *bug_name);
 void bug_notify_core_creation(char const *core_name, bool success);
 void crash_user_input_update(char *buffer, long buffer_length, long *line_index);
+#ifdef TAG_BUILD
+#ifndef _XBOX
+bool upload_debug_create_crash_archive(void);
+void crash_user_input_prompt(void);
+void upload_crash_files(char **arguments);
+void upload_debug_launch_tool(void);
+bool write_application_window_to_file(char const *file_name);
+#endif
+#endif
 
 /* ---------- globals */
 

@@ -5,7 +5,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
-#include <xtl.h>
+#include "cseries/system_headers.h"
 #include "math/real_math.h"
 #include "sound/game_sound_definitions.h"
 

@@ -55,9 +55,9 @@ bool environment_object_refresh_reference_frame(pathfinding_data *data, long obj
 
 void ai_refresh_reference_frames()
 {
-	long object_indices[k_maximum_environment_objects_per_scenario];
+	long runtime_environment_object_indices[k_maximum_environment_objects_per_scenario];
 	scenario *scenario = global_scenario_get();
-	long object_count = find_runtime_environment_objects(scenario, object_indices, NUMBEROF(object_indices));
+	long object_count = find_runtime_environment_objects(scenario, runtime_environment_object_indices, NUMBEROF(runtime_environment_object_indices));
 	::pathfinding_data *pathfinding_data = global_pathfinding_data_get();
 
 	for (short frame_index = 0; frame_index < k_maximum_reference_frames_per_map; frame_index++)
@@ -70,7 +70,7 @@ void ai_refresh_reference_frames()
 	{
 		for (short pathfinding_object_index = 0; pathfinding_object_index < object_count; pathfinding_object_index++)
 		{
-			long object_index = object_indices[pathfinding_object_index];
+			long object_index = runtime_environment_object_indices[pathfinding_object_index];
 			if (object_index != NONE)
 			{
 				environment_object_refresh_reference_frame(pathfinding_data, object_index);

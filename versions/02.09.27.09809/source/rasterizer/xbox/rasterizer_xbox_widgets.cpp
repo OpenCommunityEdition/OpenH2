@@ -1,3 +1,5 @@
+#ifdef _XBOX
+
 /* ---------- headers */
 
 #include "cseries/cseries.h"
@@ -807,3 +809,171 @@ static void widget_node_draw(byte *data)
 	rasterizer_shader_submit_initialize();
 	node_data->render_proc(node_data->object_index, node_data->widget_index);
 }
+
+#else
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "bitmaps/bitmaps.h"
+#include "math/color_math.h"
+#include "math/real_math.h"
+#include "rasterizer/rasterizer_globals.h"
+#include "rasterizer/rasterizer_widgets.h"
+#include "rasterizer/xbox/rasterizer_xbox_widgets.h"
+
+/* ---------- code */
+
+void rasterizer_widget_submit(
+	long object_index,
+	long widget_index,
+	real_point3d const *centroid,
+	void (*render_proc)(long, long),
+	char const *name)
+{
+}
+
+bool rasterizer_widget_project_billboard(
+	real_point3d const *point,
+	real radius,
+	real_vector4d *projected_center,
+	real_vector2d *projected_axes)
+{
+	return false;
+}
+
+void rasterizer_widget_begin(
+	long type,
+	long blend_mode,
+	word flags)
+{
+}
+
+bool rasterizer_widget_set_texture(
+	short stage,
+	long bitmap_group_index,
+	short bitmap_index,
+	long texture_flags)
+{
+	return false;
+}
+
+bool rasterizer_widget_set_texture_direct(
+	short stage,
+	bitmap_data *bitmap,
+	long texture_flags)
+{
+	return false;
+}
+
+void rasterizer_widget_set_texture_border_color(
+	short stage,
+	unsigned long color)
+{
+}
+
+void rasterizer_widget_set_color(
+	real_argb_color const *color)
+{
+}
+
+void rasterizer_widget_set_tint_factor(
+	real tint_factor)
+{
+}
+
+void rasterizer_widget_set_zbuffer_enable(
+	bool zbuffer_enable)
+{
+}
+
+void rasterizer_widget_set_alpha_test(
+	long alpha_test_type,
+	real alpha_reference)
+{
+}
+
+void rasterizer_widget_set_sample_alpha(
+	long sample_alpha_type)
+{
+}
+
+void rasterizer_widget_set_stipple(
+	real stipple_value)
+{
+}
+
+void rasterizer_widget_draw_sprite3d(
+	real_point3d const *point,
+	real radius,
+	real scale,
+	unsigned long color)
+{
+}
+
+void rasterizer_widget_draw_sprite3d_rotated(
+	real_point3d const *point,
+	real radius_x,
+	real radius_y,
+	real cos_theta,
+	real sin_theta,
+	unsigned long color)
+{
+}
+
+void rasterizer_widget_draw_sprite3d_rotated2(
+	real_point3d const *point,
+	real depth,
+	real radius_x,
+	real radius_y,
+	real cos_theta,
+	real sin_theta,
+	unsigned long color)
+{
+}
+
+void rasterizer_widget_draw_triangle(
+	real_point3d const *points,
+	real_vector2d const *texcoords,
+	real_vector2d const *secondary_texcoords,
+	unsigned long const *colors)
+{
+}
+
+void rasterizer_widget_draw_quad(
+	real_point3d const *points,
+	real_vector2d const *texcoords,
+	real_vector2d const *secondary_texcoords,
+	unsigned long const *colors)
+{
+}
+
+void rasterizer_widget_end(void)
+{
+}
+
+long rasterizer_widget_submit_occlusion_test(
+	real_point3d const *point,
+	real radius,
+	long index)
+{
+	return 0;
+}
+
+long rasterizer_widget_get_occlusion_test_result(
+	long index)
+{
+	return 0;
+}
+
+/* May 2003 has the following two here. */
+
+void _rasterizer_lens_flares_submit_occlusion_tests(void)
+{
+}
+
+void _rasterizer_lens_flares_draw(void)
+{
+}
+
+#endif // _XBOX

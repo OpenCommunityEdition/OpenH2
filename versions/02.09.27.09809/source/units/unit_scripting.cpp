@@ -1001,13 +1001,13 @@ void unit_stop_custom_animation(long unit_index, string_id seat_name)
 				render_model_definition *render_model = model_get_render_model(unit_definition->object.model.index);
 				real_matrix4x3 const *default_inverse_matrix = model_get_default_inverse_matrix(render_model, 0);
 				real_matrix4x3 const *root_node_matrix = object_get_node_matrix(unit_index, 0);
-				real_matrix4x3 node_matrix;
+				real_matrix4x3 desired_origin_matrix;
 
-				matrix4x3_multiply(root_node_matrix, default_inverse_matrix, &node_matrix);
+				matrix4x3_multiply(root_node_matrix, default_inverse_matrix, &desired_origin_matrix);
 				unit->object.physics_flags.set(_object_disable_physics_bit, false);
 				if (unit->object.parent_object_index == NONE)
 				{
-					object_set_position(unit_index, &node_matrix.position, &node_matrix.forward, &node_matrix.up, NULL);
+					object_set_position(unit_index, &desired_origin_matrix.position, &desired_origin_matrix.forward, &desired_origin_matrix.up, NULL);
 					object_set_velocities(unit_index, global_zero_vector3d, global_zero_vector3d);
 					object_reconnect_to_physics(unit_index);
 				}

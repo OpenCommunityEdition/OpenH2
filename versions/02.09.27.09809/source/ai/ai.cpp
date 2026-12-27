@@ -14,6 +14,7 @@
 #include "ai/ai_dialogue.h"
 #include "ai/ai_dialogue_queue.h"
 #include "ai/ai_flocks.h"
+#include "ai/ai_hint_definitions.h"
 #include "ai/ai_mission_dialogue.h"
 #include "ai/ai_orders.h"
 #include "ai/ai_player.h"
@@ -25,6 +26,7 @@
 #include "ai/cl_engine.h"
 #include "ai/clump.h"
 #include "ai/event_handling.h"
+#include "ai/firing_positions.h"
 #include "ai/gravemind.h"
 #include "ai/joint_behavior.h"
 #include "ai/path.h"
@@ -61,6 +63,7 @@
 #include "saved_games/game_state.h"
 #include "scenario/scenario.h"
 #include "scenario/scenario_fog.h"
+#include "shell/shell.h"
 #include "simulation/game_interface/simulation_game_action.h"
 #include "tag_files/tag_files.h"
 #include "tag_files/tag_groups.h"
@@ -81,6 +84,14 @@ enum
 	k_maximum_releasable_squads = 256,
 	k_maximum_ai_scratch_buffers = 2
 };
+
+#ifdef TAG_BUILD
+/* zone_definition.flags */
+enum
+{
+	_zone_manual_bsp_index_bit = 0
+};
+#endif
 
 /* ---------- types */
 
@@ -129,12 +140,23 @@ static bool compare_releasable_inactive_squads(void const *p1, void const *p2, v
 static short ai_find_line_of_fire_friend_pills(long actor_index, short max_pill_count, line_of_fire_pill *pills);
 static void ai_generate_line_of_fire_pill(long unit_index, long prop_index, line_of_fire_pill *pill);
 void ai_handle_squad_editing(void);
+
+#ifdef TAG_BUILD
+void ai_scenario_attach_structure_bsp(scenario *scenario, short structure_bsp_index, structure_bsp *structure_bsp);
+bool pathfinding_attach_firing_position(pathfinding_data *pf_data, short zone_index, short firing_position_index);
+void user_hint_well_classify_point(user_hint_well *well, short point_index);
+#endif
+
 static long actor_endangering_player(bool must_be_attacking);
 static void ai_flush_spatial_effects(void);
 
 /* ---------- globals */
 
+#ifdef TAG_BUILD
+bool g_suppress_pathfinding_generation = false;
+#else
 extern bool const g_suppress_pathfinding_generation = false;
+#endif
 extern bool const g_xbox_enable_pathfinding_generation = true;
 
 static s_ai_scratch_buffer g_ai_scratch_buffers[k_maximum_ai_scratch_buffers];
@@ -327,12 +349,37 @@ void ai_initialize_for_new_structure_bsp(void)
 				ai_refresh_reference_frames();
 
 				bool valid_pathfinding = true;
+#ifdef TAG_BUILD
+				ai_scenario_attach_structure_bsp(scenario, bsp_index, global_structure_bsp_get());
+
+				if (shell_tool_type() == _shell_tool_command_line)
+				{
+					valid_pathfinding = false;
+				}
+				else
+				{
+					valid_pathfinding = pathfinding_data_valid(global_scenario_index, global_structure_bsp_index);
+				}
+
+				if (!valid_pathfinding && global_scenario_get()->ai_squads.count > 0 && !g_suppress_pathfinding_generation)
+				{
+					pathfinding_data_generate(global_scenario_index, global_structure_bsp_index);
+					valid_pathfinding = true;
+				}
+#else
 				valid_pathfinding = pathfinding_data_valid(global_scenario_index, global_structure_bsp_index);
+#endif
 				if (game_is_campaign() && !valid_pathfinding)
 				{
+#ifdef TAG_BUILD
+					error(_error_silent, "################################################################");
+					error(_error_silent, "############# ERROR: INVALID PATHFINDING DATA ##################");
+					error(_error_silent, "################################################################");
+#else
 					console_warning("################################################################");
 					console_warning("############# ERROR: INVALID PATHFINDING DATA ##################");
 					console_warning("################################################################");
+#endif
 				}
 			}
 		}
@@ -392,11 +439,11 @@ static void ai_globals_initialize_for_new_map(void)
 
 	ai_players_reset();
 
-	c_data_iterator<player_datum> iterator;
-	iterator.begin(player_data);
-	while (iterator.next())
+	c_data_iterator<player_datum> player_iterator;
+	player_iterator.begin(player_data);
+	while (player_iterator.next())
 	{
-		ai_player_state_create(iterator.get_index());
+		ai_player_state_create(player_iterator.get_index());
 	}
 }
 
@@ -1502,10 +1549,10 @@ void ai_handle_death(long unit_index, long damage_owner_object_index, short dama
 
 				if (victim_actor->meta.clump_index != NONE)
 				{
-					long pref_index = clump_get_clump_prop(victim_actor->meta.clump_index, killer_unit_index);
-					if (pref_index != NONE)
+					long prop_index = clump_get_clump_prop(victim_actor->meta.clump_index, killer_unit_index);
+					if (prop_index != NONE)
 					{
-						prop_datum *cprop = prop_get(pref_index);
+						prop_datum *cprop = prop_get(prop_index);
 						cprop->damage_inflicted += MIN(damage_fraction, 1.0f);
 					}
 				}
@@ -1806,7 +1853,7 @@ real ai_danger_level(short danger_level)
 			result = sglobals->danger_body_extended_damage;
 			break;
 		default:
-			match_vwarn(THIS_FILE, 2324, false, "AI WARNING Invalid danger level (tell damian)");
+			match_vwarn(THIS_FILE, 2405, false, "AI WARNING Invalid danger level (tell damian)");
 			break;
 		}
 	}
@@ -2042,10 +2089,90 @@ bool ai_handle_script_verification(bool suppress_errors)
 
 void ai_handle_firing_position_move(short zone_index, short firing_position_index, real_vector3d const *surface_normal)
 {
+#ifdef TAG_BUILD
+	zone_definition *zone = zone_definition_get(zone_index);
+	firing_position_definition *firing_position = TAG_BLOCK_GET_ELEMENT(&zone->firing_points, firing_position_index, firing_position_definition);
+	pathfinding_data *data = global_pathfinding_data_get();
+
+	if (data != NULL)
+	{
+		if (surface_normal != NULL)
+		{
+			real_vector3d local_normal;
+
+			if (!ai_reference_frame_inverse_transform_vector(firing_position->position.reference_frame, surface_normal, &local_normal))
+			{
+				local_normal = *surface_normal;
+			}
+			euler_angles2d_from_vector3d(&firing_position->normal, &local_normal);
+		}
+		else
+		{
+			firing_position->normal.pitch = _pi / 2.0f;
+			firing_position->normal.yaw = 0.0f;
+		}
+
+		pathfinding_attach_firing_position(data, zone_index, firing_position_index);
+	}
+	else
+	{
+		error(_error_silent, "AI WARNING: No pathfinding data for structure bsp %d", global_structure_bsp_index);
+	}
+
+	if (!TEST_FLAG(zone->flags, _zone_manual_bsp_index_bit))
+	{
+		SET_FLAG(zone->flags, _zone_manual_bsp_index_bit, true);
+		zone->runtime_structure_bsp_reference_index = global_structure_bsp_index;
+	}
+#endif
 }
 
 void ai_handle_well_point_move(short well_index, short point_index, real_vector3d const *surface_normal)
 {
+#ifdef TAG_BUILD
+	pathfinding_data *data = global_pathfinding_data_get();
+
+	if (data != NULL && data->user_hints.count > 0)
+	{
+		user_hint_data *hints = TAG_BLOCK_GET_ELEMENT(&data->user_hints, 0, user_hint_data);
+
+		if (well_index >= 0 && well_index < hints->well_hints.count)
+		{
+			user_hint_well *well = TAG_BLOCK_GET_ELEMENT(&hints->well_hints, well_index, user_hint_well);
+
+			if (point_index >= 0 && point_index < well->points.count)
+			{
+				user_hint_well_point *point = TAG_BLOCK_GET_ELEMENT(&well->points, point_index, user_hint_well_point);
+
+				if (surface_normal != NULL)
+				{
+					real_vector3d local_normal;
+
+					if (!ai_reference_frame_inverse_transform_vector(point->position.reference_frame, surface_normal, &local_normal))
+					{
+						local_normal = *surface_normal;
+					}
+					euler_angles2d_from_vector3d(&point->normal, &local_normal);
+				}
+				else
+				{
+					point->normal.pitch = _pi / 2.0f;
+					point->normal.yaw = 0.0f;
+				}
+
+				if (point_index > 0)
+				{
+					user_hint_well_classify_point(well, point_index - 1);
+				}
+				user_hint_well_classify_point(well, point_index);
+				if (point_index < well->points.count - 1)
+				{
+					user_hint_well_classify_point(well, point_index + 1);
+				}
+			}
+		}
+	}
+#endif
 }
 
 void ai_handle_ai_point_move(real_point3d *point_in, ai_point3d *ai_point_out)
@@ -2072,6 +2199,23 @@ void ai_handle_ai_point_move(real_point3d *point_in, ai_point3d *ai_point_out)
 
 void ai_handle_cs_data_point_move(short point_set_index, short point_index)
 {
+#ifdef TAG_BUILD
+	cs_point_set *point_set = cs_get_point_set(point_set_index);
+	cs_point *point = TAG_BLOCK_GET_ELEMENT(&point_set->point_data, point_index, cs_point);
+	real_point3d position;
+
+	ai_point_get_position(&point->position, &position);
+	if (global_structure_bsp_index >= 0 && global_structure_bsp_index < global_scenario_get()->ai_pathfinding_data.count)
+	{
+		point->sector_index = sector_index_from_point(global_pathfinding_data_get(), &position, NULL);
+	}
+	else
+	{
+		error(_error_silent, "AI WARNING: No pathfinding data for structure bsp %d", global_structure_bsp_index);
+	}
+
+	point_set->manual_bsp_index = global_structure_bsp_index;
+#endif
 }
 
 void ai_handle_unit_effect(long owner_unit_index, e_sound_type effect_type, e_ai_sound_volume volume)
@@ -2563,19 +2707,23 @@ void ai_handle_player_bsp_teleport(long player_index, short structure_bsp_index)
 		if (player_unit->unit.parent_seat_index != NONE)
 		{
 			long vehicle_index = object_get_ultimate_parent(player->unit_index);
-			if (vehicle_index != NONE && TEST_BIT(_object_mask_unit, object_get(vehicle_index)->object.object_identifier.get_type()))
+			if (vehicle_index != NONE)
 			{
-				c_multi_unit_passenger_iterator iterator;
-				iterator.begin(vehicle_index);
-				while (iterator.next())
+				object_datum *vehicle = object_get(vehicle_index);
+				if (TEST_BIT(_object_mask_unit, vehicle->object.object_identifier.get_type()))
 				{
-					unit_datum *passenger = unit_get(iterator.m_passenger_unit_index);
-					if (passenger->unit.actor_index != NONE)
+					c_multi_unit_passenger_iterator iterator;
+					iterator.begin(vehicle_index);
+					while (iterator.next())
 					{
-						actor_datum *actor = actor_get(passenger->unit.actor_index);
-						if (actor->meta.structure_bsp_index != structure_bsp_index)
+						unit_datum *passenger = unit_get(iterator.m_passenger_unit_index);
+						if (passenger->unit.actor_index != NONE)
 						{
-							unit_action_submit(iterator.m_passenger_unit_index, _unit_action_vehicle_exit_immediate);
+							actor_datum *actor = actor_get(passenger->unit.actor_index);
+							if (actor->meta.structure_bsp_index != structure_bsp_index)
+							{
+								unit_action_submit(iterator.m_passenger_unit_index, _unit_action_vehicle_exit_immediate);
+							}
 						}
 					}
 				}

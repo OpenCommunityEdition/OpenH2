@@ -124,6 +124,7 @@ __forceinline void *_texture_cache_bitmap_get_hardware_format_very_fast(bitmap_d
 {
 	void *hardware_format = NULL;
 
+#ifdef _XBOX
 #ifdef DEBUG
 	if (g_texture_cache_allow_fast_path && bitmap->hardware_format_lruv_age > g_texture_cache_lruv_age)
 #else
@@ -132,6 +133,7 @@ __forceinline void *_texture_cache_bitmap_get_hardware_format_very_fast(bitmap_d
 	{
 		hardware_format = bitmap->hardware_format;
 	}
+#endif
 
 	return hardware_format;
 }

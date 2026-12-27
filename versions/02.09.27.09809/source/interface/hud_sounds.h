@@ -8,7 +8,7 @@
 
 /* ---------- constants */
 
-/* sound_hud_element_definition.type_flags */
+/* new_hud_sound_element_definition.type_flags */
 enum e_hud_sound_flags
 {
 	_hud_sound_shield_recharging_bit = 0,

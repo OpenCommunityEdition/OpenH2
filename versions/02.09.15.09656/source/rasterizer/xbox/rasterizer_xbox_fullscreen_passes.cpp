@@ -39,8 +39,8 @@ struct s_fullscreen_quad_draw_parameters
 {
 	real z;
 	real texel_offset;
-	real_point2d texture_offsets[k_fullscreen_quad_maximum_stages];
-	real_vector2d texture_scales[k_fullscreen_quad_maximum_stages];
+	real_point2d texture_offset[k_fullscreen_quad_maximum_stages];
+	real_vector2d texture_scale[k_fullscreen_quad_maximum_stages];
 	real zoom_amounts[k_fullscreen_quad_maximum_stages];
 	real zoom_inner_radius;
 	real zoom_outer_radius;
@@ -290,17 +290,17 @@ void rasterizer_fullscreen_quad_draw2(
 		{
 			texture_width = render.camera.viewport_bounds.x1 - render.camera.viewport_bounds.x0;
 			texture_height = render.camera.viewport_bounds.y1 - render.camera.viewport_bounds.y0;
-			data.texture_offsets[stage_index].x = render.camera.viewport_bounds.x0;
-			data.texture_offsets[stage_index].y = render.camera.viewport_bounds.y0;
+			data.texture_offset[stage_index].x = render.camera.viewport_bounds.x0;
+			data.texture_offset[stage_index].y = render.camera.viewport_bounds.y0;
 		}
 		else
 		{
 			rasterizer_get_texture_resolution(stage_index, &texture_width, &texture_height);
-			data.texture_offsets[stage_index].x = 0.0f;
-			data.texture_offsets[stage_index].y = 0.0f;
+			data.texture_offset[stage_index].x = 0.0f;
+			data.texture_offset[stage_index].y = 0.0f;
 		}
-		data.texture_scales[stage_index].i = texture_width * one_over_target_resolution_x;
-		data.texture_scales[stage_index].j = texture_height * one_over_target_resolution_y;
+		data.texture_scale[stage_index].i = texture_width * one_over_target_resolution_x;
+		data.texture_scale[stage_index].j = texture_height * one_over_target_resolution_y;
 		data.zoom_amounts[stage_index] = 0.0f;
 	}
 	data.zoom_inner_radius = 0.0f;
@@ -375,16 +375,16 @@ static bool rasterizer_default_get_register2(long register_index, real_rectangle
 
 				zoom *= PIN((distance - draw_parameters->zoom_inner_radius) / (draw_parameters->zoom_outer_radius - draw_parameters->zoom_inner_radius), 0.0f, 1.0f);
 			}
-			output->i = ((1.0f - zoom) * output->i + (center_x * zoom) + (draw_parameters->texel_offset * ((stage_index & 1) == 0 ? -0.5f : 0.5f))) * draw_parameters->texture_scales[stage_index].i;
-			output->j = (((1.0f - zoom) * output->j) + center_y * zoom + (draw_parameters->texel_offset * ((stage_index >> 1) == 0 ? -0.5f : 0.5f))) * draw_parameters->texture_scales[stage_index].j;
+			output->i = ((1.0f - zoom) * output->i + (center_x * zoom) + (draw_parameters->texel_offset * ((stage_index & 1) == 0 ? -0.5f : 0.5f))) * draw_parameters->texture_scale[stage_index].i;
+			output->j = (((1.0f - zoom) * output->j) + center_y * zoom + (draw_parameters->texel_offset * ((stage_index >> 1) == 0 ? -0.5f : 0.5f))) * draw_parameters->texture_scale[stage_index].j;
 		}
 		else
 		{
-			output->i = (draw_parameters->texel_offset * ((stage_index & 1) == 0 ? -0.5f : 0.5f) + output->i) * draw_parameters->texture_scales[stage_index].i;
-			output->j = (draw_parameters->texel_offset * ((stage_index >> 1) == 0 ? -0.5f : 0.5f) + output->j) * draw_parameters->texture_scales[stage_index].j;
+			output->i = (draw_parameters->texel_offset * ((stage_index & 1) == 0 ? -0.5f : 0.5f) + output->i) * draw_parameters->texture_scale[stage_index].i;
+			output->j = (draw_parameters->texel_offset * ((stage_index >> 1) == 0 ? -0.5f : 0.5f) + output->j) * draw_parameters->texture_scale[stage_index].j;
 		}
-		output->i += draw_parameters->texture_offsets[stage_index].x;
-		output->j += draw_parameters->texture_offsets[stage_index].y;
+		output->i += draw_parameters->texture_offset[stage_index].x;
+		output->j += draw_parameters->texture_offset[stage_index].y;
 		break;
 	case _fullscreen_quad_untransformed_texture_register:
 		output->i = location->x;
@@ -453,10 +453,10 @@ void rasterizer_fullscreen_quad_draw2_with_zoom(
 		long texture_height = 0;
 
 		rasterizer_get_texture_resolution(stage_index, &texture_width, &texture_height);
-		data.texture_offsets[stage_index].x = 0.0f;
-		data.texture_offsets[stage_index].y = 0.0f;
-		data.texture_scales[stage_index].i = texture_width * one_over_target_resolution_x;
-		data.texture_scales[stage_index].j = texture_height * one_over_target_resolution_y;
+		data.texture_offset[stage_index].x = 0.0f;
+		data.texture_offset[stage_index].y = 0.0f;
+		data.texture_scale[stage_index].i = texture_width * one_over_target_resolution_x;
+		data.texture_scale[stage_index].j = texture_height * one_over_target_resolution_y;
 		data.zoom_amounts[stage_index] = zoom_amounts[stage_index];
 	}
 	data.zoom_inner_radius = zoom_inner_radius;

@@ -5,11 +5,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from boot_symbols import ENTRY, SOURCE, enum_headers, inputs, read_symbols
 from check_x86 import compiler
-from native_game import (ENUMS, accept_build, changes, check_regressions, cseries_definitions,
+from native_game import (ENUMS, accept_build, build_game, changes, check_regressions, cseries_definitions,
                          path_definitions, select_sources)
 from native_sources import ASYNC, MANIFEST
 
@@ -33,6 +34,14 @@ class NativeGame(unittest.TestCase):
             select_sources(units, host + ["tests/desktop_host.cpp"])
         with self.assertRaises(ValueError):
             select_sources(units, host + ["src/../" + host[0]])
+
+    def test_profile_cannot_import_a_tu_source(self):
+        with tempfile.TemporaryDirectory() as temp:
+            manifest = Path(temp) / "objects.json"
+            manifest.write_text('{"shell":{"objects":{"versions/02.09.27.09809/source/../../'
+                                '02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp":"shell.obj"}}}')
+            with patch("boot_symbols.PROFILE", manifest), self.assertRaises(ValueError):
+                inputs()
 
     def test_partial_units_retire_independently(self):
         cseries = "cseries/cseries.cpp"
@@ -70,7 +79,7 @@ class NativeGame(unittest.TestCase):
                                  original[:start] + "\n" * original[start:end].count("\n") + original[end:])
 
     def test_failed_link_is_never_a_game(self):
-        report = dict(units={}, link=dict(status="failed", errors=[], unresolved={"missing": {}}))
+        report = dict(configuration="tu15_debug", units={}, link=dict(status="failed", errors=[], unresolved={"missing": {}}))
         with self.assertRaises(SystemExit):
             accept_build(report, False)
         self.assertFalse(accept_build(report, True))
@@ -83,6 +92,15 @@ class NativeGame(unittest.TestCase):
         report["units"][ENTRY] = {"blocked": {}}
         with self.assertRaises(SystemExit):
             accept_build(report, False)
+
+    def test_september_builds_are_verification_only(self):
+        with self.assertRaisesRegex(SystemExit, "TU 1.5 Debug"):
+            build_game(False, None)
+        for configuration in ("symbols", "profile", "sep27", None):
+            report = dict(configuration=configuration, units={}, link=dict(status="linked", errors=[], unresolved={}))
+            self.assertFalse(accept_build(report, True))
+            with self.assertRaisesRegex(SystemExit, "TU 1.5 Debug"):
+                accept_build(report, False)
 
     def test_inventory_rejects_lost_entry_provider(self):
         report = dict(units={}, link=dict(unresolved={}))
@@ -115,7 +133,7 @@ class NativeGame(unittest.TestCase):
 
     def test_regressions_are_by_path_and_exact_symbol(self):
         before = dict(revision="old", compiler="clang", linker="lld", stdlib="stl", flags={}, schema=1,
-                      target="windows-x86", units={"a": {"blocked": {}}, "b": {}},
+                      configuration="sep27", target="windows-x86", units={"a": {"blocked": {}}, "b": {}},
                       link={"unresolved": {"old", "both"}})
         after = dict(before, units={"a": {}, "b": {"blocked": {}}},
                      link=dict(status="failed", errors=[], unresolved={"both", "new"}))
@@ -126,3 +144,7 @@ class NativeGame(unittest.TestCase):
             accept_build(after, True)
         with self.assertRaises(ValueError):
             changes(before, dict(after, flags={"cpp": ["-O0"]}))
+        with self.assertRaises(ValueError):
+            changes(before, dict(after, configuration="tu15_debug"))
+        with self.assertRaises(ValueError):
+            changes(before, dict(after, units={"b": {}}))

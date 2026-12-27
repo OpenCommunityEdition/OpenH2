@@ -138,7 +138,7 @@ struct character_general_properties
 {
 	unsigned long flags;
 	short type;
-	byte unknown6[0x2];
+	byte pad6[0x2];
 	real scariness;
 };
 
@@ -373,7 +373,7 @@ struct character_boarding_properties
 
 struct character_boss_properties
 {
-	byte unknown0[0x4];
+	byte pad0[0x4];
 	real flurry_damage_threshold;
 	real flurry_time;
 };
@@ -561,6 +561,9 @@ struct character_definition
 
 /* ---------- prototypes */
 
+#ifdef TAG_BUILD
+bool character_definition_resolve_references(long tag_index);
+#endif
 character_vitality_properties *character_definition_vitality_properties_get(long character_definition_index);
 character_weapon_properties *actor_weapon_properties_get(long actor_index);
 character_weapon_properties *character_weapon_properties_get(long actor_index, long weapon_definition_index);

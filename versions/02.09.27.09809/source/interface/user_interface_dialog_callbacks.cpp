@@ -20,6 +20,14 @@ enum
 	k_dashboard_memory_parameter = 0x75
 };
 
+/* ---------- macros */
+
+/* there is no dashboard on Windows */
+#ifndef _XBOX
+#define xbox_dashboard_launch(reason)
+#define xbox_dashboard_launch_with_parameters(reason, context, parameter1, parameter2)
+#endif
+
 /* ---------- prototypes */
 
 void uh_oh_xlaunch_new_image_returned(void);

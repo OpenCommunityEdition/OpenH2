@@ -57,12 +57,14 @@ in isolated tests. The first interactive menu is planned for M3.
 
 ### Native compilation
 
+These figures document earlier sep27 code verification. TU 1.5 native compilation is pending.
+
 | Target | Source files compiled | % | Files | Blocked | Replaced |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Windows x86 | `███████████████░░░░░` | 75.88% | 598 / 788 | 187 | 3 |
-| Linux x86 | `██████████████░░░░░░` | 73.73% | 581 / 788 | 204 | 3 |
+| Windows x86 | `███████████████░░░░░` | 78.43% | 618 / 788 | 167 | 3 |
+| Linux x86 | `███████████████░░░░░` | 76.02% | 599 / 788 | 186 | 3 |
 
-These [Windows and Linux results](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52041603188)
+These [Windows and Linux results](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52113038846)
 count the September 27 source files that compile in full. The game still has
 [unresolved dependencies](docs/m2-integration.md#reading-the-native-report)
 and doesn't link. Neither file counts nor milestone counts measure time to release.
@@ -73,17 +75,17 @@ and doesn't link. Neither file counts nor milestone counts measure time to relea
 | Folder | Windows x86 | Files | Linux x86 | Files |
 | --- | --- | ---: | --- | ---: |
 | `ai` | `███████████████████░` | 57 / 58 | `██████████████████░░` | 54 / 58 |
-| `animations` | `█████████████░░░░░░░` | 6 / 9 | `█████████████░░░░░░░` | 6 / 9 |
+| `animations` | `████████████████████` | 9 / 9 | `████████████████████` | 9 / 9 |
 | `bink` | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 |
 | `bitmaps` | `████████████████████` | 7 / 7 | `████████████████████` | 7 / 7 |
-| `cache` | `██████████████░░░░░░` | 7 / 10 | `██████████████░░░░░░` | 7 / 10 |
+| `cache` | `████████████████░░░░` | 8 / 10 | `████████████████░░░░` | 8 / 10 |
 | `camera` | `████████████████████` | 9 / 9 | `████████████████████` | 9 / 9 |
 | `creatures` | `██████████░░░░░░░░░░` | 1 / 2 | `██████████░░░░░░░░░░` | 1 / 2 |
 | `cseries` | `████████░░░░░░░░░░░░` | 8 / 20 | `████████░░░░░░░░░░░░` | 8 / 20 |
 | `cutscene` | `████████████████░░░░` | 5 / 6 | `████████████████░░░░` | 5 / 6 |
 | `data_mining` | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 | `░░░░░░░░░░░░░░░░░░░░` | 0 / 1 |
 | `debug` | `████████████████████` | 8 / 8 | `████████████████████` | 8 / 8 |
-| `decorators` | `░░░░░░░░░░░░░░░░░░░░` | 0 / 4 | `░░░░░░░░░░░░░░░░░░░░` | 0 / 4 |
+| `decorators` | `████████████████████` | 4 / 4 | `████████████████████` | 4 / 4 |
 | `devices` | `███████████████░░░░░` | 3 / 4 | `███████████████░░░░░` | 3 / 4 |
 | `dialogs` | `████████████████████` | 1 / 1 | `████████████████████` | 1 / 1 |
 | `editor` | `████████████████████` | 3 / 3 | `██████░░░░░░░░░░░░░░` | 1 / 3 |
@@ -95,30 +97,30 @@ and doesn't link. Neither file counts nor milestone counts measure time to relea
 | `input` | `█████████████░░░░░░░` | 2 / 3 | `█████████████░░░░░░░` | 2 / 3 |
 | `interface` | `██████████████████░░` | 118 / 125 | `██████████████████░░` | 117 / 125 |
 | `items` | `████████████████░░░░` | 5 / 6 | `████████████████░░░░` | 5 / 6 |
-| `libtiff` | `█████████░░░░░░░░░░░` | 9 / 19 | `█████████░░░░░░░░░░░` | 9 / 19 |
+| `libtiff` | `████████████░░░░░░░░` | 12 / 19 | `██████████░░░░░░░░░░` | 10 / 19 |
 | `main` | `████████████░░░░░░░░` | 7 / 11 | `████████████░░░░░░░░` | 7 / 11 |
 | `math` | `██████████████████░░` | 11 / 12 | `██████████████████░░` | 11 / 12 |
 | `memory` | `█████████████████░░░` | 14 / 16 | `█████████████████░░░` | 14 / 16 |
 | `models` | `████████████████████` | 5 / 5 | `████████████████████` | 5 / 5 |
 | `networking` | `█████████████████░░░` | 89 / 99 | `████████████████░░░░` | 80 / 99 |
-| `objects` | `████████████░░░░░░░░` | 11 / 18 | `████████████░░░░░░░░` | 11 / 18 |
+| `objects` | `█████████████░░░░░░░` | 12 / 18 | `█████████████░░░░░░░` | 12 / 18 |
 | `physics` | `██████░░░░░░░░░░░░░░` | 14 / 44 | `██████░░░░░░░░░░░░░░` | 14 / 44 |
-| `rasterizer` | `████░░░░░░░░░░░░░░░░` | 11 / 52 | `████░░░░░░░░░░░░░░░░` | 11 / 52 |
-| `render` | `████████████░░░░░░░░` | 16 / 25 | `████████████░░░░░░░░` | 16 / 25 |
+| `rasterizer` | `█████░░░░░░░░░░░░░░░` | 14 / 52 | `█████░░░░░░░░░░░░░░░` | 14 / 52 |
+| `render` | `███████████████░░░░░` | 19 / 25 | `███████████████░░░░░` | 19 / 25 |
 | `saved_games` | `███████████████░░░░░` | 6 / 8 | `████████████░░░░░░░░` | 5 / 8 |
 | `scenario` | `████████████████░░░░` | 4 / 5 | `████████████████░░░░` | 4 / 5 |
 | `shaders` | `████████████████████` | 2 / 2 | `████████████████████` | 2 / 2 |
 | `shell` | `█████████████░░░░░░░` | 2 / 3 | `█████████████░░░░░░░` | 2 / 3 |
 | `simulation` | `███████████████████░` | 36 / 37 | `███████████████████░` | 36 / 37 |
 | `sound` | `███████████░░░░░░░░░` | 16 / 28 | `███████████░░░░░░░░░` | 16 / 28 |
-| `structures` | `███████████████░░░░░` | 6 / 8 | `███████████████░░░░░` | 6 / 8 |
+| `structures` | `█████████████████░░░` | 7 / 8 | `█████████████████░░░` | 7 / 8 |
 | `tag_files` | `█████████████████░░░` | 6 / 7 | `██████████████░░░░░░` | 5 / 7 |
 | `test` | `████████████████████` | 3 / 3 | `████████████████████` | 3 / 3 |
 | `text` | `█████████████░░░░░░░` | 4 / 6 | `█████████████░░░░░░░` | 4 / 6 |
 | `toolbox` | `███████████████░░░░░` | 3 / 4 | `███████████████░░░░░` | 3 / 4 |
 | `units` | `█████████████░░░░░░░` | 8 / 12 | `█████████████░░░░░░░` | 8 / 12 |
 | `visibility` | `████████████████████` | 7 / 7 | `████████████████████` | 7 / 7 |
-| `zlib` | `██████████████████░░` | 14 / 15 | `██████████████████░░` | 14 / 15 |
+| `zlib` | `████████████████████` | 15 / 15 | `████████████████████` | 15 / 15 |
 
 </details>
 
@@ -167,7 +169,7 @@ The [Phase 1 roadmap](docs/phase-1.md) covers the first public release.
 - **Xbox parity.** Preserve campaign, local co-op, multiplayer and System Link.
   Translate NV2A graphics to Vulkan and reproduce MCPX spatial audio, including
   HRTF and Doppler. Bring matchmaking, ranks and social features to Blam-Network.
-- **Bring your own game.** We use the Xbox retail ISO as the reference. Support
+- **Bring your own game.** The Xbox retail ISO supplies the game data. Support
   for existing Halo 2 installations from The Master Chief Collection and Halo 2
   for Windows Vista is planned before release.
 - **Desktop options.** Once Xbox parity is verified, add widescreen and ultrawide
@@ -185,15 +187,18 @@ Keep game files, SDKs, symbols and local test data out of commits.
 | --- | --- |
 | Native services | [Port source](port/src), [tests](port/tests) and [Windows and Linux CI](.github/workflows/port.yml) |
 | Engine integration | [Native game target](docs/m2-integration.md#native-game-target) and [current work packages](docs/phase-1.md#m2-work-packages) |
-| Behaviour comparisons | [Retail reference](docs/m0-retail.md) and [comparison tools](docs/m0-comparisons.md) |
+| Behaviour comparisons | [TU 1.5 reference](docs/phase-1.md#establish-the-reference) and [comparison tools](docs/m0-comparisons.md) |
 | Xbox code matching | [Project layout](docs/project.md), [SDK setup](docs/setup.md) and [matching guide](docs/matching.md) |
 
 ## Xbox code matching
 
 OpenH2 builds on the [Halo 2 Xbox decompilation](https://github.com/OpenCommunityEdition/halo2).
-The native port uses [`sep27`](versions/02.09.27.09809/source). The two
-[September 15 configurations](versions/02.09.15.09656/source) are for verification.
-The [retail Xbox release](docs/m0-retail.md) determines how the port should behave.
+[TU 1.5 Debug](versions/02.09.27.09809_TU1.5/source) defines the game code
+and how OpenH2 should behave. The [Xbox retail ISO](docs/m0-retail.md)
+supplies game data. We keep [sep27](versions/02.09.27.09809/source) and
+[both September 15 builds](versions/02.09.15.09656/source) for code verification
+only. The [migration plan](docs/phase-1.md#tu-15-migration) tracks TU compatibility
+with retail data.
 
 The results below compare compiled functions against the Xbox originals.
 We track native builds and in-game behaviour separately.
@@ -211,6 +216,7 @@ or Linux x86-64, supply `halo2symbols.xbe` and `halo2symbols.map` together.
 | `symbols` | September 15 `halo2symbols.xbe` | `/Od /GS /Gs100` |
 | `profile` | September 15 `halo2profile.xbe` | `/O2 /Gz /Gs100` |
 | `sep27` | September 27 `halo2profile.xbe` | `/O2 /Gz` |
+| `tu15_debug` | March 20, 2007 `halo2debug.xbe` | `/O2 /Oy- /DDEBUG` |
 
 ```sh
 python -m pip install -r requirements.txt
@@ -218,11 +224,28 @@ python bootstrap.py --orig "path/to/Halo 2 02.09.15.09656 - Sep 15 2004"
 ninja symbols
 ```
 
-Use `ninja profile` or `ninja sep27` with the corresponding files. With all
-three configurations set up, run `ninja progress` to verify matching and
+Use `ninja profile` or `ninja sep27` with the corresponding files.
+[TU 1.5 setup](docs/setup.md#xbox-tu-15-debug) uses upstream's reconstructed
+map. With the four Xbox configurations set up, run `ninja progress` to verify matching and
 `ninja readme` to refresh these results.
 
 <!-- progress: written by `ninja readme`, do not edit -->
+### Complete
+
+| Build | | Versions | Functions |
+|---|---|---|--:|
+| **Sep 15 2004** [`02.09.15.09656`](versions/02.09.15.09656/source) | Xbox | `profile` `symbols` | 46,239 |
+| **Sep 27 2004** [`02.09.27.09809`](versions/02.09.27.09809/source) | Xbox | `sep27` | 19,368 |
+| **Mar 20 2007** [`02.09.27.09809_TU1.5`](versions/02.09.27.09809_TU1.5/source) | Xbox | `tu15_debug` | 26,662 identified |
+<!-- /progress -->
+
+The TU comparison covers identified functions in a reconstructed map.
+See the [matching audit](docs/m0-retail.md#fresh-xbox-object-matching) for
+the coverage limits and the [TU verification steps](versions/02.09.27.09809_TU1.5/source/README.md#checking-the-build).
+
+The following folder breakdowns record the three September 2004 builds
+at the [pre-migration baseline](https://github.com/OpenCommunityEdition/OpenH2/commit/6d441e32f18cdd477843a3d22edb99b33b5013ff).
+
 ### 02.09.15.09656, Sep 15 2004, "symbols" configuration (unoptimized, with asserts)
 
 **100.000%** of the code matches: 26,951 of 26,951 functions, 800 of 800 files complete.
@@ -405,15 +428,14 @@ three configurations set up, run `ninja progress` to verify matching and
 | `zlib` | `████████████████████` | 100.00% | 66 / 66 | 15 / 15 |
 
 </details>
-<!-- /progress -->
-
 </details>
 
 ## Credits
 
 - The [Halo 2 decompilation team](https://github.com/OpenCommunityEdition/halo2),
-  including @killzone64, [@cybersecurity](https://github.com/cybersecurity) and
-  [@bnunu](https://github.com/bnunu), for the matching Xbox source.
+  including @killzone64, [@cybersecurity](https://github.com/cybersecurity),
+  [@bnunu](https://github.com/bnunu), [@Zekken01](https://github.com/Zekken01)
+  and [@camden-smallwood](https://github.com/camden-smallwood), for the matching Xbox source.
 - GuvenHuso for the [Step 8 prototype](docs/m0-step8.md) that informed the native desktop host.
 - Kirklandsig for the [Halo 2 port](https://github.com/kirklandsig/halo2-decompiled)
   and [Havok reconstruction](docs/m0-havok.md).

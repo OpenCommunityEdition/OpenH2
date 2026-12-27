@@ -302,8 +302,10 @@ void c_recent_players_list::format_item(c_list_item_widget *item, e_list_item_sk
 	}
 }
 
-dword c_recent_players_list::get_user_presence_flags_from_friends_data(s_xuid *xuid)
+dword c_recent_players_list::get_user_presence_flags_from_friends_data(s_xuid *player_xuid)
 {
+	match_assert(THIS_FILE, 69, player_xuid);
+
 	dword presence_flags = 0;
 	s_data_array *friends_data = online_menu_get_friends_data();
 
@@ -316,7 +318,7 @@ dword c_recent_players_list::get_user_presence_flags_from_friends_data(s_xuid *x
 		{
 			s_online_menu_friend_datum *friend_datum = iterator.get_datum();
 
-			if (online_users_are_identical(&friend_datum->xuid, xuid, false))
+			if (online_users_are_identical(&friend_datum->xuid, player_xuid, false))
 			{
 				_XONLINE_FRIEND online_friend;
 				s_online_user_presence presence;
@@ -349,7 +351,7 @@ void c_recent_players_list::player_selected(s_event_record * const &event_record
 			build_online_user_from_recent_player(&target_player.online_user, &datum->configuration);
 			user_interface_set_target_player(&target_player, _clan_info_task_clear);
 			s_xuid const *target_player_xuid = user_interface_get_target_player_xuid(&target_player);
-			if (target_player_xuid != NULL && target_player_xuid->userid != 0)
+			if (target_player_xuid != NULL && XUID_VALID(*target_player_xuid))
 			{
 				setup_parameters.initialize(FLAG(event_record->controller), _user_interface_channel_gameshell_dialog, _console_window, c_screen_online_player_selected_dialog::load_display_message_or_player_selected_player);
 				setup_parameters.load();
@@ -369,9 +371,11 @@ void c_recent_players_list::player_selected(s_event_record * const &event_record
 static void build_online_user_from_recent_player(_XONLINE_USER *online_user, s_cached_player_configuration const *player_config)
 {
 	csmemset(online_user, 0, sizeof(_XONLINE_USER));
+#ifdef _XBOX
 	csmemcpy(online_user, player_config, sizeof(s_player_identifier));
 	wchar_string_to_ascii_string(player_config->player_name, online_user->szGamertag, NUMBEROF(online_user->szGamertag));
 	online_user->szGamertag[NUMBEROF(online_user->szGamertag) - 1] = '\0';
+#endif
 }
 
 s_message_summary const *c_recent_players_list::get_message_summaries(long *count)

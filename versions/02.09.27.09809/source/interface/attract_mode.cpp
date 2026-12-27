@@ -29,6 +29,12 @@ enum
 	k_bink_movie_refresh_rate = 60
 };
 
+#ifdef _XBOX
+#define k_movie_path_format "d:\\bink\\%s_%d.bik"
+#else
+#define k_movie_path_format "bink\\%s_%d.bik"
+#endif
+
 /* ---------- globals */
 
 static dword g_attract_mode_countdown_timer = 0;
@@ -169,7 +175,7 @@ bool attract_mode_get_movie_path(char const *movie_name, c_static_string<256> *o
 	match_assert(THIS_FILE, 185, movie_name);
 
 	bool success = true;
-	out_fullpath->print("d:\\bink\\%s_%d.bik", movie_name, k_bink_movie_refresh_rate);
+	out_fullpath->print(k_movie_path_format, movie_name, k_bink_movie_refresh_rate);
 
 	if (success)
 	{

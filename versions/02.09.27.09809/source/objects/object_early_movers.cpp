@@ -238,8 +238,8 @@ void object_early_mover_move(long early_mover_object_index, long early_mover_arr
 	if (early_mover_object->object.havok_component_index != NONE)
 	{
 		c_havok_component *early_mover_havok_component = havok_component_get(early_mover_object->object.havok_component_index);
-		object_definition *early_mover_definition = (object_definition *)tag_get(OBJECT_DEFINITION_TAG, early_mover_object->definition_index);
-		s_model_definition *model = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, early_mover_definition->object.model.index);
+		object_definition *local_space_object_definition = (object_definition *)tag_get(OBJECT_DEFINITION_TAG, early_mover_object->definition_index);
+		s_model_definition *model = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, local_space_object_definition->object.model.index);
 
 		if (model->physics_model.index != NONE)
 		{
@@ -431,11 +431,11 @@ bool object_get_early_mover_local_space_velcotiy(long object_index, real_vector3
 				{
 					if (meta->valid_frame_transform)
 					{
-						real_point3d object_position;
+						real_point3d position;
 						real_vector3d frame_relative_position;
 
-						object_get_origin(object_index, &object_position);
-						vector_from_points3d(&meta->frame_center_of_mass, &object_position, &frame_relative_position);
+						object_get_origin(object_index, &position);
+						vector_from_points3d(&meta->frame_center_of_mass, &position, &frame_relative_position);
 						cross_product3d(&meta->frame_angular_velocity, &frame_relative_position, local_space_velocity);
 						add_vectors3d(local_space_velocity, &meta->frame_linear_velocity, local_space_velocity);
 						result = true;

@@ -281,6 +281,11 @@ struct hs_thread
 
 /* ---------- prototypes */
 
+#ifdef TAG_BUILD
+struct scenario;
+
+bool hs_scenario_merge(struct scenario *master, struct scenario const *slave);
+#endif
 bool hs_compile_and_evaluate(char const *expression, bool interactive);
 long hs_seconds_to_ticks(real seconds);
 real hs_ticks_to_seconds(long hs_ticks);

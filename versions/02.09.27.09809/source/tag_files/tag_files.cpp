@@ -1,8 +1,18 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifdef TAG_BUILD
+#include "cseries/cseries_errors.h"
+#include "cseries/cseries_windows.h"
+#include "memory/byte_swapping.h"
+#include "tag_files/files.h"
+#include "tag_files/single_tag_file.h"
+#endif // TAG_BUILD
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_files.h"
+#ifdef TAG_BUILD
+#include "tag_files/tag_groups.h"
+#endif // TAG_BUILD
 
 #include <string.h>
 
@@ -10,11 +20,330 @@
 
 #define THIS_FILE "\\halo2\\source\\tag_files\\tag_files.cpp"
 
+#define TAG_FILES_DIRECTORY "tags"
+#define TAG_FILES_VOLUME_NAME "halo2"
+#define TAG_FILES_EXTENSION_SEPARATOR "."
+
 /* ---------- globals */
 
+#ifdef TAG_BUILD
+static byte_swap_code tag_header_byte_swap_codes[] =
+{
+	_begin_bs_array, 1,
+	36,
+	_4byte,
+	_4byte,
+	_4byte,
+	_4byte,
+	_4byte,
+	_2byte,
+	_1byte,
+	_1byte,
+	_4byte,
+	_end_bs_array
+};
+
+byte_swap_definition tag_header_bs_definition =
+{
+	"tag_header",
+	sizeof(tag_header),
+	tag_header_byte_swap_codes,
+	BYTE_SWAP_DEFINITION_SIGNATURE
+};
+
+static struct
+{
+	c_single_tag_file file;
+	bool open;
+} tag_file_globals;
+#else // TAG_BUILD
 long const c_single_tag_file::k_max_buffer_size = 0x40000;
+#endif // TAG_BUILD
 
 /* ---------- public code */
+
+#ifdef TAG_BUILD
+void tag_files_open(void)
+{
+	match_assert(THIS_FILE, 127, !tag_file_globals.open);
+
+	byte_swap_data(&tag_header_bs_definition, NULL, 0);
+	file_location_set_volume(_file_reference_cd_relative, TAG_FILES_VOLUME_NAME);
+	tag_groups_initialize();
+	tag_file_globals.file.initialize();
+	tag_file_globals.open = true;
+}
+
+void tag_files_close(void)
+{
+	tag_file_globals.file.dispose();
+	tag_file_globals.open = false;
+	tag_groups_dispose();
+}
+
+void tag_files_flush(void)
+{
+	match_assert(THIS_FILE, 164, tag_file_globals.open);
+
+	tag_file_globals.file.close();
+}
+
+bool tag_file_new(unsigned long group_tag, char const *name)
+{
+	tag_group *group = tag_group_get(group_tag);
+	bool success = false;
+
+	match_assert(THIS_FILE, 178, tag_file_globals.open);
+	match_assert(THIS_FILE, 179, group);
+
+	if (strlen(name) > 0 && tag_file_globals.file.create(group_tag, name))
+	{
+		success = true;
+	}
+
+	return success;
+}
+
+bool tag_file_open(unsigned long group_tag, char const *name, bool *read_only, unsigned long *checksum, bool fail_silently, long *result_code)
+{
+	bool success;
+
+	if (result_code)
+	{
+		*result_code = _tag_file_open_success;
+	}
+
+	success = tag_file_globals.file.open(group_tag, name, false, fail_silently, result_code);
+	if (success)
+	{
+		if (read_only)
+		{
+			*read_only = tag_file_globals.file.read_only();
+		}
+
+		if (checksum)
+		{
+			*checksum = tag_file_globals.file.checksum();
+		}
+
+		success = true;
+	}
+
+	match_assert(THIS_FILE, 227, success || !result_code || (*result_code != _tag_file_open_success));
+
+	return success;
+}
+
+bool tag_file_seek(long position)
+{
+	bool success = false;
+
+	if (tag_file_globals.file.seek(position))
+	{
+		success = true;
+	}
+
+	return success;
+}
+
+bool tag_file_read(long position, long size, bool fail_silently, void *buffer)
+{
+	bool success = false;
+
+	if (tag_file_globals.file.read(position, size, fail_silently, buffer))
+	{
+		success = true;
+	}
+
+	return success;
+}
+
+bool tag_file_write(long position, long size, void *buffer)
+{
+	bool success = false;
+
+	if (tag_file_globals.file.write(position, size, buffer))
+	{
+		success = true;
+	}
+
+	return success;
+}
+
+bool tag_file_current_checksum(unsigned long *out_checksum)
+{
+	bool success = false;
+
+	match_assert(THIS_FILE, 280, out_checksum);
+
+	if (tag_file_globals.file.is_open())
+	{
+		*out_checksum = tag_file_globals.file.checksum();
+		success = true;
+	}
+
+	return success;
+}
+
+bool tag_file_needs_byteswapping(void)
+{
+	return tag_file_globals.file.needs_byteswapping();
+}
+
+bool tag_file_has_broken_field_set_definitions(void)
+{
+	return tag_file_globals.file.has_broken_field_set_definitions();
+}
+
+bool tag_file_has_old_string_ids(void)
+{
+	return tag_file_globals.file.has_old_string_ids();
+}
+
+bool tag_file_has_useless_padding(void)
+{
+	return tag_file_globals.file.has_useless_padding();
+}
+
+unsigned long group_name_to_group_tag(char const *group_name)
+{
+	unsigned long group_tag = NONE;
+	tag_group *group;
+
+	for (group = tag_group_get_next(NULL); group; group = tag_group_get_next(group))
+	{
+		if (strcmp(group->name, group_name) == 0)
+		{
+			group_tag = group->group_tag;
+			break;
+		}
+	}
+
+	return group_tag;
+}
+
+char const *tag_files_get_root_directory_path(void)
+{
+	return TAG_FILES_DIRECTORY;
+}
+
+bool tag_file_get_file_reference(s_file_reference *reference, unsigned long group_tag, char const *name)
+{
+	bool success = false;
+
+	file_reference_create(reference, _file_reference_application_relative);
+	file_reference_add_directory(reference, TAG_FILES_DIRECTORY);
+
+	if (name)
+	{
+		tag_group *group = tag_group_get(group_tag);
+		char const *separator = strchr(name, '/');
+		unsigned int length;
+
+		if (!separator && group)
+		{
+			length = strlen(name);
+			length += strlen(TAG_FILES_EXTENSION_SEPARATOR);
+			length += strlen(group->name);
+		}
+
+		if (!separator)
+		{
+			if (group)
+			{
+				if (length < k_maximum_filename_length)
+				{
+					char filename[k_maximum_filename_length];
+
+					csnzprintf(filename, sizeof(filename), "%s%s%s", name, TAG_FILES_EXTENSION_SEPARATOR, group->name);
+					file_reference_set_name(reference, filename);
+					success = true;
+				}
+				else
+				{
+					error(_error_silent, "file name '%s%s%s' is too long", name, TAG_FILES_EXTENSION_SEPARATOR, group->name);
+				}
+			}
+			else
+			{
+				file_reference_add_directory(reference, name);
+			}
+		}
+		else
+		{
+			error(_error_silent, "'/' is not a valid directory separator for tag files.");
+		}
+	}
+	else
+	{
+		success = true;
+	}
+
+	return success;
+}
+
+bool tag_file_checksum(unsigned long group_tag, char const *name, unsigned long *out_checksum)
+{
+	bool success = false;
+
+	match_assert(THIS_FILE, 372, out_checksum);
+
+	if (tag_file_exists(group_tag, name))
+	{
+		c_single_tag_file tag_file;
+
+		tag_file.initialize();
+		if (tag_file.open(group_tag, name, false, true, NULL))
+		{
+			*out_checksum = tag_file.checksum();
+			tag_file.close();
+			success = true;
+		}
+		tag_file.dispose();
+	}
+
+	return success;
+}
+
+/* a name that no other tag has, for a tag that is created while the program runs */
+bool tag_file_create_unique_name(unsigned long group_tag, char const *base_name, char *out_tag_name, char *out_path)
+{
+	bool success;
+	tag_group *group;
+
+	match_assert(THIS_FILE, 432, out_tag_name);
+	match_assert(THIS_FILE, 433, out_path);
+	match_assert(THIS_FILE, 434, out_tag_name!=out_path);
+
+	success = false;
+	group = tag_group_get(group_tag);
+	if (group)
+	{
+		system_unique_identifier unique_id;
+
+		system_unique_identifier_get(&unique_id);
+
+		if (base_name)
+		{
+			csnzprintf(out_tag_name, k_maximum_filename_length, "$%s_", tag_name_strip_path(base_name));
+		}
+		else
+		{
+			csstrnzcpy(out_tag_name, "$", k_maximum_filename_length);
+		}
+
+		for (unsigned long index = 0; index < sizeof(unique_id); index++)
+		{
+			csnzappendf(out_tag_name, k_maximum_filename_length, "%02x", ((byte const *)&unique_id)[index]);
+		}
+
+		csnzprintf(out_path, k_maximum_filename_length, "%s%s%s%s%s", TAG_FILES_DIRECTORY, "\\", out_tag_name, TAG_FILES_EXTENSION_SEPARATOR, group->name);
+		success = true;
+	}
+
+	return success;
+}
+#endif // TAG_BUILD
 
 char const *tag_name_strip_path(char const *name)
 {
@@ -73,3 +402,53 @@ string_id string_id_number(long index)
 
 	return result;
 }
+
+#ifdef TAG_BUILD
+bool tag_file_read_only(unsigned long group_tag, char const *name)
+{
+	bool success = false;
+	s_file_reference reference;
+
+	if (tag_file_get_file_reference(&reference, group_tag, name) && file_read_only(&reference))
+	{
+		success = true;
+	}
+
+	return success;
+}
+
+bool tag_file_set_writeable(unsigned long group_tag, char const *name, bool writeable)
+{
+	bool success = false;
+	s_file_reference reference;
+
+	if (tag_file_get_file_reference(&reference, group_tag, name))
+	{
+		success = file_set_writeable(&reference, writeable);
+	}
+
+	return success;
+}
+
+bool tag_file_exists(unsigned long group_tag, char const *name)
+{
+	bool success = false;
+	s_file_reference reference;
+
+	if (tag_file_get_file_reference(&reference, group_tag, name) && file_exists(&reference))
+	{
+		success = true;
+	}
+
+	return success;
+}
+
+void tag_file_get_path(unsigned long group_tag, char const *name, char *path)
+{
+	s_file_reference reference;
+
+	tag_file_get_file_reference(&reference, group_tag, name);
+	file_reference_get_name(&reference, FLAG(_name_directory_bit) | FLAG(_name_filename_bit) | FLAG(_name_extension_bit), path);
+}
+
+#endif // TAG_BUILD
