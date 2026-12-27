@@ -35,7 +35,10 @@ bool file_exists(s_file_reference const *file)
 bool file_create(s_file_reference *file)
 {
 	char path[k_maximum_filename_length];
-	if (utility_font_directory || !utility_fonts[0].file || !font_directory(file_reference_get_fullpath(file, path)))
+	file_reference_get_fullpath(file, path);
+	if (!SDL_strncasecmp(path, "u:", 2))
+		return player_profile_create(path);
+	if (utility_font_directory || !utility_fonts[0].file || !font_directory(path))
 		return false;
 	utility_font_directory = true;
 	return true;

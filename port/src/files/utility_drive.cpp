@@ -19,6 +19,7 @@
 #include <fcntl.h>
 #include <sys/file.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <unistd.h>
 #endif
 
@@ -27,6 +28,7 @@
 enum e_private_file_access
 {
 	_open_read_only,
+	_create_new,
 	_open_existing,
 	_open_always,
 	_open_for_delete
@@ -94,7 +96,7 @@ static FILE *open_private_file(char const *name, e_private_file_access access)
 	if (!path)
 		return NULL;
 	HANDLE handle = CreateFileW(path, GENERIC_READ | (read_only ? 0 : GENERIC_WRITE) | (access == _open_for_delete ? DELETE : 0),
-		0, NULL, create ? OPEN_ALWAYS : OPEN_EXISTING,
+		0, NULL, access == _create_new ? CREATE_NEW : create ? OPEN_ALWAYS : OPEN_EXISTING,
 		FILE_FLAG_OPEN_REPARSE_POINT, NULL);
 	SDL_free(path);
 	if (handle == INVALID_HANDLE_VALUE)
@@ -102,16 +104,18 @@ static FILE *open_private_file(char const *name, e_private_file_access access)
 	int fd = -1;
 	if (private_file_valid(handle))
 		fd = _open_osfhandle((intptr_t)handle, (read_only ? _O_RDONLY : _O_RDWR) | _O_BINARY);
+	FILE *file = NULL;
 	if (fd == -1)
-	{
 		CloseHandle(handle);
-		return NULL;
+	else
+	{
+		file = _fdopen(fd, mode);
+		if (!file)
+			_close(fd);
 	}
-	FILE *file = _fdopen(fd, mode);
-	if (!file)
-		_close(fd);
 #else
-	int fd = open(name, (read_only ? O_RDONLY : O_RDWR) | (create ? O_CREAT : 0) | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0600);
+	int flags = access == _create_new ? O_CREAT | O_EXCL : create ? O_CREAT : 0;
+	int fd = open(name, (read_only ? O_RDONLY : O_RDWR) | flags | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0600);
 	if (fd == -1)
 		return NULL;
 	struct stat info;
@@ -124,8 +128,10 @@ static FILE *open_private_file(char const *name, e_private_file_access access)
 	if (file && setvbuf(file, NULL, _IONBF, 0))
 	{
 		fclose(file);
-		return NULL;
+		file = NULL;
 	}
+	if (!file && access == _create_new)
+		SDL_RemovePath(name);
 	return file;
 }
 
@@ -157,6 +163,77 @@ FILE *private_file_open_read(char const *name)
 	return open_private_file(name, _open_read_only);
 }
 
+FILE *private_file_lock(char const *name)
+{
+	return open_private_file(name, _open_always);
+}
+
+FILE *private_file_create(char const *name)
+{
+	return open_private_file(name, _create_new);
+}
+
+/* Keep the old record until the complete replacement has reached disk.
+   A new dashboard name must never overwrite another save. */
+bool private_file_publish(char const *name, void const *data, size_t size, bool replace)
+{
+	char *temporary;
+	if (SDL_asprintf(&temporary, "%s.%llu.tmp", name, (unsigned long long)SDL_GetTicksNS()) < 0)
+		return false;
+	FILE *file = private_file_create(temporary);
+	bool published = false;
+	if (file)
+	{
+		bool written = fwrite(data, 1, size, file) == size && utility_file_flush(file);
+		if (!fclose(file) && written)
+		{
+#ifdef _WIN32
+			wchar_t *from = wide_path(temporary);
+			wchar_t *to = wide_path(name);
+			published = from && to && MoveFileExW(from, to, MOVEFILE_WRITE_THROUGH | (replace ? MOVEFILE_REPLACE_EXISTING : 0));
+			SDL_free(from);
+			SDL_free(to);
+#else
+			published = renameat2(AT_FDCWD, temporary, AT_FDCWD, name, replace ? 0 : RENAME_NOREPLACE) == 0;
+#endif
+		}
+		if (!published)
+			SDL_RemovePath(temporary);
+	}
+	SDL_free(temporary);
+	return published;
+}
+
+bool private_disk_space(char const *directory, unsigned long *cluster_size, unsigned long long *available,
+	unsigned long long *total, unsigned long long *free_bytes)
+{
+#ifdef _WIN32
+	wchar_t *path = wide_path(directory);
+	ULARGE_INTEGER bytes, capacity, unused;
+	wchar_t volume[MAX_PATH];
+	DWORD sectors, sector_size, free_clusters, clusters;
+	bool success = path && GetDiskFreeSpaceExW(path, &bytes, &capacity, &unused) &&
+		GetVolumePathNameW(path, volume, MAX_PATH) &&
+		GetDiskFreeSpaceW(volume, &sectors, &sector_size, &free_clusters, &clusters);
+	SDL_free(path);
+	if (!success)
+		return false;
+	*cluster_size = sectors * sector_size;
+	*available = bytes.QuadPart;
+	*total = capacity.QuadPart;
+	*free_bytes = unused.QuadPart;
+#else
+	struct statvfs info;
+	if (statvfs(directory, &info))
+		return false;
+	*cluster_size = info.f_frsize;
+	*available = (unsigned long long)info.f_bavail * info.f_frsize;
+	*total = (unsigned long long)info.f_blocks * info.f_frsize;
+	*free_bytes = (unsigned long long)info.f_bfree * info.f_frsize;
+#endif
+	return true;
+}
+
 bool private_directory_valid(char const *directory)
 {
 #ifdef _WIN32
@@ -182,7 +259,7 @@ bool utility_drives_mount(char const *directory, s_utility_slot const (&slots)[k
 	char *name = NULL;
 	if (SDL_asprintf(&name, "%s/cache.lock", directory) < 0)
 		return false;
-	drive_lock = open_private_file(name, _open_always);
+	drive_lock = private_file_lock(name);
 	SDL_free(name);
 	if (!drive_lock)
 		return SDL_SetError("Cannot lock the utility drive directory");

@@ -1,8 +1,10 @@
 /* ---------- headers */
 
 #include "player_storage.h"
+#include "dvd.h"
 #include "utility_drive.h"
 #include "saved_games/saved_game_files.h"
+#include "text/unicode.h"
 #include "xbox/saved_games.h"
 #include <SDL3/SDL.h>
 
@@ -19,9 +21,21 @@ struct s_save_search
 	char ids[k_maximum_enumerated_saved_game_files_any_type_per_memory_unit][k_id_length + 1];
 	long count;
 	long next;
+	bool incomplete;
 };
 
+/* player_profile_new waits for its first write before returning. Only
+   that creation can own an unpublished file on the mounted drive. */
+struct s_new_profile
+{
+	xbox::XGAME_FIND_DATA save;
+	char *path;
+	FILE *file;
+};
+
+static s_new_profile new_profile;
 static char *player_root;
+static FILE *player_lock;
 
 /* ---------- private code */
 
@@ -75,9 +89,12 @@ static SDL_EnumerationResult SDLCALL collect_save(void *context, char const *, c
 	if (SDL_strlen(name) == k_id_length + sizeof(".name") - 1 &&
 		!SDL_strcmp(name + k_id_length, ".name") && valid_id(name))
 	{
-		SDL_memcpy(search->ids[search->count++], name, k_id_length);
 		if (search->count == SDL_arraysize(search->ids))
+		{
+			search->incomplete = true;
 			return SDL_ENUM_SUCCESS;
+		}
+		SDL_memcpy(search->ids[search->count++], name, k_id_length);
 	}
 	return SDL_ENUM_CONTINUE;
 }
@@ -85,6 +102,39 @@ static SDL_EnumerationResult SDLCALL collect_save(void *context, char const *, c
 static int SDLCALL compare_ids(void const *a, void const *b)
 {
 	return SDL_memcmp(a, b, k_id_length);
+}
+
+static s_save_search *find_saves(void)
+{
+	s_save_search *search = (s_save_search *)SDL_calloc(1, sizeof(s_save_search));
+	if (search && !SDL_EnumerateDirectory(player_root, collect_save, search))
+	{
+		SDL_free(search);
+		return NULL;
+	}
+	return search;
+}
+
+static bool lock_player_storage(void)
+{
+	if (player_lock)
+		return true;
+	char *name;
+	if (!player_root || SDL_asprintf(&name, "%s/player.lock", player_root) < 0)
+		return false;
+	player_lock = private_file_lock(name);
+	SDL_free(name);
+	return player_lock != NULL;
+}
+
+static void discard_new_profile(void)
+{
+	if (new_profile.file)
+		fclose(new_profile.file);
+	if (new_profile.path && !SDL_RemovePath(new_profile.path))
+		SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Cannot discard unpublished profile: %s", SDL_GetError());
+	SDL_free(new_profile.path);
+	new_profile = {};
 }
 
 /* ---------- public code */
@@ -101,8 +151,73 @@ bool player_storage_mount(char const *directory)
 
 void player_storage_unmount(void)
 {
+	discard_new_profile();
+	if (player_lock)
+		fclose(player_lock);
+	player_lock = NULL;
 	SDL_free(player_root);
 	player_root = NULL;
+}
+
+bool player_profile_create(char const *path)
+{
+	c_dvd_lock lock;
+	char *name = profile_path(path);
+	if (!name)
+		return false;
+	if (!new_profile.path && !SDL_strncmp(path + 3, new_profile.save.szSaveGameDirectory + 3, k_id_length))
+	{
+		new_profile.file = private_file_create(name);
+		if (new_profile.file)
+		{
+			new_profile.path = name;
+			return true;
+		}
+	}
+	SDL_free(name);
+	return false;
+}
+
+e_player_profile_write_result player_profile_publish(char const *path, void const *data, size_t size,
+	bool (*verify)(FILE *file, void const *data))
+{
+	/* The worker holds the DVD lock for the whole callback. Publish the
+	   dashboard entry last so enumeration cannot see a partial profile. */
+	char *name = profile_path(path);
+	if (!name || !lock_player_storage())
+	{
+		SDL_free(name);
+		return _profile_unavailable;
+	}
+	e_player_profile_write_result result = _profile_unavailable;
+	if (new_profile.file && !SDL_strcmp(name, new_profile.path))
+	{
+		FILE *file = new_profile.file;
+		new_profile.file = NULL;
+		bool written = fwrite(data, 1, size, file) == size && utility_file_flush(file);
+		char *dashboard = save_path(path + 3, "name");
+		wchar_t const *display = new_profile.save.szSaveGameName;
+		result = _profile_write_failed;
+		if (!fclose(file) && written && dashboard &&
+			private_file_publish(dashboard, display, (ustrlen(display) + 1) * sizeof(*display), false))
+		{
+			SDL_free(new_profile.path);
+			new_profile = {};
+			result = _profile_written;
+		}
+		SDL_free(dashboard);
+	}
+	else if (FILE *previous = private_file_open_read(name))
+	{
+		/* Windows needs the destination closed for replacement. Keep
+		   the writer lock across validation, close and rename. */
+		result = _profile_damaged;
+		bool valid = verify(previous, data);
+		if (!fclose(previous) && valid)
+			result = private_file_publish(name, data, size, true) ? _profile_written : _profile_write_failed;
+	}
+	SDL_free(name);
+	return result;
 }
 
 FILE *player_profile_open(char const *path)
@@ -123,20 +238,86 @@ bool player_profile_exists(char const *path)
 
 namespace xbox
 {
+DWORD XCreateSaveGame(char const *root, wchar_t const *name, DWORD disposition, DWORD flags, char *directory, DWORD size)
+{
+	c_dvd_lock lock;
+	if (!player_root || SDL_strcasecmp(root, "u:\\") || flags || size < sizeof(new_profile.save.szSaveGameDirectory) ||
+		(disposition != CREATE_NEW && disposition != OPEN_EXISTING))
+		return ERROR_INVALID_PARAMETER;
+	size_t length = ustrnlen(name, SDL_arraysize(new_profile.save.szSaveGameName));
+	if (length >= SDL_arraysize(new_profile.save.szSaveGameName) ||
+		!valid_dashboard_name(name, (length + 1) * sizeof(*name)))
+		return ERROR_INVALID_NAME;
+	if (disposition == CREATE_NEW && (new_profile.save.szSaveGameName[0] || !lock_player_storage()))
+		return ERROR_ACCESS_DENIED;
+
+	/* Discovery can skip an unreadable entry, but it cannot establish
+	   uniqueness if any dashboard name was missed. */
+	s_save_search *search = find_saves();
+	if (!search)
+		return ERROR_ACCESS_DENIED;
+	XGAME_FIND_DATA save;
+	while (XFindNextSaveGame(search, &save))
+	{
+		if (!ustricmp(name, save.szSaveGameName))
+		{
+			XFindClose(search);
+			SDL_strlcpy(directory, save.szSaveGameDirectory, size);
+			return disposition == OPEN_EXISTING ? ERROR_SUCCESS : ERROR_ACCESS_DENIED;
+		}
+	}
+	bool incomplete = search->incomplete || search->count == SDL_arraysize(search->ids);
+	XFindClose(search);
+	if (incomplete)
+		return ERROR_ACCESS_DENIED;
+	if (disposition == OPEN_EXISTING)
+		return ERROR_FILE_NOT_FOUND;
+
+	/* Neither file may replace an existing ID, even on a collision. */
+	SDL_snprintf(directory, size, "u:\\%08X%04X\\", SDL_rand_bits(), SDL_rand_bits() & 0xFFFF);
+	SDL_strlcpy(new_profile.save.szSaveGameDirectory, directory, sizeof(new_profile.save.szSaveGameDirectory));
+	SDL_memcpy(new_profile.save.szSaveGameName, name, (length + 1) * sizeof(*name));
+	return ERROR_SUCCESS;
+}
+
+DWORD XDeleteSaveGame(char const *root, wchar_t const *name)
+{
+	c_dvd_lock lock;
+	/* Only roll back an incomplete creation. Published saves are never
+	   removed by display name. */
+	if (SDL_strcasecmp(root, "u:\\") || !new_profile.save.szSaveGameName[0] ||
+		ustricmp(new_profile.save.szSaveGameName, name))
+		return ERROR_ACCESS_DENIED;
+	discard_new_profile();
+	return ERROR_SUCCESS;
+}
+
+DWORD XGetDiskClusterSize(char const *root)
+{
+	unsigned long cluster;
+	unsigned long long available, total, free_bytes;
+	return player_root && !SDL_strcasecmp(root, "u:\\") &&
+		private_disk_space(player_root, &cluster, &available, &total, &free_bytes) ? cluster : 0;
+}
+
+BOOL GetDiskFreeSpaceEx(char const *root, ULARGE_INTEGER *available, ULARGE_INTEGER *total, ULARGE_INTEGER *free_bytes)
+{
+	unsigned long cluster;
+	return player_root && !SDL_strcasecmp(root, "u:\\") &&
+		private_disk_space(player_root, &cluster, &available->QuadPart, &total->QuadPart, &free_bytes->QuadPart);
+}
+
 HANDLE XFindFirstSaveGame(char const *root, XGAME_FIND_DATA *data)
 {
 	if (!player_root || SDL_strcasecmp(root, "u:\\"))
 		return INVALID_HANDLE_VALUE;
-	s_save_search *search = (s_save_search *)SDL_calloc(1, sizeof(s_save_search));
+	s_save_search *search = find_saves();
 	if (!search)
 		return INVALID_HANDLE_VALUE;
-	if (SDL_EnumerateDirectory(player_root, collect_save, search))
-	{
-		/* Enumeration order supplies the low part of each profile index. */
-		SDL_qsort(search->ids, search->count, sizeof(search->ids[0]), compare_ids);
-		if (XFindNextSaveGame(search, data))
-			return search;
-	}
+	/* Enumeration order supplies the low part of each profile index. */
+	SDL_qsort(search->ids, search->count, sizeof(search->ids[0]), compare_ids);
+	if (XFindNextSaveGame(search, data))
+		return search;
 	XFindClose(search);
 	return INVALID_HANDLE_VALUE;
 }
@@ -152,6 +333,7 @@ BOOL XFindNextSaveGame(HANDLE handle, XGAME_FIND_DATA *data)
 		SDL_free(path);
 		if (!file)
 		{
+			search->incomplete = true;
 			SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Cannot open private dashboard name %s.name", name);
 			continue;
 		}
@@ -161,6 +343,7 @@ BOOL XFindNextSaveGame(HANDLE handle, XGAME_FIND_DATA *data)
 		bool valid = fgetc(file) == EOF && !ferror(file) && valid_dashboard_name(data->szSaveGameName, bytes);
 		if (fclose(file) || !valid)
 		{
+			search->incomplete = true;
 			SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Invalid UTF-16 dashboard name %s.name", name);
 			continue;
 		}

@@ -2,7 +2,7 @@
 #define __XBOX_FILES_H__
 #pragma once
 
-/* Only mounted utility files permit writes. */
+/* The general file API only writes to mounted utility files. */
 namespace xbox
 {
 	typedef void *HANDLE;

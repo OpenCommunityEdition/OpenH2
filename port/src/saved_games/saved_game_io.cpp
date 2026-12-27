@@ -1,0 +1,111 @@
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "cseries/async.h"
+#include "cseries/async_helpers.h"
+#include "files/player_storage.h"
+#include "memory/secure_signature.h"
+#include "saved_games/player_profile.h"
+#include "saved_games/saved_game_files_async_windows.h"
+#include "tag_files/files.h"
+#include "text/unicode.h"
+#include "xbox/preferences.h"
+
+/* ---------- types */
+
+static_assert(sizeof(s_player_profile) == 480);
+static_assert(sizeof(s_saved_game_io_completion) == 0x10C);
+static_assert(__builtin_offsetof(s_saved_game_io_completion, full_path) == 8);
+static_assert(__builtin_offsetof(s_saved_game_io_completion, progress) == 0x108);
+
+struct s_profile_record
+{
+	s_player_profile profile;
+	s_secure_signature signature;
+};
+
+/* Exclude any host padding following the signature. */
+enum { k_profile_record_size = sizeof(s_player_profile) + sizeof(s_secure_signature) };
+static_assert(k_profile_record_size == 500);
+static_assert(__builtin_offsetof(s_profile_record, signature) == sizeof(s_player_profile));
+
+/* ---------- private code */
+
+/* The preference key belongs to this installation. Never replace a
+   damaged profile or a record signed by another installation. */
+static bool read_profile(FILE *input, s_profile_record *record)
+{
+	s_secure_signature expected;
+	return fread(record, 1, k_profile_record_size, input) == k_profile_record_size && fgetc(input) == EOF && !ferror(input) &&
+		native_record_signature(sizeof(record->profile), (byte *)&record->profile, &expected) &&
+		!csmemcmp(&record->signature, &expected, sizeof(expected));
+}
+
+static bool same_profile(FILE *input, void const *data)
+{
+	s_profile_record previous;
+	s_profile_record const *record = (s_profile_record const *)data;
+	return read_profile(input, &previous) &&
+		!ustrncmp(previous.profile.name, record->profile.name, k_maximum_player_profile_name_length);
+}
+
+static void saved_game_read_file_async_internal(s_file_reference *file, void *data, long size,
+	bool non_roamable, s_mini_saved_game_io_completion *completion)
+{
+	if (!data || size != sizeof(s_player_profile) || non_roamable)
+		return;
+	char path[k_maximum_filename_length];
+	FILE *input = player_profile_open(file_reference_get_fullpath(file, path));
+	if (!input)
+		return;
+	completion->error = _saved_game_file_error_corrupt;
+	s_profile_record record;
+	bool valid = read_profile(input, &record);
+	if (fclose(input) || !valid)
+		return;
+	csmemcpy(data, &record.profile, sizeof(record.profile));
+	completion->error = _saved_game_file_error_none;
+	completion->success = true;
+}
+
+static void saved_game_write_file_async_internal(s_file_reference *file, void const *data, long data_size,
+	bool non_roamable, s_mini_saved_game_io_completion *completion)
+{
+	if (!data || data_size != sizeof(s_player_profile) || non_roamable)
+		return;
+	char path[k_maximum_filename_length];
+	s_profile_record record;
+	csmemcpy(&record.profile, data, sizeof(record.profile));
+	if (!native_record_signature(sizeof(record.profile), (byte *)&record.profile, &record.signature))
+		return;
+	switch (player_profile_publish(file_reference_get_fullpath(file, path), &record, k_profile_record_size, same_profile))
+	{
+	case _profile_unavailable:
+		return;
+	case _profile_damaged:
+		completion->error = _saved_game_file_error_corrupt;
+		return;
+	case _profile_write_failed:
+		completion->error = _saved_game_file_error_need_more_space;
+		return;
+	case _profile_written:
+		completion->error = _saved_game_file_error_none;
+		completion->success = true;
+		return;
+	}
+}
+
+/* Same-name writes start in the final state. The menu rejects migration
+   before it can lock the auxiliary buffer. */
+bool c_saved_game_metadata_updater::update(e_saved_game_file_error *out_file_error)
+{
+	bool done = m_state == _update_state_done && !m_update_metadata && !m_title_data;
+	*out_file_error = done ? _saved_game_file_error_none : _saved_game_file_error_unknown;
+	return done;
+}
+
+#include "saved_game_io.inc"
+
+static_assert(sizeof(s_saved_game_read_context) == 16);
+static_assert(sizeof(s_saved_game_write_context) == 16);
+static_assert(sizeof(c_saved_game_metadata_updater) <= sizeof(s_saved_game_io_completion::full_path));

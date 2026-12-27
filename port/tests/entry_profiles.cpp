@@ -5,9 +5,11 @@
 #include "cseries/async.h"
 #include "files/dvd.h"
 #include "files/player_storage.h"
+#include "files/utility_drive.h"
 #include "input/input.h"
 #include "main/game_preferences.h"
 #include "saved_games/saved_game_files_async_windows.h"
+#include "tag_files/string_ids.h"
 #include "text/text_group.h"
 
 #include <new>
@@ -34,10 +36,41 @@ void sound_idle(void)
 	CHECK(waiting_thread == SDL_GetCurrentThreadID());
 }
 
-/* No loaded string list in the isolated shell. */
-bool multilingual_unicode_string_list_test_string(long, string_id) { abort(); }
+/* Supply the menu's string IDs only. The actual localized prefixes and
+   separator come from sep27. */
+bool multilingual_unicode_string_list_test_string(long tag, string_id id)
+{
+	CHECK(tag == 0 && SDL_getenv("OPENH2_TEST_PROFILE_WRITES"));
+	static string_id const strings[] = {
+		_string_id_player_profile_display_name, _string_id_slayer_display_name, _string_id_koth_display_name,
+		_string_id_race_display_name, _string_id_oddball_display_name, _string_id_juggernaut_display_name,
+		_string_id_headhunter_display_name, _string_id_ctf_display_name, _string_id_assault_display_name,
+		_string_id_territories_display_name, _string_id_playlist_display_name, _string_id_default_player_profile_name
+	};
+	for (string_id entry : strings)
+		if (id == entry)
+			return true;
+	return false;
+}
 char const *string_id_get_string_const(string_id) { abort(); }
 void error(e_error_category, e_error_priority, char const *, ...) { abort(); }
+
+void random_seed_debug(unsigned long *seed, char const *type, char const *, char const *, unsigned long)
+{
+	CHECK(seed == get_local_random_seed_address() && !strcmp(type, "random"));
+}
+
+static bool fail_publication;
+
+bool host_private_file_publish(char const *name, void const *data, size_t size, bool replace)
+{
+	if (fail_publication)
+	{
+		fail_publication = false;
+		return false;
+	}
+	return private_file_publish(name, data, size, replace);
+}
 
 /* Compare every byte that Shipping writes, including the unused fields. */
 static void check_profile(s_player_profile const *profile, wchar_t const *name)
@@ -142,6 +175,93 @@ static void check_custom_profiles(long salt)
 	waiting_thread = 0;
 }
 
+static void check_profile_writes(long pass)
+{
+	static bool created;
+	static s_player_profile expected;
+	wchar_t name[] = L"Orion\xD83D\xDE80";
+	waiting_thread = SDL_GetCurrentThreadID();
+	long index;
+	s_player_profile profile = {};
+	if (char const *dashboard = SDL_getenv("OPENH2_TEST_DAMAGED_PROFILE"))
+	{
+		CHECK(player_profile_get_by_name(name, NULL, &index));
+		ustrnzcpy(profile.name, name, NUMBEROF(profile.name));
+		CHECK(!player_profile_save_blocking(index, &profile));
+		CHECK(saved_game_files_get_last_error() == _saved_game_file_error_corrupt);
+		CHECK(!private_file_publish(dashboard, "duplicate", sizeof("duplicate"), false));
+		FILE *held = private_file_open_read(dashboard);
+		CHECK(held);
+		CHECK(!saved_game_file_name_unique(_saved_game_file_type_player_profile, name));
+		CHECK(player_profile_new(_controller0, name) == NONE);
+		CHECK(!fclose(held));
+		waiting_thread = 0;
+		return;
+	}
+	if (!created)
+	{
+		CHECK(!pass);
+		random_math_initialize();
+		wchar_t too_long[] = L"12345678901234567";
+		CHECK(player_profile_new(_controller0, too_long) == NONE);
+		fail_publication = true;
+		CHECK(player_profile_new(_controller0, name) == NONE && !fail_publication);
+		CHECK(!player_profile_get_by_name(name, NULL, &index));
+		CHECK(saved_game_file_name_unique(_saved_game_file_type_player_profile, name));
+		set_local_random_seed(12345);
+		index = player_profile_new(_controller0, name);
+		CHECK(index == (123 << 22) && get_local_random_seed() == 483019191);
+		CHECK(!saved_game_file_name_unique(_saved_game_file_type_player_profile, name));
+		CHECK(player_profile_new(_controller1, name) == NONE);
+		CHECK(saved_game_files_get_last_error() == _saved_game_file_error_unknown);
+		CHECK(player_profile_get(index, &expected));
+		ustrnzcpy(profile.name, name, NUMBEROF(profile.name));
+		profile.controller_settings.look_sensitivity = 3;
+		long colors[] = { 9, 12, 12, 9 };
+		for (int i = 0; i < NUMBEROF(colors); i++)
+			profile.appearance.change_color_index[i].set_raw_value(colors[i]);
+		profile.appearance.emblem_info.foreground_emblem_index = 55;
+		profile.appearance.emblem_info.background_emblem_index = 10;
+		profile.completed_solo_levels.set_all(_map_id_none);
+		CHECK(!memcmp(&profile, &expected, sizeof(profile)));
+
+		expected.controller_settings.look_sensitivity = 6;
+		CHECK(player_profile_save_blocking(index, &expected));
+		CHECK(player_profile_get(index, &profile) && !memcmp(&profile, &expected, sizeof(profile)));
+		fail_publication = true;
+		profile.controller_settings.look_sensitivity = 9;
+		CHECK(!player_profile_save_blocking(index, &profile) && !fail_publication);
+		CHECK(saved_game_files_get_last_error() == _saved_game_file_error_need_more_space);
+		CHECK(player_profile_get(index, &profile) && !memcmp(&profile, &expected, sizeof(profile)));
+		s_saved_game_io_completion writes[2] = {};
+		CHECK(!player_profile_save_nonblocking(NONE, &profile, writes));
+		CHECK(!player_profile_save_nonblocking(index | 0x80000000UL, &profile, writes));
+		CHECK(!player_profile_save_nonblocking(index | (1 << 21), &profile, writes));
+		CHECK(!player_profile_save_nonblocking(index ^ (1 << 22), &profile, writes));
+		profile.name[0] = L'X';
+		CHECK(!player_profile_save_nonblocking(index, &profile, writes));
+		profile = expected;
+		profile.controller_settings.look_sensitivity = 7;
+		expected.controller_settings.look_sensitivity = 8;
+		{
+			c_dvd_lock lock;
+			CHECK(player_profile_save_nonblocking(index, &profile, &writes[0]));
+			CHECK(player_profile_save_nonblocking(index, &expected, &writes[1]));
+			for (auto const &write : writes)
+				CHECK(!write.done && !write.success && !write.cancel && write.progress == -1.0f);
+		}
+		for (int i = 1; i >= 0; i--)
+		{
+			async_yield_until_done(&writes[i].done, true);
+			CHECK(writes[i].success && writes[i].error == _saved_game_file_error_none);
+		}
+		created = true;
+	}
+	CHECK(player_profile_get_by_name(name, &profile, &index));
+	CHECK(index == ((123 + pass) << 22) && !memcmp(&profile, &expected, sizeof(profile)));
+	waiting_thread = 0;
+}
+
 void check_player_profiles(bool bad_name)
 {
 	char root[8];
@@ -164,7 +284,14 @@ void check_player_profiles(bool bad_name)
 		saved_game_files_memory_initialize(_map_memory_configuration_multiplayer);
 		CHECK(remaining - physical_memory_get_remaining() == physical_memory_round_up_allocation_size(0x6BF00));
 		saved_game_files_initialize_for_new_map();
-		saved_game_files_initialize_from_main_menu(NONE);
+		bool writing = SDL_getenv("OPENH2_TEST_PROFILE_WRITES") != NULL;
+		if (writing && !pass)
+		{
+			wchar_t name[] = L"Outside menu";
+			CHECK(player_profile_new(_controller0, name) == NONE);
+			CHECK(saved_game_files_get_last_error() == _saved_game_file_error_unknown);
+		}
+		saved_game_files_initialize_from_main_menu(writing ? 0 : NONE);
 		long slots[2] = { NONE, NONE };
 		word count = NUMBEROF(slots);
 		player_profiles_enumerate_available_to_controller(_controller1, &count, slots, false);
@@ -186,7 +313,9 @@ void check_player_profiles(bool bad_name)
 		CHECK(!player_profile_get(slots[0] | (1 << 8), &profile));
 		CHECK(!player_profile_get_by_name(L"Missing", &profile, &index) && index == NONE);
 		saved_game_files_make_up_to_date();
-		if (SDL_getenv("OPENH2_PLAYER_ROOT"))
+		if (writing)
+			check_profile_writes(pass);
+		else if (SDL_getenv("OPENH2_PLAYER_ROOT"))
 			check_custom_profiles(123 + pass);
 		else
 		{

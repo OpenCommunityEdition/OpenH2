@@ -805,7 +805,7 @@ Two native guards cover failures in the isolated callers.
 ### Custom player profiles
 
 The [entry test](../port/tests/entry_profiles.cpp) runs the original menu
-callers against a private, read-only player directory. Run
+callers against a private player directory. Run
 `python port/build.py game --report-only` from the repository root.
 The [fixture](../port/tests/player_profiles.py) supplies its own directory
 and key material from the temporary preference store. It checks two menu
@@ -829,14 +829,14 @@ allocations per boot and repeats them after a same-process restart.
    `saved_game_file_read_nonblocking`. The [selected sep27 code](../port/tools/native_sources.py)
    queues `saved_game_read_async_callback` at important non-blocking
    priority. The caller owns the completion and output until `done`.
-4. The [native reader](../port/src/saved_games/saved_game_reads.cpp) validates
+4. The [native reader](../port/src/saved_games/saved_game_io.cpp) validates
    the entire record before copying it. A failed open returns the unknown
    error. A short, oversized or incorrectly authenticated record returns
    the corrupt error. Discovery checks file metadata so an exclusive read
    in progress cannot hide the profile. Both paths reject links. The
-   test holds two requests pending, waits in reverse
-   order, verifies every byte, checks failure and retry, and confirms that
-   no file changed. The waiting thread can idle sound. The test observes
+   read test holds two requests pending, waits in reverse order, verifies
+   every byte, checks failure and retry, and confirms that no file changed.
+   The waiting thread can idle sound. The test observes
    this call without running a game tick or mixer.
 
 **Native storage format.** For example, `000000000002.name` contains
@@ -854,8 +854,52 @@ the prefix parser at `0x216E50` and the read path at `0x2162B0` through
 queue preparation at `0x1A182C`. It checks the language, display name,
 path, 480-byte request, callback and completion state. It stops before
 worker allocation. Xbox device enumeration, file I/O and signatures are
-outside that replay. Creation, writes, removal, the loaded menu and online
-identity remain open.
+outside that replay.
+
+### Creating and saving profiles
+
+Run `python port/build.py game --report-only` after building the desktop
+host. The [entry test](../port/tests/entry_profiles.cpp) supplies the
+menu string IDs in a separate temporary player directory. The game picks
+the language, prefix, colours and emblems. No retail assets enter CI.
+
+1. [player_profile_new](../versions/02.09.27.09809/source/saved_games/player_profile.cpp#L50)
+   calls [create_enumerated_saved_game_file](../versions/02.09.27.09809/source/saved_games/saved_game_files.cpp#L538).
+   A profile needs a nonempty name that fits the menu's 16 UTF-16 units
+   plus terminator. The [player drive](../port/src/files/player_storage.cpp)
+   checks the dashboard names and reserves a new ID. The first writer
+   holds `player.lock` until unmount. Discovery needs no write access.
+2. The original blocking write waits for the file worker. Only a successful
+   write and flush of the new profile can publish the dashboard name.
+   If that fails, sep27 removes the cached entry and the drive discards
+   its unpublished file. Profile creation uses no game variant image.
+3. `player_profile_save_blocking` and `player_profile_save_nonblocking`
+   share [saved_game_file_write_nonblocking](../versions/02.09.27.09809/source/saved_games/saved_game_files.cpp#L1990).
+   Same-name saves place the metadata updater in the completion's
+   `full_path` storage. Keep the profile and completion alive and unchanged
+   until `done`. The [original queue and callback](../versions/02.09.27.09809/source/saved_games/saved_game_files_async_windows.cpp#L153)
+   dispatch the [native writer](../port/src/saved_games/saved_game_io.cpp).
+4. The worker checks the old record's size, signature and name, then
+   closes it while retaining the writer lock. The [file service](../port/src/files/utility_drive.cpp)
+   writes and flushes a separate file in the same directory before replacing
+   the old one. The test saves sensitivity 6, forces a failed replacement,
+   confirms 6 survived, then queues 7 and 8. It checks 8 after menu reload
+   and shell restart. A damaged signature or busy dashboard name must leave
+   existing records untouched.
+
+**Retail comparison.** Run `python port/tests/check_retail_memory.py --image <local-iso>`.
+At `0x1A03A0` the [Shipping replay](../port/tests/check_retail_memory.py)
+checks the create request, supplies a successful slot and seed 12345,
+and compares all 480 bytes before the blocking write at `0x216240`.
+At `0x1A0680` it checks the nonblocking path through queue preparation
+at `0x1A182C`, including the callback, buffer, size and cached metadata.
+
+**Open checks.** M2.8 still owns renaming, deletion of published saves,
+auxiliary data and recovery after process or power loss. Interrupt a
+write before and after replacement and check directory recovery on both
+desktops. M3 must repeat creation and reload from the loaded menu with
+real string resources. Xbox device I/O, Xbox signatures and online identity
+remain outside these tests.
 
 ### Data dependencies
 

@@ -37,6 +37,11 @@ extern bool utility_font_directory;
 bool private_directory_valid(char const *directory);
 bool private_file_exists(char const *name);
 FILE *private_file_open_read(char const *name);
+FILE *private_file_lock(char const *name);
+FILE *private_file_create(char const *name);
+bool private_file_publish(char const *name, void const *data, size_t size, bool replace);
+bool private_disk_space(char const *directory, unsigned long *cluster_size, unsigned long long *available,
+	unsigned long long *total, unsigned long long *free_bytes);
 
 /* Supply an existing private directory for this DVD before starting I/O. */
 bool utility_drives_mount(char const *directory, s_utility_slot const (&slots)[k_utility_slot_count]);
