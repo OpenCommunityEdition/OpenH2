@@ -6,7 +6,7 @@ import struct
 import unicorn as uc
 from unicorn import x86_const as x86
 
-from test_tu_matchmaking import (CANDIDATES, COUNTS, DRAWS, HOPPERS, LEADERBOARD, LIMITS,
+from test_tu_matchmaking import (CANDIDATES, COUNTS, DRAWS, ENTRIES, HOPPERS, LEADERBOARD, LIMITS,
                                  PLAYLISTS, WEIGHTS, deltas, levels, order, picks, scores)
 from tu_replay import STACK, TUReplay, require
 
@@ -85,6 +85,7 @@ def check_playlists(tu):
     hoppers = tu.cpu.mem_read(config, 16 * 0x614)
     require(hashlib.sha256(hoppers).hexdigest() == HOPPERS, "TU hopper defaults")
     playlists = hashlib.sha256()
+    entries = hashlib.sha256()
     settings = hashlib.sha256()
     for slot, expected in enumerate(COUNTS):
         playlist = config + len(hoppers) + slot * 0x15CB8
@@ -94,10 +95,12 @@ def check_playlists(tu):
             entry = playlist + 72 + i * 892
             map_id, = tu.words(entry + 4)
             preference, = tu.words(entry + 584)
+            entries.update(tu.cpu.mem_read(entry, 892))
             settings.update(tu.cpu.mem_read(entry + 588, 304))
             variant = variants.pop(entry + 588)
             playlists.update(struct.pack("<4I", slot, map_id, preference, variant))
     require(not variants and playlists.hexdigest() == PLAYLISTS, "TU playlist selections")
+    require(entries.hexdigest() == ENTRIES, "TU playlist entry contents")
     require(settings.hexdigest() == "08f1c571b071be550dbf6ad769ea3807943f63428dcb0aec5dce9b3ece64d70e",
             "TU built-in variant settings")
     print("TU verified 16 hopper slots and", sum(COUNTS), "playlist entries")

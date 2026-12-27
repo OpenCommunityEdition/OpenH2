@@ -263,6 +263,30 @@ def check_tu_profiles(directory, cpp):
     return unicode_object
 
 
+def check_tu_variants(directory, cpp, unicode_object):
+    # The full units still need matchmaking_dialog_text.inl and xtl.h.
+    variant = "saved_games/game_variant.cpp"
+    hopper = "game/multiplayer_game_hopper.cpp"
+    (directory / "tu_variants.inc").write_text("\n".join([
+        tu_section("game/game_engine_util.cpp", "s_game_variant *build_default_game_variant("),
+        tu_section(variant, "#define THIS_FILE", "\n"),
+        tu_section(variant, "struct s_built_in_game_variant\n", "\n};"),
+        tu_section(variant, "static s_built_in_game_variant const built_in_game_variant_table", "\n};"),
+        tu_section(variant, "void build_built_in_game_variant_OLD_AND_BUSTED("),
+        "#undef THIS_FILE",
+        tu_section(hopper, "#define THIS_FILE", "\n"),
+        tu_section(hopper, "enum\n{\n\t_map_id_cyclotron", "\n};"),
+        tu_section(hopper, "struct s_default_map_name\n", "\n};"),
+        tu_section(hopper, "struct s_default_playlist_entry\n", "\n};"),
+        tu_section(hopper, "static s_default_map_name const k_default_map_names[]", "\n};"),
+        tu_section(hopper, "static s_default_playlist_entry const k_free_for_all_playlist_entries[]",
+                   "\n/* ---------- public code */"),
+        *functions(hopper, "multiplayer_game_hopper_adjust_variant get_default_playlist "
+                   "multiplayer_game_build_default_playlist", root=TU_SOURCE),
+    ]), encoding="utf-8")
+    check_tu_probe(directory, cpp, "tu_variants", unicode_object)
+
+
 def tu_reads():
     cache = "cache/cache_files.cpp"
     maps = "cache/cache_files_windows.cpp"
@@ -396,6 +420,7 @@ def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
     check_tu_audio(directory, cpp)
     check_tu_render(directory, cpp)
     unicode_object = check_tu_profiles(directory, cpp)
+    check_tu_variants(directory, cpp, unicode_object)
     shutil.copyfile(runtime, directory / runtime.name)
     check_tu_reads(directory, compiled, cpp, sdl, library, unicode_object)
     if not {ENTRY, "shell/shell.cpp", "cache/physical_memory_map.cpp"} <= compiled.keys():

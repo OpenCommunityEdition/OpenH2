@@ -8,12 +8,17 @@ The original entry reaches the linker. Missing definitions still block the game.
 
 The [local TU replay](m0-retail.md#r3--tu-behaviour-with-retail-data)
 checked startup through tag file opening, 30 retail headers and 28 scenario
-tag loads and unloads, including a [native worker run](m2-file-reads.md#tu-tag-reads-through-the-worker). The [simulation clock](m0-comparisons.md#tu-clock-and-campaign-seed)
-and [client ranking](m0-network-services.md#tu-debug-ranking-and-playlists)
-run in isolation. [Native queued reads](m2-file-reads.md#tu-queued-map-reads) now cover
+tag loads and unloads, including a [native worker run](m2-file-reads.md#tu-tag-reads-through-the-worker).
+The [simulation clock](m0-comparisons.md#tu-clock-and-campaign-seed),
+[checkpoint fallback](m0-comparisons.md#tu-checkpoint-fallback),
+[client ranking](m0-network-services.md#tu-debug-ranking-and-playlists) and
+[playlist variants](m0-network-services.md#tu-built-in-variants) run in isolation.
+[Native queued reads](m2-file-reads.md#tu-queued-map-reads) now cover
 all four map routes and [persistent slot discovery](m2-file-reads.md#tu-persistent-slots).
 The [TU replay](m0-retail.md#tu-structure-bsp-switches) switches through all 78 BSPs.
-Repeat with live game services and complete the remaining R3 cases.
+The [remaining R3 checks](m0-retail.md#remaining-r3-checks) need live services.
+Sign-off requires the [occupied memory test](m2-physical-memory.md#tu-debug-on-desktop-x86)
+through the linked game with real fatal handling.
 
 The [standalone host](m1-review.md) runs separately. Earlier [memory](m2-physical-memory.md),
 [file](m2-file-reads.md), [shell](m2-integration.md#m27-combined-review) and
@@ -204,7 +209,7 @@ Use the same three results in every PR and milestone review.
 | R0 · Preserve the baseline | [OpenH2 after PR #37](https://github.com/OpenCommunityEdition/OpenH2/commit/6d441e32f18cdd477843a3d22edb99b33b5013ff) preserves the three 2004 comparisons, native services and M2.8 profile work. [Desktop checks](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52109212529) cover the reviewed PR. |
 | R1 · Integrate upstream | Merge [upstream main](https://github.com/OpenCommunityEdition/halo2/commit/205484852cab12954805af9f66aa8576d8ad7ead) with both histories intact. Keep [September checks](m2-integration.md#september-code-verification-only) isolated. |
 | R2 · Verify Xbox objects | Require the [four matching results](m0-retail.md#fresh-xbox-object-matching) and record data and standalone differences separately. Verify TU Debug against its own executable. Keep the existing sep27 desktop checks reproducible. |
-| R3 · Verify TU behaviour with retail data | In progress. [Startup, map headers and tag loads](m0-retail.md#r3--tu-behaviour-with-retail-data) replayed locally. Verify native readers, saves, simulation, audio, rendering, network admission and ranking. Record the first difference, owner and next test. |
+| R3 · Verify TU behaviour with retail data | Sign-off blocked by the native game link. [Retail replay](m0-retail.md#r3--tu-behaviour-with-retail-data) and isolated desktop checks cover individual decisions. Repeat the [open cases](m0-retail.md#remaining-r3-checks) with real services. Record the first difference, owner and next test. |
 
 Migrate native callers and tests using the [TU manifest](../config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json).
 Verify guest layouts and repeat each check on both desktops. Keep the old

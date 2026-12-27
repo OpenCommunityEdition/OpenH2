@@ -61,7 +61,7 @@ for the port. The first promotion threshold that differs is index 3
 Run `python -m unittest discover -s port/tests -p test_tu_matchmaking.py -v`
 with the desktop compiler. The [probe](../port/tests/test_tu_matchmaking.py)
 compiles the TU initializers, decision functions and playlist table selection
-in isolation. It omits localised strings and variant construction.
+in isolation. The separate [variant test](#tu-built-in-variants) builds the complete entries.
 
 Run `python port/tests/check_tu_matchmaking.py` locally with the [same TU
 files and Unicorn](m0-retail.md#repeat-the-tu-checks). The [executable replay](../port/tests/check_tu_matchmaking.py)
@@ -89,9 +89,28 @@ in order with no UI tags. Each successful pick must return the selected
 map and all 304 bytes. The desktop test uses distinct generated records
 to check the copy. Both supply playlist reads and map availability.
 
-Verify native variant construction, downloaded
-overrides and persistent awards separately. These defaults cannot establish
-which rules a historical server deployed.
+### TU built-in variants
+
+Run `python port/build.py game --report-only` on desktop x86 and
+`python port/tests/check_tu_matchmaking.py` locally with the pinned executable.
+The [native test](../port/tests/tu_variants.cpp) calls the original
+[playlist builder](../versions/02.09.27.09809_TU1.5/source/game/multiplayer_game_hopper.cpp#L490-L585)
+for each of the seven active slots. It uses the TU
+[mode defaults](../versions/02.09.27.09809_TU1.5/source/game/game_engine_util.cpp#L455-L679),
+[built-in variants](../versions/02.09.27.09809_TU1.5/source/saved_games/game_variant.cpp#L294-L509)
+and native 16-bit string operations. Both runs start without scenario text.
+The harness isolates these functions while the complete game units still
+fail to compile.
+
+The [comparison](../port/tests/check_tu_variants.py) checks the count in
+each slot and one SHA-256 over all 116 ordered entries, 892 bytes each.
+This covers the map ID, preference, names and all 304 bytes of the adjusted
+variant. TU disables tie resolution, observers and joining in progress.
+All nine map-name fields stay empty because the lookup precedes the map ID
+assignment. Preserve that order.
+
+Verify downloaded overrides, installed content and persistent awards separately.
+These client defaults cannot establish which rules a historical server deployed.
 
 ## Run the checks
 
