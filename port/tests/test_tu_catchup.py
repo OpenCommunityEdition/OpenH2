@@ -102,6 +102,18 @@ int main()
 	view.m_synchronous_catchup_stream_items++;
 	view.synchronous_catchup_send_data();
 	assert(view.killed && view.sent == 3);
+	assert(stream.empty());
+	view.killed = false;
+	view.m_synchronous_catchup_stream_items = 1;
+	finish.item_size = 2;
+	assert(stream.add_block(sizeof(finish), &finish) != NONE);
+	assert(stream.add_block(1, &finish) != NONE);
+#ifdef DEBUG
+	// A second queued block must not count towards the first.
+	assert(stream.add_block(1, &finish) != NONE);
+#endif
+	view.synchronous_catchup_send_data();
+	assert(view.killed && view.sent == 3 && !stream.empty());
 }
 """,
         ))

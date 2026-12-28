@@ -1182,7 +1182,7 @@ void c_simulation_view::synchronous_catchup_send_data()
 #ifdef OPENH2_NATIVE
 				/* port: updates can use the full positive range of the signed item size. */
 				byte item_data[SHORT_MAX];
-				if (m_synchronous_catchup_stream.current_size() < (long)sizeof(item_header))
+				if (!m_synchronous_catchup_stream.can_remove_block(sizeof(item_header)))
 				{
 					kill_view(_simulation_view_reason_synchronous_catchup_fail);
 					return;
@@ -1195,7 +1195,7 @@ void c_simulation_view::synchronous_catchup_send_data()
 				m_synchronous_catchup_stream.remove_block(sizeof(item_header), &item_header);
 #ifdef OPENH2_NATIVE
 				/* port: check each queued record against its producer before removing data. */
-				if (item_header.item_size < 0 || item_header.item_size > m_synchronous_catchup_stream.current_size() ||
+				if ((item_header.item_size && !m_synchronous_catchup_stream.can_remove_block(item_header.item_size)) ||
 					(item_header.item_type == _synchronous_catchup_item_join && item_header.item_size != 0) ||
 					(item_header.item_type == _synchronous_catchup_item_gamestate && item_header.item_size > k_synchronous_catchup_maximum_gamestate_block_size) ||
 					(item_header.item_type == _synchronous_catchup_item_update && !item_header.item_size) ||
