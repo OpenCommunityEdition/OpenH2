@@ -38,6 +38,10 @@
 #include "structures/structure_bsp_definitions.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
+#ifdef OPENH2_NATIVE
+/* port: confirm the scenario storage before rebuilding the MOPP table. */
+#include "cache/cache_file_tag_blocks.h"
+#endif
 
 #include <hkbase/hkBase.h>
 #include <hkmath2/hkMath.h>
@@ -151,7 +155,22 @@ void havok_shapes_initialize_mopp_object_index_array()
 	scenario *scenario = global_scenario_get();
 	c_data_iterator<object_header_datum> object_header_iterator;
 
+#ifdef OPENH2_NATIVE
+	/* port: zero means no slot. All other indices are one based. */
+	if (scenario->scenery.count > MAXIMUM_SCENERY_DATUMS_PER_SCENARIO ||
+		!cache_file_tag_block_valid<s_scenario_scenery>(scenario->scenery))
+		throw std::runtime_error("Invalid scenario scenery");
+	for (long index = 0; index < scenario->scenery.count; index++)
+	{
+		s_scenario_scenery const *entry = TAG_BLOCK_GET_ELEMENT(&scenario->scenery, index, s_scenario_scenery const);
+		if (entry->scenery.havok_mopp_index < 0 || entry->scenery.havok_mopp_index > scenario->scenery.count)
+			throw std::runtime_error("Invalid scenery MOPP index");
+	}
+	s_havok_shape_globals pending;
+	csmemset(&pending, NONE, sizeof(pending));
+#else
 	csmemset(g_havok_shape_globals, NONE, sizeof(s_havok_shape_globals));
+#endif
 	object_header_iterator.begin(object_header_data);
 
 	match_assert(THIS_FILE, 150, IN_RANGE(scenario->scenery.count, 0, MAXIMUM_SCENERY_DATUMS_PER_SCENARIO));
@@ -166,6 +185,11 @@ void havok_shapes_initialize_mopp_object_index_array()
 			scenery_datum *scenery = scenery_get(object_index);
 			if (scenery->object.scenario_datum_index != NONE)
 			{
+#ifdef OPENH2_NATIVE
+				/* port: a live object must refer to scenery in this map. */
+				if (!VALID_INDEX(scenery->object.scenario_datum_index, scenario->scenery.count))
+					throw std::runtime_error("Invalid scenery placement");
+#endif
 				s_scenario_scenery *scenario_scenery = TAG_BLOCK_GET_ELEMENT(&scenario->scenery, scenery->object.scenario_datum_index, s_scenario_scenery);
 
 				if (scenario_object_can_be_placed_in_active_bsp(_object_type_scenery, (s_scenario_object const *)scenario_scenery, 1))
@@ -174,14 +198,25 @@ void havok_shapes_initialize_mopp_object_index_array()
 
 					if (havok_mopp_index != NONE)
 					{
+#ifdef OPENH2_NATIVE
+						/* port: keep the previous table until all active objects have been checked. */
+						if (pending.object_indexes_in_mopp[havok_mopp_index] != NONE)
+							throw std::runtime_error("Duplicate scenery MOPP index");
+						pending.object_indexes_in_mopp[havok_mopp_index] = object_index;
+#else
 						match_assert(THIS_FILE, 227, c_environment_surface_shape::get_object_array_index(havok_mopp_index)==NONE);
 						c_environment_surface_shape::set_object_array_index(havok_mopp_index, object_index);
+#endif
 					}
 				}
 			}
 		}
 	}
 
+#ifdef OPENH2_NATIVE
+	/* port: publish the completed table. */
+	*g_havok_shape_globals = pending;
+#endif
 #ifdef DEBUG
 	g_scenery_placements_dirty = false;
 #endif
@@ -250,6 +285,11 @@ void verify_mopp_objects_list()
 			scenery_datum *scenery = scenery_get(object_index);
 			if (scenery->object.scenario_datum_index != NONE)
 			{
+#ifdef OPENH2_NATIVE
+				/* port: a live object must refer to scenery in this map. */
+				if (!VALID_INDEX(scenery->object.scenario_datum_index, scenario->scenery.count))
+					throw std::runtime_error("Invalid scenery placement");
+#endif
 				s_scenario_scenery *scenario_scenery = TAG_BLOCK_GET_ELEMENT(&scenario->scenery, scenery->object.scenario_datum_index, s_scenario_scenery);
 				long havok_mopp_index = scenario_scenery->scenery.havok_mopp_index - 1;
 
@@ -986,6 +1026,11 @@ inline long c_environment_surface_shape::get_object_array_count()
 
 long c_environment_surface_shape::get_object_array_index(long array_index)
 {
+#ifdef OPENH2_NATIVE
+	/* port: creation, deletion and shape queries share this table. */
+	if (!VALID_INDEX(array_index, (long)NUMBEROF(g_havok_shape_globals->object_indexes_in_mopp)))
+		throw std::runtime_error("Invalid MOPP object slot");
+#endif
 	match_assert(THIS_FILE, 1226, IN_RANGE(array_index, 0, static_cast<long>(NUMBEROF(g_havok_shape_globals->object_indexes_in_mopp))));
 
 	return g_havok_shape_globals->object_indexes_in_mopp[array_index];
@@ -993,6 +1038,11 @@ long c_environment_surface_shape::get_object_array_index(long array_index)
 
 inline void c_environment_surface_shape::set_object_array_index(long array_index, long object_index)
 {
+#ifdef OPENH2_NATIVE
+	/* port: creation, deletion and shape queries share this table. */
+	if (!VALID_INDEX(array_index, (long)NUMBEROF(g_havok_shape_globals->object_indexes_in_mopp)))
+		throw std::runtime_error("Invalid MOPP object slot");
+#endif
 	match_assert(THIS_FILE, 1235, IN_RANGE(array_index, 0, static_cast<long>(NUMBEROF(g_havok_shape_globals->object_indexes_in_mopp))));
 
 	g_havok_shape_globals->object_indexes_in_mopp[array_index] = object_index;
