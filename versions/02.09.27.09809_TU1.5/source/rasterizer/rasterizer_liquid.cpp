@@ -19,6 +19,11 @@
 #include "sound/game_sound.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
+#ifdef OPENH2_NATIVE
+/* port: check the tag blocks before starting the draw. */
+#include "cache/cache_file_tag_blocks.h"
+#include <stdexcept>
+#endif
 
 /* ---------- constants */
 
@@ -40,6 +45,24 @@ static s_liquid_state default_liquid_state;
 static bool default_liquid_state_initialized;
 
 /* ---------- public code */
+
+#ifdef OPENH2_NATIVE
+/* port: TU stores a subdivision exponent, with four segments at level zero. */
+void rasterizer_liquid_check_definition(liquid_definition const *definition)
+{
+	if (definition->arcs.count > k_maximum_arcs_per_liquid || !cache_file_tag_block_valid<s_liquid_arc>(definition->arcs))
+		throw std::runtime_error("Invalid liquid arcs");
+
+	for (long index = 0; index < definition->arcs.count; index++)
+	{
+		s_liquid_arc const *arc = TAG_BLOCK_GET_ELEMENT(&definition->arcs, index, s_liquid_arc const);
+		if (arc->sprite_count < 0 || arc->sprite_count + 2 > k_maximum_octaves_per_liquid_arc ||
+			(4 << arc->sprite_count) + 1 > k_maximum_sprites_per_liquid_arc ||
+			!cache_file_tag_block_valid<s_liquid_core>(arc->cores))
+			throw std::runtime_error("Invalid liquid arc");
+	}
+}
+#endif
 
 void rasterizer_liquid_state_initialize(s_liquid_state *state)
 {
@@ -108,6 +131,10 @@ void rasterizer_liquid_draw(byte *render_data)
 	if (data->definition_index != NONE)
 	{
 		liquid_definition const *definition = (liquid_definition const *)tag_get(LIQUID_DEFINITION_TAG, data->definition_index);
+#ifdef OPENH2_NATIVE
+		/* port: check the arcs before using the fixed state array. */
+		rasterizer_liquid_check_definition(definition);
+#endif
 
 		if (definition->arcs.count > 0)
 		{

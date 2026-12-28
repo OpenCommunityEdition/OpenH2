@@ -30,6 +30,10 @@ struct s_liquid_render_data
 
 /* ---------- prototypes */
 
+#ifdef OPENH2_NATIVE
+/* port: both persistent and transient arcs use the same sprite limits. */
+void rasterizer_liquid_check_definition(struct liquid_definition const *definition);
+#endif
 void rasterizer_liquid_state_initialize(s_liquid_state *state);
 void rasterizer_liquid_state_update(s_liquid_state *state, s_liquid_arc const *arc, real dt);
 void rasterizer_liquid_draw(byte *render_data);
