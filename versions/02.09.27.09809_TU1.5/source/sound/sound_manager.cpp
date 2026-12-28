@@ -2,6 +2,10 @@
 
 #include "cseries/cseries.h"
 #include "cache/cache_files.h"
+#ifdef OPENH2_NATIVE
+/* port: an incomplete channel summary cannot be used for voice selection. */
+#include <stdexcept>
+#endif
 #include "cache/sound_cache.h"
 #include "camera/director.h"
 #include "camera/observer.h"
@@ -2014,6 +2018,12 @@ void sound_channel_summary_build(sound_channel_summary *summary, long sound_inde
 	summary->maximum_instance_count = sound_class_get(definition->class_index)->maximum_number_per_definition;
 	summary->maximum_source_instance_count = sound_class_get(definition->class_index)->maximum_number_per_object;
 
+#ifdef OPENH2_NATIVE
+	/* port: bound both limits by their corresponding summary arrays. */
+	if (summary->maximum_instance_count < 0 || summary->maximum_instance_count > NUMBEROF(summary->like_definition_channels) ||
+		summary->maximum_source_instance_count < 0 || summary->maximum_source_instance_count > NUMBEROF(summary->like_source_channels))
+		throw std::runtime_error("Invalid sound instance limit");
+#endif
 	match_assert(THIS_FILE, 2470, summary->maximum_source_instance_count<=MAXIMUM_SOUND_INSTANCES_PER_DEFINITION);
 	match_assert(THIS_FILE, 2471, summary->maximum_instance_count<=MAXIMUM_SOUND_INSTANCES_PER_OBJECT_PER_DEFINITION);
 
@@ -2027,6 +2037,11 @@ void sound_channel_summary_build(sound_channel_summary *summary, long sound_inde
 
 			if (sound_valid_for_channel(definition, channel->type_index) && sound->definition_index == other_sound->definition_index)
 			{
+#ifdef OPENH2_NATIVE
+				/* port: check the live channels before appending to the summary. */
+				if (summary->like_definition_count >= NUMBEROF(summary->like_definition_channels))
+					throw std::runtime_error("Too many sound instances");
+#endif
 				match_assert(THIS_FILE, 2487, summary->like_definition_count<summary->maximum_instance_count);
 				summary->like_definition_channels[summary->like_definition_count++] = channel_index;
 
@@ -2037,6 +2052,11 @@ void sound_channel_summary_build(sound_channel_summary *summary, long sound_inde
 						|| (sound->tracker->identifiers_are_equivalent
 							&& sound->tracker->identifiers_are_equivalent(sound->source_identifier, sound->track_data, other_sound->source_identifier, other_sound->track_data))))
 				{
+#ifdef OPENH2_NATIVE
+					/* port: source matches have their own channel list. */
+					if (summary->like_source_count >= NUMBEROF(summary->like_source_channels))
+						throw std::runtime_error("Too many sound instances for source");
+#endif
 					match_assert(THIS_FILE, 2497, summary->like_source_count<summary->maximum_source_instance_count);
 					summary->like_source_channels[summary->like_source_count++] = channel_index;
 
