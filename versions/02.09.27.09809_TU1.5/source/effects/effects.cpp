@@ -57,6 +57,10 @@
 #include "tag_files/tag_files.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
+#ifdef OPENH2_NATIVE
+/* port: validate effect references in the active map. */
+#include "cache/cache_file_tag_blocks.h"
+#endif
 #include "units/units.h"
 
 /* ---------- constants */
@@ -307,6 +311,58 @@ void effects_dispose(void)
 		effect_location_data = NULL;
 	}
 }
+
+#ifdef OPENH2_NATIVE
+/* port: every event shares the fixed location array in effect_datum. */
+bool effect_locations_valid(effect_definition const *definition, long size)
+{
+	if (!definition || size < (long)sizeof(*definition) || (unsigned long)definition % alignof(effect_definition) ||
+		definition->locations.count > MAXIMUM_EFFECT_LOCATIONS ||
+		!cache_file_tag_block_valid<effect_location_definition>(definition->locations) ||
+		definition->events.count > SHORT_MAX || !cache_file_tag_block_valid<effect_event_definition>(definition->events))
+		return false;
+
+	long count = definition->locations.count;
+	if (definition->looping_sound.index != NONE && definition->looping_sound_location_index != NONE &&
+		!VALID_INDEX(definition->looping_sound_location_index, count))
+		return false;
+
+	for (long i = 0; i < definition->events.count; i++)
+	{
+		effect_event_definition const *event = TAG_BLOCK_GET_ELEMENT(&definition->events, i, effect_event_definition const);
+		if (!cache_file_tag_block_valid<effect_part_definition>(event->parts) ||
+			!cache_file_tag_block_valid<effect_acceleration_definition>(event->accelerations) ||
+			!cache_file_tag_block_valid<c_beam_definition>(event->beams) ||
+			!cache_file_tag_block_valid<c_particle_system_definition>(event->particle_systems))
+			return false;
+		for (long j = 0; j < event->parts.count; j++)
+		{
+			long index = TAG_BLOCK_GET_ELEMENT(&event->parts, j, effect_part_definition const)->location_index;
+			if (index != NONE && !VALID_INDEX(index, count))
+				return false;
+		}
+		for (long j = 0; j < event->accelerations.count; j++)
+		{
+			long index = TAG_BLOCK_GET_ELEMENT(&event->accelerations, j, effect_acceleration_definition const)->location_index;
+			if (index != NONE && !VALID_INDEX(index, count))
+				return false;
+		}
+		for (long j = 0; j < event->beams.count; j++)
+		{
+			long index = TAG_BLOCK_GET_ELEMENT(&event->beams, j, c_beam_definition const)->get_location_index();
+			if (!VALID_INDEX(index, count))
+				return false;
+		}
+		for (long j = 0; j < event->particle_systems.count; j++)
+		{
+			long index = TAG_BLOCK_GET_ELEMENT(&event->particle_systems, j, c_particle_system_definition const)->get_location_index();
+			if (index != NONE && !VALID_INDEX(index, count))
+				return false;
+		}
+	}
+	return true;
+}
+#endif
 
 void effects_initialize_for_new_map(void)
 {
@@ -1050,6 +1106,11 @@ static long effect_update_particle_system(long effect_index, long particle_syste
 	c_particle_system *particle_system = c_particle_system::get(particle_system_index);
 	long next_particle_system_index = particle_system->get_next_sibling();
 	c_particle_system_definition const *particle_system_definition = particle_system->get_particle_system_definition();
+#ifdef OPENH2_NATIVE
+	/* port: skip an unattached system as in effect_create_particle_system. */
+	if (particle_system_definition->get_location_index() == NONE)
+		return next_particle_system_index;
+#endif
 	long location_datum_index = effect->location_datum_indices[particle_system_definition->get_location_index()];
 
 	s_particle_system_pulse pulse;
@@ -3208,6 +3269,11 @@ bool effect_update_attached_sound(long effect_index, real_point3d *out_position,
 	if (effect != NULL)
 	{
 		effect_definition const *effect_definition = (::effect_definition *)tag_get(EFFECT_DEFINITION_TAG, effect->definition_index);
+#ifdef OPENH2_NATIVE
+		/* port: effect_start skips a sound with no attached location. */
+		if (!VALID_INDEX(effect_definition->looping_sound_location_index, effect_definition->locations.count))
+			return false;
+#endif
 		long location_datum_index = effect->location_datum_indices[effect_definition->looping_sound_location_index];
 		effect_location_datum *location = effect_location_get_next_instance(effect, &location_datum_index, _effect_camera_mode_both);
 
