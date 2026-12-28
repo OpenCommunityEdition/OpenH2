@@ -58,9 +58,8 @@ which operation first produced the wrong value.
   behaviour supporting a compatibility decision. Put durable evidence in
   the relevant guide, test or concise comment where necessary.
   Do not present an inferred layout or behaviour as confirmed.
-- Treat map files, save data and network input as untrusted. Check
-  lengths, arithmetic, indices and ownership before reading or allocating.
-  Validate each referenced range against the resource it belongs to.
+- Apply the [native input rules](#native-input-safety) before accepting
+  data. Keep confidential evidence local under the [publication rules](AGENTS.md#contributions-and-review).
 - Refuse unsupported or unsafe data with an actionable diagnostic. Include
   the map, tag or script context and the reason where available. Do not
   silently discard scripts, substitute resources or change gameplay merely
@@ -69,6 +68,35 @@ which operation first produced the wrong value.
 - Track each temporary stub with its caller, missing behaviour, limitations
   and the test that will allow its removal. Report unsupported operations
   explicitly. A stub that returns success cannot satisfy a parity check.
+
+## Native input safety
+
+Keep the engine in C++ and follow the [Phase 1 security requirements](docs/phase-1.md#security-throughout-phase-1).
+Use the same checks in native Debug and Release. Assertions can diagnose
+programmer errors. Required validation and cleanup must run without them.
+
+- Treat files, saves, script resources and messages as untrusted.
+  Verify ownership and lengths before reading or allocating.
+  Check signed values before conversion and check arithmetic before
+  multiplication, addition or alignment. Bound each offset, count and
+  index by the containing resource and actual destination capacity.
+  Check the length and termination of text. Use fixed format strings.
+- Bound both input and output during conversion and decompression.
+  Check actual bytes consumed and produced against the format contract.
+  Publish state only after required reads and validation succeed. On
+  failure, release temporary resources and preserve the last good save.
+  Stop when the game cannot recover safely.
+- Check sender authority, session state, sizes and rates for every
+  network operation, including authenticated peers and local sessions.
+  Keep remote developer commands disabled. Preserve authored gameplay
+  scripts within the game rules.
+- Exercise the real reader with valid inputs, limits, rejected values,
+  incomplete reads and a valid retry. Confirm rejection leaves no partial
+  state. Check supported data against TU on each affected platform.
+- Verify compiler and linker hardening on native release packages.
+  Run memory and undefined behaviour sanitizers on supported test builds.
+  Record toolchain gaps and the alternative checks used. Preserve the
+  original Xbox flags and comparison rules.
 
 ## Investigating systemic fixes
 
@@ -117,9 +145,10 @@ relevant guide, test or concise code comment.
 - Keep exception selection and rationale discoverable in the owning module.
   Expose the selected behaviour and reason through appropriate load or debug
   diagnostics without logging repeatedly in draw or simulation loops.
-- Record unresolved root-cause work in an existing project document or issue,
-  including the evidence needed to resolve it. Do not describe an exception
-  as temporary without recording what remains to be established.
+- Record unresolved root-cause work and the evidence needed to resolve
+  it in an existing project document or issue. Use a local record for
+  private security work. For temporary exceptions, record what remains
+  to be established.
 - When replacing an exception, remove obsolete selection logic and update
   its tests and documentation in the same change. Preserve behavioural
   coverage, attribution and useful evidence.
@@ -225,11 +254,12 @@ State what remains uncertain. Follow the
 
 Check the design against existing interfaces, state ownership, failure
 handling and platform constraints as each part takes shape. Test each
-part before building on it. For changes where a mistake could corrupt
-saves, compromise input validation or break simulation agreement, seek
-independent review where available. Obtain approval before delegating
-work. Record any unresolved risk and run the relevant checks regardless
-of who reviewed the change.
+part before building on it. Require an independent reviewer for security
+fixes, including changes to input validation. For other changes where a
+mistake could corrupt saves or break simulation agreement, seek independent
+review where available. Obtain approval before delegating work. Record
+any unresolved risk and run the required checks regardless of who
+reviewed the change.
 
 ### Final pass
 

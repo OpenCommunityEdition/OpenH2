@@ -42,6 +42,18 @@ toolchain, file structure, supported data formats or network protocol.
   passes. Keep 32-bit guest addresses separate from 64-bit host pointers.
   Require all three sources on all three platforms before publication.
 
+## Native security
+
+- Keep the TU 1.5 Debug engine in C++. Apply the [Phase 1 security requirements](docs/phase-1.md#security-throughout-phase-1)
+  to every native target. Preserve Xbox matching and valid gameplay.
+- Treat files, saved data, peers and services as untrusted. Follow the
+  [native input rules](CODINGSTANDARDS.md#native-input-safety) in Debug
+  and Release. Keep remote developer commands disabled in both.
+- Keep original security reports, private case records, sensitive fixtures
+  and traces local. Never put them in Git, issues, PRs, CI or packages.
+  Record the evidence and next test locally when public documentation
+  would disclose private details.
+
 ## Decompilation preservation
 
 For object matching, use the Xbox revision and configuration of the
@@ -103,10 +115,11 @@ differs from what the game expects.
 - Preserve original types, signatures, constants, function and variable
   names, scripts and load paths. Do not rename, hide or repurpose them to
   accommodate a port feature. Follow the [readability rules](CODINGSTANDARDS.md#readability).
-- Preserve original gameplay, including original bugs. Confirm intentional
-  gameplay changes with the user before implementing them. Fix port
-  regressions against TU 1.5 Debug. Verify that a visual correction
-  leaves gameplay unchanged.
+- Preserve original gameplay, including bugs on valid inputs. Reject
+  unsafe operations under the [native security rules](#native-security).
+  Confirm intentional gameplay changes with the user before implementing
+  them. Fix port regressions against TU 1.5 Debug. Verify that a visual
+  correction leaves gameplay unchanged.
 - Before calling a defect an original Xbox bug, record the build, input,
   reproduction steps and hardware or emulator used. Seek a reproduction
   on original hardware or corroborating evidence from the matching build.
@@ -272,6 +285,19 @@ checks without game builds.
 
 ## Contributions and review
 
+- Push completed OpenH2 changes and open PRs automatically, including
+  security fixes. Use the repository's existing GitHub sign-in. Review
+  every outgoing commit, diff, test and expected CI output for private
+  material before pushing. Treat the first public push as disclosure.
+- Give security fixes short, accurate titles and summaries. Report the
+  effect, checks and remaining limitations in general terms. Keep detailed
+  findings and reproduction steps local. Apply this rule to commits,
+  review guides and release notes too.
+- After opening a PR, flag the required final line-by-line review against
+  this file and [CODINGSTANDARDS.md](CODINGSTANDARDS.md). Fix findings
+  and repeat affected checks on the final revision. Security fixes also
+  require independent review before merge. Opening a PR does not grant
+  permission to merge. Never bypass branch protections.
 - Create feature branches from the latest `main` and target `main` with
   pull requests. Require code review, complete Xbox matching and passing
   Windows and Linux x86 CI on the latest revision before merging. Require
