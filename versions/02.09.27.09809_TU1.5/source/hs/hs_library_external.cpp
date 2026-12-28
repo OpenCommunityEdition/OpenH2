@@ -83,7 +83,13 @@ real hs_pin(real value, real min, real max)
 
 void hs_print(char const *string)
 {
+#ifdef OPENH2_NATIVE
+	/* port: pass script text to the terminal as a literal string. */
+	if (string)
+		terminal_printf(global_real_argb_green, "%s", string);
+#else
 	terminal_printf(global_real_argb_green, string);
+#endif
 }
 
 long hs_players(void)
