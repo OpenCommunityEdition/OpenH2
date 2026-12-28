@@ -8,6 +8,7 @@
 #include "ai/squads.h"
 #include "animations/animation_definitions.h"
 #include "interface/first_person_weapons.h"
+#include "items/weapons.h"
 #endif
 #include "cache/cache_files.h"
 #ifdef OPENH2_NATIVE
@@ -188,6 +189,9 @@ static bool scenario_definitions_valid(void)
 		if (instance->group_tag == WEAPON_DEFINITION_TAG || instance->group_tag == GAME_GLOBALS_DEFINITION_TAG)
 		{
 			if (!first_person_weapon_nodes_valid(instance))
+				return false;
+			if (instance->group_tag == WEAPON_DEFINITION_TAG &&
+				!weapon_definition_slots_valid((weapon_definition const *)instance->base_address))
 				return false;
 			continue;
 		}

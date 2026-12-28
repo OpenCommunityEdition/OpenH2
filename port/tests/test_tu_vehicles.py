@@ -75,7 +75,15 @@ struct c_model_animation_graph
         r"""
 struct render_model_node { long value; };
 struct render_model_definition { tag_block nodes; };
-struct weapon_definition { struct { struct { tag_block first_person; } interface_definition; } weapon; };
+struct weapon_magazine_definition { long value; };
+struct weapon_trigger_definition { short input, primary_barrel_index, secondary_barrel_index; };
+struct weapon_barrel_definition { short magazine_index; };
+struct _weapon_definition
+{
+	struct { tag_block first_person; } interface_definition;
+	tag_block magazines, triggers, barrels;
+};
+struct weapon_definition { _weapon_definition weapon; };
 struct s_game_globals { tag_block player_representation; };
 struct cache_file_tags_header { long tag_count; cache_file_tag_instance *tag_instances; };
 struct s_cache_file_header { long total_tags_size, tag_data_size; };
@@ -87,6 +95,10 @@ static s_cache_file_header const *cache_files_get_header() { return &header; }
         f'#include "{(Path(__file__).resolve().parents[1] / "include/cache/cache_file_tag_blocks.h").as_posix()}"',
         section("interface/first_person_weapons.cpp", "static bool first_person_weapon_model_valid("),
         section("interface/first_person_weapons.cpp", "bool first_person_weapon_nodes_valid("),
+        section("cseries/cseries.h", "#define VALID_INDEX(", "\n"),
+        section("items/weapons.h", "enum\n{\n\tk_barrels_per_weapon_datum", "\n};"),
+        section("items/weapon_definitions.h", "enum\n{\n\t_weapon_trigger_input_right_trigger", "\n};"),
+        section("items/weapons.cpp", "bool weapon_definition_slots_valid("),
         section("tag_files/tag_group_tags.h", "#define SCENARIO_GROUP_TAG ", "\n"),
         section("ai/ai_mission_dialogue.h", "struct ai_scene\n", "\n};"),
         section("ai/ai_mission_dialogue.h", "struct ai_scene_role\n", "\n};"),
@@ -146,6 +158,46 @@ int main()
 	assert(!scenario_load("test") && unloads == 4 && fixups == 2);
 	tag.nodes[1].next_sibling_node_index = 2;
 	assert(scenario_load("test") && fixups == 3);
+}
+""")
+
+    def test_weapon_slots(self):
+        run_probe(scenario_source() + r"""
+int main()
+{
+	struct
+	{
+		cache_file_tags_header tags;
+		weapon_definition definition;
+		weapon_magazine_definition magazines[k_magazines_per_weapon_datum + 1];
+		weapon_trigger_definition triggers[k_triggers_per_weapon_datum + 1];
+		weapon_barrel_definition barrels[k_barrels_per_weapon_datum + 1];
+	} map = {};
+	tags = &map.tags;
+	header = {sizeof(map), sizeof(map) - sizeof(map.tags)};
+	loaded = true;
+	global_tag_instances[1] = {WEAPON_DEFINITION_TAG, 1, &map.definition, sizeof(map.definition)};
+	auto &weapon = map.definition.weapon;
+	weapon.triggers = {k_triggers_per_weapon_datum, map.triggers};
+	weapon.magazines = {k_magazines_per_weapon_datum, map.magazines};
+	weapon.barrels = {k_barrels_per_weapon_datum, map.barrels};
+	map.triggers[1] = {k_weapon_trigger_input_count - 1, NONE, k_barrels_per_weapon_datum - 1};
+	map.barrels[1].magazine_index = k_magazines_per_weapon_datum - 1;
+	assert(scenario_load("test") && fixups == 1);
+	auto reject = [&](auto &value) {
+		value++;
+		assert(!scenario_load("test") && fixups == 1);
+		value--;
+	};
+	reject(weapon.magazines.count);
+	reject(weapon.triggers.count);
+	reject(weapon.barrels.count);
+	reject(map.triggers[1].input);
+	reject(map.triggers[1].secondary_barrel_index);
+	reject(map.barrels[1].magazine_index);
+	weapon.magazines = {};
+	map.barrels[0].magazine_index = map.barrels[1].magazine_index = NONE;
+	assert(scenario_load("test") && fixups == 2 && unloads == 6);
 }
 """)
 

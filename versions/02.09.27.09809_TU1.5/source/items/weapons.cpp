@@ -11,6 +11,10 @@
 #include "animations/animation_id.h"
 #include "animations/animation_manager.h"
 #include "cache/cache_files.h"
+#ifdef OPENH2_NATIVE
+/* port: weapon sub-blocks can share loaded tag storage. */
+#include "cache/cache_file_tag_blocks.h"
+#endif
 #include "camera/observer.h"
 #include "cseries/profile.h"
 #include "effects/effects.h"
@@ -154,6 +158,37 @@ void weapons_fire_barrels(void)
 		}
 	}
 }
+
+#ifdef OPENH2_NATIVE
+/* port: shared tag data must fit the weapon datum before the first update. */
+bool weapon_definition_slots_valid(weapon_definition const *definition)
+{
+	_weapon_definition const &weapon = definition->weapon;
+	if (weapon.magazines.count > k_magazines_per_weapon_datum ||
+		weapon.triggers.count > k_triggers_per_weapon_datum ||
+		weapon.barrels.count > k_barrels_per_weapon_datum ||
+		!cache_file_tag_block_valid<weapon_magazine_definition>(weapon.magazines) ||
+		!cache_file_tag_block_valid<weapon_trigger_definition>(weapon.triggers) ||
+		!cache_file_tag_block_valid<weapon_barrel_definition>(weapon.barrels))
+		return false;
+
+	for (long index = 0; index < weapon.triggers.count; index++)
+	{
+		weapon_trigger_definition const *trigger = TAG_BLOCK_GET_ELEMENT(&weapon.triggers, index, weapon_trigger_definition);
+		if (!VALID_INDEX(trigger->input, k_weapon_trigger_input_count) ||
+			(trigger->primary_barrel_index != NONE && !VALID_INDEX(trigger->primary_barrel_index, weapon.barrels.count)) ||
+			(trigger->secondary_barrel_index != NONE && !VALID_INDEX(trigger->secondary_barrel_index, weapon.barrels.count)))
+			return false;
+	}
+	for (long index = 0; index < weapon.barrels.count; index++)
+	{
+		weapon_barrel_definition const *barrel = TAG_BLOCK_GET_ELEMENT(&weapon.barrels, index, weapon_barrel_definition);
+		if (barrel->magazine_index != NONE && !VALID_INDEX(barrel->magazine_index, weapon.magazines.count))
+			return false;
+	}
+	return true;
+}
+#endif
 
 bool weapon_update(long weapon_index)
 {
