@@ -2,6 +2,11 @@
 
 #include "cseries/cseries.h"
 #include "cache/cache_files.h"
+#ifdef OPENH2_NATIVE
+/* port: validate model names in the loaded tag data. */
+#include "cache/cache_file_tag_blocks.h"
+#include <stdexcept>
+#endif
 #include "input/controllers.h"
 #include "interface/user_interface.h"
 #include "interface/user_interface_channel.h"
@@ -50,7 +55,41 @@ struct s_ui_model_scene_name_reference
 	char name[32];
 };
 
+#ifdef OPENH2_NATIVE
+/* port: each resolved name can fill one entry in the renderer's index arrays. */
+static bool model_scene_names_valid(tag_block const &names, long maximum)
+{
+	if (names.count > maximum || !cache_file_tag_block_valid<s_ui_model_scene_name_reference>(names))
+		return false;
+
+	for (long index = 0; index < names.count; index++)
+	{
+		s_ui_model_scene_name_reference const *reference = TAG_BLOCK_GET_ELEMENT(&names, index, s_ui_model_scene_name_reference);
+		if (!memchr(reference->name, 0, sizeof(reference->name)))
+			return false;
+	}
+	return true;
+}
+#endif
+
 /* ---------- public code */
+
+#ifdef OPENH2_NATIVE
+/* port: the same objects are used for animation, appearance and rendering. */
+void c_model_widget::check_model_scenes(tag_block const &scenes)
+{
+	if (!cache_file_tag_block_valid<s_ui_model_scene_reference>(scenes))
+		throw std::runtime_error("Invalid model scenes");
+
+	for (long index = 0; index < scenes.count; index++)
+	{
+		s_ui_model_scene_reference const *scene = TAG_BLOCK_GET_ELEMENT(&scenes, index, s_ui_model_scene_reference);
+		if (!model_scene_names_valid(scene->objects, k_maximum_model_scene_objects) ||
+			!model_scene_names_valid(scene->lights, k_maximum_model_scene_lights))
+			throw std::runtime_error("Invalid model scene names");
+	}
+}
+#endif
 
 c_model_widget::c_model_widget(s_ui_model_scene_reference *tag_block) :
 	c_user_interface_widget(_widget_type_model, 0),

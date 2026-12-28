@@ -38,6 +38,10 @@ struct s_ui_model_scene_reference
 class c_model_widget : public c_user_interface_widget
 {
 public:
+#ifdef OPENH2_NATIVE
+	/* port: check the entire scene list before allocating its model widgets. */
+	static void check_model_scenes(tag_block const &scenes);
+#endif
 	c_model_widget(s_ui_model_scene_reference *tag_block);
 	virtual void initialize();
 	virtual void render(rectangle2d const *window_bounds);

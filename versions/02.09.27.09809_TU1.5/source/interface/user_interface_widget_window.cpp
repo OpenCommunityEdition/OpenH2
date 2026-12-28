@@ -397,6 +397,10 @@ void c_screen_widget::add_shapes_from_shape_group(short shape_group_index)
 		{
 			s_shape_group_reference *shape_group = (s_shape_group_reference *)globals->shape_groups.address + shape_group_index;
 			long i;
+#ifdef OPENH2_NATIVE
+			/* port: check scene references before adding any child widgets. */
+			c_model_widget::check_model_scenes(shape_group->model_scenes);
+#endif
 			for (i = 0; i < shape_group->model_scenes.count; i++)
 			{
 				s_ui_model_scene_reference *model_scene = (s_ui_model_scene_reference *)shape_group->model_scenes.address + i;
@@ -481,6 +485,10 @@ void c_screen_widget::add_flavor_items_for_pane()
 	{
 		bool transitioning = get_current_animation_transitioning();
 		long i;
+#ifdef OPENH2_NATIVE
+		/* port: check scene references before adding any child widgets. */
+		c_model_widget::check_model_scenes(pane->model_scene_blocks);
+#endif
 		for (i = 0; i < pane->bitmap_blocks.count; i++)
 		{
 			c_bitmap_widget *bitmap = add_bitmap_block_from_tag_block_reference((s_bitmap_block_reference *)pane->bitmap_blocks.address + i);
