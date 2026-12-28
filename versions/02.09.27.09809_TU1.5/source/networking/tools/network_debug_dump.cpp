@@ -135,6 +135,8 @@ bool netdebug_initialize(
 	create_sessionid();
 	main_status("session_id", "%s", g_netdebug_globals.sessionid);
 
+#ifndef OPENH2_NATIVE
+	/* port: keep local session information without starting a developer upload thread. */
 	g_netdebug_globals.mutex_handle = mutex_create();
 	if (mutex_valid(g_netdebug_globals.mutex_handle))
 	{
@@ -164,6 +166,7 @@ bool netdebug_initialize(
 	{
 		error(_error_silent, "failed to create netdebug mutex");
 	}
+#endif
 
 	return success;
 }
@@ -171,6 +174,8 @@ bool netdebug_initialize(
 void netdebug_dispose(
 	void)
 {
+#ifndef OPENH2_NATIVE
+	/* port: the native session owns no upload handles. */
 	if (thread_valid(g_netdebug_globals.thread_handle))
 	{
 		event_set(g_netdebug_globals.exit_thread_event);
@@ -188,6 +193,7 @@ void netdebug_dispose(
 	{
 		event_dispose(g_netdebug_globals.exit_thread_event);
 	}
+#endif
 	csmemset(&g_netdebug_globals, 0, sizeof(g_netdebug_globals));
 }
 
@@ -226,6 +232,8 @@ void netdebug_upload_file(
 
 	match_assert(THIS_FILE, 249, (path != NULL) && (path[0] != '\0'));
 
+#ifndef OPENH2_NATIVE
+	/* port: complete unavailable uploads through the original failure path. */
 	if (g_netdebug_globals.initialized)
 	{
 		c_mutex_lock lock(g_netdebug_globals.mutex_handle);
@@ -253,6 +261,7 @@ void netdebug_upload_file(
 			error(_error_silent, "netdebug_upload_file() failed to queue task");
 		}
 	}
+#endif
 
 	if (!success && completion_routine != NULL)
 	{
