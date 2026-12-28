@@ -98,6 +98,26 @@ programmer errors. Required validation and cleanup must run without them.
   Record toolchain gaps and the alternative checks used. Preserve the
   original Xbox flags and comparison rules.
 
+### Safe Rust components
+
+For an [isolated pilot](docs/phase-1.md#incremental-use-of-safe-rust), keep
+parsing in safe Rust. Forbid unsafe code in the parser crate. Accept a
+bounded byte slice and return validated values or an explicit error. Bound
+work and allocations. Invalid input must never cause a panic.
+
+- When calling from C++, use a narrow [C interface](https://doc.rust-lang.org/nomicon/ffi.html).
+  Document ownership, alignment, lifetime and capacity on both sides.
+  Keep any required `unsafe` operations in the adapter and document why
+  each is valid. Prevent unwinding across the interface.
+- Use fixed-width fields and [C-compatible layout](https://doc.rust-lang.org/reference/type-layout.html#the-c-representation)
+  for shared records. Check sizes and offsets in both languages. Decode
+  wire bytes explicitly. Never cast them to a native structure, exchange
+  engine objects or retain borrowed storage after returning.
+- Keep authorisation and state changes in the owning engine service.
+  Test both sides together, including failure and retry. Pin the
+  toolchain and dependencies, check licences and require reproducible
+  builds in the affected native CI jobs before adoption.
+
 ## Investigating systemic fixes
 
 Scale the investigation to the defect. Keep durable findings in the

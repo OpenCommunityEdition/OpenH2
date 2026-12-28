@@ -118,7 +118,7 @@ blocked.
 | M2.10 · [MCPX](#mcpx-audio-through-sdl3) | Reference gaps | Verify spatial PCM from DirectSound through the mixer and SDL3. |
 | M2.11 · [Input](#native-input-from-startup-to-gameplay) | First sample isolated | Exercise independent controllers and native mouse and keyboard through the original UI and gameplay callers. |
 | M2.12 · [Havok](#native-havok-adapter) | Selected — integration pending | Connect [Kirklandsig's reconstruction](m0-havok.md) to TU 1.5. Verify world creation, a real simulation step, callbacks and teardown on both desktops. |
-| M2.13 · [Networking](#networking-by-milestone) | Partial | Decide the heap from real allocations. Exercise transport, separate-machine LAN and local online tasks. |
+| M2.13 · [Networking](#networking-by-milestone) | Partial | Decide the heap from real allocations. Exercise transport, separate-machine LAN and local online tasks. Evaluate [safe Rust](#incremental-use-of-safe-rust) for new message parsers. |
 | M2.14 · [Media and timing](m2-integration.md#time-and-media) | Planned | Exercise video and audio together. Repeat [fatal startup](m2-physical-memory.md#fatal-startup) with real services on both desktops. Trace startup as far as it runs. Identify the first unresolved operation and verify its caller. |
 | M2.15 · Combined review | Pending | Verify [Debug and Release failure handling](#native-debug-and-release-builds). Review the full M2 diff, matching evidence, native link results, five comparisons and parity gaps. |
 
@@ -131,9 +131,9 @@ must deliver the complete running executable and interactive menu.
 
 Keep the TU 1.5 Debug engine in C++. Preserve its 32-bit guest ABI and all four Xbox
 matching builds. Native code must reject unsafe operations even when TU accepts them.
-Keep valid gameplay, timing and network behaviour intact. A future proposal for a new,
-isolated reader in safe Rust must justify the extra toolchain, define a narrow interface
-and demonstrate compatibility on every affected target.
+Keep gameplay, simulation, Havok integration, the Vulkan renderer and MCPX audio in C++.
+Preserve valid inputs, timing and network behaviour. Apply fixes in the current language
+without waiting for a [safe Rust pilot](#incremental-use-of-safe-rust).
 
 Start these checks during R3 and apply them to earlier work as well as new code.
 They run alongside the existing milestones. A schedule target cannot waive a check.
@@ -155,6 +155,25 @@ They run alongside the existing milestones. A schedule target cannot waive a che
 | M6 | Complete S5 for both stock desktop packages in the release rehearsal. |
 | M7 | Repeat for each data reader, conversion, source transition and desktop option. |
 | M8 | Verify guest address translation, permissions and lifecycle on ARM64 hardware. Repeat S5 on the final packages for all nine platform and data combinations. |
+
+### Incremental use of safe Rust
+
+Evaluate one new component at a time under `port/`. Start with a new network message
+parser if the work calls for one. Keep Rust optional until a pilot demonstrates a
+safety benefit that justifies the build, dependency and maintenance costs. Keep all
+four Xbox builds independent of the Rust toolchain.
+
+| Candidate | Scope and acceptance check |
+| --- | --- |
+| M2.13–M5 · Network messages | Decode one bounded message into validated fields without changing game state. Compare valid fields, bytes consumed and writer output against TU where defined. Exercise both host roles. C++ retains session rules, sender authority, rate limits and simulation decisions. |
+| New external data readers and standalone validators | Check file structure and referenced ranges before handing data to the engine. Compare accepted results to the owning format and TU behaviour. Keep runtime checks even when a separate tool has checked the file. |
+| M7 · MCC and Vista conversion | Evaluate each converter only after M6, MCC first. Verify equivalent game data, failed conversion cleanup and source switching. Leave the retail reader independent. |
+
+Before adopting a pilot, review the [language boundary](../CODINGSTANDARDS.md#safe-rust-components)
+independently. Compare valid results, safe rejection, memory use and latency with the
+C++ path or a documented budget for new work. Test Debug and Release on Windows and
+Linux x86 and repeat on Android ARM64 in M8. Record the decision and evidence.
+Keep one production implementation. Never retry rejected input through a second parser.
 
 ## Branches and continuous integration
 

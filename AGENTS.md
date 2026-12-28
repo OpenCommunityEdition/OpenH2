@@ -46,6 +46,10 @@ toolchain, file structure, supported data formats or network protocol.
 
 - Keep the TU 1.5 Debug engine in C++. Apply the [Phase 1 security requirements](docs/phase-1.md#security-throughout-phase-1)
   to every native target. Preserve Xbox matching and valid gameplay.
+- Consider [safe Rust](docs/phase-1.md#incremental-use-of-safe-rust)
+  only for isolated new components, starting with network message parsers.
+  Follow the [interface rules](CODINGSTANDARDS.md#safe-rust-components).
+  Keep validation fixes independent of language adoption.
 - Treat files, saved data, peers and services as untrusted. Follow the
   [native input rules](CODINGSTANDARDS.md#native-input-safety) in Debug
   and Release. Keep remote developer commands disabled in both.
