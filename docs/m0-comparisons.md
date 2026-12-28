@@ -181,7 +181,7 @@ The [clock commands](#tu-clock-and-campaign-seed) also run the same
 [19 decisions](../port/tests/check_tu_checkpoints.py) at 25 and 30 Hz.
 [Saving](../versions/02.09.27.09809_TU1.5/source/main/main.cpp#L517-L522)
 alternates two slots. When [game_lost](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L1249-L1258)
-first records a loss, [game_state_prepare_for_revert](../versions/02.09.27.09809_TU1.5/source/saved_games/game_state.cpp#L321-L364)
+first records a loss, [game_state_prepare_for_revert](../versions/02.09.27.09809_TU1.5/source/saved_games/game_state.cpp#L326-L369)
 counts losses less than eight seconds after saving. Five in a row select
 the older checkpoint if available. A new save restores the fallback.
 

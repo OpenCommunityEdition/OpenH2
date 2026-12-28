@@ -36,6 +36,11 @@
 #include "shell/shell.h"
 #include "tag_files/files.h"
 
+#ifdef OPENH2_NATIVE
+/* port: own the pending snapshot until the verified restore completes. */
+#include <memory>
+#include <string.h>
+#endif
 #include <new>
 #include <stdio.h>
 
@@ -406,6 +411,32 @@ void game_state_revert(unsigned long revert_flags)
 	}
 }
 
+#ifdef OPENH2_NATIVE
+/* port: read the header and body together. The auxiliary reader verifies both before signalling success. */
+static bool game_state_read_persistent_snapshot(long saved_game_file_index, byte *snapshot, game_state_header *header)
+{
+	s_saved_game_io_completion completion = {};
+	if (!snapshot || recover_saved_games_hack || !game_in_progress() || !global_scenario_get() ||
+		!game_state_globals.header || !game_state_globals.base_address ||
+		!saved_game_file_read_auxilary_data_nonblocking(saved_game_file_index, snapshot, sizeof(game_state_header),
+			snapshot + sizeof(game_state_header), k_game_state_file_size - sizeof(game_state_header), &completion))
+		return false;
+
+	async_yield_until_done(&completion.done, true);
+	if (completion.cancel || !completion.success)
+		return false;
+
+	/* TU prepares a copy of the header before restoring the original bytes. */
+	csmemcpy(header, snapshot, sizeof(*header));
+	return memchr(header->build_number, 0, sizeof(header->build_number)) &&
+		memchr(header->map_name, 0, sizeof(header->map_name)) &&
+		memchr(header->options.scenario_path, 0, sizeof(header->options.scenario_path)) &&
+		header->structure_bsp_index >= 0 && header->structure_bsp_index < global_scenario_get()->structure_bsp_references.count &&
+		header->cache_file_checksum == game_state_globals.header->cache_file_checksum &&
+		!strcmp(header->map_name, game_state_globals.header->map_name);
+}
+#endif
+
 void game_state_try_and_load_from_persistent_storage(long saved_game_file_index)
 {
 	bool success = false;
@@ -417,9 +448,20 @@ void game_state_try_and_load_from_persistent_storage(long saved_game_file_index)
 
 		match_assert(THIS_FILE, 586, game_in_progress());
 
+#ifdef OPENH2_NATIVE
+		/* port: keep failed reads out of the active game and its callbacks. */
+		std::unique_ptr<byte[]> snapshot(new (std::nothrow) byte[k_game_state_file_size]);
+		if (game_state_read_persistent_snapshot(saved_game_file_index, snapshot.get(), &header))
+#else
 		if (game_state_read_header_from_persistent_storage_blocking(saved_game_file_index, &header, sizeof(header), k_game_state_file_size))
+#endif
 		{
+#ifdef OPENH2_NATIVE
+			/* port: preparation ends networking and can switch the BSP. Check options first. */
+			if (game_state_header_valid(&header) && game_options_match(game_options_get(), &header.options))
+#else
 			if (game_state_header_valid(&header))
+#endif
 			{
 				if (game_state_header_prepare_to_load(&header, false, false, &changed_maps))
 				{
@@ -428,7 +470,12 @@ void game_state_try_and_load_from_persistent_storage(long saved_game_file_index)
 						game_state_header origin_header = *game_state_globals.header;
 
 						game_state_call_before_load_procs(FLAG(_flush_networking_bit) | FLAG(_rebuild_players_bit));
+#ifdef OPENH2_NATIVE
+						/* port: restore the same snapshot whose header passed the TU checks. */
+						csmemcpy(game_state_globals.base_address, snapshot.get(), k_game_state_file_size);
+#else
 						game_state_read_from_persistent_storage_blocking(saved_game_file_index, game_state_globals.base_address, k_game_state_file_size);
+#endif
 						game_state_call_after_load_procs(FLAG(_flush_networking_bit) | FLAG(_rebuild_players_bit));
 
 						game_state_verify();
