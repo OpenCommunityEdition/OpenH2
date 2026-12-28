@@ -10,6 +10,12 @@
 #include "scenario/scenario_interpolators.h"
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_groups.h"
+#ifdef OPENH2_NATIVE
+/* port: the map supplies one definition per interpolator state. */
+#include "cache/cache_files.h"
+#include "cache/cache_file_tag_blocks.h"
+#include <stdexcept>
+#endif
 
 /* ---------- constants */
 
@@ -58,6 +64,16 @@ s_scenario_interpolator_globals *scenario_interpolator_globals;
 
 /* ---------- code */
 
+#ifdef OPENH2_NATIVE
+/* port: a scenario must fit the fixed state array before any update. */
+static void scenario_interpolators_check_block(void)
+{
+	tag_block const &block = global_scenario->interpolators;
+	if (block.count > MAXIMUM_INTERPOLATORS_PER_SCENARIO || !cache_file_tag_block_valid<s_scenario_interpolator>(block))
+		throw std::runtime_error("Invalid scenario interpolators");
+}
+#endif
+
 void scenario_interpolators_initialize(void)
 {
 	scenario_interpolator_globals = (s_scenario_interpolator_globals *)game_state_malloc("scenario interpolator globals", NULL, sizeof(s_scenario_interpolator_globals));
@@ -86,6 +102,10 @@ void scenario_interpolators_frame_update(real dt)
 {
 	if (scenario_interpolator_globals != NULL && global_scenario != NULL && global_scenario->interpolators.count > 0)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: bound the complete state loop before it runs. */
+		scenario_interpolators_check_block();
+#endif
 		real time = game_time_get_safe_in_seconds();
 		long i;
 
@@ -148,6 +168,13 @@ static real scenario_interpolator_time_fraction_smooth(real time_fraction)
 real scenario_interpolator_get_current_value(long interpolator_index)
 {
 	real value = 0.0f;
+#ifdef OPENH2_NATIVE
+	/* port: unavailable interpolators have no current value. */
+	if (!scenario_interpolator_globals || !global_scenario || interpolator_index < 0 ||
+		interpolator_index >= global_scenario->interpolators.count)
+		return value;
+	scenario_interpolators_check_block();
+#endif
 	s_scenario_interpolator_state const *state = &scenario_interpolator_globals->states[interpolator_index];
 
 	if (state != NULL)
@@ -161,6 +188,13 @@ real scenario_interpolator_get_current_value(long interpolator_index)
 real scenario_interpolator_evaluate_at(long interpolator_index, real value_in)
 {
 	real value = 0.0f;
+#ifdef OPENH2_NATIVE
+	/* port: unavailable interpolators have no current value. */
+	if (!scenario_interpolator_globals || !global_scenario || interpolator_index < 0 ||
+		interpolator_index >= global_scenario->interpolators.count)
+		return value;
+	scenario_interpolators_check_block();
+#endif
 	s_scenario_interpolator_state const *state = &scenario_interpolator_globals->states[interpolator_index];
 
 	if (state != NULL)
@@ -226,6 +260,10 @@ static s_scenario_interpolator_state *scenario_get_interpolator_state(string_id 
 
 	if (scenario_interpolator_globals != NULL && global_scenario_get() != NULL && name_id != _string_id_empty_string)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: bound the complete state loop before it runs. */
+		scenario_interpolators_check_block();
+#endif
 		long i;
 
 		for (i = 0; i < global_scenario->interpolators.count; i++)
@@ -670,6 +708,10 @@ void hs_interpolator_stop_all(void)
 {
 	if (scenario_interpolator_globals != NULL && global_scenario != NULL)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: bound the complete state loop before it runs. */
+		scenario_interpolators_check_block();
+#endif
 		long interpolator_index;
 
 		for (interpolator_index = 0; interpolator_index < global_scenario->interpolators.count; interpolator_index++)
@@ -685,6 +727,10 @@ void hs_interpolator_restart_all(void)
 {
 	if (scenario_interpolator_globals != NULL && global_scenario != NULL)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: bound the complete state loop before it runs. */
+		scenario_interpolators_check_block();
+#endif
 		long interpolator_index;
 		real time = game_time_get_safe_in_seconds();
 
