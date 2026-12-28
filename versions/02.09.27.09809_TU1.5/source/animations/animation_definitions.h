@@ -529,6 +529,10 @@ private:
 void *find_named_block_entry_with_size(tag_block const *block, string_id label, long size);
 void animation_graph_flag_deterministic_nodes(long animation_graph_index, c_static_flags<k_max_nodes_per_animation> *flags);
 bool animation_graph_verify_cached_data(long animation_graph_index);
+#ifdef OPENH2_NATIVE
+/* port: check authored nodes before scenario fixup. */
+bool animation_graph_nodes_valid(c_model_animation_graph const *graph, long size);
+#endif
 
 /* ---------- globals */
 
