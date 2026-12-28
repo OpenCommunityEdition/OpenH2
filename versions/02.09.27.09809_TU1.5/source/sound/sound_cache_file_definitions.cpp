@@ -2,6 +2,11 @@
 
 #include "cseries/cseries.h"
 #include "cache/cache_files.h"
+#ifdef OPENH2_NATIVE
+/* port: runtime sound state can share tag storage. */
+#include "cache/cache_file_tag_blocks.h"
+#include <stdexcept>
+#endif
 #include "cache/sound_cache.h"
 #include "game/game_globals.h"
 #include "scenario/scenario.h"
@@ -137,7 +142,24 @@ s_sound_promotion_parameters *sound_definition_try_and_get_promotion_parameters(
 	match_assert(THIS_FILE, 770, g_sound_gestalt);
 	match_assert(THIS_FILE, 771, sound);
 
+#ifdef OPENH2_NATIVE
+	/* port: the promotion caller updates one runtime timer for every rule. */
+	long index = sound->promotion_index;
+	if (index == NONE)
+		return NULL;
+	if (index < 0 || index >= g_sound_gestalt->promotions.count ||
+		!cache_file_tag_block_valid<s_sound_promotion_parameters>(g_sound_gestalt->promotions))
+		throw std::runtime_error("Invalid sound promotion");
+
+	s_sound_promotion_parameters *promotion = TAG_BLOCK_GET_ELEMENT(&g_sound_gestalt->promotions, index, s_sound_promotion_parameters);
+	if (!promotion->rules.count || promotion->rules.count != promotion->runtime_timers.count ||
+		!cache_file_tag_block_valid<s_sound_promotion_rule>(promotion->rules) ||
+		!cache_file_tag_block_valid<long>(promotion->runtime_timers))
+		throw std::runtime_error("Invalid sound promotion timers");
+	return promotion;
+#else
 	return (long)sound->promotion_index == NONE ? NULL : TAG_BLOCK_GET_ELEMENT(&g_sound_gestalt->promotions, sound->promotion_index, s_sound_promotion_parameters);
+#endif
 }
 
 s_platform_sound_playback_definition const *sound_definition_try_and_get_platform_playback(s_cache_file_sound_definition *sound)
@@ -204,6 +226,20 @@ s_cache_file_sound_definition_extra_info *sound_definition_get_extra_info(s_cach
 	return TAG_BLOCK_GET_ELEMENT(&g_sound_gestalt->extra_infos, sound->extra_info_index, s_cache_file_sound_definition_extra_info);
 }
 
+#ifdef OPENH2_NATIVE
+/* port: only non-deterministic sounds use the byte-aligned flag table. */
+static void sound_pitch_range_check_runtime_flags(s_cache_file_sound_pitch_range const *range)
+{
+	tag_block const &flags = g_sound_gestalt->encoded_pitch_range_permutation_flags;
+	long first = range->internal_first_flag_index / CHAR_BITS;
+	long count = sound_pitch_range_get_permutation_count(range);
+	if (count > LONG_BITS || range->internal_first_flag_index % CHAR_BITS ||
+		!cache_file_tag_block_valid<byte>(flags) || first >= flags.count ||
+		(count + CHAR_BITS - 1) / CHAR_BITS > flags.count - first)
+		throw std::runtime_error("Invalid sound permutation flags");
+}
+#endif
+
 unsigned long sound_pitch_range_get_runtime_permutation_flags(s_cache_file_sound_definition const *definition, s_cache_file_sound_pitch_range const *range)
 {
 	unsigned long runtime_permutation_flags = 0;
@@ -213,6 +249,10 @@ unsigned long sound_pitch_range_get_runtime_permutation_flags(s_cache_file_sound
 
 	if (!sound_class_get(definition->class_index)->is_deterministic() && sound_pitch_range_get_permutation_count(range) > 1)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: validate the complete transfer before touching the flags. */
+		sound_pitch_range_check_runtime_flags(range);
+#endif
 		match_assert(THIS_FILE, 858, range->internal_first_flag_index%CHAR_BITS==0);
 		long flag_byte_count = align_up(sound_pitch_range_get_permutation_count(range), 3) / CHAR_BITS;
 		byte const *internal_runtime_flags = TAG_BLOCK_GET_RANGE(&g_sound_gestalt->encoded_pitch_range_permutation_flags, range->internal_first_flag_index / CHAR_BITS, flag_byte_count, byte);
@@ -229,6 +269,10 @@ void sound_pitch_range_set_runtime_permutation_flags(s_cache_file_sound_definiti
 
 	if (!sound_class_get(definition->class_index)->is_deterministic() && sound_pitch_range_get_permutation_count(range) > 1)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: validate the complete transfer before touching the flags. */
+		sound_pitch_range_check_runtime_flags(range);
+#endif
 		match_assert(THIS_FILE, 879, range->internal_first_flag_index%CHAR_BITS==0);
 		long flag_byte_count = align_up(sound_pitch_range_get_permutation_count(range), 3) / CHAR_BITS;
 		byte *internal_runtime_flags = TAG_BLOCK_GET_RANGE(&g_sound_gestalt->encoded_pitch_range_permutation_flags, range->internal_first_flag_index / CHAR_BITS, flag_byte_count, byte);
