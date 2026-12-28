@@ -21,6 +21,11 @@
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
 
+#ifdef OPENH2_NATIVE
+/* port: check the loaded fog palette and mixer blocks. */
+#include "cache/cache_file_tag_blocks.h"
+#include <stdexcept>
+#endif
 #include <ctype.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -673,6 +678,12 @@ static long fog_build_cluster_queue(long cluster_index, real_point3d const *came
 	long cluster_read_index = 0;
 	long cluster_write_index = 0;
 
+#ifdef OPENH2_NATIVE
+	/* port: the BSP loader checks portal links. The camera supplies the first cluster. */
+	if (!VALID_INDEX(cluster_index, global_structure_bsp->clusters.count) ||
+		global_structure_bsp->clusters.count > MAXIMUM_FOG_CLUSTERS || cluster_queue_length <= 0)
+		throw std::runtime_error("Invalid fog cluster");
+#endif
 	csmemset(visited_cluster_bitvector, 0, sizeof(visited_cluster_bitvector));
 
 	cluster_queue[cluster_write_index].cluster_index = cluster_index;
@@ -716,6 +727,11 @@ static long fog_build_cluster_queue(long cluster_index, real_point3d const *came
 				}
 				else if (distance < k_maximum_fog_blend_distance)
 				{
+#ifdef OPENH2_NATIVE
+					/* port: respect the queue provided by the caller. */
+					if (cluster_write_index >= cluster_queue_length)
+						throw std::runtime_error("Too many fog clusters");
+#endif
 					match_assert(THIS_FILE, 523, cluster_write_index>=0 && cluster_write_index<cluster_queue_length);
 
 					cluster_queue[cluster_write_index].cluster_index = neighbor_cluster_index;
@@ -759,6 +775,11 @@ static long fog_build_remixed_fog_array(s_fog_cluster_queue_entry *cluster_queue
 
 	match_assert(THIS_FILE, 626, cluster_queue);
 	match_assert(THIS_FILE, 627, remixed_fog_array);
+#ifdef OPENH2_NATIVE
+	/* port: source and destination fogs use the same palette. */
+	if (global_scenario && !cache_file_tag_block_valid<s_scenario_atmospheric_fog_palette_entry>(global_scenario->atmospheric_fog_palette))
+		throw std::runtime_error("Invalid atmospheric fog palette");
+#endif
 
 	if (global_scenario)
 	{
@@ -771,6 +792,12 @@ static long fog_build_remixed_fog_array(s_fog_cluster_queue_entry *cluster_queue
 			{
 				s_scenario_atmospheric_fog_palette_entry const *scenario_atmospheric_fog = scenario_get_atmospheric_fog(cluster->scenario_atmospheric_fog_index);
 
+#ifdef OPENH2_NATIVE
+				/* port: each mixer needs a weight in mixer_amounts. */
+				if (scenario_atmospheric_fog && (scenario_atmospheric_fog->mixers.count > MAXIMUM_ATMOSPHERIC_FOG_MIXERS ||
+					!cache_file_tag_block_valid<s_scenario_atmospheric_fog_mixer>(scenario_atmospheric_fog->mixers)))
+					throw std::runtime_error("Invalid atmospheric fog mixers");
+#endif
 				if (scenario_atmospheric_fog && scenario_atmospheric_fog->mixers.count > 0)
 				{
 					real total_weight = 0.0f;
@@ -838,6 +865,11 @@ static long fog_build_remixed_fog_array(s_fog_cluster_queue_entry *cluster_queue
 							}
 						}
 
+#ifdef OPENH2_NATIVE
+						/* port: reserve the result before assigning its index to the cluster. */
+						if (remixed_fog_count >= maximum_fog_mixers)
+							throw std::runtime_error("Too many remixed fogs");
+#endif
 						match_assert(THIS_FILE, 713, entry->remixed_fog_index==NONE);
 
 						entry->remixed_fog_index = remixed_fog_count;
@@ -2188,6 +2220,11 @@ static bool fog_get_color_from_string(char const *color_string, real_argb_color 
 {
 	bool success = true;
 
+#ifdef OPENH2_NATIVE
+	/* port: use the same fallback as an empty color for a missing script argument. */
+	if (!color_string)
+		color_string = "";
+#endif
 	match_assert(THIS_FILE, 2719, color_string);
 	match_assert(THIS_FILE, 2720, result);
 
@@ -2272,13 +2309,23 @@ static bool fog_get_color_from_string(char const *color_string, real_argb_color 
 		color.green = 0.0f;
 		color.blue = 0.0f;
 
+#ifdef OPENH2_NATIVE
+		/* port: an empty color has no first component. */
+		s0 = *color_string ? color_string : NULL;
+#else
 		s0 = color_string;
+#endif
 		s1 = s0 ? strchr(s0 + 1, '.') : NULL;
 		s2 = s1 ? strchr(s1 + 1, '.') : NULL;
 		s3 = s2 ? s2 + strlen(s2) : NULL;
 
 		if (s0 && s1 && s2 && s3 && s1 > s0 && s2 > s1 && s3 > s2)
 		{
+#ifdef OPENH2_NATIVE
+			/* port: enforce all three TU component limits before copying. */
+			success = s1 - s0 < NUMBEROF(value_string) && s2 - s1 < NUMBEROF(value_string) &&
+				s3 - s2 < NUMBEROF(value_string);
+#endif
 			if (success)
 			{
 				match_assert(THIS_FILE, 2755, (s1 - s0)<NUMBEROF(value_string));
