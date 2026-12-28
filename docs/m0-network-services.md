@@ -4,6 +4,15 @@
 from client defaults. The team has access to the Blam-Network fork.
 No historical playlist files, live session or original Xbox were used here.
 
+## Native service lifetime
+
+Keep the original game system slots and frame order. Native Debug and Release
+leave developer services inactive, including during shutdown and restart.
+Player networking, local diagnostics and authored gameplay scripts retain
+their own paths. The [x86 service check](../port/tests/test_tu_network.py)
+runs the TU callbacks twice without linking a transport or script interpreter.
+Verify startup and restart again in the linked game.
+
 ## TU Debug join checks
 
 The [squad status writer](../versions/02.09.27.09809_TU1.5/source/networking/logic/network_session_interface.cpp#L1415-L1419)

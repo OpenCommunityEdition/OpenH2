@@ -1,4 +1,4 @@
-"""Check TU Debug squad status and build compatibility without a session."""
+"""Check TU network services and build compatibility without a session."""
 
 import sys
 import unittest
@@ -147,6 +147,44 @@ int main(void)
 
 
 class TUNetwork(unittest.TestCase):
+    def test_native_service_lifetime(self):
+        # The original game table still calls these functions. They must link and
+        # restart without a transport, command interpreter or active session.
+        callbacks = [
+            section(f"networking/tools/{service}.cpp", f"void {service}_{action}(")
+            for service in ("remote_command", "telnet_console")
+            for action in ("initialize", "process", "dispose")
+        ]
+        code = "\n".join((
+            "#define OPENH2_NATIVE",
+            *callbacks,
+            section("networking/tools/telnet_console.cpp", "void telnet_console_print("),
+            section("networking/tools/remote_command.cpp", "static bool remote_command_send_encoded(\n"),
+            section("hs/remote/hs_remote.cpp", "bool hs_process_remote_command("),
+            r"""
+int main()
+{
+	char message[] = "test";
+	for (int startup = 0; startup < 2; ++startup)
+	{
+		remote_command_initialize();
+		telnet_console_initialize();
+		telnet_console_process();
+		remote_command_process();
+		telnet_console_print(message);
+		if (hs_process_remote_command(message) || remote_command_send_encoded(sizeof(message), message, 0, nullptr))
+			return 1;
+		telnet_console_dispose();
+		remote_command_dispose();
+	}
+	return 0;
+}
+""",
+        ))
+        for defines in ("#define DEBUG\n#define ASSERTS_ENABLED\n", ""):
+            with self.subTest(assertions=bool(defines)):
+                run_probe(defines + code)
+
     def test_squad_status_and_join_checks(self):
         status, *results = run_probe(probe_source()).splitlines()
         self.assertEqual(tuple(map(int, status.split())), STATUS)
