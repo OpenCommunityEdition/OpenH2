@@ -3,6 +3,10 @@
 #include "cseries/cseries.h"
 #include "cache/cache_files.h"
 #include "cache/cache_files_windows.h"
+#ifdef OPENH2_NATIVE
+/* port: check native cache transfers against the map and the destination. */
+#include "cache/cache_file_reads.h"
+#endif
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_groups.h"
 
@@ -137,14 +141,8 @@ bool string_id_load_strings(s_cache_file_header *header)
 		header->string_id_data_count <= 0 || header->string_id_data_count > k_maximum_string_id_storage)
 		return false;
 
-	auto valid_read = [header](long offset, long size, long capacity)
-	{
-		long read_count = cache_file_round_up_read_size(size);
-		return offset >= (long)sizeof(*header) && offset % cache_file_round_up_read_size(1) == 0 &&
-			offset <= header->size && read_count <= header->size - offset && read_count <= capacity;
-	};
-	if (!valid_read(header->string_id_index_offset, header->string_id_count * sizeof(long), sizeof(g_string_id_index_buffer)) ||
-		!valid_read(header->string_id_data_offset, header->string_id_data_count, sizeof(g_string_id_storage)))
+	if (!cache_file_read_fits(header, header->string_id_index_offset, header->string_id_count * sizeof(long), sizeof(g_string_id_index_buffer)) ||
+		!cache_file_read_fits(header, header->string_id_data_offset, header->string_id_data_count, sizeof(g_string_id_storage)))
 		return false;
 #else
 	g_string_id_buffers_offset = header->string_id_buffers_offset;
