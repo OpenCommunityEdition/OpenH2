@@ -49,7 +49,7 @@ static struct
 	scenario definition;
 	trigger_definition triggers[k_maximum_triggers];
 	order_completion_condition_definition condition;
-	zone_definition zone;
+	zone_definition zones[SHORT_MAX + 1];
 	area_definition area;
 	firing_position_definition points[MAXIMUM_FIRING_POSITIONS_PER_ZONE];
 } map;
@@ -104,9 +104,13 @@ int main()
 	map.triggers[last].conditions.address = &map.condition;
 	assert(test(last) && test(last) && calls == 1 && activations.active);
 
-	map.definition.ai_zones = {1, &map.zone};
-	map.zone.areas = {1, &map.area};
-	map.zone.firing_points = {MAXIMUM_FIRING_POSITIONS_PER_ZONE, map.points};
+	map.definition.ai_zones = {SHORT_MAX + 1, map.zones};
+	rejected([] { zone_definition_get(0); });
+	map.definition.ai_zones.count--;
+	assert(zone_definition_get((1 << 16) | (SHORT_MAX - 1)) == &map.zones[SHORT_MAX - 1]);
+	map.definition.ai_zones.count = 1;
+	map.zones[0].areas = {1, &map.area};
+	map.zones[0].firing_points = {MAXIMUM_FIRING_POSITIONS_PER_ZONE, map.points};
 	firing_position_ref ref = {MAXIMUM_FIRING_POSITIONS_PER_ZONE - 1, 0};
 	auto in_area = [&]() { return area_valid_firing_positions(0, 0, ref); };
 	map.area = {NONE, 0};

@@ -83,7 +83,8 @@ zone_definition *zone_definition_get(long index)
 #ifdef OPENH2_NATIVE
 	/* port: preserve datum decoding and check both arrays used in the area walk. */
 	tag_block const &zones = global_scenario_get()->ai_zones;
-	if (!cache_file_tag_block_valid<zone_definition>(zones) || DATUM_INDEX_TO_ABSOLUTE_INDEX(index) >= zones.count)
+	if (zones.count > SHORT_MAX || !cache_file_tag_block_valid<zone_definition>(zones) ||
+		DATUM_INDEX_TO_ABSOLUTE_INDEX(index) >= zones.count)
 		throw std::runtime_error("Invalid AI zone");
 #endif
 	zone_definition *result = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_zones, DATUM_INDEX_TO_ABSOLUTE_INDEX(index), zone_definition);
