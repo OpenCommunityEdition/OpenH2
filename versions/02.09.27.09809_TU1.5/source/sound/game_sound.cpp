@@ -2,6 +2,10 @@
 
 #include "cseries/cseries.h"
 #include "cache/cache_files.h"
+#ifdef OPENH2_NATIVE
+/* port: invalid cluster references cannot produce a usable palette. */
+#include <stdexcept>
+#endif
 #include "cache/geometry_cache.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/sort.h"
@@ -2810,6 +2814,13 @@ void game_sound_find_cluster_attributes(
 	match_assert(THIS_FILE, 2590, out_palette_indices);
 
 	tag_block *cluster_palette_block = &(structure->*palette);
+#ifdef OPENH2_NATIVE
+	/* port: the palette sizes all of the per-cluster work arrays. */
+	if (cluster_palette_block->count < 0 || cluster_palette_block->count > k_maximum_palette_count ||
+		(cluster_palette_block->count && !cluster_palette_block->address) ||
+		!VALID_INDEX(starting_cluster_index, structure->clusters.count))
+		throw std::runtime_error("Invalid sound palette");
+#endif
 	c_static_array<long, k_maximum_palette_count> sorted_palette_indices;
 	c_static_array<real, k_maximum_palette_count> minimum_distances;
 	c_static_array<long, k_maximum_palette_count> closest_portal_indices;
@@ -2818,6 +2829,12 @@ void game_sound_find_cluster_attributes(
 	real closest_so_far = k_real_max;
 	structure_cluster *starting_cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, starting_cluster_index, structure_cluster);
 
+#ifdef OPENH2_NATIVE
+	/* port: a cluster can omit its palette entry but must identify its sound cluster. */
+	if ((starting_cluster->*palette_index != NONE && !VALID_INDEX(starting_cluster->*palette_index, cluster_palette_block->count)) ||
+		!VALID_INDEX(starting_cluster->*sound_cluster_index, (structure->*sound_clusters).count))
+		throw std::runtime_error("Invalid sound cluster");
+#endif
 	if (starting_cluster->*palette_index != NONE)
 	{
 		match_assert(THIS_FILE, 2610, IN_RANGE(starting_cluster->*palette_index, 0, cluster_palette_block->count-1));
@@ -2835,8 +2852,18 @@ void game_sound_find_cluster_attributes(
 		short sound_portal_designator = *TAG_BLOCK_GET_ELEMENT(&sound_cluster->portal_designators, designator_index, short);
 		short portal_index = sound_portal_designator & k_sound_portal_designator_index_mask;
 		bool is_exterior = (sound_portal_designator & k_sound_portal_designator_exterior_flag) != 0;
+#ifdef OPENH2_NATIVE
+		/* port: resolve each end of the sound portal in the active BSP. */
+		if (!VALID_INDEX(portal_index, structure->cluster_portals.count))
+			throw std::runtime_error("Invalid sound portal");
+#endif
 		cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&structure->cluster_portals, portal_index, cluster_portal);
 		long cluster_index = portal->cluster_indices[is_exterior];
+#ifdef OPENH2_NATIVE
+		/* port: check the selected side before looking up its palette. */
+		if (!VALID_INDEX(cluster_index, structure->clusters.count))
+			throw std::runtime_error("Invalid adjacent sound cluster");
+#endif
 		structure_cluster *adjacent_cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, cluster_index, structure_cluster);
 
 		if (!TEST_BIT(portal->flags, _cluster_portal_blocks_sound_bit) &&
@@ -2856,6 +2883,11 @@ void game_sound_find_cluster_attributes(
 
 			if (adjacent_cluster->*palette_index != NONE)
 			{
+#ifdef OPENH2_NATIVE
+				/* port: the adjacent entry also indexes the local distance arrays. */
+				if (!VALID_INDEX(adjacent_cluster->*palette_index, cluster_palette_block->count))
+					throw std::runtime_error("Invalid adjacent sound palette entry");
+#endif
 				t_palette_entry *palette_entry = adjacent_cluster->*palette_index != NONE ? TAG_BLOCK_GET_ELEMENT(cluster_palette_block, adjacent_cluster->*palette_index, t_palette_entry) : NULL;
 				real cutoff_distance = palette_entry ? palette_entry->cutoff_distance : default_cutoff_distance;
 
