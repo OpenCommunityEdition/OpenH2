@@ -65,10 +65,10 @@ for the port. The first promotion threshold that differs is index 3
 | [Leaderboard defaults](../versions/02.09.27.09809_TU1.5/source/networking/network_configuration.cpp#L310-L473) | Checked the 2,316-byte record, thresholds 0–49 and the XP just below each promotion. At each of 49 demotion midpoints checked the midpoint and both neighbours. Index 49 starts at 10,250 XP. |
 | [Pairwise scoring](../versions/02.09.27.09809_TU1.5/source/networking/logic/network_leaderboard.cpp#L1498-L1540) | All 7,500 win, tie and loss deltas for skills 0–49 matched the independent calculations. Against another player at index 20 the deltas are +100, 0 and −75 XP before any match aggregation. |
 | [Hopper construction](../versions/02.09.27.09809_TU1.5/source/game/multiplayer_game_hopper_file.cpp#L819-L966) | Slots 0–6 were valid. Slots 7–15 were empty. Compared all 16 records including skill limits and start delays without UI tags. |
-| [Playlist selection](../versions/02.09.27.09809_TU1.5/source/game/multiplayer_game_hopper.cpp#L508-L575) | The seven lists held 14, 24, 6, 12, 24, 12 and 24 entries in order. Compared all 116 map IDs, preferences and built-in variant choices. |
+| [Playlist selection](../versions/02.09.27.09809_TU1.5/source/game/multiplayer_game_hopper.cpp#L514-L581) | The seven lists held 14, 24, 6, 12, 24, 12 and 24 entries in order. Compared all 116 map IDs, preferences and built-in variant choices. |
 | [Party skill](../versions/02.09.27.09809_TU1.5/source/networking/session/network_session.cpp#L1003-L1045) | Two squads across the seven active configurations, 28 results. With skills 0, 20 and `NONE` together and 49 in the other squad, the first player stays at 0 in slot 0 and reaches 14 in slots 1–6. Other skills stay unchanged. This tests adjustment only. |
 | [Player](../versions/02.09.27.09809_TU1.5/source/networking/logic/network_leaderboard.cpp#L1542-L1641) and [clan](../versions/02.09.27.09809_TU1.5/source/networking/logic/network_leaderboard.cpp#L1435-L1496) XP | 16 final standings cover guests, observers, teammates, other hoppers, unranked players, team scores, ties, last-slot opponents and XP limits. A loss of 75 and one of 52 average to a loss of 63. |
-| [Weighted picks](../versions/02.09.27.09809_TU1.5/source/game/multiplayer_game_hopper.cpp#L333-L402) | The TU picker matched 941 decisions and final seeds. With the same inputs, the x86 probe reached all 116 entries. |
+| [Weighted picks](../versions/02.09.27.09809_TU1.5/source/game/multiplayer_game_hopper.cpp#L334-L414) | The TU picker matched 941 decisions and final seeds. With the same inputs, the x86 probe reached all 116 entries. |
 | [Candidate order](../versions/02.09.27.09809_TU1.5/source/networking/logic/logic_matchmaking_seeker.cpp#L1024-L1068) | Compared all 36 ordered pairs. Higher desirability wins. Only the first candidate's completed default QoS test enables the lower ping comparison. Then prefer a smaller skill gap and fewer players needed. Reversing mixed completion flags can change which fields decide. |
 
 Run `python -m unittest discover -s port/tests -p test_tu_matchmaking.py -v`
@@ -107,7 +107,7 @@ to check the copy. Both supply playlist reads and map availability.
 Run `python port/build.py game --report-only` on desktop x86 and
 `python port/tests/check_tu_matchmaking.py` locally with the pinned executable.
 The [native test](../port/tests/tu_variants.cpp) calls the original
-[playlist builder](../versions/02.09.27.09809_TU1.5/source/game/multiplayer_game_hopper.cpp#L490-L585)
+[playlist builder](../versions/02.09.27.09809_TU1.5/source/game/multiplayer_game_hopper.cpp#L496-L591)
 for each of the seven active slots. It uses the TU
 [mode defaults](../versions/02.09.27.09809_TU1.5/source/game/game_engine_util.cpp#L455-L679),
 [built-in variants](../versions/02.09.27.09809_TU1.5/source/saved_games/game_variant.cpp#L294-L509)

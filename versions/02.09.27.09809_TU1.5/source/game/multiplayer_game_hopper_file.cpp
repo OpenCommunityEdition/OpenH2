@@ -1199,6 +1199,16 @@ bool multiplayer_game_hopper_file_read_hopper_configuration(e_network_game_hoppe
 
 bool multiplayer_game_hopper_file_read_variant_playlist(e_network_game_hopper hopper_index, s_game_variant_playlist *game_variant_playlist)
 {
+#ifdef OPENH2_NATIVE
+	/* port: reject a missing output or invalid slot before looking up the hopper. */
+	if (!game_variant_playlist)
+		return false;
+	if (hopper_index < 0 || hopper_index >= k_maximum_hoppers)
+	{
+		game_variant_playlist->number_of_entries = 0;
+		return false;
+	}
+#endif
 	match_assert(THIS_FILE, 1756, hopper_index>=0 && hopper_index<k_maximum_hoppers);
 	match_assert(THIS_FILE, 1757, game_variant_playlist);
 	match_assert(THIS_FILE, 1758, g_multiplayer_hopper_file_interface.valid());
@@ -1226,12 +1236,26 @@ bool multiplayer_game_hopper_file_read_variant_playlist(e_network_game_hopper ho
 					::error(_error_silent, "modified playlist found...");
 					online_cheater_record_local_detection(&failure, sizeof(failure));
 				}
+#ifdef OPENH2_NATIVE
+				/* port: publish only verified playlists that fit the TU entry table. */
+				else
+				{
+					success = game_variant_playlist->number_of_entries >= 0 &&
+						game_variant_playlist->number_of_entries <= k_maximum_playlist_entries;
+				}
+#else
 				success = true;
+#endif
 			}
 
 			file_close(&file_reference);
 		}
 	}
+#ifdef OPENH2_NATIVE
+	/* port: no entries are available after an incomplete or rejected read. */
+	if (!success)
+		game_variant_playlist->number_of_entries = 0;
+#endif
 
 	return success;
 }
