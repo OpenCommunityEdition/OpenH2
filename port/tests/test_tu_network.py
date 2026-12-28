@@ -185,6 +185,65 @@ int main()
             with self.subTest(assertions=bool(defines)):
                 run_probe(defines + code)
 
+    def test_local_reporting(self):
+        report = "networking/tools/network_debug_dump.cpp"
+        code = "\n".join((
+            r"""
+#include <assert.h>
+#include <string.h>
+#define OPENH2_NATIVE
+#define csmemset memset
+#define NUMBEROF(x) (sizeof(x) / sizeof((x)[0]))
+#ifdef ASSERTS_ENABLED
+#define match_assert(file, line, condition) assert(condition)
+#else
+#define match_assert(file, line, condition) do {} while (0)
+#endif
+static struct
+{
+	char title[32], build[32], system_name[160], sessionid[128];
+	struct { bool active; } current_task;
+} g_netdebug_globals;
+static void csstrnzcpy(char *dest, char const *source, long size)
+{
+	assert(strlen(source) < size);
+	memcpy(dest, source, strlen(source) + 1);
+}
+static void fix_system_name_if_needed() {}
+static void create_sessionid() { g_netdebug_globals.sessionid[0] = 'A'; }
+static void main_status(char const *, char const *, char const *) {}
+static void complete(void *args) { ++*(long *)args; }
+static void progress(long, long) { assert(false); }
+""",
+            section(report, "bool netdebug_initialize("),
+            section(report, "void netdebug_upload_file("),
+            section(report, "void netdebug_dispose("),
+            section("hs/hs_function.cpp", "inline void network_webstats_test_submit("),
+            r"""
+int main()
+{
+	long completions = 0;
+	for (long pass = 1; pass <= 2; pass++)
+	{
+		assert(!netdebug_initialize("title", "build", "system"));
+		assert(!strcmp(g_netdebug_globals.title, "title"));
+		assert(!strcmp(g_netdebug_globals.build, "build"));
+		assert(!strcmp(g_netdebug_globals.system_name, "system"));
+		assert(!strcmp(g_netdebug_globals.sessionid, "A"));
+		netdebug_upload_file(nullptr, "test", progress, complete, &completions);
+		netdebug_upload_file(nullptr, "test", nullptr, nullptr, nullptr);
+		assert(completions == pass && !g_netdebug_globals.current_task.active);
+		network_webstats_test_submit("test");
+		netdebug_dispose();
+		assert(!g_netdebug_globals.title[0] && !g_netdebug_globals.sessionid[0]);
+	}
+}
+""",
+        ))
+        for defines in ("#define DEBUG\n#define ASSERTS_ENABLED\n", ""):
+            with self.subTest(assertions=bool(defines)):
+                run_probe(defines + code)
+
     def test_squad_status_and_join_checks(self):
         status, *results = run_probe(probe_source()).splitlines()
         self.assertEqual(tuple(map(int, status.split())), STATUS)

@@ -1730,6 +1730,8 @@ HS_FUNCTION_1(_hs_type_void, webstats_test_submit, network_webstats_test_submit,
 
 inline void network_webstats_test_submit(char const *player_name)
 {
+#ifndef OPENH2_NATIVE
+	/* port: native builds submit real match results only. */
 	s_game_results game_results;
 
 	csmemset(&game_results, 0, sizeof(game_results));
@@ -1746,6 +1748,7 @@ inline void network_webstats_test_submit(char const *player_name)
 	game_results.statistics.team[0].statistics[0].value = 17;
 	game_results.statistics.team[k_maximum_teams - 1].statistics[k_game_results_statistic_count - 1].value = 18;
 	network_webstats_submit_game_results(&game_results);
+#endif
 }
 
 HS_FUNCTION_1(_hs_type_void, netdebug_prefer_internet, netdebug_prefer_internet, "hints to the netdebug code that that we're on the internet", _hs_type_boolean);
