@@ -504,6 +504,10 @@ bool rasterizer_xbox_bitmap_swizzle(
 			else
 			{
 				error(_error_silent, "### ERROR failed to allocate temporary buffer for swizzling");
+#ifdef OPENH2_NATIVE
+				/* port: stop before publishing a partially converted image. */
+				return false;
+#endif
 			}
 		}
 		swizzled= true;
@@ -632,6 +636,14 @@ bool rasterizer_xbox_bitmap_rebuild_hardware_format(
 	{
 		csmemset(buffer, 0, size);
 		*swizzled= rasterizer_xbox_bitmap_swizzle(hardware_bitmap);
+#ifdef OPENH2_NATIVE
+		/* port: linear and compressed data need no swizzle. */
+		if (!*swizzled && !TEST_BIT(bitmap->flags, _bitmap_linear_bit) && !TEST_BIT(bitmap->flags, _bitmap_compressed_bit))
+		{
+			match_free(THIS_FILE, 756, buffer);
+			return false;
+		}
+#endif
 		for (face_index= 0; face_index<face_count; face_index++)
 		{
 			short mipmap_count= rasterizer_xbox_bitmap_get_max_mipmap_count(bitmap);
