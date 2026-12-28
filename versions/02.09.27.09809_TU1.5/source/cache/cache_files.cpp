@@ -1036,6 +1036,30 @@ static cache_file_tag_instance *cache_file_tag_instance_try_and_get_unsafe(long 
 	return tag_instance;
 }
 
+#ifdef OPENH2_NATIVE
+/* port: ordinary tags own their data. The BSP and lightmap share a separate transfer. */
+bool cache_file_tag_contains(long tag_index, void const *address, long count, unsigned long element_size)
+{
+	cache_file_tag_instance const *instance = cache_file_tag_instance_try_and_get_unsafe(tag_index);
+	if (!instance || instance->tag_index != tag_index || !instance->base_address || !address || count < 1 || !element_size)
+		return false;
+
+	void const *base = instance->base_address;
+	long size = instance->size;
+	if (instance->group_tag == STRUCTURE_BSP_TAG || instance->group_tag == STRUCTURE_LIGHTMAP_TAG)
+	{
+		s_cache_file_structure_bsp_header const *header = g_cache_file_globals.structure_bsp_header;
+		if (!header || header->total_size <= (long)sizeof(*header) ||
+			base != (instance->group_tag == STRUCTURE_BSP_TAG ? header->structure_bsp : header->structure_lightmap))
+			return false;
+		base = header + 1;
+		size = header->total_size - sizeof(*header);
+	}
+	unsigned long offset = (unsigned long)address - (unsigned long)base;
+	return size > 0 && offset < (unsigned long)size && (unsigned long)count <= (size - offset) / element_size;
+}
+#endif
+
 static long cache_files_get_structure_bsp_total_size(void)
 {
 	return g_cache_file_globals.structure_bsp_header ? g_cache_file_globals.structure_bsp_header->total_size : 0;

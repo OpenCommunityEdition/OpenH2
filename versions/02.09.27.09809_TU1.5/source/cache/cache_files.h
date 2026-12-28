@@ -182,6 +182,11 @@ char const *tag_get_name(long tag_index);
 void *tag_get(unsigned long expected_group_tag, long tag_index);
 #endif
 
+#ifdef OPENH2_NATIVE
+/* port: geometry resources must belong to the active tag or BSP. */
+bool cache_file_tag_contains(long tag_index, void const *address, long count, unsigned long element_size);
+#endif
+
 /* ---------- globals */
 
 extern char const *k_multiplayer_shared_scenario_tag;
