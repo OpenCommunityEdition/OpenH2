@@ -150,8 +150,9 @@ of 25 ticks/s for Xbox reference tests only. A 50 Hz desktop must never
 select PAL50.
 
 1. **M2.9 graphics.** Schedule 60 Xbox vertical blanks per second from monotonic elapsed time.
-   Preserve swap callbacks, the normal two-blank minimum during throttled play,
-   late frames, temporary throttle overrides and clock resets. Keep the guest
+   Preserve the vertical blank callback and its swap count. Check the normal
+   two-blank minimum during throttled play, late frames, temporary throttle
+   overrides and clock resets. Keep the guest
    clock running when the host cannot present, subject to TU pause rules.
 2. **M2.10–M2.13 audio, input, Havok and networking.** Preserve each caller's
    place in the Xbox frame. Keep shell, world and game elapsed time distinct.
@@ -660,8 +661,13 @@ each jump. Check that no stale pose crosses a load, failed load or recovery.
 
 **Acceptance on both desktops.** Keep the simulation at 30 ticks/s for stock
 output, caps below 30 FPS, caps of 30, 50, 60, 90, 120, 144, 165 and 240 FPS,
-and uncapped rendering. In a steady, unpaused local replay at normal speed,
-verify 300 completed ticks over 600 guest blanks at every presentation rate.
+and uncapped rendering. Verify the guest clock against ten seconds of
+monotonic time. In a steady, unpaused local replay at normal speed, sample
+[`main_time_get_absolute()`](../versions/02.09.27.09809_TU1.5/source/main/main_time.cpp#L279-L315)
+and `game_time_get()` together after each game update. Start with no fractional
+carry. Require 300 completed ticks over 600 guest blanks at every presentation
+rate. Record the callback count separately because the target blank can lead it.
+
 Switch the host between 50 Hz and 60 Hz during play and verify the guest clock
 stays at 60 Hz. Test uneven intervals, CPU and GPU stalls and focus changes
 separately against TU catch-up and pause behaviour. Record actual presentation
@@ -669,16 +675,21 @@ intervals, repeated and dropped pictures, queue depth and the [timing metrics](#
 Verify that each cap limits desktop output without changing the Xbox schedule.
 In uncapped mode check that the software limiter is inactive and report any
 remaining GPU or display limit.
+
 Check controls first with identical device events, then replay identical player
 actions to isolate simulation. Compare tick state, event order, Havok contacts,
 random seeds, scripts, saves and restored state. Repeat [mixed-peer play](#networking-by-milestone)
 with stock and enhanced settings in both host directions. Check packet scheduling,
 voice, corrections, migration and results on System Link and online separately.
 
-Keep the [comparison runner's](../port/tools/compare.py#L137-L182) unique tick
-and camera keys for stock observations. Record intermediate pictures separately
-with view, sample pair and presentation time so repeated ticks cannot overwrite
-evidence. Apply the same [M7 package checks](#m7-essential-desktop-enhancements)
+Follow the [capture format](m0-comparisons.md#capture-format) for comparisons
+across frame rates. Record the host refresh rate, cap and interpolation mode in
+`configuration`. Keep the same seed, simulation settings and inputs on both sides.
+The [runner](../port/tools/compare.py#L137-L182) accepts one simulation record
+per tick and one rendering record per tick and camera. Keep an ordered frame
+trace alongside these records. If two Xbox frames share a tick and view,
+compare the repeated view in a separate trace. Record intermediate pictures
+by view, sample pair and presentation time. Apply the same [M7 package checks](#m7-essential-desktop-enhancements)
 with the options off and on.
 
 ### M8 Android ARM64

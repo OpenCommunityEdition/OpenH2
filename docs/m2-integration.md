@@ -1188,8 +1188,9 @@ desktop starts at 50 Hz. Check the rate again after a map change and restore.
 
 1. Record the guest blank index, swap count and milliseconds before and after
    [main_time_update](../versions/02.09.27.09809_TU1.5/source/main/main_time.cpp#L107-L305).
-   Check the target against the actual blank, the [wait before present](../versions/02.09.27.09809_TU1.5/source/main/main_time.cpp#L385-L423)
-   and the [swap callback](../versions/02.09.27.09809_TU1.5/source/rasterizer/xbox/rasterizer_xbox_main.cpp#L1569-L1582).
+   Compare the target with the observed blank. Trace the [wait before present](../versions/02.09.27.09809_TU1.5/source/main/main_time.cpp#L385-L423)
+   and the [vertical blank callback](../versions/02.09.27.09809_TU1.5/source/rasterizer/xbox/rasterizer_xbox_main.cpp#L1569-L1582).
+   The callback increments the blank index even when the swap count is unchanged.
    Include late and missing callbacks, the timeout fallback and temporary
    throttle changes. Repeat after focus changes, BSP switches and restore.
 2. Follow the [main loop](../versions/02.09.27.09809_TU1.5/source/main/main.cpp#L259-L317)
@@ -1197,14 +1198,23 @@ desktop starts at 50 Hz. Check the rate again after a map change and restore.
    simulation maintenance and network life cycle. During play, record
    [game_time_update](../versions/02.09.27.09809_TU1.5/source/game/game_time.cpp#L132-L284),
    player actions, game updates and network send in order. Compare shell,
-   world and game time, available and requested ticks, discarded ticks,
-   fractional carry and each [actual advance](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L647-L654).
+   world and game time, requested ticks and fractional carry. Record how many
+   ticks [game_update](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L570-L584)
+   runs or discards and how often [game_time_advance](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L650-L654)
+   runs. A tick can record an update without advancing game time.
    Check paused, pregame and blocking-load paths separately.
 3. Record [game_frame](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L540-L568),
    director, observer, rumble, `main_render` and `sound_render`. A frame can
    have positive game time and zero ticks. Preserve the updates outside the
    positive-time condition too. Check that [blocked caches](../versions/02.09.27.09809_TU1.5/source/main/main_render.cpp#L126-L151)
-   suppress the guest present while the frame still reaches sound.
+   suppress the guest present while the frame still reaches the throttle and sound.
+
+For network or playback frames, capture the return value of
+[`simulation_time_get_maximum_available`](../versions/02.09.27.09809_TU1.5/source/game/game_time.cpp#L182-L200)
+and its remote-time flag before TU applies further limits. In the TU source
+`game_ticks_available` stays zero and the [statistics output](../versions/02.09.27.09809_TU1.5/source/game/game_time.cpp#L470-L481)
+rounds fractional ticks to three decimals. The `avl` and `left` columns cannot
+verify queue depth or exact carry. Compare the stored 32-bit fraction directly.
 
 ### Timing cases
 
@@ -1229,8 +1239,10 @@ and report the first differing frame, tick and field. Keep interpolation for
 
 ### Subsystem checks
 
-- **Input and networking.** Check [held zoom](../versions/02.09.27.09809_TU1.5/source/game/player_control.cpp#L352-L377)
-  on both sides of the 15-update threshold. Verify mouse displacement is
+- **Input and networking.** After a successful [zoom press](../versions/02.09.27.09809_TU1.5/source/game/player_control.cpp#L352-L377),
+  release after 15 held updates and check that zoom stays selected. Repeat
+  with 16 held updates and check that the saved level returns. Count the
+  updates after the initial press. Verify mouse displacement is
   consumed once per input sample. Compare [packet slots](../versions/02.09.27.09809_TU1.5/source/networking/session/network_observer.cpp#L766-L789)
   using the [absolute clock and milliseconds](../versions/02.09.27.09809_TU1.5/source/networking/network_time.cpp#L33-L77).
 - **Physics and rendering.** [havok_update](../versions/02.09.27.09809_TU1.5/source/physics/havok.cpp#L1397-L1427)
