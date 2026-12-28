@@ -1185,6 +1185,9 @@ Test a physical controller on each desktop as well as replayed input traces.
   floating-point handling. Test the [native Havok adapter](phase-1.md#native-havok-adapter)
   against the M0 reference cases. Compare falling bodies, contacts,
   ray casts, constraints, vehicles and checkpoint restores tick by tick.
+  The [surface test](../port/tests/test_tu_collision.py) checks point order
+  and confirms that only complete surfaces reach the feature builder.
+  It runs without a Havok world.
 - **Media.** Trace [Bink playback](../versions/02.09.27.09809_TU1.5/source/bink/bink_playback.cpp)
   through video upload and sound routing. Verify decoding, pacing, channel
   mapping, synchronisation, skip, interruption and return to gameplay. Test
