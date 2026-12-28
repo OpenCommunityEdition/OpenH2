@@ -151,7 +151,7 @@ They run alongside the existing milestones. A schedule target cannot waive a che
 | --- | --- |
 | R3 and M2 | Revisit M0 and M1 assumptions. Check startup, storage, data loading and failure recovery through TU callers. Repeat isolated checks in the linked game as it becomes available. |
 | M3 and M4 | Verify resource loading, audio, rendering, scripts, animation and physics through the menu and mission. Confirm normal play after a rejected load. |
-| M5 | Check peer and service authority, session changes and recovery in System Link and online play. Cover both host roles, including authenticated peers. |
+| M5 | Verify [multiplayer safety](#live-multiplayer-safety) with modified clients and hosts in System Link and online play. Check peer and service authority, session changes and recovery. |
 | M6 | Complete S5 for both stock desktop packages in the release rehearsal. |
 | M7 | Repeat for each data reader, conversion, source transition and desktop option. |
 | M8 | Verify guest address translation, permissions and lifecycle on ARM64 hardware. Repeat S5 on the final packages for all nine platform and data combinations. |
@@ -459,6 +459,37 @@ incompatible with Xbox peers. Never expose it to the internet. Require authentic
 peers. Test discovery, admission, play, voice and completion separately on same-platform and
 mixed peers in both host directions. Include emulated TU Debug where supported. Record
 unverified interoperability and apply the [protocol rules](../AGENTS.md#networking).
+
+### Live multiplayer safety
+
+At the first native link, check official Debug and Release builds for developer
+listeners. Repeat before M4 live play, at M5 and on each release candidate.
+Observe the game process from startup through the menu, a session, disconnect,
+restart and shutdown. Check loopback and external interfaces. Account for each
+listening socket and bound datagram endpoint. Neither build may open a
+developer listener or accept remote developer commands. Keep player networking,
+voice and local diagnostics working.
+
+At M5 use separate machines on an isolated System Link network and the authorised
+Blam-Network staging service. Run a stock pair first. Repeat with a controlled test build
+that reports the stock version. Test both host directions and use authenticated accounts
+online. Matching version numbers do not prove that a peer runs official code.
+Each receiver must validate its own input, including messages from the host.
+
+| Test pair | Required result |
+| --- | --- |
+| Official host and modified client | The host rejects actions outside the client's authority. Online, the service independently checks membership, ownership and permissions before changing account or match records. |
+| Modified host and official client | The client rejects invalid state and commands outside the host's authority. Online, the service checks results independently of the host's claims. |
+
+Cover discovery, joining, play, voice, host migration, results and teardown.
+Reject an invalid operation before applying it. Leave the session if safe recovery
+is impossible. Verify that a subsequent valid session works and that rejected
+operations leave saves, profiles and standings unchanged.
+
+Record the builds, host roles and service revision. Keep host, client and
+service evidence separate and private. Repeat during the M6 desktop rehearsal,
+M7 source changes and M8 cross-platform checks. A missing or failed required
+check blocks release.
 
 ## Parity review
 
