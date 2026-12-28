@@ -25,6 +25,12 @@
 #include "tag_files/tag_groups.h"
 
 #include <hkdynamics2/entity/hkRigidBody.h>
+#ifdef OPENH2_NATIVE
+/* port: validate loaded physics data before fixing up pointers. */
+#include "cache/cache_file_tag_blocks.h"
+#include "models/render_model_definitions.h"
+#include <stdexcept>
+#endif
 
 /* ---------- constants */
 
@@ -73,9 +79,46 @@ void update_physics_referenced_object_to_minimum_reference_count(hkReferencedObj
 	match_assert(THIS_FILE, 1871, halo_managed_memory_address(object));
 }
 
+#ifdef OPENH2_NATIVE
+/* port: node mappings and component construction share these TU limits. NONE denotes object space. */
+static bool physics_model_bodies_valid(s_physics_model_definition const *model)
+{
+	if (model->nodes.count > MAXIMUM_NODES_PER_MODEL || model->rigid_bodies.count > k_maximum_rigid_bodies_per_physics_model ||
+		model->node_constraint_edges.count > k_maximum_node_constraint_edges_per_physics_model ||
+		!cache_file_tag_block_valid<s_physics_model_node>(model->nodes) ||
+		!cache_file_tag_block_valid<s_physics_model_rigid_body>(model->rigid_bodies) ||
+		!cache_file_tag_block_valid<s_physics_model_node_constraint_edge>(model->node_constraint_edges))
+		return false;
+
+	s_physics_model_rigid_body const *bodies = (s_physics_model_rigid_body const *)model->rigid_bodies.address;
+	for (long index = 0; index < model->rigid_bodies.count; index++)
+	{
+		if (bodies[index].node_index < NONE || bodies[index].node_index >= model->nodes.count)
+			return false;
+	}
+
+	s_physics_model_node_constraint_edge const *edges = (s_physics_model_node_constraint_edge const *)model->node_constraint_edges.address;
+	for (long index = 0; index < model->node_constraint_edges.count; index++)
+	{
+		s_physics_model_node_constraint_edge const &edge = edges[index];
+		if (edge.node_index_a < NONE || edge.node_index_a >= model->nodes.count ||
+			edge.node_index_b < NONE || edge.node_index_b >= model->nodes.count || edge.node_index_a == edge.node_index_b ||
+			!cache_file_tag_block_valid<s_physics_model_node_constraint_edge_constraint>(edge.constraint_references))
+			return false;
+	}
+	return true;
+}
+#endif
+
 void physics_model_fixup(long physics_model_definition_index, bool vtables_only)
 {
 	s_physics_model_definition *physics_model = physics_model_definition_get(physics_model_definition_index);
+#ifdef OPENH2_NATIVE
+	/* port: reject invalid mappings before any caller observes a partially fixed model. */
+	if (global_tag_instances[DATUM_INDEX_TO_ABSOLUTE_INDEX(physics_model_definition_index)].size < (long)sizeof(*physics_model) ||
+		(unsigned long)physics_model % alignof(s_physics_model_definition) || !physics_model_bodies_valid(physics_model))
+		throw std::runtime_error("invalid physics model bodies");
+#endif
 
 	if (!vtables_only)
 	{
