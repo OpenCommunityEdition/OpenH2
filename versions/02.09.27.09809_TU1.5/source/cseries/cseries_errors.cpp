@@ -559,7 +559,12 @@ void __cdecl error_va(e_error_category category, e_error_priority priority, char
 				{
 					if (error_globals.display_to_standard_error)
 					{
+#ifdef OPENH2_NATIVE
+						/* port: write the formatted message and its line ending verbatim. */
+						fputs(buffer, stderr);
+#else
 						fprintf(stderr, buffer);
+#endif
 					}
 					else
 					{

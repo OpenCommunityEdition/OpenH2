@@ -815,7 +815,12 @@ void hs_evaluate_inspect(short function_index, long thread_index, bool initializ
 			char printbuffer[1024];
 
 			hs_type_inspectors[expression_node->type](expression_node->type, *result, printbuffer, sizeof(printbuffer));
+#ifdef OPENH2_NATIVE
+			/* port: the inspector has already formatted the expression. */
+			console_printf("%s", printbuffer);
+#else
 			console_printf(printbuffer);
+#endif
 		}
 
 		hs_return(thread_index, 0);
