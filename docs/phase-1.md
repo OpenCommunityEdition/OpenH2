@@ -39,7 +39,8 @@ NV2A draws and render targets remain in M2.9.
 Day 1 is the start of M0. The targets assume continuous work. Reforecast after M2 and at each
 review using measured progress on the game link, rendering, audio, physics and live services.
 Record the first remaining blocker and next test for each. A missed date changes the
-forecast. All builds stay internal until the [release gates](#public-release-decision) pass.
+forecast. Apply the [security checks](#security-throughout-phase-1) throughout.
+All builds stay internal until the [release gates](#public-release-decision) pass.
 
 ## Day-one player experience
 
@@ -53,7 +54,8 @@ copies](m2-file-reads.md#threaded-map-copies) from the installation. Never bundl
 the game files.
 
 **Require 1:1 TU 1.5 Debug behaviour across the whole game.** Keep original gameplay, limits, menus
-and confirmed bugs. Support native mouse and keyboard and controllers independently from
+and confirmed gameplay bugs for valid inputs. Apply the [security requirements](#security-throughout-phase-1)
+in every native build. Support native mouse and keyboard and controllers independently from
 startup through exit. Use [Blam-Network](#multiplayer-and-blam-network) for every online
 service. Offline and System Link play require no account, internet or API.
 
@@ -116,7 +118,7 @@ blocked.
 | M2.10 · [MCPX](#mcpx-audio-through-sdl3) | Reference gaps | Verify spatial PCM from DirectSound through the mixer and SDL3. |
 | M2.11 · [Input](#native-input-from-startup-to-gameplay) | First sample isolated | Exercise independent controllers and native mouse and keyboard through the original UI and gameplay callers. |
 | M2.12 · [Havok](#native-havok-adapter) | Selected — integration pending | Connect [Kirklandsig's reconstruction](m0-havok.md) to TU 1.5. Verify world creation, a real simulation step, callbacks and teardown on both desktops. |
-| M2.13 · [Networking](#networking-by-milestone) | Partial | Decide the heap from real allocations. Exercise transport, separate-machine LAN and local online tasks. |
+| M2.13 · [Networking](#networking-by-milestone) | Partial | Decide the heap from real allocations. Exercise transport, separate-machine LAN and local online tasks. Evaluate [safe Rust](#incremental-use-of-safe-rust) for new message parsers. |
 | M2.14 · [Media and timing](m2-integration.md#time-and-media) | Planned | Exercise video and audio together. Repeat [fatal startup](m2-physical-memory.md#fatal-startup) with real services on both desktops. Trace startup as far as it runs. Identify the first unresolved operation and verify its caller. |
 | M2.15 · Combined review | Pending | Verify [Debug and Release failure handling](#native-debug-and-release-builds). Review the full M2 diff, matching evidence, native link results, five comparisons and parity gaps. |
 
@@ -124,6 +126,54 @@ blocked.
 dependency needed at boot, including indirect calls and runtime data. Record the actual link
 result and any remaining integration work for M3. A blocked subsystem proof keeps M2 open. M3
 must deliver the complete running executable and interactive menu.
+
+## Security throughout Phase 1
+
+Keep the TU 1.5 Debug engine in C++. Preserve its 32-bit guest ABI and all four Xbox
+matching builds. Native code must reject unsafe operations even when TU accepts them.
+Keep gameplay, simulation, Havok integration, the Vulkan renderer and MCPX audio in C++.
+Preserve valid inputs, timing and network behaviour. Apply fixes in the current language
+without waiting for a [safe Rust pilot](#incremental-use-of-safe-rust).
+
+Start these checks during R3 and apply them to earlier work as well as new code.
+They run alongside the existing milestones. A schedule target cannot waive a check.
+
+| Stage | Required evidence |
+| --- | --- |
+| S0 · Assess | Track each reported issue locally. Record the revision, affected builds and callers, severity, owner, decision and next check. Distinguish source review from observed behaviour. Check shared code before ruling out a report from another revision. |
+| S1 · Protect | Address Critical issues first. Keep remote developer commands disabled in both native builds. Verify that invalid input fails safely before enabling the affected path. |
+| S2 · Harden | Resolve applicable High issues in the owning modules. Review dependencies, supported versions and compatibility before replacing a library. |
+| S3 · Verify | Exercise valid and rejected cases in Debug and Release. Apply the [native safety checks](../CODINGSTANDARDS.md#native-input-safety) and record platform coverage. |
+| S4 · Review | Require independent review of security fixes on the final revision. Check the failure path and TU parity for supported inputs. Record the reviewer and outcome. |
+| S5 · Sign off | Account for every reported issue. Require a verified correction or evidence of inapplicability for each High or Critical issue. Reopen affected checks when code, dependencies or coverage change. |
+
+| Milestone | What to verify before sign-off |
+| --- | --- |
+| R3 and M2 | Revisit M0 and M1 assumptions. Check startup, storage, data loading and failure recovery through TU callers. Repeat isolated checks in the linked game as it becomes available. |
+| M3 and M4 | Verify resource loading, audio, rendering, scripts, animation and physics through the menu and mission. Confirm normal play after a rejected load. |
+| M5 | Check peer and service authority, session changes and recovery in System Link and online play. Cover both host roles, including authenticated peers. |
+| M6 | Complete S5 for both stock desktop packages in the release rehearsal. |
+| M7 | Repeat for each data reader, conversion, source transition and desktop option. |
+| M8 | Verify guest address translation, permissions and lifecycle on ARM64 hardware. Repeat S5 on the final packages for all nine platform and data combinations. |
+
+### Incremental use of safe Rust
+
+Evaluate one new component at a time under `port/`. Start with a new network message
+parser if the work calls for one. Keep Rust optional until a pilot demonstrates a
+safety benefit that justifies the build, dependency and maintenance costs. Keep all
+four Xbox builds independent of the Rust toolchain.
+
+| Candidate | Scope and acceptance check |
+| --- | --- |
+| M2.13–M5 · Network messages | Decode one bounded message into validated fields without changing game state. Compare valid fields, bytes consumed and writer output against TU where defined. Exercise both host roles. C++ retains session rules, sender authority, rate limits and simulation decisions. |
+| New external data readers and standalone validators | Check file structure and referenced ranges before handing data to the engine. Compare accepted results to the owning format and TU behaviour. Keep runtime checks even when a separate tool has checked the file. |
+| M7 · MCC and Vista conversion | Evaluate each converter only after M6, MCC first. Verify equivalent game data, failed conversion cleanup and source switching. Leave the retail reader independent. |
+
+Before adopting a pilot, review the [language boundary](../CODINGSTANDARDS.md#safe-rust-components)
+independently. Compare valid results, safe rejection, memory use and latency with the
+C++ path or a documented budget for new work. Test Debug and Release on Windows and
+Linux x86 and repeat on Android ARM64 in M8. Record the decision and evidence.
+Keep one production implementation. Never retry rejected input through a second parser.
 
 ## Branches and continuous integration
 
@@ -137,8 +187,9 @@ to `main`. Keep clean, SDK-free builds and asset-free tests on both hosts, inclu
 deliberate comparison failures, ABI checks, allocator correctness and the boot survey. Retain
 the [TU game report](m2-integration.md#reading-the-native-report) separately from the
 September diagnostics. Add Havok tests as each group of functions is integrated. Keep all private inputs
-out of CI. Publish diagnostic results only. Arrange real Linux GPU, audio, controller, retail
-data and mixed-machine tests alongside hosted Linux checks.
+out of CI. Follow the [publication rules](../AGENTS.md#contributions-and-review) for
+security changes. Publish only diagnostics cleared for public use. Arrange real Linux
+GPU, audio, controller, retail data and mixed-machine tests alongside hosted Linux checks.
 
 ### Native Debug and Release builds
 
@@ -152,7 +203,9 @@ unchanged. Switching to Release must not advertise an Xbox Shipping build.
 | Debug | Stop at the failing site. Capture the expression, file, line and call stack. Break into an attached debugger or terminate with a diagnostic. | Stop immediately and preserve the first failure. |
 | Release | Log a recoverable failure once and keep playing when the game can continue safely. Reject a failed operation before it can publish invalid state or overwrite a good save. | Stop the game with a clear error if safe recovery is impossible. |
 
-Keep validation and required work outside assertions. Remove diagnostic work from
+Keep validation and required work outside assertions. Both builds must enforce the
+same safety checks and reject unauthorised operations even when assertions are disabled.
+Stop if safe recovery is impossible. Remove diagnostic work from
 Release only after checking its callers and comparing both builds on the same inputs.
 For example, verify that omitting a read history leaves transferred bytes, completion
 order and error handling unchanged. Retain memory protection and save integrity checks.
@@ -449,8 +502,10 @@ scores look good. A known discrepancy stays open until explained and resolved.
 
 Keep builds internal through M8. Reuse the same automated suite and manual checks across
 packages. Rerun them on each required candidate. Missing features, unverified required
-behaviour, simulated-only services and unexplained discrepancies block release. Record
-hardware-only uncertainties. Emulation cannot establish physical NV2A or MCPX behaviour.
+behaviour, simulated-only services and unexplained discrepancies block release.
+Missing [security sign-off](#security-throughout-phase-1) or an unresolved applicable
+High or Critical issue also blocks release. Record hardware-only uncertainties.
+Emulation cannot establish physical NV2A or MCPX behaviour.
 
 ### M6 release rehearsal
 
