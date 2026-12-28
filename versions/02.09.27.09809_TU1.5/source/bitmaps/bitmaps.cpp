@@ -1430,7 +1430,15 @@ bool bitmap_write_pixels_to_buffer(bitmap_data *bitmap, long mipmap_index, long 
 			postprocessed_size = rasterizer_xbox_bitmap_get_pixel_data_size(&local_bitmap);
 			match_assert(THIS_FILE, 1578, postprocessed_size<=buffer_size);
 
+#ifdef OPENH2_NATIVE
+			/* port: the cache writer publishes any positive output size. */
+			success = postprocessed_size > 0 && postprocessed_size <= buffer_size &&
+				rasterizer_xbox_bitmap_rebuild_hardware_format(&local_bitmap, _texture_size_standard, &swizzled);
+			if (!success)
+				postprocessed_size = 0;
+#else
 			rasterizer_xbox_bitmap_rebuild_hardware_format(&local_bitmap, _texture_size_standard, &swizzled);
+#endif
 
 			if (swizzled)
 			{

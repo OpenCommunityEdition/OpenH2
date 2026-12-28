@@ -13,6 +13,11 @@ struct bitmap_data;
 
 /* ---------- prototypes */
 
+#ifdef OPENH2_NATIVE
+/* port: check the same layout before acquiring the texture lock. */
+bool rasterizer_xbox_bitmap_valid(bitmap_data const *bitmap);
+#endif
+
 short rasterizer_xbox_bitmap_get_low_detail_max_mipmap_count(bitmap_data const *bitmap);
 short rasterizer_xbox_bitmap_size_get_max_mipmap_count(short width, short height, short depth, short bitmap_format, bool linear, short mipmap_count);
 long rasterizer_xbox_bitmap_get_pixel_data_size(bitmap_data const *bitmap);
