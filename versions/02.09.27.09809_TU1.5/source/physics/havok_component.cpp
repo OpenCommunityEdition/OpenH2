@@ -49,6 +49,10 @@
 #include "units/vehicles.h"
 
 #include <new>
+#ifdef OPENH2_NATIVE
+/* port: stop construction if a graph exceeds the TU working arrays. */
+#include <stdexcept>
+#endif
 
 #include <hkbase/hkBase.h>
 #include <hkdynamics2/phantom/hkAabbPhantom.h>
@@ -3569,6 +3573,21 @@ e_rigid_body_size c_havok_component::build_physics_model_component(bool force_fi
 		e_rigid_body_size rigid_body_size = _rigid_body_size_default;
 		long construction_templates_count = 0;
 		s_rigid_body_construction_template construction_templates[k_maximum_rigid_body_construction_templates];
+#ifdef OPENH2_NATIVE
+		/* port: the component owns each reference only after add_rigid_body. */
+		struct s_pending_bodies
+		{
+			s_rigid_body_construction_template *templates;
+			long &count;
+			long added;
+
+			~s_pending_bodies()
+			{
+				while (added < count)
+					templates[added++].rigid_body->removeReference();
+			}
+		} pending = {construction_templates, construction_templates_count, 0};
+#endif
 		if (build_physics_model_rigid_body_for_node(&instance, use_sweep_shape, NONE, &rigid_body_size, &nodes_currently_in_graph_bit_vector, rigid_body_motion_types, &mapping, &construction_templates[construction_templates_count]))
 		{
 			construction_templates_count++;
@@ -3581,6 +3600,15 @@ e_rigid_body_size c_havok_component::build_physics_model_component(bool force_fi
 			{
 				e_rigid_body_size local_rigid_body_size = _rigid_body_size_default;
 
+#ifdef OPENH2_NATIVE
+				/* port: the template limit is smaller than the number of rigid bodies. */
+				if (construction_templates_count >= NUMBEROF(construction_templates))
+				{
+					if (!mapping.get_rigid_body_count(node_index))
+						continue;
+					throw std::runtime_error("too many rigid body templates");
+				}
+#endif
 				match_assert(THIS_FILE, 4687, IN_RANGE(construction_templates_count, 0, static_cast<long>(NUMBEROF(construction_templates))-1));
 
 				if (build_physics_model_rigid_body_for_node(&instance, use_sweep_shape, node_index, &local_rigid_body_size, &nodes_currently_in_graph_bit_vector, rigid_body_motion_types, &mapping, &construction_templates[construction_templates_count]))
@@ -3597,6 +3625,10 @@ e_rigid_body_size c_havok_component::build_physics_model_component(bool force_fi
 			for (long construction_template_index = 0; construction_template_index < construction_templates_count; construction_template_index++)
 			{
 				add_rigid_body(construction_templates[construction_template_index].rigid_body, construction_templates[construction_template_index].rigid_body_indexes, construction_templates[construction_template_index].rigid_body_indexes_count, construction_templates[construction_template_index].plays_impact_effects);
+#ifdef OPENH2_NATIVE
+				/* port: leave transferred bodies to component disposal. */
+				pending.added++;
+#endif
 			}
 		}
 		postprocess_physics_model_havok_component(&instance);
@@ -4002,6 +4034,11 @@ void c_havok_component::generate_rigidly_constrained_shape_list_recursive(s_phys
 
 			match_assert(THIS_FILE, 5134, rigid_body_index!=NONE);
 
+#ifdef OPENH2_NATIVE
+			/* port: account for every body appended during graph traversal. */
+			if (*rigid_body_indexes_count >= max_count)
+				throw std::runtime_error("too many rigid bodies in graph");
+#endif
 			rigid_body_indexes[*rigid_body_indexes_count] = convert_rigid_body_index_to_alternate_no_phantom_version(instance, phantom_power_was_off_last_update, rigid_body_index, &has_rigid_body_no_phantom_power_version, &using_rigid_body_no_phantom_power_version);
 			(*rigid_body_indexes_count)++;
 
