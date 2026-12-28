@@ -655,6 +655,12 @@ inline void c_gpu_frontend::build_declarations(
 	long input_index;
 	long stream_index;
 	long registers[NUMBER_OF_RASTERIZER_VERTEX_ATTRIBUTES];
+#ifdef OPENH2_NATIVE
+	/* port: preserve the previous format until every stream is ready. */
+	D3DVERTEXATTRIBUTEFORMAT *output= attribute_format;
+	D3DVERTEXATTRIBUTEFORMAT pending;
+	attribute_format= &pending;
+#endif
 
 	csmemset(attribute_format, 0, sizeof(*attribute_format));
 	for (input_index= 0; input_index<k_maximum_vertex_streams; input_index++)
@@ -744,11 +750,27 @@ inline void c_gpu_frontend::build_declarations(
 				}
 			}
 
+#ifndef OPENH2_NATIVE
+			/* port: native submission consumes the declarations together below. */
 			m_submitted_declarations[stream_index]= declaration;
 			m_shader_input_declarations[stream_index]= NULL;
 			m_declarations_dirty= false;
+#endif
 		}
 	}
+#ifdef OPENH2_NATIVE
+	/* port: commit only the streams visited by this submission. */
+	*output= pending;
+	for (long index= 0; index<stream_index; index++)
+	{
+		if (m_shader_input_declarations[index])
+		{
+			m_submitted_declarations[index]= m_shader_input_declarations[index];
+			m_shader_input_declarations[index]= NULL;
+			m_declarations_dirty= false;
+		}
+	}
+#endif
 }
 
 bool rasterizer_submit_vertex_shader_constant(
