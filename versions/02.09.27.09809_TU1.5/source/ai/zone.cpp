@@ -11,6 +11,12 @@
 #include "scenario/scenario.h"
 #include "structures/structure_bsp_definitions.h"
 #include "tag_files/tag_groups.h"
+#ifdef OPENH2_NATIVE
+/* port: the active scenario supplies the AI definitions. */
+#include "cache/cache_files.h"
+#include "cache/cache_file_tag_blocks.h"
+#include <stdexcept>
+#endif
 
 #include <string.h>
 
@@ -74,7 +80,21 @@ long zone_get_by_name(char const *zone_name)
 
 zone_definition *zone_definition_get(long index)
 {
+#ifdef OPENH2_NATIVE
+	/* port: preserve datum decoding and check both arrays used in the area walk. */
+	tag_block const &zones = global_scenario_get()->ai_zones;
+	if (zones.count > SHORT_MAX || !cache_file_tag_block_valid<zone_definition>(zones) ||
+		DATUM_INDEX_TO_ABSOLUTE_INDEX(index) >= zones.count)
+		throw std::runtime_error("Invalid AI zone");
+#endif
 	zone_definition *result = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_zones, DATUM_INDEX_TO_ABSOLUTE_INDEX(index), zone_definition);
+#ifdef OPENH2_NATIVE
+	/* port: the AI uses short area indices and a fixed set of firing positions. */
+	if (result->areas.count > SHORT_MAX || !cache_file_tag_block_valid<area_definition>(result->areas) ||
+		result->firing_points.count > MAXIMUM_FIRING_POSITIONS_PER_ZONE ||
+		!cache_file_tag_block_valid<firing_position_definition>(result->firing_points))
+		throw std::runtime_error("Invalid AI zone definitions");
+#endif
 
 	return result;
 }
