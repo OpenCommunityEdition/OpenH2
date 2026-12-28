@@ -889,7 +889,12 @@ transformed_portal_s *transformed_portal_cache_s::transform_portal(long portal_i
 		if (point_stack.remaining() >= MAXIMUM_POINTS_PER_PORTAL_HULL)
 		{
 			cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&structure->cluster_portals, portal_index, cluster_portal const);
+#ifdef OPENH2_NATIVE
+			/* port: transform the entire portal before clipping to the smaller hull. */
+			real_point3d basis_points[MAXIMUM_VERTICES_PER_CLUSTER_PORTAL];
+#else
 			real_point3d basis_points[MAXIMUM_POINTS_PER_PORTAL_HULL];
+#endif
 			real_point3d clipped_points[MAXIMUM_POINTS_PER_PORTAL_HULL];
 			long clipped_point_count;
 			bool projection_origin_in_portal_flag;

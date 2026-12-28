@@ -61,6 +61,14 @@ struct s_cache_file_structure_bsp_header
 	unsigned long signature;
 };
 
+#ifdef OPENH2_NATIVE
+/* port: check the structures in the BSP transfer before binding tags. */
+#include "structures/structure_audibility.h"
+#include "structures/structure_bsp_definitions.h"
+#include "structures/structure_lightmap_definitions.h"
+#include "cache/cache_file_structure_bsp.h"
+#endif
+
 /* ---------- prototypes */
 
 static unsigned long cache_file_offset_get_bits(unsigned long offset);
@@ -572,9 +580,37 @@ void scenario_tags_unload(void)
 	g_cache_file_globals.structure_bsp_header = NULL;
 }
 
+#ifdef OPENH2_NATIVE
+/* port: the active BSP occupies the reserved space after the tag table. */
+static bool cache_file_structure_bsp_reference_valid(scenario_structure_bsp_reference const *reference)
+{
+	s_cache_file_header const &header = g_cache_file_globals.header;
+	long capacity = header.total_tags_size - header.tag_data_size - header.tags_header_size;
+	if (!reference || !g_cache_file_globals.tags_loaded || !g_cache_file_globals.tag_cache_base_address ||
+		g_cache_file_globals.structure_bsp_header ||
+		reference->address != (byte *)g_cache_file_globals.tag_cache_base_address + header.tags_header_size ||
+		reference->size < (long)sizeof(s_cache_file_structure_bsp_header) ||
+		!cache_file_read_fits(&header, reference->offset, reference->size, capacity))
+		return false;
+
+	auto available = [](long tag_index, unsigned long group_tag)
+	{
+		cache_file_tag_instance const *instance = cache_file_tag_instance_try_and_get_unsafe(tag_index);
+		return instance && instance->group_tag == group_tag && !instance->base_address && !instance->size;
+	};
+	return available(reference->structure_bsp.index, STRUCTURE_BSP_TAG) &&
+		(reference->structure_lightmap.index == NONE || available(reference->structure_lightmap.index, STRUCTURE_LIGHTMAP_TAG));
+}
+#endif
+
 bool scenario_structure_bsp_load(short structure_bsp_index, scenario_structure_bsp_reference *reference)
 {
 	bool success = false;
+#ifdef OPENH2_NATIVE
+	/* port: reject a bad destination or tag slot before changing protection. */
+	if (!cache_file_structure_bsp_reference_valid(reference))
+		return false;
+#endif
 
 	cache_files_enable_writes();
 
@@ -592,7 +628,17 @@ bool scenario_structure_bsp_load(short structure_bsp_index, scenario_structure_b
 
 		s_cache_file_structure_bsp_header *structure_bsp_header = (s_cache_file_structure_bsp_header *)reference->address;
 
+#ifdef OPENH2_NATIVE
+		/* port: bind both tags only after their data and cluster links are valid. */
+		c_cache_file_structure_bsp data(structure_bsp_header, reference->size);
+		if (structure_bsp_header->signature == k_cache_file_structure_bsp_header_signature &&
+			structure_bsp_header->total_size == reference->size &&
+			data.valid((structure_bsp const *)structure_bsp_header->structure_bsp) &&
+			(reference->structure_lightmap.index == NONE ||
+				data.contains((structure_lightmap const *)structure_bsp_header->structure_lightmap, 1)))
+#else
 		if (structure_bsp_header->signature == k_cache_file_structure_bsp_header_signature)
+#endif
 		{
 			cache_file_tag_instance *tag_instance;
 

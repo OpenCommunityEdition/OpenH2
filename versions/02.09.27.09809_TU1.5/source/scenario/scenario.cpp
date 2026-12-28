@@ -10,6 +10,10 @@
 #include "interface/first_person_weapons.h"
 #endif
 #include "cache/cache_files.h"
+#ifdef OPENH2_NATIVE
+/* port: validate BSP references in the scenario tag pass. */
+#include "cache/cache_file_tag_blocks.h"
+#endif
 #include "camera/observer.h"
 #include "creatures/creature_definitions.h"
 #include "cseries/cseries_errors.h"
@@ -168,6 +172,9 @@ static bool scenario_definitions_valid(void)
 		{
 			scenario const *definition = (scenario const *)instance->base_address;
 			if (!definition || instance->size < (long)sizeof(*definition) || (unsigned long)definition % alignof(scenario) ||
+				/* port: the BSP switch indexes this table before calling the loader. */
+				definition->structure_bsp_references.count > SHORT_MAX ||
+				!cache_file_tag_block_valid<scenario_structure_bsp_reference>(definition->structure_bsp_references) ||
 				!squad_definitions_valid(definition) || !mission_dialogue_scenes_valid(definition))
 				return false;
 			continue;
