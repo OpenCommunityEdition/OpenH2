@@ -22,6 +22,11 @@
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
+#ifdef OPENH2_NATIVE
+/* port: validate the scenario reference used by scenery notifications. */
+#include "cache/cache_file_tag_blocks.h"
+#include <stdexcept>
+#endif
 
 /* ---------- constants */
 
@@ -358,9 +363,21 @@ long scenery_get_mopp_index(long scenery_index)
 
 	if (scenery->object.scenario_datum_index != NONE)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: placement notifications can precede the MOPP table rebuild. */
+		tag_block const &placements = global_scenario_get()->scenery;
+		if (!VALID_INDEX(scenery->object.scenario_datum_index, placements.count) ||
+			!cache_file_tag_block_valid<s_scenario_scenery>(placements))
+			throw std::runtime_error("Invalid scenery placement");
+#endif
 		s_scenario_scenery const *scenario_scenery = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->scenery, scenery->object.scenario_datum_index, s_scenario_scenery);
 
 		scenery_mopp_index = scenario_scenery->scenery.havok_mopp_index - 1;
+#ifdef OPENH2_NATIVE
+		/* port: zero in the map converts to NONE. */
+		if (scenery_mopp_index != NONE && !VALID_INDEX(scenery_mopp_index, placements.count))
+			throw std::runtime_error("Invalid scenery MOPP index");
+#endif
 	}
 
 	return scenery_mopp_index;
