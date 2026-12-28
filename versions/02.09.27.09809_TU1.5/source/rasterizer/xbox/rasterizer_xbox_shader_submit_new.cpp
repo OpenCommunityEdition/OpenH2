@@ -5,6 +5,11 @@
 #include "bitmaps/bitmap_macros.h"
 #include "bitmaps/bitmaps.h"
 #include "cache/cache_files.h"
+#ifdef OPENH2_NATIVE
+/* port: check the selected pixel shader tables in the loaded tag data. */
+#include "cache/cache_file_tag_blocks.h"
+#include <stdexcept>
+#endif
 #include "cseries/cseries_errors.h"
 #include "cseries/profile.h"
 #include "cutscene/cinematics.h"
@@ -2487,6 +2492,15 @@ void c_shader_submission_interface_new::submit_vertex_constants(s_tag_block_inde
 	}
 }
 
+#ifdef OPENH2_NATIVE
+/* port: the final combiner has separate storage from the regular stages. */
+static void check_pixel_constant_stage(long stage_index)
+{
+	if (stage_index < 0 || stage_index >= k_final_combiner_index)
+		throw std::runtime_error("invalid pixel constant stage");
+}
+#endif
+
 void c_shader_submission_interface_new::submit_pixel_constants(s_tag_block_index const &pixel_constants)
 {
 	unsigned long const *shader_constants = m_shader_definition->get_pixel_constant(0);
@@ -2501,6 +2515,10 @@ void c_shader_submission_interface_new::submit_pixel_constants(s_tag_block_index
 
 			if (remapping->pixel_constant.combiner_stage_index != k_final_combiner_index)
 			{
+#ifdef OPENH2_NATIVE
+				/* port: use only regular pixel constant slots here. */
+				check_pixel_constant_stage(remapping->pixel_constant.combiner_stage_index);
+#endif
 				if (remapping->pixel_constant.constant_index == 0)
 				{
 					SET_MASKED_BITS(m_pixel_shader.PSConstant0[remapping->pixel_constant.combiner_stage_index], mask, constant);
@@ -2535,6 +2553,11 @@ void c_shader_submission_interface_new::submit_pixel_constants(s_tag_block_index
 
 		for (long i = 0; i < pixel_constants.count; i++)
 		{
+#ifdef OPENH2_NATIVE
+			/* port: fragment indices are local to this implementation. */
+			if (remapping->pixel_constant.fragment_index >= m_shader_pass_implementation->ps_fragments.count)
+				throw std::runtime_error("invalid pixel constant fragment");
+#endif
 			match_assert(THIS_FILE, 2384, remapping->pixel_constant.fragment_index>=0 && remapping->pixel_constant.fragment_index<m_shader_pass_implementation->ps_fragments.count);
 
 			s_pixel_shader_fragment const *fragment = &fragments[remapping->pixel_constant.fragment_index];
@@ -2547,6 +2570,10 @@ void c_shader_submission_interface_new::submit_pixel_constants(s_tag_block_index
 				if (remapping->pixel_constant.combiner_stage_index != k_final_combiner_index)
 				{
 					long stage_index = remapping->pixel_constant.combiner_stage_index + m_fragment_first_stages[remapping->pixel_constant.fragment_index];
+#ifdef OPENH2_NATIVE
+					/* port: check the resolved stage for the active permutation. */
+					check_pixel_constant_stage(stage_index);
+#endif
 
 					if (remapping->pixel_constant.constant_index == 0)
 					{
@@ -2685,8 +2712,20 @@ void c_shader_submission_interface_new::submit_volatile_pixel_constants(s_tag_bl
 			color.alpha = real_constant.l;
 
 			unsigned long constant = real_argb_color_to_pixel32(&color);
+#ifdef OPENH2_NATIVE
+			/* port: a complete shader has no fragment table. */
+			s_pixel_shader_fragment const *pixel_shader_fragment = NULL;
+			if (m_shader_pass_implementation->ps_fragments.count)
+			{
+				long index = reference->pixel_constant.fragment_index;
+				if (index >= m_shader_pass_implementation->ps_fragments.count)
+					throw std::runtime_error("invalid animated pixel fragment");
+				pixel_shader_fragment = m_shader_pass_definition->get_ps_fragment(m_shader_pass_implementation->ps_fragments.start_index + index);
+			}
+#else
 			s_pixel_shader_fragment const *fragments = m_shader_pass_definition->get_ps_fragment(m_shader_pass_implementation->ps_fragments.start_index);
 			s_pixel_shader_fragment const *pixel_shader_fragment = &fragments[reference->pixel_constant.fragment_index];
+#endif
 
 			if (m_shader_pass_implementation->ps_fragments.count == 0 || pixel_shader_fragment->switch_parameter_index == NONE || reference->pixel_constant.permutation_index == m_switch_externs[pixel_shader_fragment->switch_parameter_index])
 			{
@@ -2700,6 +2739,10 @@ void c_shader_submission_interface_new::submit_volatile_pixel_constants(s_tag_bl
 					{
 						stage_index += m_fragment_first_stages[reference->pixel_constant.fragment_index];
 					}
+#ifdef OPENH2_NATIVE
+					/* port: include the active fragment offset for animated constants. */
+					check_pixel_constant_stage(stage_index);
+#endif
 
 					if (reference->pixel_constant.constant_index == 0)
 					{
@@ -3353,6 +3396,10 @@ void c_shader_submission_interface_new::submit_pass_pixel_constants(s_tag_block_
 
 			if (pass_extern->pixel_constant.combiner_stage_index != k_final_combiner_index)
 			{
+#ifdef OPENH2_NATIVE
+				/* port: use only regular pixel constant slots here. */
+				check_pixel_constant_stage(pass_extern->pixel_constant.combiner_stage_index);
+#endif
 				if (pass_extern->pixel_constant.constant_index == 0)
 				{
 					m_pixel_shader.PSConstant0[pass_extern->pixel_constant.combiner_stage_index] =
@@ -3389,6 +3436,11 @@ void c_shader_submission_interface_new::submit_pass_pixel_constants(s_tag_block_
 
 		for (long i = 0; i < externs.count; i++)
 		{
+#ifdef OPENH2_NATIVE
+			/* port: fragment indices are local to this implementation. */
+			if (pass_extern->pixel_constant.fragment_index >= m_shader_pass_implementation->ps_fragments.count)
+				throw std::runtime_error("invalid pixel constant fragment");
+#endif
 			match_assert(THIS_FILE, 3317, pass_extern->pixel_constant.fragment_index>=0 && pass_extern->pixel_constant.fragment_index<m_shader_pass_implementation->ps_fragments.count);
 
 			s_pixel_shader_fragment const *fragment = &fragments[pass_extern->pixel_constant.fragment_index];
@@ -3427,6 +3479,10 @@ void c_shader_submission_interface_new::submit_pass_pixel_constants(s_tag_block_
 				if (pass_extern->pixel_constant.combiner_stage_index != k_final_combiner_index)
 				{
 					long stage_index = pass_extern->pixel_constant.combiner_stage_index + m_fragment_first_stages[pass_extern->pixel_constant.fragment_index];
+#ifdef OPENH2_NATIVE
+					/* port: check the resolved stage for the active permutation. */
+					check_pixel_constant_stage(stage_index);
+#endif
 
 					if (pass_extern->pixel_constant.constant_index == 0)
 					{
@@ -4090,10 +4146,55 @@ bool c_shader_submission_interface_new::build_bitmap_constant(long bitmap_index,
 	return true;
 }
 
+#ifdef OPENH2_NATIVE
+/* port: check every selected fragment before assembling the pixel shader. */
+static void check_pixel_shader(s_shader_pass_postprocess_definition_new const *pass, s_tag_block_index const &fragments,
+	long const *switch_externs, long switch_count, long fragment_limit)
+{
+	if (fragments.count > fragment_limit || !cache_file_tag_block_valid<s_pixel_shader_fragment>(pass->ps_fragments) ||
+		fragments.start_index + fragments.count > pass->ps_fragments.count ||
+		!cache_file_tag_block_valid<s_pixel_shader_permutation_new>(pass->ps_permutations) ||
+		!cache_file_tag_block_valid<s_pixel_shader_combiner>(pass->ps_combiners))
+		throw std::runtime_error("invalid pixel shader fragments");
+
+	long stage_count = 0;
+	for (long i = 0; i < fragments.count; i++)
+	{
+		s_pixel_shader_fragment const *fragment = pass->get_ps_fragment(fragments.start_index + i);
+		long parameter = fragment->switch_parameter_index;
+		if (parameter < NONE || parameter >= switch_count)
+			throw std::runtime_error("invalid pixel shader switch");
+
+		long selection = parameter == NONE ? 0 : switch_externs[parameter];
+		if (selection < 0 || selection >= fragment->permutations.count ||
+			fragment->permutations.start_index + fragment->permutations.count > pass->ps_permutations.count)
+			throw std::runtime_error("invalid pixel shader permutation");
+
+		s_pixel_shader_permutation_new const *permutation = pass->get_ps_permutation(fragment->permutations.start_index + selection);
+		if (parameter != NONE && permutation->enum_index != selection)
+			throw std::runtime_error("unexpected pixel shader permutation");
+		if (permutation->combiners.count)
+		{
+			stage_count += permutation->combiners.count;
+			if (TEST_FLAG(permutation->flags, _pixel_shader_permutation_has_final_combiner_bit))
+				stage_count--;
+			if (stage_count > k_final_combiner_index ||
+				permutation->combiners.start_index + permutation->combiners.count > pass->ps_combiners.count)
+				throw std::runtime_error("invalid pixel shader combiners");
+		}
+	}
+}
+#endif
+
 void c_shader_submission_interface_new::build_pixel_shader()
 {
 	match_assert(THIS_FILE, 3988, m_shader_pass_implementation!=NULL);
 
+#ifdef OPENH2_NATIVE
+	/* port: use the actual switch and fragment storage limits. */
+	check_pixel_shader(m_shader_pass_definition, m_shader_pass_implementation->ps_fragments,
+		m_switch_externs, NUMBEROF(m_switch_externs), NUMBEROF(m_fragment_first_stages));
+#endif
 	unsigned long combiner_count = 0;
 	s_pixel_shader_permutation_new const *permutations = m_shader_pass_definition->get_ps_permutation(0);
 	s_pixel_shader_combiner const *combiners = m_shader_pass_definition->get_ps_combiner(0);
@@ -4122,6 +4223,11 @@ void c_shader_submission_interface_new::build_pixel_shader()
 			match_assert(THIS_FILE, 4018, current_permutation->enum_index==m_switch_externs[fragment->switch_parameter_index]);
 		}
 
+#ifdef OPENH2_NATIVE
+		/* port: empty alternatives have no combiner address. */
+		if (!current_permutation->combiners.count)
+			continue;
+#endif
 		combiner = combiners + current_permutation->combiners.start_index;
 
 		for (long combiner_index = 0; combiner_index < current_permutation->combiners.count; combiner_index++)
@@ -4224,7 +4330,22 @@ void rasterizer_shader_submit(long shader_index, long level_of_detail, long laye
 		global_rasterizer_state.shader_lightmap_ambient_bias = 0.0f;
 	}
 
+#ifdef OPENH2_NATIVE
+	/* port: a rejected submission must not be reused as the current shader on retry. */
+	try
+	{
+		g_shader_submit_interface.submit(shader_index, level_of_detail, layer_index, pass_index, implementation_index, lod_screen_pixels);
+	}
+	catch (...)
+	{
+		g_shader_submit_interface = c_shader_submission_interface_new();
+		shader_submit_initialize_pending = true;
+		profile_exit(rasterizer_shader_submit_profile);
+		throw;
+	}
+#else
 	g_shader_submit_interface.submit(shader_index, level_of_detail, layer_index, pass_index, implementation_index, lod_screen_pixels);
+#endif
 
 	if (stencilshadow_control.shader_profile_mode != _shader_profile_mode_none)
 	{
