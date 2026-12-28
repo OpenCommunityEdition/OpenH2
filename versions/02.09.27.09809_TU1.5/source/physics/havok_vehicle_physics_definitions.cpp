@@ -98,6 +98,41 @@ bool havok_vehicle_physics_has_suspension(s_havok_vehicle_physics_definition con
 	return has_suspension;
 }
 
+#ifdef OPENH2_NATIVE
+/* port: check the point and phantom blocks while they still describe authored data. */
+bool havok_vehicle_physics_definition_valid(s_havok_vehicle_physics_definition const *physics, void const *base, long size)
+{
+	unsigned long first = (unsigned long)(physics + 1) - (unsigned long)base;
+	auto valid_block = [base, size, first](tag_block const &block, unsigned long element_size)
+	{
+		if (!block.count)
+			return true;
+		unsigned long offset = (unsigned long)block.address - (unsigned long)base;
+		return block.count > 0 && block.address && !(offset % sizeof(long)) &&
+			offset >= first && offset < (unsigned long)size &&
+			(unsigned long)block.count <= (size - offset) / element_size;
+	};
+
+	if (physics->anti_gravity_points.count > k_maximum_anti_gravity_points_per_vehicle_physics_definition ||
+		physics->friction_points.count > k_maximum_friction_points_per_vehicle_physics_definition ||
+		!valid_block(physics->anti_gravity_points, sizeof(s_anti_gravity_point_definition)) ||
+		!valid_block(physics->friction_points, sizeof(s_friction_point_definition)) ||
+		!valid_block(physics->phantom_shapes, sizeof(s_vehicle_phantom_shape_definition)))
+		return false;
+
+	if (physics->phantom_shapes.count)
+	{
+		if ((unsigned long)physics->phantom_shapes.address % alignof(s_vehicle_phantom_shape_definition))
+			return false;
+		s_vehicle_phantom_shape_definition const *shape =
+			TAG_BLOCK_GET_ELEMENT(&physics->phantom_shapes, 0, s_vehicle_phantom_shape_definition const);
+		if (shape->multisphere_count < 0 || shape->multisphere_count > k_maximum_multisphere_shapes_per_phantom_shape)
+			return false;
+	}
+	return true;
+}
+#endif
+
 void havok_vehicle_physics_definition_fixup(s_havok_vehicle_physics_definition *physics)
 {
 	if (physics->phantom_shapes.count != 0)
