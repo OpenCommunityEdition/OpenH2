@@ -786,6 +786,16 @@ bool game_engine_variant_validate(s_game_variant *variant)
 
 void build_multiplayer_string(wchar_t const *raw_string, s_game_engine_event_data const *event_data, long buffer_size, wchar_t *buffer)
 {
+#ifdef OPENH2_NATIVE
+	/* port: reserve room for the terminator before computing the available length. */
+	if (!buffer || buffer_size <= 0)
+		return;
+	if (!raw_string)
+	{
+		*buffer = 0;
+		return;
+	}
+#endif
 	wchar_t const *source_ptr = raw_string;
 	wchar_t *dest_ptr = buffer;
 	bool done = false;
@@ -798,6 +808,10 @@ void build_multiplayer_string(wchar_t const *raw_string, s_game_engine_event_dat
 		if (token_start == NULL)
 		{
 			long source_length = ustrlen(source_ptr);
+#ifdef OPENH2_NATIVE
+			/* port: advance by the characters copied from the final literal. */
+			source_length = MIN(source_length, available_characters_to_write);
+#endif
 
 			ustrncpy(dest_ptr, source_ptr, MIN(source_length, available_characters_to_write));
 			dest_ptr += source_length;
@@ -841,13 +855,29 @@ void build_multiplayer_string(wchar_t const *raw_string, s_game_engine_event_dat
 			dest_ptr += characters_writable_before_token;
 			available_characters_to_write -= characters_writable_before_token;
 
+#ifdef OPENH2_NATIVE
+			/* port: token formatters need space for output and may report the untruncated length. */
+			if (!available_characters_to_write)
+				break;
+#endif
 			translated_token_length = parse_multiplayer_string_token(token_start, token_length, event_data, dest_ptr, available_characters_to_write);
+#ifdef OPENH2_NATIVE
+			/* port: keep the terminator within the caller's buffer. */
+			if (translated_token_length < 0)
+				break;
+			translated_token_length = MIN(translated_token_length, available_characters_to_write);
+#endif
 			dest_ptr += translated_token_length;
 			available_characters_to_write -= translated_token_length;
 
+#ifdef OPENH2_NATIVE
+			/* port: stop at the terminator even if the final token produced no text. */
+			if (!*token_end)
+#else
 			/* an original bug: this tests the pointer, not the character; when the string ends in a token
 			   without a translation, the loop goes on behind the terminator */
 			if (token_end == NULL)
+#endif
 			{
 				done = true;
 			}
@@ -937,7 +967,12 @@ static long parse_multiplayer_string_token(wchar_t const *token, long token_leng
 			characters_written = available_characters_to_write;
 		}
 	}
+#ifdef OPENH2_NATIVE
+	/* port: status text can be formatted without an event. */
+	else if (ustrncmp(L"#cause_team_opponent_score", token, token_length) == 0 && event_data && game_engine_has_teams())
+#else
 	else if (ustrncmp(L"#cause_team_opponent_score", token, token_length) == 0 && game_engine_has_teams())
+#endif
 	{
 		c_static_wchar_string<256> score_buffer;
 		long best_enemy_team_score = LONG_MIN;
