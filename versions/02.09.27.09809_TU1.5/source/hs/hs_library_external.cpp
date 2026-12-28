@@ -39,6 +39,10 @@
 #include "tag_files/tag_files.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
+#ifdef OPENH2_NATIVE
+/* port: script flags belong to the loaded scenario. */
+#include "cache/cache_file_tag_blocks.h"
+#endif
 #include "units/unit_action_system.h"
 #include "units/units.h"
 
@@ -178,6 +182,11 @@ bool hs_unit_can_see_object(long unit_index, long object_index, real degrees)
 	if (object_index != NONE)
 	{
 		real_point3d target_point;
+#ifdef OPENH2_NATIVE
+		/* port: both the viewer and its target must still exist. */
+		if (!unit_try_and_get(unit_index) || !object_try_and_get(object_index))
+			return false;
+#endif
 
 		if (unit_try_and_get(object_index))
 		{
@@ -214,11 +223,26 @@ bool hs_objects_can_see_object(long object_list_index, long object_index, real d
 	return visible;
 }
 
+#ifdef OPENH2_NATIVE
+/* port: check both the script index and the owning map before resolving a flag. */
+static bool hs_cutscene_flag_valid(short index)
+{
+	scenario const *definition = global_scenario_get();
+	return definition && VALID_INDEX(index, definition->cutscene_flags.count) &&
+		cache_file_tag_block_valid<scenario_cutscene_flag>(definition->cutscene_flags);
+}
+#endif
+
 bool hs_unit_can_see_flag(long unit_index, short flag_index, real degrees)
 {
 	bool visible = false;
 
+#ifdef OPENH2_NATIVE
+	/* port: preserve the existing result for an unavailable flag. */
+	if (hs_cutscene_flag_valid(flag_index) && unit_try_and_get(unit_index))
+#else
 	if (flag_index >= 0 && flag_index < global_scenario_get()->cutscene_flags.count)
+#endif
 	{
 		visible = unit_can_see_point(
 			unit_index,
@@ -286,7 +310,12 @@ real hs_objects_distance_to_flag(long object_list_index, short flag_index)
 {
 	real minimum_distance = k_real_max;
 
+#ifdef OPENH2_NATIVE
+	/* port: preserve the existing result for an unavailable flag. */
+	if (hs_cutscene_flag_valid(flag_index))
+#else
 	if (flag_index >= 0 && flag_index < global_scenario_get()->cutscene_flags.count)
+#endif
 	{
 		real_point3d const *flag_position = &TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->cutscene_flags, flag_index, scenario_cutscene_flag)->position;
 		long reference_index;
@@ -476,6 +505,11 @@ static void hs_object_orient(long object_index, short flag_index, bool set_posit
 {
 	if (object_index != NONE)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: validate the destination before detaching the object. */
+		if (!hs_cutscene_flag_valid(flag_index) || !object_try_and_get(object_index))
+			return;
+#endif
 		object_datum *object = object_get(object_index);
 		scenario_cutscene_flag *flag = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->cutscene_flags, flag_index, scenario_cutscene_flag);
 		unit_datum *unit = NULL;
@@ -597,7 +631,14 @@ void hs_object_set_shield(long object_index, real shield)
 {
 	if (object_index != NONE)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: a script may resume after the target has been removed. */
+		object_datum *object = object_try_and_get(object_index);
+		if (!object)
+			return;
+#else
 		object_datum *object = object_get(object_index);
+#endif
 
 		shield = PIN(shield, 0.0f, 1.0f);
 		object->object.shield_vitality = shield * object->object.maximum_shield_vitality;
@@ -736,6 +777,11 @@ void hs_objects_delete_by_definition(long definition_index)
 
 void hs_effect_new(long definition_index, short flag_index)
 {
+#ifdef OPENH2_NATIVE
+	/* port: ignore a request without a valid location. */
+	if (!hs_cutscene_flag_valid(flag_index))
+		return;
+#endif
 	scenario_cutscene_flag *flag = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->cutscene_flags, flag_index, scenario_cutscene_flag);
 	real_vector3d direction;
 
@@ -774,6 +820,11 @@ void hs_effect_new_from_object_marker(long definition_index, long object_index, 
 
 void hs_damage_new(long definition_index, short flag_index)
 {
+#ifdef OPENH2_NATIVE
+	/* port: ignore a request without a valid location. */
+	if (!hs_cutscene_flag_valid(flag_index))
+		return;
+#endif
 	if (!game_is_predicted())
 	{
 		scenario_cutscene_flag *flag = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->cutscene_flags, flag_index, scenario_cutscene_flag);
