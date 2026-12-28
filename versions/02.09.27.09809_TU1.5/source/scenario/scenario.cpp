@@ -134,12 +134,48 @@ char const *scenario_get_structure_bsp_path(short structure_bsp_index)
 	return result;
 }
 
+#ifdef OPENH2_NATIVE
+/* port: use the same set of vehicle tags as scenario_tags_fixup. */
+static bool scenario_vehicle_definitions_valid(void)
+{
+	tag_iterator iterator;
+	long tag_index;
+
+	tag_iterator_new(&iterator, NONE);
+	while ((tag_index = tag_iterator_next(&iterator)) != NONE)
+	{
+		long index = DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index);
+		if (index != iterator.iterator.absolute_index - 1)
+			return false;
+		cache_file_tag_instance const *instance = &global_tag_instances[index];
+		if (instance->group_tag != VEHICLE_DEFINITION_TAG)
+			continue;
+
+		vehicle_definition const *definition = (vehicle_definition const *)instance->base_address;
+		if (!definition || (unsigned long)definition % alignof(vehicle_definition) ||
+			instance->size < (long)sizeof(*definition) ||
+			!havok_vehicle_physics_definition_valid(&definition->vehicle.physics, definition, instance->size))
+			return false;
+	}
+	return true;
+}
+#endif
+
 bool scenario_load(char const *name)
 {
 	bool success = false;
 
 	if (scenario_tags_load(name))
 	{
+#ifdef OPENH2_NATIVE
+		/* port: reject the load before any tag has been fixed up. */
+		if (!scenario_vehicle_definitions_valid())
+		{
+			error(_error_log, "invalid vehicle definition in scenario '%s'", name);
+			scenario_unload();
+			return false;
+		}
+#endif
 		scenario_tags_fixup();
 		success = true;
 	}
