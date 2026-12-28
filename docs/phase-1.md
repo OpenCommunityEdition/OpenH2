@@ -119,13 +119,43 @@ blocked.
 | M2.11 · [Input](#native-input-from-startup-to-gameplay) | First sample isolated | Exercise independent controllers and native mouse and keyboard through the original UI and gameplay callers. |
 | M2.12 · [Havok](#native-havok-adapter) | Selected — integration pending | Connect [Kirklandsig's reconstruction](m0-havok.md) to TU 1.5. Verify world creation, a real simulation step, callbacks and teardown on both desktops. |
 | M2.13 · [Networking](#networking-by-milestone) | Partial | Decide the heap from real allocations. Exercise transport, separate-machine LAN and local online tasks. Evaluate [safe Rust](#incremental-use-of-safe-rust) for new message parsers. |
-| M2.14 · [Media and timing](m2-integration.md#time-and-media) | Planned | Exercise video and audio together. Repeat [fatal startup](m2-physical-memory.md#fatal-startup) with real services on both desktops. Trace startup as far as it runs. Identify the first unresolved operation and verify its caller. |
+| M2.14 · [Media and timing](m2-integration.md#time-and-media) | Planned | Verify [Xbox timing](#m2-xbox-timing) across M2.9–M2.13 and exercise video and audio together. Repeat [fatal startup](m2-physical-memory.md#fatal-startup) with real services on both desktops. Trace startup as far as it runs. Identify the first unresolved operation and verify its caller. |
 | M2.15 · Combined review | Pending | Verify [Debug and Release failure handling](#native-debug-and-release-builds). Review the full M2 diff, matching evidence, native link results, five comparisons and parity gaps. |
 
 **M2 exit.** Demonstrate the required caller tests on both desktops and account for every
 dependency needed at boot, including indirect calls and runtime data. Record the actual link
 result and any remaining integration work for M3. A blocked subsystem proof keeps M2 open. M3
 must deliver the complete running executable and interactive menu.
+
+### M2 Xbox timing
+
+Keep three counts separate on Windows and Linux x86. An **Xbox frame** is one
+iteration of the [main loop](../versions/02.09.27.09809_TU1.5/source/main/main.cpp#L259-L317).
+It can complete zero, one or several **simulation ticks**. A **desktop present**
+delivers a picture to the host. Changing monitors or missing a present must never
+select a new game tick rate.
+
+The [Xbox video mode](../versions/02.09.27.09809_TU1.5/source/rasterizer/xbox/rasterizer_xbox_main.cpp#L278-L293)
+sets the vertical blank rate. [New game options](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L665-L674)
+use [half that rate](../versions/02.09.27.09809_TU1.5/source/main/main_time.cpp#L317-L332).
+NTSC and PAL60 default to 30 ticks/s. PAL50 defaults to 25. If the rate is
+unavailable, TU uses 60 Hz. Preserve the selected options, TU speed changes
+and rate scaling.
+
+1. **M2.9 graphics.** Supply Xbox vertical blanks from monotonic elapsed time.
+   Preserve swap callbacks, the normal two-blank minimum during throttled play,
+   late frames, temporary throttle overrides and clock resets. Keep the guest
+   clock running when the host cannot present, subject to TU pause rules.
+2. **M2.10–M2.13 audio, input, Havok and networking.** Preserve each caller's
+   place in the Xbox frame. Keep shell, world and game elapsed time distinct.
+   Let TU choose the available ticks and handle discarded work. Step physics
+   with `game_tick_length()`. Keep both network milliseconds and absolute Xbox
+   time, including its rate.
+3. **M2.14 integration.** Run the [timing and media checks](m2-integration.md#time-and-media)
+   at both rates. Vary desktop delivery while replaying identical Xbox inputs.
+   Compare each frame and each completed tick. Carry isolated results into
+   linked menu, mission and multiplayer checks in M3–M5. Freeze the stock traces
+   in M6 before adding [interpolated frames](#m7-frame-presentation).
 
 ## Security throughout Phase 1
 
@@ -571,7 +601,7 @@ injection. Default to the verified stock behaviour.
 
 | Area | Implement and verify on Windows and Linux x86 |
 | --- | --- |
-| Frame presentation | Add frame interpolation, configurable FPS caps and uncapped rendering. Keep simulation ticks, physics, audio and network timing unchanged. Check camera cuts, respawns, teleports and checkpoint restores. |
+| [Frame presentation](#m7-frame-presentation) | Add interpolation, configurable FPS caps and uncapped rendering. Keep simulation, physics, input, audio and network timing unchanged. |
 | Display | Support native widescreen and ultrawide beyond the original display modes. Check projection, culling, HUD, scopes, cinematics, split-screen views and menu hitboxes. |
 | Controls | Add per-player controller, keyboard and mouse rebinding and mouse settings. Verify dual wielding, zoom, device changes, persistence and restoring defaults. Keep desktop settings separate from Xbox profiles. |
 | Configuration | Expose the options through `config.toml`. If a launcher is included, use the same settings and validation and allow direct game startup. Verify missing and invalid settings recover safely. |
@@ -580,6 +610,65 @@ Test options independently and together. Document settings and rebuild both pack
 options off, repeat the full matrix against TU Debug and M6. With options on, verify intended
 differences and identical gameplay for identical inputs. Repeat all five comparisons and the
 rehearsal on both exact candidates with all three sources before M8.
+
+#### M7 frame presentation
+
+Begin after M6 sign-off and the MCC and Vista checks above. Work through the
+following steps in order on both desktops. At each step, replay the same Xbox
+frame with zero, one and several extra desktop frames. **Game state must match
+stock at the next Xbox frame and every completed tick** for identical inputs
+and service timing.
+Keep one authoritative game state. Put presentation storage under `port/`,
+outside Xbox structures, saves and network messages.
+
+Keep [`render_frame`](../versions/02.09.27.09809_TU1.5/source/render/render.cpp#L186-L248)
+on the Xbox schedule. It advances the frame index, borrows Havok memory and
+updates visibility. Extra draws must use their own storage and leave these
+operations, cache requests and the sound manager on the original schedule.
+
+| Order and subsystem | Implementation | Acceptance test |
+| --- | --- | --- |
+| 1. Host scheduling and Vulkan | Schedule capped and uncapped output independently of [Xbox timing](#m2-xbox-timing). First repeat completed pictures. Bound queued GPU work and drop late extra pictures. Record the [actual present mode](../port/src/gpu/gpu_vulkan.cpp#L262-L281) and fallback. | A cap below the tick rate still services every due Xbox frame. Exercise slow acquisition, stalls, minimisation, resize and display changes. No extra guest swap, lost input or audio starvation. |
+| 2. State capture and lifetime | Retain bounded, read-only copies of consecutive completed poses and each user's final camera, with their own timestamps. Track map, session, full object identity, parent, model and view. Retain resources through GPU completion. | Exercise zero and multiple ticks per camera update, object slot reuse and unload during a draw. Check peak x86 memory and release on failure, disable and shutdown. |
+| 3. Cameras and controls | Interpolate [render window copies](../versions/02.09.27.09809_TU1.5/source/main/main_render.cpp#L179-L232). Preserve the observer used by [aim assist](../versions/02.09.27.09809_TU1.5/source/game/aim_assist.cpp#L175-L182) and sound. Keep input sampling on the Xbox frame. | Compare aim, zoom tap and hold, recoil, FOV, collision, HUD alignment and listener positions in one to four views. Test mouse, keyboard and controllers together. No duplicated actions or lost mouse movement. |
+| 4. World geometry and visibility | Blend positions and scale, use shortest-path rotations and preserve parent transforms. Sample the result of TU animation and network corrections. Use the same pose for culling, skinning, attachments, shadows, reflections and texture cameras. | Turn past an occluder while a vehicle carries a passenger. Check newly exposed geometry, moving platforms, projectiles and ragdolls. Confirm game visibility, collisions and hit results are unchanged. |
+| 5. First-person animation | Sample arms and both weapons relative to the displayed camera. Keep the [stored weapon root](../versions/02.09.27.09809_TU1.5/source/interface/first_person_weapons.cpp#L484-L501) used by [effects](../versions/02.09.27.09809_TU1.5/source/effects/effects.cpp#L3029) on the stock path. | Fire, reload, swap, melee and dual wield while turning. Check muzzle flashes, flashlight and attachment alignment. Compare the next stock marker transforms, ammo and damage. |
+| 6. Effects and media | Isolate lighting, occlusion and target history. Sample particles, trails, decals, cloth, weather, water, fog, exposure, camouflage and shader time without advancing their owners. Reuse decoded movie frames. | Compare effect counts, random draws and visibility at stock boundaries. Check fades, in-engine cinematics, movie skip, lip sync, PCM timing and return to play. |
+| 7. Settings and recovery | Expose interpolation independently of the FPS cap and uncapped mode through `config.toml`. Keep stock defaults. Discard invalid history before releasing resources. | Test missing and invalid values, persistence, toggles and return to stock. Repeat the transition and timing cases below with each data source. |
+
+**Sampling and latency.** Start with one interval of visual history. Choose a
+display time between two compatible samples and clamp its fraction of that
+interval to 0–1. At steady 30 Hz and 120 FPS the four pictures span 0%, 25%,
+50% and 75% of the motion before the next endpoint. At 144 FPS the ratio is
+4.8 pictures per tick. Use timestamps even when TU has no fractional tick left.
+Compare endpoints with stock captures and intermediate poses with known motion.
+Budget 33.3 ms at 30 Hz or 40 ms at 25 Hz for this proposed delay. Measure
+input-to-display latency and audio alignment before accepting it.
+
+Hold the last valid pose while its clock is stopped or a sample is missing.
+Start fresh on a cut, teleport, respawn, parent or model change, discontinuous
+network correction, BSP switch, checkpoint restore, session or view change.
+Reject reversed or duplicate sample times. Test fast continuous motion alongside
+each jump. Check that no stale pose crosses a load, failed load or recovery.
+
+**Acceptance on both desktops.** Run stock, below-tick caps, 30, 60, 90, 120,
+144, 165 and 240 FPS and uncapped output at both Xbox video rates. Include uneven
+intervals, CPU and GPU stalls and focus changes. Record actual presentation
+intervals, repeated and dropped pictures, queue depth and the [timing metrics](#parity-review).
+Verify that each cap limits desktop output without changing the Xbox schedule.
+In uncapped mode check that the software limiter is inactive and report any
+remaining GPU or display limit.
+Check controls first with identical device events, then replay identical player
+actions to isolate simulation. Compare tick state, event order, Havok contacts,
+random seeds, scripts, saves and restored state. Repeat [mixed-peer play](#networking-by-milestone)
+with stock and enhanced settings in both host directions. Check packet scheduling,
+voice, corrections, migration and results on System Link and online separately.
+
+Keep the [comparison runner's](../port/tools/compare.py#L137-L182) unique tick
+and camera keys for stock observations. Record intermediate pictures separately
+with view, sample pair and presentation time so repeated ticks cannot overwrite
+evidence. Apply the same [M7 package checks](#m7-essential-desktop-enhancements)
+with the options off and on.
 
 ### M8 Android ARM64
 
