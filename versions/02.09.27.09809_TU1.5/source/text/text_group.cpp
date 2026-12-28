@@ -4,6 +4,11 @@
 #include "cache/cache_files.h"
 #include "cache/cache_files_windows.h"
 #include "cache/physical_memory_map.h"
+#ifdef OPENH2_NATIVE
+/* port: abort map loading on an incomplete language pack. */
+#include "cache/cache_file_reads.h"
+#include <stdexcept>
+#endif
 #include "game/game_globals.h"
 #include "scenario/scenario.h"
 #include "tag_files/string_ids.h"
@@ -263,8 +268,71 @@ bool c_language_pack::unload_data()
 	return true;
 }
 
+#ifdef OPENH2_NATIVE
+/* port: transfers use cache pages and the level allocator uses physical pages. */
+static bool language_pack_transfer_valid(long offset, long size, long *remaining)
+{
+	if (size <= 0 || size > *remaining)
+		return false;
+	long allocation = physical_memory_round_up_allocation_size(size);
+	if (allocation > *remaining || !cache_file_read_fits(cache_files_get_header(), offset, size, allocation))
+		return false;
+	*remaining -= allocation;
+	return true;
+}
+#endif
+
 bool c_language_pack::load_data()
 {
+#ifdef OPENH2_NATIVE
+	/* port: only a fresh map calls load_data. Discard serialized runtime state
+	   and publish both allocations together after the last reference checks out. */
+	cache_files_enable_write_range(this, sizeof(*this));
+	m_data_loaded = false;
+	m_string_references = NULL;
+	m_string_data = NULL;
+	if (!m_num_of_strings && !m_string_data_size)
+		return true;
+
+	long remaining = physical_memory_get_remaining() & ~k_physical_memory_page_mask;
+	if (remaining <= 0 || m_num_of_strings <= 0 || m_num_of_strings > remaining / (long)sizeof(s_string_reference))
+		throw std::runtime_error("Invalid language pack count");
+	long references_size = m_num_of_strings * sizeof(s_string_reference);
+	if (!language_pack_transfer_valid(m_string_reference_cache_offset, references_size, &remaining) ||
+		!language_pack_transfer_valid(m_string_data_cache_offset, m_string_data_size, &remaining))
+		throw std::runtime_error("Invalid language pack storage");
+
+	s_string_reference *references = NULL;
+	utf8 *strings = NULL;
+	try
+	{
+		references = (s_string_reference *)_physical_memory_malloc(_memory_stage_level_initialize, "string references", references_size, 0, THIS_FILE, 603);
+		if (!references || !cache_file_blocking_read(NONE, m_string_reference_cache_offset, cache_file_round_up_read_size(references_size), references))
+			throw std::runtime_error("Failed to read string references");
+
+		strings = (utf8 *)_physical_memory_malloc(_memory_stage_level_initialize, "string data", m_string_data_size, 0, THIS_FILE, 618);
+		if (!strings || !cache_file_blocking_read(NONE, m_string_data_cache_offset, cache_file_round_up_read_size(m_string_data_size), strings))
+			throw std::runtime_error("Failed to read string data");
+
+		if (strings[m_string_data_size - 1].character)
+			throw std::runtime_error("Unterminated language pack");
+		for (long index = 0; index < m_num_of_strings; index++)
+		{
+			if (references[index].offset < 0 || references[index].offset >= m_string_data_size)
+				throw std::runtime_error("Invalid language pack reference");
+		}
+	}
+	catch (...)
+	{
+		if (strings)
+			physical_memory_free(strings);
+		if (references)
+			physical_memory_free(references);
+		throw;
+	}
+	m_string_references = references;
+	m_string_data = strings;
+#else
 	cache_files_enable_write_range(&m_string_references, sizeof(m_string_references));
 	m_string_references = (s_string_reference *)_physical_memory_malloc(_memory_stage_level_initialize, "string references", m_num_of_strings * sizeof(s_string_reference), 0, THIS_FILE, 603);
 	match_assert(THIS_FILE, 604, m_string_references != NULL);
@@ -275,6 +343,7 @@ bool c_language_pack::load_data()
 	match_assert(THIS_FILE, 619, m_string_data != NULL);
 	cache_file_blocking_read(NONE, m_string_data_cache_offset, cache_file_round_up_read_size(m_string_data_size), m_string_data);
 
+#endif
 	m_data_loaded = true;
 
 	return true;
