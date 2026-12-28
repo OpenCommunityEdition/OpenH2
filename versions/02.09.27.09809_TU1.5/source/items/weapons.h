@@ -279,6 +279,10 @@ void weapons_fire_barrels(void);
 void weapon_fire_barrels(long weapon_index);
 long weapon_place(long weapon_index, s_scenario_weapon *scenario_weapon);
 bool weapon_new(long weapon_index, object_placement_data *data, bool *out_of_memory);
+#ifdef OPENH2_NATIVE
+/* port: validate fixed weapon slots during scenario admission. */
+bool weapon_definition_slots_valid(struct weapon_definition const *definition);
+#endif
 bool weapon_update(long weapon_index);
 bool weapon_compute_function_value(long weapon_index, string_id function, real *value, bool *active);
 string_id weapon_get_label(long weapon_index);
