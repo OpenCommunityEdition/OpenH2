@@ -28,6 +28,11 @@
 #include "scenario/scenario.h"
 #include "tag_files/tag_groups.h"
 #include "text/draw_string.h"
+#ifdef OPENH2_NATIVE
+/* port: report invalid script state in both native builds. */
+#include <stddef.h>
+#include <stdexcept>
+#endif
 
 /* ---------- constants */
 
@@ -183,13 +188,26 @@ void hs_evaluate_begin_random(short function_index, long thread_index, bool init
 
 		for (*argument_count = 0; expression_index != NONE; (*argument_count)++)
 		{
+#ifdef OPENH2_NATIVE
+			/* port: the compiler permits one full word of arguments. */
+			if (*argument_count >= LONG_BITS)
+				throw std::runtime_error("Too many begin_random arguments");
+#endif
 			expression_index = hs_syntax_get(expression_index)->next_node_index;
 		}
 
+#ifndef OPENH2_NATIVE
+		/* port: native evaluation checks the full compiler range below. */
 		match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 81, *argument_count<LONG_BITS);
+#endif
 		csmemset(argument_evaluation_flags, 0, BIT_VECTOR_SIZE_IN_LONGS(*argument_count) * sizeof(unsigned long));
 	}
 
+#ifdef OPENH2_NATIVE
+	/* port: check the saved count on a resumed evaluation too. */
+	if (*argument_count < 1 || *argument_count > LONG_BITS)
+		throw std::runtime_error("Invalid begin_random state");
+#endif
 	random_argument_index = _random_range(get_random_seed_address(), "hs-begin-random", HS_LIBRARY_INTERNAL_RUNTIME_H, 86, 0, *argument_count);
 
 	for (argument_index = 0; argument_index < *argument_count; argument_index++)
@@ -1744,9 +1762,27 @@ static void hs_script_evaluate(short script_index, long thread_index, bool initi
 	}
 }
 
+#ifdef OPENH2_NATIVE
+/* port: TU starts locals at data but advances a child by the padded frame size. */
+static long hs_stack_bytes_remaining(hs_thread const *thread, unsigned long header_size)
+{
+	hs_stack_frame const *frame = thread->stack;
+	unsigned long offset = (unsigned long)frame - (unsigned long)thread->stack_data;
+	if (offset > HS_THREAD_STACK_SIZE - sizeof(*frame) || frame->size < 0 ||
+		(unsigned long)frame->size > HS_THREAD_STACK_SIZE - offset - header_size)
+		throw std::runtime_error("Invalid script stack frame");
+	return HS_THREAD_STACK_SIZE - offset - header_size - frame->size;
+}
+#endif
+
 static void hs_stack_push(long thread_index)
 {
 	hs_thread *thread = hs_thread_get(thread_index);
+#ifdef OPENH2_NATIVE
+	/* port: reserve the child header and room for its data before forming a pointer. */
+	if (hs_stack_bytes_remaining(thread, sizeof(hs_stack_frame)) <= (long)sizeof(hs_stack_frame))
+		throw std::runtime_error("Script stack full");
+#endif
 	hs_stack_frame *new_frame = (hs_stack_frame *)((byte *)(thread->stack + 1) + thread->stack->size);
 
 	match_script_assert(THIS_FILE, 1126, thread_index, (byte *) (new_frame+1)<thread->stack_data+HS_THREAD_STACK_SIZE, "stack overflow.");
@@ -1768,6 +1804,11 @@ static void *hs_stack_allocate(long thread_index, long size)
 	hs_thread *thread = hs_thread_get(thread_index);
 	hs_stack_frame *frame = thread->stack;
 
+#ifdef OPENH2_NATIVE
+	/* port: bound the allocation before advancing the frame's short size. */
+	if (size <= 0 || size > hs_stack_bytes_remaining(thread, offsetof(hs_stack_frame, data)))
+		throw std::runtime_error("Invalid script stack allocation");
+#endif
 	match_script_assert(THIS_FILE, 1157, thread_index, valid_thread(thread), "corrupted stack.");
 	match_script_assert(THIS_FILE, 1158, thread_index, size, "attempt to allocate zero space from the stack.");
 	match_script_assert(THIS_FILE, 1159, thread_index, frame->data+frame->size+size<=thread->stack_data+HS_THREAD_STACK_SIZE, "stack overflow.");
