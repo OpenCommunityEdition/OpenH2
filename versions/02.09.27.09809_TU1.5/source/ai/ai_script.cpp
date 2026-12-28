@@ -2184,6 +2184,12 @@ void ai_scripting_teleport_to_starting_location_if_outside_bsp(long ai_index)
 				long actor_count = 0;
 				short teleported_count = 0;
 				unsigned long used_locations[1];
+#ifdef OPENH2_NATIVE
+				/* port: both actor lists draw from one pool. Check before moving anyone. */
+				long actors_remaining = NUMBEROF(actor_indices);
+				if (squad_definition->starting_locations.count > LONG_BITS * NUMBEROF(used_locations))
+					return;
+#endif
 				csmemset(used_locations, 0, sizeof(used_locations));
 
 				{
@@ -2192,6 +2198,11 @@ void ai_scripting_teleport_to_starting_location_if_outside_bsp(long ai_index)
 					actor_datum *actor;
 					while ((actor = squad_actor_iterator_next(&actor_iterator)) != NULL)
 					{
+#ifdef OPENH2_NATIVE
+						/* port: count every actor visited, including those already in the BSP. */
+						if (actors_remaining-- <= 0)
+							return;
+#endif
 						if (!actor_runtime_within_structure_bsp(actor_iterator.index) && actor->meta.unit_index != NONE)
 						{
 							actor_indices[actor_count++] = actor_iterator.index;
@@ -2203,6 +2214,11 @@ void ai_scripting_teleport_to_starting_location_if_outside_bsp(long ai_index)
 					long squadless_actor_index = ai_globals->first_squadless_actor_index;
 					while (squadless_actor_index != NONE)
 					{
+#ifdef OPENH2_NATIVE
+						/* port: count every actor visited, including those already in the BSP. */
+						if (actors_remaining-- <= 0)
+							return;
+#endif
 						actor_datum *squadless_actor = DATUM_GET(actor_data, squadless_actor_index, actor_datum);
 						if (!actor_runtime_within_structure_bsp(squadless_actor_index)
 							&& squadless_actor->meta.unit_index != NONE

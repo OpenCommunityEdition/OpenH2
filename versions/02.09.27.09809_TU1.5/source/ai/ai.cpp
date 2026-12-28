@@ -976,6 +976,11 @@ static short ai_find_line_of_fire_friend_pills(long actor_index, short max_pill_
 		iterator.begin(player_data);
 		while (iterator.next())
 		{
+#ifdef OPENH2_NATIVE
+			/* port: players share the remaining slots with clump members and props. */
+			if (pill_count >= max_pill_count)
+				break;
+#endif
 			player_datum *player = iterator.get_datum();
 			if (player->unit_index != NONE && object_get_type(player->unit_index) == _object_type_biped)
 			{
