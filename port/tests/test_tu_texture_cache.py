@@ -17,6 +17,7 @@ class TUTextureCache(unittest.TestCase):
             r"""
 #include <assert.h>
 #include <limits.h>
+#include <stddef.h>
 #define NONE (-1)
 #define OPENH2_NATIVE
 #define INVALID_ASYNC_TASK_ID NONE
