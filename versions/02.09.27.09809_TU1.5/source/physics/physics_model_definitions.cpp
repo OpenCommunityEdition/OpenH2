@@ -80,6 +80,148 @@ void update_physics_referenced_object_to_minimum_reference_count(hkReferencedObj
 }
 
 #ifdef OPENH2_NATIVE
+/* port: validate every encoded reference before replacing any of them with runtime pointers. */
+static bool physics_model_shape_valid(s_physics_model_definition const *model, hkShape const *shape, short maximum_type)
+{
+	s_shape_reference reference(shape);
+	long index = reference.shape_index;
+	if (reference.shape_type > maximum_type)
+		return false;
+
+	switch (reference.shape_type)
+	{
+	case _physics_shape_type_sphere: return index < model->spheres.count;
+	case _physics_shape_type_multi_sphere: return index < model->multi_spheres.count;
+	case _physics_shape_type_pill: return index < model->pills.count;
+	case _physics_shape_type_box: return index < model->boxes.count;
+	case _physics_shape_type_triangle: return index < model->triangles.count;
+	case _physics_shape_type_polyhedron: return index < model->polyhedra.count;
+	case _physics_shape_type_list: return index < model->lists.count;
+	case _physics_shape_type_mopp: return index < model->mopps.count;
+	case _physics_shape_type_phantom: return index < model->phantoms.count;
+	default: return false;
+	}
+}
+
+template<typename primitive_type>
+static bool physics_model_primitives_valid(tag_block const &block, long material_count)
+{
+	if (!cache_file_tag_block_valid<primitive_type>(block))
+		return false;
+	primitive_type const *primitives = (primitive_type const *)block.address;
+	for (long index = 0; index < block.count; index++)
+	{
+		long material_index = primitives[index].material_index;
+		if (material_index < NONE || material_index >= material_count)
+			return false;
+	}
+	return true;
+}
+
+static bool physics_model_shapes_valid(s_physics_model_definition *model, bool vtables_only)
+{
+	long materials = model->materials.count;
+	if (!cache_file_tag_block_valid<s_physics_model_material>(model->materials) ||
+		!physics_model_primitives_valid<s_physics_model_sphere>(model->spheres, materials) ||
+		!physics_model_primitives_valid<s_physics_model_multi_sphere>(model->multi_spheres, materials) ||
+		!physics_model_primitives_valid<s_physics_model_pill>(model->pills, materials) ||
+		!physics_model_primitives_valid<s_physics_model_box>(model->boxes, materials) ||
+		!physics_model_primitives_valid<s_physics_model_triangle>(model->triangles, materials) ||
+		!physics_model_primitives_valid<s_physics_model_polyhedron>(model->polyhedra, materials) ||
+		!cache_file_tag_block_valid<hkConvexVerticesShape::FourVectors>(model->polyhedron_vertices) ||
+		!cache_file_tag_block_valid<hkVector4>(model->polyhedron_planes) ||
+		!cache_file_tag_block_valid<c_list_shape>(model->lists) ||
+		!cache_file_tag_block_valid<hkListShape::ChildInfo>(model->list_shapes) ||
+		!cache_file_tag_block_valid<c_mopp_bv_tree_shape>(model->mopps) ||
+		!cache_file_tag_block_valid<s_physics_model_phantom>(model->phantoms))
+		return false;
+	if (vtables_only)
+		return true;
+
+	s_physics_model_rigid_body const *bodies = (s_physics_model_rigid_body const *)model->rigid_bodies.address;
+	for (long index = 0; index < model->rigid_bodies.count; index++)
+	{
+		if (!physics_model_shape_valid(model, bodies[index].shape, _physics_shape_type_mopp))
+			return false;
+	}
+
+	long vertices = model->polyhedron_vertices.count;
+	long planes = model->polyhedron_planes.count;
+	for (long index = 0; index < model->polyhedra.count; index++)
+	{
+		c_convex_vertices_shape &shape = ((s_physics_model_polyhedron *)model->polyhedra.address)[index].polyhedron_shape;
+		long groups = shape.m_rotatedVertices.getSize();
+		long count = shape.m_planeEquations.getSize();
+		if (shape.m_numVertices <= 0 || groups != 1 + (shape.m_numVertices - 1) / 4 ||
+			groups > shape.m_rotatedVertices.getCapacity() || count <= 0 || count > planes ||
+			count > shape.m_planeEquations.getCapacity())
+			return false;
+		if (!shape.m_rotatedVertices.usesInternalStorage())
+		{
+			if (groups > vertices)
+				return false;
+			vertices -= groups;
+		}
+		planes -= count;
+	}
+	if (vertices || planes)
+		return false;
+
+	long offset = 0;
+	for (long index = 0; index < model->lists.count; index++)
+	{
+		c_list_shape &list = ((c_list_shape *)model->lists.address)[index];
+		long count = list.m_childInfo.getSize();
+		if (count <= 0 || count > list.m_childInfo.getCapacity())
+			return false;
+		hkListShape::ChildInfo const *children;
+		if (list.m_childInfo.usesInternalStorage())
+			children = list.m_childInfo.getInternalStorage();
+		else
+		{
+			if (count > model->list_shapes.count - offset)
+				return false;
+			children = (hkListShape::ChildInfo const *)model->list_shapes.address + offset;
+			offset += count;
+		}
+		for (long child = 0; child < count; child++)
+		{
+			if (!physics_model_shape_valid(model, children[child].m_shape, _physics_shape_type_phantom))
+				return false;
+		}
+	}
+	if (offset != model->list_shapes.count)
+		return false;
+
+	for (long index = 0; index < model->phantoms.count; index++)
+	{
+		s_physics_model_phantom const &phantom = ((s_physics_model_phantom const *)model->phantoms.address)[index];
+		if (!physics_model_shape_valid(model, phantom.bv_shape.m_boundingVolumeShape, _physics_shape_type_multi_sphere))
+			return false;
+	}
+
+	tag_block codes = {model->mopp_codes.size, model->mopp_codes.address};
+	if (!cache_file_tag_block_valid<byte>(codes))
+		return false;
+	long remaining = codes.count;
+	for (long index = 0; index < model->mopps.count; index++)
+	{
+		c_mopp_bv_tree_shape const &mopp = ((c_mopp_bv_tree_shape const *)model->mopps.address)[index];
+		hkShapeCollection const *collection = mopp.getShapeCollection();
+		if (!physics_model_shape_valid(model, collection, _physics_shape_type_list) ||
+			shape_type_from_pointer(collection) != _physics_shape_type_list || remaining < (long)sizeof(hkMoppCode))
+			return false;
+		byte *address = (byte *)codes.address + (codes.count - remaining);
+		if ((unsigned long)address % alignof(hkMoppCode))
+			return false;
+		long size = ((hkMoppCode *)address)->getSize();
+		if (size < (long)sizeof(hkMoppCode) || align_address(size, 4) > (unsigned long)remaining)
+			return false;
+		remaining -= align_address(size, 4);
+	}
+	return remaining == 0;
+}
+
 /* port: node mappings and component construction share these TU limits. NONE denotes object space. */
 static bool physics_model_bodies_valid(s_physics_model_definition const *model)
 {
@@ -118,6 +260,9 @@ void physics_model_fixup(long physics_model_definition_index, bool vtables_only)
 	if (global_tag_instances[DATUM_INDEX_TO_ABSOLUTE_INDEX(physics_model_definition_index)].size < (long)sizeof(*physics_model) ||
 		(unsigned long)physics_model % alignof(s_physics_model_definition) || !physics_model_bodies_valid(physics_model))
 		throw std::runtime_error("invalid physics model bodies");
+	/* port: check inline storage and shared arrays before constructing the shapes. */
+	if (!physics_model_shapes_valid(physics_model, vtables_only))
+		throw std::runtime_error("invalid physics model shapes");
 #endif
 
 	if (!vtables_only)
@@ -389,6 +534,11 @@ inline s_shape_reference::s_shape_reference(short shape_type, short shape_index)
 
 inline void s_shape_reference::assert_valid()
 {
+#ifdef OPENH2_NATIVE
+	/* port: reject unknown encoded references before the TU diagnostic. */
+	if (!VALID_PHYSICS_SHAPE_TYPE(shape_type) || shape_index < 0 || shape_index >= k_maximum_shapes_per_physics_model)
+		throw std::runtime_error("invalid physics shape reference");
+#endif
 	match_assert(THIS_FILE, 2170, VALID_PHYSICS_SHAPE_TYPE(shape_type));
 	match_assert(THIS_FILE, 2170, shape_index>=0 && shape_index<k_maximum_shapes_per_physics_model);
 }
