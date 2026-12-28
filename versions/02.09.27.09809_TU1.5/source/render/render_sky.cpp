@@ -23,6 +23,11 @@
 #include "structures/structure_bsp_definitions.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
+#ifdef OPENH2_NATIVE
+/* port: bound the sky inputs by their loaded tag blocks. */
+#include "cache/cache_file_tag_blocks.h"
+#include <stdexcept>
+#endif
 
 /* ---------- constants */
 
@@ -66,6 +71,24 @@ bool render_sky_visible(void)
 	return visible;
 }
 
+#ifdef OPENH2_NATIVE
+/* port: sky preparation and drawing use different fixed arrays for the same model. */
+static void render_sky_check_model(s_sky_definition const *sky, render_model_definition const *model)
+{
+	if (model->nodes.count >= MAXIMUM_NODES_PER_SKY_MODEL ||
+		model->regions.count > MAXIMUM_REGIONS_PER_MODEL ||
+		sky->shader_functions.count > MAXIMUM_SHADER_FUNCTIONS_PER_SKY ||
+		!cache_file_tag_block_valid<render_model_node>(model->nodes) ||
+		!cache_file_tag_block_valid<render_model_region>(model->regions) ||
+		!cache_file_tag_block_valid<s_sky_shader_function>(sky->shader_functions))
+	{
+		render_sky_globals.node_matrices_valid = false;
+		render_sky_globals.node_matrix_count = 0;
+		throw std::runtime_error("Invalid sky model");
+	}
+}
+#endif
+
 void render_sky_prepare_for_window(void)
 {
 	match_assert(THIS_FILE, 80, !render.visible_sky_model || scenario_get_sky_definition(render.visible_sky_index, NULL));
@@ -74,6 +97,10 @@ void render_sky_prepare_for_window(void)
 	{
 		s_sky_definition *sky = scenario_get_sky_definition((short)render.visible_sky_index, NULL);
 		render_model_definition const *sky_model = (render_model_definition const *)tag_get(RENDER_MODEL_DEFINITION_TAG, sky->render_model.index);
+#ifdef OPENH2_NATIVE
+		/* port: validate the current sky before using the window buffers. */
+		render_sky_check_model(sky, sky_model);
+#endif
 		long node_count = sky_model->nodes.count;
 		real_orientation node_orientations[MAXIMUM_NODES_PER_MODEL];
 
@@ -179,6 +206,10 @@ void render_sky(void)
 	{
 		s_sky_definition *sky = scenario_get_sky_definition((short)render.visible_sky_index, NULL);
 		render_model_definition const *sky_model = (render_model_definition const *)tag_get(RENDER_MODEL_DEFINITION_TAG, sky->render_model.index);
+#ifdef OPENH2_NATIVE
+		/* port: validate the current sky before using the window buffers. */
+		render_sky_check_model(sky, sky_model);
+#endif
 		real shader_values[MAXIMUM_SHADER_FUNCTIONS_PER_SKY];
 		real_matrix4x3 scaled_node_matrices[MAXIMUM_NODES_PER_MODEL];
 
