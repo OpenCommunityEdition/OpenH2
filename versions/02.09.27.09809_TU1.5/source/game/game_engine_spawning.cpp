@@ -90,10 +90,7 @@ void game_engine_build_spawn_zone_globals(void)
 	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
 #ifdef OPENH2_NATIVE
 	/* port: the initial zone values come from the first runtime record. */
-	if ((unsigned long)multiplayer_globals % alignof(s_multiplayer_globals_definition) ||
-		global_tag_instances[DATUM_INDEX_TO_ABSOLUTE_INDEX(game_globals->multiplayer_globals.index)].size < (long)sizeof(*multiplayer_globals) ||
-		!multiplayer_globals->runtime.count ||
-		!cache_file_tag_block_valid<s_multiplayer_runtime_globals_definition>(multiplayer_globals->runtime))
+	if (!cache_file_tag_block_valid<s_multiplayer_runtime_globals_definition>(multiplayer_globals->runtime))
 		throw std::runtime_error("invalid multiplayer runtime data");
 #endif
 	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&multiplayer_globals->runtime, 0, s_multiplayer_runtime_globals_definition);

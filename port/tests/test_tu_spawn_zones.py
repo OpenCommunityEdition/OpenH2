@@ -57,7 +57,13 @@ static s_spawn_zone_globals spawn_zone_globals;
 static string_id k_dynamic_spawn_zone_names[k_number_of_dynamic_spawn_zones];
 static auto *scenario_get_game_globals() { return &map.globals; }
 static auto *global_scenario_get() { return &map.level; }
-#define tag_get(type, index) (&map.multiplayer)
+#define tag_get(type, index) (assert((index) == 0), &map.multiplayer)
+#define NONE (-1)
+#define error(...) ((void)0)
+enum { _game_engine_type_none = 0 };
+static struct { long game_engine_index; } engine;
+static auto *game_engine_globals = &engine;
+static bool current_game_engine() { return engine.game_engine_index != _game_engine_type_none; }
 struct s_cache_file_header { long total_tags_size, tag_data_size; };
 static s_cache_file_header header = {sizeof(map), sizeof(map)};
 static auto *cache_files_get_header() { return &header; }
@@ -66,19 +72,37 @@ static auto *cache_file_globals_get_tags_header() { return &map; }
 """,
             section("game/game_engine_spawning.cpp", "void game_engine_build_spawn_zone_globals("),
             r"""
+// Exercise the TU admission check through the first spawn call.
+static void initialize()
+{
+	engine.game_engine_index = 1;
+	if (current_game_engine())
+	{
+""",
+            section("game/game_engine.cpp", "s_game_globals *globals = scenario_get_game_globals();\n\t\tbool fail = false;", "\n\t\tgame_engine_build_spawn_zone_globals();"),
+            r"""
+	}
+}
 int main()
 {
 	auto build = [] {
-		try { game_engine_build_spawn_zone_globals(); }
+		try { initialize(); }
 		catch (std::runtime_error const &) { return false; }
-		return true;
+		return current_game_engine();
 	};
+	map.globals.multiplayer_globals.index = NONE;
+	assert(!build() && !current_game_engine());
+	map.globals.multiplayer_globals.index = 0;
+	assert(!build() && !current_game_engine());
 	global_tag_instances[0].size = sizeof(map.multiplayer);
-	assert(!build());
+	assert(!build() && !current_game_engine());
 	map.multiplayer.runtime = {1, &map.runtime};
 	global_tag_instances[0].size--;
-	assert(!build());
+	assert(!build() && !current_game_engine());
 	global_tag_instances[0].size++;
+	map.multiplayer.runtime.count = -1;
+	assert(!build());
+	map.multiplayer.runtime.count = 1;
 	map.runtime.dynamic_spawn_upper_height = 3;
 	map.runtime.dynamic_spawn_zones[0].weight = 1;
 	auto &zones = spawn_zone_globals.dynamic_spawn_zones;
