@@ -95,6 +95,10 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
+#ifdef OPENH2_NATIVE
+/* port: check the loaded object name table. */
+#include "cache/cache_file_tag_blocks.h"
+#endif
 
 /* ---------- constants */
 
@@ -3775,9 +3779,43 @@ void object_set_scenario_permutation(long object_index, s_scenario_object_permut
 {
 }
 
+#ifdef OPENH2_NATIVE
+/* port: the name must exist in the scenario and fit the game state list. */
+static bool object_name_index_valid(short name_index)
+{
+	tag_block const &names = global_scenario_get()->object_names;
+	return name_index >= 0 && name_index < names.count && names.count <= MAXIMUM_OBJECT_NAMES_PER_SCENARIO &&
+		cache_file_tag_block_valid<scenario_object_name>(names);
+}
+
+static bool object_name_placement_valid(scenario_object_name const *name, short name_index)
+{
+	long index = name->runtime_scenario_datum_index;
+	if (index < 0 || name->runtime_object_type < 0 || name->runtime_object_type >= NUMBER_OF_OBJECT_TYPES)
+		return false;
+
+	long size;
+	tag_block *datums = scenario_get_object_type_scenario_datums(global_scenario_get(), (e_object_type)name->runtime_object_type, &size);
+	if (index >= datums->count)
+		return false;
+	s_scenario_object const *object = (s_scenario_object const *)tag_block_get_element_with_size(datums, index, size);
+	return object->header.name_index == name_index;
+}
+#endif
+
 long object_new_by_name(short name_index, bool displace_previous_object)
 {
+#ifdef OPENH2_NATIVE
+	/* port: check the requested name before displacing its current object. */
+	if (!object_name_index_valid(name_index))
+		return NONE;
+#endif
 	scenario_object_name *name = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->object_names, name_index, scenario_object_name);
+#ifdef OPENH2_NATIVE
+	/* port: confirm the placement refers back to this name before displacing a live object. */
+	if (!object_name_placement_valid(name, name_index))
+		return NONE;
+#endif
 	long previous_object_index = object_name_list_lookup(name_index);
 	long object_index = NONE;
 
@@ -3835,7 +3873,12 @@ long object_index_from_name_index(short name_index)
 
 void object_set_object_index_for_name_index(short name_index, long object_index)
 {
+#ifdef OPENH2_NATIVE
+	/* port: use the same bounds as named creation. */
+	if (object_name_index_valid(name_index))
+#else
 	if (name_index >= 0 && name_index < global_scenario_get()->object_names.count)
+#endif
 	{
 		g_object_name_list[name_index] = object_index;
 	}
@@ -7084,7 +7127,12 @@ static void object_name_list_delete(long object_index)
 
 		object->object.name_index = NONE;
 
+#ifdef OPENH2_NATIVE
+		/* port: clear aliases within the allocated list. */
+		for (short name_index = 0; name_index < MAXIMUM_OBJECT_NAMES_PER_SCENARIO && name_index < scenario->object_names.count; name_index++)
+#else
 		for (short name_index = 0; name_index < scenario->object_names.count; name_index++)
+#endif
 		{
 			if (g_object_name_list[name_index] == object_index)
 			{
@@ -7120,6 +7168,11 @@ static long object_new_from_scenario_internal(e_object_type object_type, long sc
 		match_assert(THIS_FILE, 8902, identifier.get_source()==_object_source_editor || identifier.get_source()==_object_source_structure_object);
 	}
 
+#ifdef OPENH2_NATIVE
+	/* port: object_name_list_new needs a usable slot before we create the object. */
+	if (scenario_object->header.name_index != NONE && !object_name_index_valid(scenario_object->header.name_index))
+		return NONE;
+#endif
 	if (scenario_object->header.palette_entry_index != NONE &&
 		(scenario_object->header.name_index == NONE || object_name_list_lookup(scenario_object->header.name_index) == NONE))
 	{
