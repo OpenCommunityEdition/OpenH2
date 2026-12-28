@@ -194,7 +194,11 @@ int main()
 #define OPENH2_NATIVE
 #define csmemset memset
 #define NUMBEROF(x) (sizeof(x) / sizeof((x)[0]))
+#ifdef ASSERTS_ENABLED
 #define match_assert(file, line, condition) assert(condition)
+#else
+#define match_assert(file, line, condition) do {} while (0)
+#endif
 static struct
 {
 	char title[32], build[32], system_name[160], sessionid[128];
