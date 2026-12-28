@@ -165,8 +165,73 @@ void breakable_surfaces_detach_from_simulation(void)
 	breakable_surfaces_initialize_distributed_networking_groups();
 }
 
+#ifdef OPENH2_NATIVE
+/* port: check the connected faces before changing a flag or starting the effect. */
+static bool breakable_surface_effect_valid(collision_bsp const *bsp, long seed_surface_index, collision_surface const *seed)
+{
+	if (!VALID_INDEX(seed->material_index, global_structure_bsp_get()->collision_materials.count))
+		return false;
+
+	long queue[MAXIMUM_BREAKABLE_SURFACE_QUEUE_SIZE];
+	long count = 1;
+	queue[0] = seed_surface_index;
+	for (long index = 0; index < count; index++)
+	{
+		long surface_index = queue[index];
+		collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, surface_index, collision_surface const);
+		if ((surface->plane_designator & k_bsp3d_plane_designator_index_mask) >= bsp->bsp3d.planes.count)
+			return false;
+
+		long vertices = 0;
+		long edge_index = surface->first_edge_index;
+		do
+		{
+			if (vertices++ >= MAXIMUM_VERTICES_PER_COLLISION_SURFACE || edge_index >= bsp->edges.count)
+				return false;
+			collision_edge const *edge = TAG_BLOCK_GET_ELEMENT(&bsp->edges, edge_index, collision_edge const);
+			bool reversed = edge->surface_indices[1] == surface_index;
+			if (edge->surface_indices[reversed] != surface_index || edge->vertex_indices[reversed] >= bsp->vertices.count)
+				return false;
+
+			long neighbor_index = edge->surface_indices[!reversed];
+			if (neighbor_index != NONE)
+			{
+				if (!VALID_INDEX(neighbor_index, bsp->surfaces.count))
+					return false;
+				collision_surface const *neighbor = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, neighbor_index, collision_surface const);
+				if (neighbor->breakable_surface_index == seed->breakable_surface_index && neighbor->material_index == seed->material_index)
+				{
+					long i = 0;
+					while (i < count && queue[i] != neighbor_index)
+						i++;
+					if (i == count)
+					{
+						if (count == NUMBEROF(queue))
+							return false;
+						queue[count++] = neighbor_index;
+					}
+				}
+			}
+			edge_index = edge->edge_indices[reversed];
+		}
+		while (edge_index != surface->first_edge_index);
+		if (vertices < k_vertices_per_triangle_count)
+			return false;
+	}
+	return true;
+}
+#endif
+
 bool breakable_surface_valid(long instanced_geometry_instance_index, long breakable_surface_index, long surface_index)
 {
+#ifdef OPENH2_NATIVE
+	/* port: the active structure and the instance use different flag sets. */
+	if (!global_structure_bsp || (instanced_geometry_instance_index == NONE && !global_collision_bsp) ||
+		!VALID_INDEX(global_structure_bsp_index, MAXIMUM_STRUCTURE_BSPS_PER_SCENARIO) ||
+		!VALID_INDEX(breakable_surface_index, (instanced_geometry_instance_index == NONE ?
+			k_maximum_breakable_surfaces_per_structure_bsp : k_maximum_breakable_surfaces_per_instanced_geometry_instance)))
+		return false;
+#endif
 	bool valid = false;
 	collision_bsp *bsp = NULL;
 
@@ -181,6 +246,11 @@ bool breakable_surface_valid(long instanced_geometry_instance_index, long breaka
 		if (instanced_geometry_instance_index >= 0 && instanced_geometry_instance_index < structure_bsp->instanced_geometry_instances.count)
 		{
 			structure_instanced_geometry_instance *instanced_geometry_instance = TAG_BLOCK_GET_ELEMENT(&structure_bsp->instanced_geometry_instances, instanced_geometry_instance_index, structure_instanced_geometry_instance);
+#ifdef OPENH2_NATIVE
+			/* port: the instance must name a definition in this BSP. */
+			if (!VALID_INDEX(instanced_geometry_instance->definition_block_index, structure_bsp->instanced_geometry_definitions.count))
+				return false;
+#endif
 			structure_instanced_geometry_definition *instanced_geometry_definition = TAG_BLOCK_GET_ELEMENT(&structure_bsp->instanced_geometry_definitions, instanced_geometry_instance->definition_block_index, structure_instanced_geometry_definition);
 
 			bsp = &instanced_geometry_definition->bsp;
@@ -193,7 +263,12 @@ bool breakable_surface_valid(long instanced_geometry_instance_index, long breaka
 
 		if (TEST_BIT(surface->flags, _collision_surface_breakable_bit) && surface->breakable_surface_index == breakable_surface_index)
 		{
+#ifdef OPENH2_NATIVE
+			/* port: damage may cross any adjacent face in this group. */
+			valid = breakable_surface_effect_valid(bsp, surface_index, surface);
+#else
 			valid = true;
+#endif
 		}
 	}
 
@@ -236,6 +311,12 @@ void breakable_surface_flags_set(long instanced_geometry_instance_index, long br
 
 void distributed_client_breakable_surface_damage_effect(long instanced_geometry_instance_index, long breakable_surface_index, s_damage_data const *damage_data, long seed_surface_index)
 {
+#ifdef OPENH2_NATIVE
+	/* port: reject damage before indexing surface state. */
+	if (!damage_data || !breakable_surface_globals ||
+		!breakable_surface_valid(instanced_geometry_instance_index, breakable_surface_index, seed_surface_index))
+		return;
+#endif
 	match_assert(THIS_FILE, 304, game_is_predicted());
 	match_assert(THIS_FILE, 305, damage_data);
 
@@ -247,6 +328,12 @@ void distributed_client_breakable_surface_damage_effect(long instanced_geometry_
 
 void breakable_surface_damage(long instanced_geometry_instance_index, long breakable_surface_index, s_damage_data const *damage_data, long seed_surface_index)
 {
+#ifdef OPENH2_NATIVE
+	/* port: reject damage before indexing surface state. */
+	if (!damage_data || !breakable_surface_globals ||
+		!breakable_surface_valid(instanced_geometry_instance_index, breakable_surface_index, seed_surface_index))
+		return;
+#endif
 	match_assert(THIS_FILE, 322, breakable_surface_globals);
 	match_assert(THIS_FILE, 323, damage_data);
 	match_assert(THIS_FILE, 325, !game_is_predicted());
