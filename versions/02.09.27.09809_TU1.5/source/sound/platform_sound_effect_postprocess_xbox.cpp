@@ -14,6 +14,10 @@
 #include "sound/sound_math.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
+#ifdef OPENH2_NATIVE
+/* port: check effect templates against loaded sound data. */
+#include "cache/cache_file_tag_blocks.h"
+#endif
 
 /* ---------- constants */
 
@@ -150,6 +154,39 @@ static void platform_sound_effect_dump_effect_data(s_platform_sound_effect_templ
 	}
 }
 
+#ifdef OPENH2_NATIVE
+/* port: the iterator advances by a whole record per speaker, in dwords. */
+static bool platform_sound_effect_storage_fits(s_platform_sound_effect_template_collection const *collection)
+{
+	tag_block const &templates = collection->effect_templates;
+	if (templates.count > k_maximum_platform_sound_effects ||
+		!cache_file_tag_block_valid<s_platform_sound_effect_template>(templates))
+		return false;
+
+	long remaining = k_maximum_platform_dsp_effect_storage_dwords;
+	for (long index = 0; index < templates.count; index++)
+	{
+		s_platform_sound_effect_template const *effect = TAG_BLOCK_GET_ELEMENT(&templates, index, s_platform_sound_effect_template);
+		long count = effect->components.count;
+		bool high_level = TEST_BIT(effect->effect_header.flags, _platform_sound_effect_high_level_bit);
+		if (count > (high_level ? k_maximum_high_level_effect_parameters : k_maximum_platform_sound_effect_components) ||
+			!cache_file_tag_block_valid<s_platform_sound_effect_component>(effect->components))
+			return false;
+
+		long bytes = effect->effect_header.effect_size;
+		if (bytes % sizeof(dword) || (high_level && bytes != sizeof(s_dsound_effect_high_level_definition)) ||
+			count * sizeof(dword) > (unsigned long)bytes)
+			return false;
+		long words = (bytes + sizeof(effect->effect_header)) / sizeof(dword);
+		long speakers = platform_sound_effect_supports_3d_positioning(effect->dsp_effect_name) ? k_number_of_platform_sound_effect_speakers : 1;
+		if (words > remaining / speakers)
+			return false;
+		remaining -= words * speakers;
+	}
+	return true;
+}
+#endif
+
 void platform_sound_effect_build_effect(s_platform_sound_effect_collection const *platform_sound_effect_collection, s_platform_sound_effect_template_collection const *platform_sound_effect_template, s_platform_sound_effect_input_parameters const *submit_parameters, s_platform_sound_effect_hardware_format_storage *effect_storage, long *out_effect_size)
 {
 	match_assert(THIS_FILE, 177, platform_sound_effect_collection);
@@ -157,6 +194,15 @@ void platform_sound_effect_build_effect(s_platform_sound_effect_collection const
 	match_assert(THIS_FILE, 179, submit_parameters);
 	match_assert(THIS_FILE, 180, effect_storage);
 	match_assert(THIS_FILE, 181, out_effect_size);
+#ifdef OPENH2_NATIVE
+	/* port: validate the whole submission before the first speaker writes to it. */
+	if (!platform_sound_effect_storage_fits(platform_sound_effect_template))
+	{
+		effect_storage->dsp_effect_header.effect_count = 0;
+		*out_effect_size = 0;
+		return;
+	}
+#endif
 	match_assert(THIS_FILE, 183, (long)count_bits(platform_sound_effect_collection->sound_effect_overrides.get_unsafe())==platform_sound_effect_collection->sound_effects.count);
 
 	c_platform_sound_dsp_effect_iterator iterator(&effect_storage->dsp_effect_header, sizeof(effect_storage->dsp_effect_header));
