@@ -15,6 +15,10 @@
 #include "saved_games/game_state_allocation.h"
 #include "scenario/scenario.h"
 #include "tag_files/tag_groups.h"
+#ifdef OPENH2_NATIVE
+/* port: check vertex storage before initializing the widget. */
+#include "cache/cache_file_tag_blocks.h"
+#endif
 #include "visibility/visibility_collection.h"
 
 /* ---------- constants */
@@ -104,6 +108,12 @@ long antenna_new(long antenna_definition_index, long object_index)
 	{
 		antenna_definition *antenna_definition = antenna_definition_get(antenna_definition_index);
 
+#ifdef OPENH2_NATIVE
+		/* port: leave the final vertex for the free end of the antenna. */
+		if (antenna_definition->vertices.count > MAXIMUM_NUMBER_OF_ANTENNA_VERTICES ||
+			!cache_file_tag_block_valid<antenna_vertex>(antenna_definition->vertices))
+			return NONE;
+#endif
 		antenna_index = datum_new(antenna_data);
 		if (antenna_index != NONE)
 		{
