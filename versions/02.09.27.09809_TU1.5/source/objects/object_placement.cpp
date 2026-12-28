@@ -26,6 +26,11 @@
 #include "tag_files/tag_groups.h"
 
 #include <algorithm>
+#ifdef OPENH2_NATIVE
+/* port: validate the placement table used by the BSP flags. */
+#include "cache/cache_file_tag_blocks.h"
+#include <stdexcept>
+#endif
 
 /* ---------- constants */
 
@@ -563,6 +568,10 @@ void object_placement_create_bsp_objects(void)
 	scenario *scenario = global_scenario_get();
 	c_static_flags<k_maximum_scenario_object_datum_count> processed_scenario_object_flags(k_maximum_scenario_object_datum_count, 0);
 	c_static_array<long, NUMBER_OF_OBJECT_TYPES> scenario_object_offsets;
+#ifdef OPENH2_NATIVE
+	/* port: keep the actual table lengths for the live object pass. */
+	c_static_array<long, NUMBER_OF_OBJECT_TYPES> scenario_object_counts;
+#endif
 
 	{
 		long next_scenario_flag_offset = 0;
@@ -574,6 +583,10 @@ void object_placement_create_bsp_objects(void)
 			if (definition->placement_tag_block_offset != NONE && definition->palette_tag_block_offset != NONE)
 			{
 				scenario_object_offsets[object_type] = next_scenario_flag_offset;
+#ifdef OPENH2_NATIVE
+				/* port: validate each placement range before marking any flags. */
+				scenario_object_counts[object_type] = scenario_get_object_type_scenario_datums(scenario, object_type, NULL)->count;
+#endif
 				next_scenario_flag_offset += g_maximum_scenario_object_datum_counts[object_type];
 			}
 			else
@@ -598,6 +611,12 @@ void object_placement_create_bsp_objects(void)
 
 				e_object_type type = object->object.object_identifier.get_type();
 				long placement_index = object->object.scenario_datum_index;
+#ifdef OPENH2_NATIVE
+				/* port: a live object must belong to this type's placement table. */
+				if (type < 0 || type >= NUMBER_OF_OBJECT_TYPES || scenario_object_offsets[type] == NONE ||
+					placement_index < 0 || placement_index >= scenario_object_counts[type])
+					throw std::runtime_error("invalid scenario object placement");
+#endif
 				long scenario_flag_offset = scenario_object_offsets[type];
 #ifdef DEBUG
 				s_scenario_object *scenario_object = find_scenario_object(type, placement_index);
@@ -655,6 +674,11 @@ tag_block *scenario_get_object_type_scenario_datums(scenario *scenario, e_object
 	long placement_tag_block_offset;
 	long placement_tag_block_element_size;
 
+#ifdef OPENH2_NATIVE
+	/* port: only placed types have a table and a range of BSP flags. */
+	if (object_type < 0 || object_type >= NUMBER_OF_OBJECT_TYPES || !g_maximum_scenario_object_datum_counts[object_type])
+		throw std::runtime_error("invalid scenario object type");
+#endif
 	object_type_get_placement_tag_block(object_type, &placement_tag_block_offset, &placement_tag_block_element_size);
 	match_assert(THIS_FILE, 1089, placement_tag_block_offset!=NONE);
 	match_assert(THIS_FILE, 1090, placement_tag_block_offset>=0 && placement_tag_block_offset<=sizeof(struct scenario)+sizeof(struct tag_block));
@@ -664,7 +688,18 @@ tag_block *scenario_get_object_type_scenario_datums(scenario *scenario, e_object
 		*size = placement_tag_block_element_size;
 	}
 
+#ifdef OPENH2_NATIVE
+	/* port: each type has a fixed range. The TU stride is a positive short. */
+	tag_block *datums = (tag_block *)((byte *)scenario + placement_tag_block_offset);
+	if (datums->count < 0 || datums->count > g_maximum_scenario_object_datum_counts[object_type])
+		throw std::runtime_error("invalid scenario object count");
+	tag_block bytes = {datums->count * placement_tag_block_element_size, datums->address};
+	if ((datums->count && (unsigned long)datums->address % alignof(s_scenario_object)) || !cache_file_tag_block_valid<byte>(bytes))
+		throw std::runtime_error("invalid scenario object table");
+	return datums;
+#else
 	return (tag_block *)((byte *)scenario + placement_tag_block_offset);
+#endif
 }
 
 tag_block *scenario_get_object_type_scenario_palette(scenario *scenario, e_object_type object_type)
