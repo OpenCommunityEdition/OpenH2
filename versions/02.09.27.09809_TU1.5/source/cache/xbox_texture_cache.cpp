@@ -6,6 +6,10 @@
 #include "cache/cache_files.h"
 #include "cache/cache_files_windows.h"
 #include "cache/physical_memory_map.h"
+#ifdef OPENH2_NATIVE
+/* port: low detail textures use a sector-aligned map transfer. */
+#include "cache/cache_file_reads.h"
+#endif
 #include "cache/predicted_resources.h"
 #include "cache/texture_cache.h"
 #include "cseries/allocation.h"
@@ -629,10 +633,38 @@ static void texture_cache_load_low_detail_textures(void)
 		}
 		else
 		{
+#ifdef OPENH2_NATIVE
+			/* port: leave a page for the standard cache and check both rounding steps. */
+			xbox_texture_cache_globals.low_detail_cache_available = false;
+			long remaining = physical_memory_get_remaining();
+			if (remaining <= k_texture_cache_page_size ||
+				cache_file_offset_get_shared_type(header->low_detail_texture_offset) != _shared_resource_database_type_none ||
+				!cache_file_read_fits(header, header->low_detail_texture_offset, header->low_detail_texture_byte_count,
+					(remaining - k_texture_cache_page_size) & ~k_physical_memory_page_mask))
+				return;
+#endif
 			long memory_low_detail_cache_size = physical_memory_round_up_allocation_size(header->low_detail_texture_byte_count);
 			long disk_low_detail_cache_size = cache_file_round_up_read_size(header->low_detail_texture_byte_count);
 
 			xbox_texture_cache_globals.low_detail_cache_base_address = _physical_memory_malloc(_memory_stage_level_initialize, "low detail texture cache", memory_low_detail_cache_size, FLAG(_physical_memory_write_combine_bit), THIS_FILE, 766);
+#ifdef OPENH2_NATIVE
+			/* port: keep the optional cache unavailable until the complete transfer arrives. */
+			if (!xbox_texture_cache_globals.low_detail_cache_base_address)
+				return;
+			long volatile bytes_read = 0;
+			done = false;
+			long task = cache_file_read_ex(NONE, header->low_detail_texture_offset, disk_low_detail_cache_size,
+				xbox_texture_cache_globals.low_detail_cache_base_address, &bytes_read, &done,
+				_async_category_cache_file_texture, _async_priority_blocking_render);
+			if (task != INVALID_ASYNC_TASK_ID)
+				async_yield_until_done_attributed(&done, false, _yield_for_texture_cache);
+			if (!done || bytes_read != disk_low_detail_cache_size)
+			{
+				texture_cache_purge_low_detail_textures();
+				return;
+			}
+			xbox_texture_cache_globals.low_detail_cache_available = true;
+#else
 			match_assert(THIS_FILE, 768, xbox_texture_cache_globals.low_detail_cache_base_address);
 			match_assert(THIS_FILE, 769, disk_low_detail_cache_size <= memory_low_detail_cache_size);
 
@@ -640,12 +672,17 @@ static void texture_cache_load_low_detail_textures(void)
 			cache_file_read(NONE, header->low_detail_texture_offset, disk_low_detail_cache_size, xbox_texture_cache_globals.low_detail_cache_base_address, &done, _async_category_cache_file_texture, _async_priority_blocking_render);
 			match_assert(THIS_FILE, 781, (((long) xbox_texture_cache_globals.low_detail_cache_base_address) % D3DTEXTURE_ALIGNMENT) == 0);
 			async_yield_until_done_attributed(&done, false, _yield_for_texture_cache);
+#endif
 		}
 	}
 }
 
 static void texture_cache_purge_low_detail_textures(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: clear availability before releasing storage. */
+	xbox_texture_cache_globals.low_detail_cache_available = false;
+#endif
 	if (xbox_texture_cache_globals.low_detail_cache_base_address)
 	{
 		physical_memory_free(xbox_texture_cache_globals.low_detail_cache_base_address);
