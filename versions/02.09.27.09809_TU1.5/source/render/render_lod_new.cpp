@@ -61,6 +61,20 @@ static void render_lod_new_set_last_level_of_detail_rendered(long object_index, 
 static bool g_warn_about_missing_geometry = true;
 static long g_missing_geometry_warning_delay = 0;
 
+#ifdef OPENH2_NATIVE
+/* port: sh_rotate and sh_dot_order3 both require the TU order. */
+static prt_info *render_model_prt_info_get(render_model_definition const *model)
+{
+	if (!model->prt_info.count || !cache_file_tag_block_valid<prt_info>(model->prt_info))
+		throw std::runtime_error("Missing model lighting data");
+
+	prt_info *info = TAG_BLOCK_GET_ELEMENT(&model->prt_info, 0, prt_info);
+	if (info->m_sh_order != k_prt_sh_order)
+		throw std::runtime_error("Unsupported model lighting order");
+	return info;
+}
+#endif
+
 /* ---------- public code */
 
 void render_lod_new_get_model_info(
@@ -200,7 +214,12 @@ void render_lod_new_get_model_info(
 				if (TEST_BIT(info->effect_flags, _render_object_effect_prt_bit))
 				{
 					render_model_definition const *render_model = render_model_definition_get(info->render_model_index[render_model_storage_index]);
+#ifdef OPENH2_NATIVE
+					/* port: validate the model before using its lighting data. */
+					prt_info *model_prt_info = render_model_prt_info_get(render_model);
+#else
 					prt_info *model_prt_info = TAG_BLOCK_GET_ELEMENT(&render_model->prt_info, 0, prt_info);
+#endif
 
 					success = c_prt_manager::precompute_pca_new(
 						*object_center,
@@ -435,7 +454,12 @@ static short render_object_get_object_render_info(
 
 					if (render_model->prt_info.count > 0)
 					{
+#ifdef OPENH2_NATIVE
+						/* port: validate the model before using its lighting data. */
+						prt_info *model_prt_info = render_model_prt_info_get(render_model);
+#else
 						prt_info *model_prt_info = TAG_BLOCK_GET_ELEMENT(&render_model->prt_info, 0, prt_info);
+#endif
 
 						if (geometry_cache_block_load(&model_prt_info->block_info))
 						{

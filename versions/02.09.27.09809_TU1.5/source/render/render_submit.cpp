@@ -533,6 +533,11 @@ static void render_submit_decorators(void)
 						if (decorator_group.class_index >= 0 && decorator_group.class_index < decorator_set->get_class_count())
 						{
 							c_decorator_class_definition const &decorator_class = decorator_set->get_class(decorator_group.class_index);
+#ifdef OPENH2_NATIVE
+							/* port: both submission tables use the same decorator type. */
+							if (decorator_class.get_type() >= k_number_of_decorator_types)
+								continue;
+#endif
 
 							if (decorator_group.permutation_index >= 0 && decorator_group.permutation_index < decorator_class.get_permutation_count())
 							{
