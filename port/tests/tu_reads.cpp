@@ -21,6 +21,9 @@
 #include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"
 #include "cseries/profile.h"
+#include "cseries/allocation.h"
+#include "data_mining/data_mining.h"
+#include "memory/data_compress.h"
 
 #include <new>
 #include <stddef.h>
@@ -89,6 +92,11 @@ void async_io_observe(e_async_completion result, long)
 
 /* TU Debug tests these bits and reports the negative seek error by name. */
 enum { PAGE_NOACCESS = 1, PAGE_GUARD = 0x100, ERROR_NEGATIVE_SEEK = 131 };
+
+/* Fixed pools do not use the general allocator or submit diagnostic files. */
+c_normal_allocation *g_normal_allocation;
+bool data_mine_tracking_event(e_data_mine_event) { abort(); }
+void data_mine_upload_file(char const *, char const *) { abort(); }
 
 /* Isolate preference storage. The saved build and language match this launch. */
 char temporary[256];
@@ -321,6 +329,38 @@ static void check_profile(char const *path, char const *operation)
 	CHECK(!async_tasks_in_queue() && !retries && !errors);
 }
 
+static void check_data_compression(void)
+{
+	static byte const original[] = "Test data";
+	alignas(16) static byte scratch[k_data_compression_scratch_size];
+	alignas(4) byte storage[128];
+	byte result[sizeof(original) + 1];
+	unsigned long written = 0;
+	unsigned long size = 0;
+	CHECK(runtime_data_compress(original, sizeof(original), storage, &written, sizeof(storage),
+		k_zlib_compression_fast, sizeof(scratch), scratch));
+	CHECK(written > sizeof(unsigned long) && written < sizeof(storage));
+
+	/* Reads can start between words. Leave room for a byte beyond the result. */
+	SDL_memmove(storage + 1, storage, written);
+	byte *source = storage + 1;
+	CHECK(data_decompressed_size(source, written) == sizeof(original));
+	auto read = [&](unsigned long length, unsigned long capacity)
+	{
+		size = UNSIGNED_LONG_MAX;
+		return runtime_data_decompress(source, length, result, &size, capacity,
+			k_data_decompression_scratch_size, scratch);
+	};
+
+	SDL_memset(result, 1, sizeof(result));
+	CHECK(!read(sizeof(unsigned long), sizeof(result)) && size == 0);
+	CHECK(!read(written, sizeof(original) - 1) && size == 0);
+	CHECK(result[0] == 1);
+	CHECK(!read(written - 1, sizeof(result)) && size == 0);
+	CHECK(read(written, sizeof(original)) && size == sizeof(original));
+	CHECK(!SDL_memcmp(result, original, size) && result[size] == 1);
+}
+
 /* ---------- public code */
 
 int main(int argc, char **argv)
@@ -354,6 +394,7 @@ int main(int argc, char **argv)
 		dvd_close();
 		return 0;
 	}
+	check_data_compression();
 	for (long pass = 0; pass < 2; pass++)
 	{
 		CHECK(dvd_open(argv[1]));
