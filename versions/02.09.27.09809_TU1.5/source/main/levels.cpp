@@ -4,6 +4,11 @@
 #include "bitmaps/bitmap_group.h"
 #include "bitmaps/bitmaps.h"
 #include "cache/cache_files.h"
+#ifdef OPENH2_NATIVE
+/* port: verify level tables in loaded tag storage. */
+#include "cache/cache_file_tag_blocks.h"
+#include <stdexcept>
+#endif
 #include "cache/texture_cache.h"
 #include "cseries/allocation.h"
 #include "cseries/cseries_errors.h"
@@ -166,6 +171,25 @@ bool levels_verify_downloaded_map_checksum(e_map_id id, unsigned long checksum)
 
 void levels_initialize_for_new_map(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: downloaded levels fill existing slots. Check both tables before
+	   patching slots or publishing either set of map handles. */
+	s_game_globals const *game_globals = scenario_get_game_globals();
+	if (!game_globals ||
+		!cache_file_tag_block_valid<s_runtime_levels_definition>(game_globals->runtime_levels) ||
+		!cache_file_tag_block_valid<s_ui_levels_definition>(game_globals->ui_levels))
+		throw std::runtime_error("Invalid level definitions");
+
+	s_runtime_levels_definition const *runtime = runtime_get_level_definitions();
+	if (runtime && (runtime->campaign_levels.count > k_maximum_campaign_levels ||
+		!cache_file_tag_block_valid<s_campaign_runtime_level_definition>(runtime->campaign_levels)))
+		throw std::runtime_error("Invalid campaign levels");
+
+	s_ui_levels_definition const *ui = ui_get_level_definitions();
+	if (ui && (ui->multiplayer_levels.count > k_maximum_multiplayer_levels ||
+		!cache_file_tag_block_valid<s_multiplayer_ui_level_definition>(ui->multiplayer_levels)))
+		throw std::runtime_error("Invalid multiplayer levels");
+#endif
 	data_make_valid(g_single_player_map_handles);
 	data_make_valid(g_multiplayer_map_handles);
 
