@@ -19,7 +19,11 @@ class TUScenery(unittest.TestCase):
 #define OPENH2_NATIVE
 #define NONE (-1)
 #define NUMBEROF(a) (sizeof(a) / sizeof((a)[0]))
+#ifdef CHECK_ASSERTS
 #define match_assert(file, line, condition) assert(condition)
+#else
+#define match_assert(file, line, condition) ((void)0)
+#endif
 #define IN_RANGE(x, a, b) ((x) >= (a) && (x) <= (b))
 #define TEST_BIT(x, bit) ((x) & (1UL << (bit)))
 #define csmemset memset
@@ -36,17 +40,18 @@ static auto *g_havok_shape_globals = &globals;
 struct s_scenario_object {};
 struct s_scenario_scenery { struct { short havok_mopp_index; } scenery; };
 struct scenery_datum { struct { long scenario_datum_index; } object; };
-static scenery_datum placement;
-static scenery_datum *scenery_get(long) { return &placement; }
+static scenery_datum placement, other;
+static long object_count = 1;
+static scenery_datum *scenery_get(long index) { return index == 3 ? &placement : &other; }
 static bool scenario_object_can_be_placed_in_active_bsp(long, s_scenario_object const *, long) { return true; }
 struct object_header_datum { long cluster_index, type, flags; };
 static object_header_datum object_header_data;
 template<typename T> struct c_data_iterator
 {
-	bool more;
-	void begin(T) { more = true; }
-	bool next() { bool result = more; more = false; return result; }
-	long get_index() { return 3; }
+	long current;
+	void begin(T) { current = 0; }
+	bool next() { return ++current <= object_count; }
+	long get_index() { return current + 2; }
 	T *get_datum() { return &object_header_data; }
 };
 static s_scenario_scenery items[MAXIMUM_SCENERY_DATUMS_PER_SCENARIO];
@@ -99,12 +104,22 @@ int main()
 	assert(rejected([] { scenery_get_mopp_index(3); }));
 	assert(rejected([] { shape::set_object_array_index(count, 0); }));
 	assert(rejected([] { shape::get_object_array_index(-1); }));
-	shape::notify_mopp_object_deleted(3, count - 1);
-	assert(shape::get_object_array_index(count - 1) == NONE);
 	slot = 1;
+	object_count = 2;
+	other.object.scenario_datum_index = 0;
+	items[0].scenery.havok_mopp_index = 1;
+	assert(rejected(havok_shapes_initialize_mopp_object_index_array));
+	assert(shape::get_object_array_index(0) == NONE && shape::get_object_array_index(count - 1) == 3);
+	items[0].scenery.havok_mopp_index = 2;
 	havok_shapes_initialize_mopp_object_index_array();
-	assert(shape::get_object_array_index(0) == 3);
+	assert(shape::get_object_array_index(0) == 3 && shape::get_object_array_index(1) == 4);
+	assert(shape::get_object_array_index(count - 1) == NONE);
+	shape::notify_mopp_object_deleted(3, 0);
+	assert(shape::get_object_array_index(0) == NONE);
 }
 """,
         ))
-        run_probe(source, includes=[Path(__file__).resolve().parents[1] / "include"])
+        for assertions in (False, True):
+            with self.subTest(assertions=assertions):
+                run_probe(("#define CHECK_ASSERTS\n" if assertions else "") + source,
+                          includes=[Path(__file__).resolve().parents[1] / "include"])

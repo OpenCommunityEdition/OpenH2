@@ -200,7 +200,8 @@ void havok_shapes_initialize_mopp_object_index_array()
 					{
 #ifdef OPENH2_NATIVE
 						/* port: keep the previous table until all active objects have been checked. */
-						match_assert(THIS_FILE, 227, pending.object_indexes_in_mopp[havok_mopp_index] == NONE);
+						if (pending.object_indexes_in_mopp[havok_mopp_index] != NONE)
+							throw std::runtime_error("Duplicate scenery MOPP index");
 						pending.object_indexes_in_mopp[havok_mopp_index] = object_index;
 #else
 						match_assert(THIS_FILE, 227, c_environment_surface_shape::get_object_array_index(havok_mopp_index)==NONE);
