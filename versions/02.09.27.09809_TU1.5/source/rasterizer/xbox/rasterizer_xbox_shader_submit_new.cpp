@@ -2407,6 +2407,21 @@ void c_shader_submission_interface_new::submit(long shader_index, long level_of_
 
 void c_shader_submission_interface_new::submit_bitmaps(s_tag_block_index const &bitmaps)
 {
+#ifdef OPENH2_NATIVE
+	/* port: check the template remappings against this shader and its bitmap slots. */
+	if (!bitmaps.count)
+		return;
+	if (!cache_file_tag_block_valid<s_shader_template_postprocess_remapping_new>(m_template_definition->remappings) ||
+		bitmaps.start_index + bitmaps.count > m_template_definition->remappings.count ||
+		!cache_file_tag_block_valid<s_shader_postprocess_bitmap_new>(m_shader_definition->bitmaps))
+		throw std::runtime_error("invalid shader bitmap table");
+	for (long index = 0; index < bitmaps.count; index++)
+	{
+		s_shader_template_postprocess_remapping_new const *binding = m_template_definition->get_remapping(bitmaps.start_index + index);
+		if (binding->bitmap.transform_index >= NUMBEROF(m_bitmaps) || binding->bitmap.source_index >= m_shader_definition->bitmaps.count)
+			throw std::runtime_error("invalid shader bitmap mapping");
+	}
+#endif
 	s_shader_postprocess_bitmap_new const *shader_bitmaps = m_shader_definition->get_bitmap(0);
 	s_shader_template_postprocess_remapping_new const *remapping = m_template_definition->get_remapping(bitmaps.start_index);
 
@@ -2670,6 +2685,34 @@ void c_shader_submission_interface_new::submit_shader_volatile_bitmap_state(long
 
 void c_shader_submission_interface_new::submit_volatile_bitmaps(s_tag_block_index const &parameter_references)
 {
+#ifdef OPENH2_NATIVE
+	/* port: validate all animated transforms before changing the bitmap state. */
+	if (!parameter_references.count)
+		return;
+	if (!cache_file_tag_block_valid<s_shader_postprocess_animated_parameter_reference>(m_shader_definition->animated_parameter_references) ||
+		parameter_references.start_index + parameter_references.count > m_shader_definition->animated_parameter_references.count ||
+		!cache_file_tag_block_valid<s_shader_postprocess_animated_parameter>(m_shader_definition->parameters) ||
+		!cache_file_tag_block_valid<s_shader_postprocess_overlay_reference>(m_shader_definition->overlay_references) ||
+		!cache_file_tag_block_valid<s_shader_postprocess_overlay_new>(m_shader_definition->overlays))
+		throw std::runtime_error("invalid bitmap transform tables");
+	for (long index = 0; index < parameter_references.count; index++)
+	{
+		s_shader_postprocess_animated_parameter_reference const *binding = m_shader_definition->get_parameter_reference(parameter_references.start_index + index);
+		if (binding->bitmap.transform_index >= NUMBEROF(m_bitmaps) || binding->bitmap.parameter_index >= m_shader_definition->parameters.count)
+			throw std::runtime_error("invalid bitmap parameter");
+
+		s_tag_block_index const &overlays = m_shader_definition->get_parameter(binding->bitmap.parameter_index)->overlay_references;
+		if (overlays.count && overlays.start_index + overlays.count > m_shader_definition->overlay_references.count)
+			throw std::runtime_error("invalid bitmap overlay range");
+		for (long j = 0; j < overlays.count; j++)
+		{
+			s_shader_postprocess_overlay_reference const *overlay = m_shader_definition->get_overlay_reference(overlays.start_index + j);
+			if (overlay->overlay_index < 0 || overlay->overlay_index >= m_shader_definition->overlays.count ||
+				overlay->type < 0 || overlay->type >= (long)NUMBEROF(m_bitmaps[0].transform))
+				throw std::runtime_error("invalid bitmap transform");
+		}
+	}
+#endif
 	if (parameter_references.count > 0)
 	{
 		s_shader_postprocess_animated_parameter_reference const *reference = m_shader_definition->get_parameter_reference(parameter_references.start_index);
@@ -2677,6 +2720,14 @@ void c_shader_submission_interface_new::submit_volatile_bitmaps(s_tag_block_inde
 		for (long i = 0; i < parameter_references.count; i++)
 		{
 			s_shader_postprocess_animated_parameter const *parameter = m_shader_definition->get_parameter(reference->bitmap.parameter_index);
+#ifdef OPENH2_NATIVE
+			/* port: an empty transform list has no first overlay. */
+			if (!parameter->overlay_references.count)
+			{
+				reference++;
+				continue;
+			}
+#endif
 			s_shader_postprocess_overlay_reference const *overlay_reference = m_shader_definition->get_overlay_reference(parameter->overlay_references.start_index);
 
 			for (long j = 0; j < parameter->overlay_references.count; j++)
@@ -2969,6 +3020,21 @@ void c_shader_submission_interface_new::submit_texture_states(s_tag_block_index 
 
 void c_shader_submission_interface_new::submit_textures(s_tag_block_index const &textures)
 {
+#ifdef OPENH2_NATIVE
+	/* port: a stage can take a local bitmap or an external texture. */
+	if (!textures.count)
+		return;
+	if (!cache_file_tag_block_valid<s_shader_pass_postprocess_texture_new>(m_shader_pass_definition->textures) ||
+		textures.start_index + textures.count > m_shader_pass_definition->textures.count)
+		throw std::runtime_error("invalid shader texture table");
+	for (long index = 0; index < textures.count; index++)
+	{
+		s_shader_pass_postprocess_texture_new const *binding = m_shader_pass_definition->get_texture(textures.start_index + index);
+		if (binding->texture_stage_index >= NUMBEROF(m_textures) ||
+			binding->bitmap_parameter_index < NONE || binding->bitmap_parameter_index >= (long)NUMBEROF(m_bitmaps))
+			throw std::runtime_error("invalid shader texture mapping");
+	}
+#endif
 	s_shader_pass_postprocess_texture_new const *texture = m_shader_pass_definition->get_texture(textures.start_index);
 
 	for (long i = 0; i < textures.count; i++)
