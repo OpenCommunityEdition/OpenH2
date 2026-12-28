@@ -2,6 +2,11 @@
 
 #include "cseries/cseries.h"
 #include "cache/cache_files.h"
+#ifdef OPENH2_NATIVE
+/* port: validate the loaded zone data before changing multiplayer spawn settings. */
+#include "cache/cache_file_tag_blocks.h"
+#include <stdexcept>
+#endif
 #include "camera/observer.h"
 #include "cseries/cseries_errors.h"
 #include "game/game_engine.h"
@@ -83,10 +88,36 @@ void game_engine_build_spawn_zone_globals(void)
 {
 	s_game_globals *game_globals = scenario_get_game_globals();
 	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
+#ifdef OPENH2_NATIVE
+	/* port: the initial zone values come from the first runtime record. */
+	if ((unsigned long)multiplayer_globals % alignof(s_multiplayer_globals_definition) ||
+		global_tag_instances[DATUM_INDEX_TO_ABSOLUTE_INDEX(game_globals->multiplayer_globals.index)].size < (long)sizeof(*multiplayer_globals) ||
+		!multiplayer_globals->runtime.count ||
+		!cache_file_tag_block_valid<s_multiplayer_runtime_globals_definition>(multiplayer_globals->runtime))
+		throw std::runtime_error("invalid multiplayer runtime data");
+#endif
 	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&multiplayer_globals->runtime, 0, s_multiplayer_runtime_globals_definition);
 	scenario *scenario = global_scenario_get();
 	long dynamic_spawn_zone_index;
 
+#ifdef OPENH2_NATIVE
+	/* port: check every override before applying any heights, radii or weights. */
+	if (!scenario || !cache_file_tag_block_valid<s_scenario_spawn_data>(scenario->spawn_data))
+		throw std::runtime_error("invalid scenario spawn data");
+	if (scenario->spawn_data.count)
+	{
+		s_scenario_spawn_data const *spawn_data = TAG_BLOCK_GET_ELEMENT(&scenario->spawn_data, 0, s_scenario_spawn_data);
+		tag_block const &overloads = spawn_data->dynamic_spawn_overloads;
+		if (!cache_file_tag_block_valid<s_dynamic_spawn_zone_overload>(overloads))
+			throw std::runtime_error("invalid dynamic spawn zones");
+		for (long index = 0; index < overloads.count; index++)
+		{
+			short type = TAG_BLOCK_GET_ELEMENT(&overloads, index, s_dynamic_spawn_zone_overload)->dynamic_zone_type;
+			if (type < 0 || type >= k_number_of_dynamic_spawn_zones)
+				throw std::runtime_error("invalid dynamic spawn zone type");
+		}
+	}
+#endif
 	spawn_zone_globals.dynamic_spawn_zone_names = k_dynamic_spawn_zone_names;
 	spawn_zone_globals.lower_height = runtime_data->dynamic_spawn_lower_height;
 	spawn_zone_globals.upper_height = runtime_data->dynamic_spawn_upper_height;
