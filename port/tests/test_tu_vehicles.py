@@ -119,6 +119,14 @@ struct scenario { tag_block ai_squads, ai_squad_groups, ai_mission_dialogue_scen
         section("ai/ai_dialogue.h", "struct vocalization\n", "\n};"),
         section("ai/ai_dialogue.h", "struct ai_dialogue_definitions\n", "\n};"),
         section("ai/ai_dialogue.cpp", "bool ai_dialogue_definitions_valid("),
+        section("tag_files/tag_group_tags.h", "#define COLLISION_MODEL_DEFINITION_TAG ", "\n"),
+        section("physics/collision_bsp_definitions.h", "enum\n{\n\tMAXIMUM_VERTICES_PER_COLLISION_SURFACE", "\n};"),
+        "typedef unsigned short word; struct real_plane3d { real plane[4]; };",
+        section("math/real_math.h", "union real_point3d\n", "\n};"),
+        *(section("physics/collision_bsp_definitions.h", "struct " + name + "\n", "\n};")
+          for name in ("bsp3d", "bsp2d", "collision_bsp", "collision_surface", "collision_edge", "collision_vertex")),
+        section("physics/collision_model_definitions.h", "enum\n{\n\tk_maximum_collision_model_nodes", "\n\tcollision_bsp bsp;\n};"),
+        section("physics/collision_model_definitions.cpp", "bool collision_model_definition_valid("),
         section(scenario, "static bool scenario_definitions_valid("),
         section(scenario, "bool scenario_load("),
     ))
@@ -200,6 +208,81 @@ int main()
 	assert(scenario_load("test") && fixups == 2 && unloads == 6);
 }
 """)
+
+    def test_collision_models(self):
+        unit = "physics/collision_models.cpp"
+        run_probe("\n".join((
+            "#include <stdexcept>\n#include <string.h>",
+            scenario_source(),
+            section("models/model_definitions.h", "struct s_model_region\n", "\n\tbyte pad07;\n};"),
+            section("physics/collision_models.h", "struct collision_model_bsp_iterator\n", "\n};"),
+            r"""
+#define match_assert(file, line, condition) assert(condition)
+#define csmemset memset
+#define csmemcpy memcpy
+#define MIN(x, y) ((x) < (y) ? (x) : (y))
+struct s_model_definition { tag_block runtime_regions; };
+""",
+            section(unit, "void collision_model_bsp_iterator_new("),
+            section(unit, "bool collision_model_bsp_iterator_next("),
+            r"""
+int main()
+{
+	struct
+	{
+		cache_file_tags_header tags;
+		collision_model_definition definition;
+		collision_model_region regions[MAXIMUM_REGIONS_PER_MODEL];
+		collision_model_permutation permutation;
+		collision_model_bsp bsp;
+		s_model_region region;
+		s_model_permutation mapping;
+		long physics[k_collision_bsp_physics_definition_size / sizeof(long)];
+	} map = {};
+	tags = &map.tags;
+	header = {sizeof(map), sizeof(map) - sizeof(map.tags)};
+	loaded = true;
+	global_tag_instances[1] = {COLLISION_MODEL_DEFINITION_TAG, 1, &map.definition, sizeof(map.definition)};
+	constexpr long last = MAXIMUM_REGIONS_PER_MODEL - 1;
+	map.definition.regions = {MAXIMUM_REGIONS_PER_MODEL, map.regions};
+	map.definition.nodes.count = 1;
+	map.regions[last].permutations = {1,&map.permutation};
+	map.permutation.bsps = {1,&map.bsp};
+	map.bsp.bsp.bsp3d.nodes.count = 1;
+	assert(scenario_load("test"));
+	map.permutation.bsp_physics = {2,map.physics};
+	assert(!scenario_load("test"));
+	map.permutation.bsp_physics = {1,map.physics + 1};
+	assert(!scenario_load("test"));
+	map.permutation.bsp_physics.address = map.physics;
+	map.definition.regions.count++;
+	assert(!scenario_load("test"));
+	map.definition.regions.count--;
+	map.bsp.node_index = map.definition.nodes.count;
+	assert(!scenario_load("test"));
+	map.bsp.node_index = 0;
+	assert(scenario_load("test") && unloads == 4 && fixups == 2);
+
+	collision_model_bsp_iterator iterator;
+	s_model_definition model = {{1,&map.region}};
+	map.region.permutations = {1,&map.mapping};
+	char indices[MAXIMUM_REGIONS_PER_MODEL] = {};
+	auto begin = [&]() { collision_model_bsp_iterator_new(&iterator, &model, &map.definition, indices); };
+	map.region.collision_region_index = NONE;
+	begin();
+	assert(!collision_model_bsp_iterator_next(&iterator));
+	map.region.collision_region_index = MAXIMUM_REGIONS_PER_MODEL;
+	bool rejected = false;
+	try { begin(); }
+	catch (std::runtime_error const &) { rejected = true; }
+	assert(rejected);
+	map.region.collision_region_index = last;
+	begin();
+	assert(collision_model_bsp_iterator_next(&iterator) && iterator.bsp == &map.bsp.bsp);
+	assert(!collision_model_bsp_iterator_next(&iterator));
+}
+""",
+        )))
 
     def test_first_person_nodes(self):
         run_probe(scenario_source() + r"""

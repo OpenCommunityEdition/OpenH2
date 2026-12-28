@@ -60,6 +60,10 @@ struct collision_model_pathfinding_sphere
 
 /* ---------- prototypes */
 
+#ifdef OPENH2_NATIVE
+/* port: validate all BSP references before fixing up the first one. */
+bool collision_model_definition_valid(collision_model_definition const *model, long size);
+#endif
 void collision_model_fixup(long collision_model_definition_index);
 void collision_model_flag_deterministic_nodes(long collision_model_definition_index, c_static_flags<k_maximum_collision_model_nodes> *flags);
 
