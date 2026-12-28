@@ -98,6 +98,8 @@
 #ifdef OPENH2_NATIVE
 /* port: check the loaded object name table. */
 #include "cache/cache_file_tag_blocks.h"
+/* port: stop if restored object storage cannot describe the expected arrays. */
+#include <stdexcept>
 #endif
 
 /* ---------- constants */
@@ -1402,6 +1404,46 @@ void c_object_identifier::clear()
 	m_unique_id = NONE;
 }
 
+#ifdef OPENH2_NATIVE
+/* port: validate the concrete type before placement and the block sizes before narrowing them to shorts. */
+static bool object_definition_blocks_valid(long definition_index)
+{
+	object_definition const *definition = (object_definition const *)tag_try_and_get_unsafe(OBJECT_DEFINITION_TAG, definition_index);
+	if (!definition || (unsigned long)definition % alignof(object_definition))
+		return false;
+	cache_file_tag_instance const &instance = global_tag_instances[DATUM_INDEX_TO_ABSOLUTE_INDEX(definition_index)];
+	if (instance.size < (long)sizeof(*definition))
+		return false;
+
+	_object_definition const &object = definition->object;
+	if (object.type < 0 || object.type >= NUMBER_OF_OBJECT_TYPES ||
+		object_type_definition_get((e_object_type)object.type)->group_tag != instance.group_tag ||
+		!cache_file_tag_block_valid<object_attachment_definition>(object.attachments) ||
+		!cache_file_tag_block_valid<object_change_color_definition>(object.change_colors) ||
+		object.attachments.count > SHORT_MAX / (long)sizeof(s_object_attachment) ||
+		object.change_colors.count > SHORT_MAX / (long)(2 * sizeof(real_rgb_color)))
+		return false;
+
+	if (object.model.index == NONE)
+		return true;
+	s_model_definition const *model = (s_model_definition const *)tag_try_and_get_unsafe(MODEL_DEFINITION_TAG, object.model.index);
+	if (!model || (unsigned long)model % alignof(s_model_definition) ||
+		global_tag_instances[DATUM_INDEX_TO_ABSOLUTE_INDEX(object.model.index)].size < (long)sizeof(*model) ||
+		model->runtime_nodes.count > MAXIMUM_NODES_PER_MODEL || model->runtime_regions.count > MAXIMUM_REGIONS_PER_MODEL ||
+		!cache_file_tag_block_valid<s_model_node>(model->runtime_nodes) ||
+		!cache_file_tag_block_valid<s_model_region>(model->runtime_regions) ||
+		!cache_file_tag_block_valid<s_model_damage_info>(model->damage_info))
+		return false;
+	if (model->damage_info.count)
+	{
+		tag_block const &sections = ((s_model_damage_info const *)model->damage_info.address)->damage_sections;
+		if (!cache_file_tag_block_valid<s_model_damage_section>(sections) || sections.count > SHORT_MAX / (long)sizeof(object_damage_section))
+			return false;
+	}
+	return true;
+}
+#endif
+
 long object_new(object_placement_data *data)
 {
 	long object_index = NONE;
@@ -1413,6 +1455,11 @@ long object_new(object_placement_data *data)
 	match_assert_valid_real_vector3d(THIS_FILE, 1813, &data->translational_velocity);
 	match_assert(THIS_FILE, 1814, data->scale>0.0f);
 
+#ifdef OPENH2_NATIVE
+	/* port: placement can dispatch to the concrete type before allocating the datum. */
+	if (data->definition_index != NONE && !object_definition_blocks_valid(data->definition_index))
+		return NONE;
+#endif
 	if (!TEST_BIT(data->flags, _new_object_exact_placement_bit) && data->definition_index != NONE)
 	{
 		object_type_adjust_placement(data);
@@ -2210,6 +2257,12 @@ real_matrix4x3 *object_get_node_matrices(long object_index, long *out_node_count
 	object_datum *object = object_get(object_index);
 
 	match_assert(THIS_FILE, 2845, out_node_count);
+#ifdef OPENH2_NATIVE
+	/* port: restored matrices must fit the TU node scratch space. */
+	long bytes = object->object.node_matrices.size;
+	if (bytes < 0 || bytes % sizeof(real_matrix4x3) || bytes / sizeof(real_matrix4x3) > MAXIMUM_NODES_PER_MODEL)
+		throw std::runtime_error("invalid object node storage");
+#endif
 
 	return (real_matrix4x3 *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &object->object.node_matrices, sizeof(real_matrix4x3), out_node_count);
 }
@@ -3126,6 +3179,12 @@ void object_get_region_information(long object_index, long *region_count, char *
 	char *char_data;
 
 	match_assert(THIS_FILE, 4003, region_count);
+#ifdef OPENH2_NATIVE
+	/* port: restored region arrays must fit the TU permutation scratch space. */
+	long bytes = object->object.region_information.size;
+	if (bytes < 0 || bytes % k_storage_per_region || bytes / k_storage_per_region > MAXIMUM_REGIONS_PER_MODEL)
+		throw std::runtime_error("invalid object region storage");
+#endif
 
 	char_data = (char *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &object->object.region_information, sizeof(char), region_count);
 	*region_count = *region_count / k_storage_per_region;
@@ -4518,6 +4577,13 @@ bool object_header_block_allocate(long object_index, short block_reference_offse
 	object_header_datum *object_header = object_header_get(object_index);
 	bool success = false;
 
+#ifdef OPENH2_NATIVE
+	/* port: account for the padding that the pool reserves, even for an aligned block. */
+	if (size < 0 || alignment_bits < 0 || alignment_bits >= 8 || block_reference_offset < 0 ||
+		block_reference_offset + (long)sizeof(object_header_block_reference) > object_header->data_size ||
+		(size && size + MASK(alignment_bits) > SHORT_MAX - object_header->data_size))
+		return false;
+#endif
 	match_assert(THIS_FILE, 5673, size>=0);
 	match_assert(THIS_FILE, 5674, object_header->data_size+size<=SHORT_MAX);
 	match_assert(THIS_FILE, 5675, alignment_bits>=0 && alignment_bits<8);
