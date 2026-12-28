@@ -96,7 +96,8 @@ static struct
 } map;
 static cache_file_tag_instance *global_tag_instances;
 static bool writable, readable;
-static long reads;
+static long reads, flushes;
+static void geometry_cache_flush_tag(long) { assert(writable); flushes++; }
 static void cache_files_enable_writes() { assert(!writable); writable = true; }
 static void cache_files_disable_writes() { assert(writable); writable = false; }
 static bool cache_file_blocking_read(long, long, long size, void *out)
@@ -116,6 +117,7 @@ enum { _error_silent = 1 };
             section(cache, "static cache_file_tag_instance *cache_file_tag_instance_get(long tag_index)\n{"),
             section(cache, "static bool cache_file_structure_bsp_reference_valid("),
             section(cache, "bool scenario_structure_bsp_load("),
+            section(cache, "void scenario_structure_bsp_unload("),
             r"""
 int main()
 {
@@ -146,6 +148,7 @@ int main()
 	data.structure.cluster_portals = {1, &data.portal};
 	data.portal.cluster_indices[1] = 1;
 	data.portal.vertices = {NUMBEROF(data.vertices), data.vertices};
+	data.clusters[0].weather_palette_index = data.clusters[1].weather_palette_index = NONE;
 	data.clusters[0].portal_indices = {1, &data.link};
 	data.clusters[1].instanced_geometry_indices = {1, &data.instance_index};
 
@@ -155,6 +158,16 @@ int main()
 		assert(!writable && !g_cache_file_globals.structure_bsp_header);
 		assert(!global_tag_instances[0].base_address && !global_tag_instances[1].base_address);
 	};
+	readable = true;
+	assert(scenario_structure_bsp_load(0, &reference));
+	assert(!writable && cache.structure_bsp_header == &data.header);
+	assert(!scenario_structure_bsp_load(0, &reference) && reads == 1);
+	assert(slots[0].base_address == &data.structure && slots[1].base_address == &data.lightmap);
+	scenario_structure_bsp_unload(0, &reference);
+	assert(!writable && flushes == 2 && !cache.structure_bsp_header);
+	assert(!slots[0].base_address && !slots[1].base_address);
+	reads = 0;
+	readable = false;
 	reference.address = &map;
 	reject(&reference);
 	reference.address = &data;
@@ -192,7 +205,7 @@ int main()
 	data.instance_index = 1;
 	reject(&reference);
 	data.instance_index = 0;
-	data.clusters[1].weather_palette_index = NONE;
+	data.clusters[0].weather_palette_index = 0;
 	reject(&reference);
 	data.structure.weather_palette = {NUMBEROF(data.weather), data.weather};
 	data.clusters[0].weather_palette_index = k_maximum_visible_weather_systems;
@@ -233,6 +246,13 @@ int main()
 	assert(scenario_structure_bsp_load(0, &reference));
 	assert(!writable && cache.structure_bsp_header == &data.header);
 	assert(slots[0].base_address == &data.structure && slots[1].base_address == &data.lightmap);
+	scenario_structure_bsp_unload(0, &reference);
+	reference.structure_lightmap.index = NONE;
+	data.header.structure_lightmap = nullptr;
+	assert(scenario_structure_bsp_load(0, &reference));
+	assert(slots[0].base_address == &data.structure && !slots[1].base_address);
+	scenario_structure_bsp_unload(0, &reference);
+	assert(!writable && flushes == 5 && !cache.structure_bsp_header && !slots[0].base_address);
 }
 """,
         ))
