@@ -389,6 +389,12 @@ static void cache_hardware_format_character(e_character_data_index character_dat
 	{
 		s_font_character const *font_character = character_data_get_character(character_data_index);
 		bool characters_flushed = false;
+#ifdef OPENH2_NATIVE
+		/* port: decode before reserving space or evicting hardware characters. */
+		c_static_array<word, 4096> buffer;
+		if (!font_cache_get_pixels(character_data_index, &buffer))
+			return;
+#endif
 
 		match_assert(THIS_FILE, 638, font_character->bitmap_width<=k_hardware_character_cache_bitmap_width);
 		match_assert(THIS_FILE, 639, font_character->bitmap_height<=k_hardware_character_cache_bitmap_height);
@@ -457,8 +463,11 @@ static void cache_hardware_format_character(e_character_data_index character_dat
 
 		{
 			s_hardware_character *hardware_character = &hardware_character_cache_globals.hardware_character_data[hardware_character_cache_globals.write_index];
+#ifndef OPENH2_NATIVE
+			/* port: the native path checked the buffer before changing the cache. */
 			bool pixels_read = false;
 			c_static_array<word, 4096> buffer;
+#endif
 
 			character_data_set_hardware_block_index(character_data_index, hardware_character_cache_globals.write_index);
 			hardware_character->character_data_index = character_data_index;
@@ -469,8 +478,11 @@ static void cache_hardware_format_character(e_character_data_index character_dat
 			hardware_character->y1 = hardware_character->y0 + font_character->bitmap_height - 1;
 #endif
 
+#ifndef OPENH2_NATIVE
+			/* port: the native path already has the decoded pixels. */
 			pixels_read = font_cache_get_pixels(character_data_index, &buffer);
 			match_vassert(THIS_FILE, 725, pixels_read, "failed to read character pixels from font pixels file");
+#endif
 
 			{
 				c_profile_section_scoped profile_scope_font_cache_changed_rect(&profile_section_font_cache_changed_rect);
