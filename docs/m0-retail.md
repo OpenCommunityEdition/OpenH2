@@ -50,8 +50,8 @@ disc and temporary data local.
 | [Ranking and playlists](m0-network-services.md#tu-debug-ranking-and-playlists) | The TU and x86 checks agreed on 7,500 pairwise XP deltas, 50 skill entries, 49 demotion midpoints, 16 hopper slots, 116 playlist choices and 36 candidate comparisons. TU skill index 20 drops at 2,875 XP. |
 | [Queued map reads](m2-file-reads.md#tu-queued-map-reads) | The native worker read headers, retried after 256 KiB and handled short reads and failed seeks across 27 campaign and multiplayer maps. Repeated after restart with fresh handles. |
 | [Cache slots](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L417-L572) | `tag_files_open` reached `cached_map_files_open_all`. On a cold start TU resized all six simulated slots and requested one header write per slot. On a warm start TU read the disc header for **all six** slots. Changing only the cached checksum cleared the affected header in each case. Reopening with the correct header restored it. The [native worker](m2-file-reads.md#tu-persistent-slots) reproduced all six sets of dependent slot decisions after restart. The older [slot 1 rule](m2-file-reads.md#utility-drives-and-persistent-recovery) applies only to the September check. |
-| [Header and version](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L200-L273) | The original executable and x86 probe accepted all 30 headers. Both matched 21 synthetic cases covering signatures, version, build, name termination, scenario type and length boundaries. TU's header check accepts size zero. Keep the [disc reader](../port/src/cache/retail.cpp) checks on actual extents before reading data. |
-| [Tag loading](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L381-L573) | The harness invoked [scenario_load](../versions/02.09.27.09809_TU1.5/source/scenario/scenario.cpp#L200-L239) for the menu, 15 solo and 12 multiplayer maps. All 28 completed `scenario_tags_load`, [scenario_tags_fixup](../versions/02.09.27.09809_TU1.5/source/scenario/scenario.cpp#L1017-L1048) and unload. The two shared files served as dependencies. A short read of either debug name block made the load fail. TU closed the map and released the allocation before the next attempt. |
+| [Header and version](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L208-L281) | The original executable and x86 probe accepted all 30 headers. Both matched 21 synthetic cases covering signatures, version, build, name termination, scenario type and length boundaries. TU's header check accepts size zero. Keep the [disc reader](../port/src/cache/retail.cpp) checks on actual extents before reading data. |
+| [Tag loading](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L389-L581) | The harness invoked [scenario_load](../versions/02.09.27.09809_TU1.5/source/scenario/scenario.cpp#L207-L246) for the menu, 15 solo and 12 multiplayer maps. All 28 completed `scenario_tags_load`, [scenario_tags_fixup](../versions/02.09.27.09809_TU1.5/source/scenario/scenario.cpp#L1024-L1055) and unload. The two shared files served as dependencies. A short read of either debug name block made the load fail. TU closed the map and released the allocation before the next attempt. |
 | [Level geometry](#tu-structure-bsp-switches) | The TU replay switched through all 78 BSPs in the 28 scenarios. It checked failed reads, repeated selection, tag bindings and unload. |
 | [Read routing](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L306-L341) | With a solo slot open, the four high-bit selectors routed one sector fragment apiece to the active map, menu, multiplayer shared and campaign shared files. Each 512-byte result matched the disc at offset 2048. |
 | [String IDs](../versions/02.09.27.09809_TU1.5/source/tag_files/tag_groups.cpp#L132-L192) | The Xbox replay returned false after a short index read and true after a short data read. The [native check](../port/tests/test_tu_cache.py) requires both reads to complete and the table to validate before publishing the count. |
@@ -86,7 +86,7 @@ resource.
 ### TU structure BSP switches
 
 A structure BSP holds level geometry. The [startup replay](../port/tests/check_tu_startup.py)
-runs [the TU switch](../versions/02.09.27.09809_TU1.5/source/scenario/scenario.cpp#L624-L720)
+runs [the TU switch](../versions/02.09.27.09809_TU1.5/source/scenario/scenario.cpp#L631-L727)
 for every section in file order after the scenario tags load. It also runs
 with [native worker reads](m2-file-reads.md#tu-tag-reads-through-the-worker).
 The guest addresses come from the pinned executable. The [x86 check](../port/tests/tu_reads.cpp)
@@ -95,10 +95,10 @@ verifies the scenario and reference offsets against TU declarations.
 | Input | Observed in TU Debug on the reference disc |
 | --- | --- |
 | First index beyond the list | TU queried the active index, then rejected the request without reading data or preparing a switch. |
-| First BSP read shortened by 512 bytes | The [loader](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L575-L630) failed without publishing the header or binding the BSP tag. A full read then succeeded. |
+| First BSP read shortened by 512 bytes | The [loader](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L606-L676) failed without publishing the header or binding the BSP tag. A full read then succeeded. |
 | Select a different section | TU requested preparation, disposal and geometry flushes for the previous section before starting the new one and resetting time. The BSP, lightmap where present and collision addresses pointed into the loaded range. |
 | Select the same section again | No read, disposal, geometry flush or time reset. |
-| Select `NONE` | TU [released the tag bindings](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L632-L657) and cleared the active BSP, lightmap and collision pointers without another read. |
+| Select `NONE` | TU [released the tag bindings](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L678-L703) and cleared the active BSP, lightmap and collision pointers without another read. |
 
 For example, Cairo Station loaded six sections. The two Windows runs covered
 78 loads, 78 repeated selections, 28 rejected indices, 28 short transfers and

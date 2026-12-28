@@ -91,12 +91,14 @@ static s_cache_file_header const *cache_files_get_header() { return &header; }
         section("ai/ai_mission_dialogue.h", "struct ai_scene\n", "\n};"),
         section("ai/ai_mission_dialogue.h", "struct ai_scene_role\n", "\n};"),
         section("ai/ai_mission_dialogue.cpp", "enum\n{\n\tk_maximum_ai_scenes", "\n};"),
+        section("cseries/cseries.h", "#define SHORT_MAX ", "\n"),
         section("ai/squads.h", "struct squad_definition\n", "\n};"),
         section("ai/squads.h", "struct squad_group_definition\n", "\n};"),
         section("ai/squads.cpp", "#define k_maximum_squads", "\n\n"),
         r"""
 struct actor_starting_location_definition { long value; };
-struct scenario { tag_block ai_squads, ai_squad_groups, ai_mission_dialogue_scenes; };
+struct scenario_structure_bsp_reference { long value; };
+struct scenario { tag_block ai_squads, ai_squad_groups, ai_mission_dialogue_scenes, structure_bsp_references; };
 """,
         section("ai/squads.cpp", "bool squad_definitions_valid("),
         section("ai/ai_mission_dialogue.cpp", "bool mission_dialogue_scenes_valid("),
@@ -250,6 +252,9 @@ int main()
 	map.scenes[0].roles.count = k_maximum_scene_roles + 1;
 	assert(!scenario_load("test") && unloads == 8 && fixups == 2);
 	map.scenes[0].roles.count = 1;
+	map.definition.structure_bsp_references.count = 1;
+	assert(!scenario_load("test") && unloads == 9 && fixups == 2);
+	map.definition.structure_bsp_references.count = 0;
 	assert(scenario_load("test") && fixups == 3);
 }
 """)
