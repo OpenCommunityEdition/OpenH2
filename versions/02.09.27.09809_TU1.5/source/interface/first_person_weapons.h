@@ -34,6 +34,12 @@ struct render_first_person_model
 
 /* ---------- prototypes */
 
+#ifdef OPENH2_NATIVE
+/* port: check first-person resources before scenario fixup. */
+struct cache_file_tag_instance;
+bool first_person_weapon_nodes_valid(cache_file_tag_instance const *instance);
+#endif
+
 void first_person_weapon_apply_camera_effect(long user_index, real_matrix4x3 *camera_offset_matrix);
 long first_person_weapon_get_user_index(long weapon_index);
 short weapon_get_deterministic_first_person_animation_duration_ticks(long weapon_index, string_id animation_name, short mode);
