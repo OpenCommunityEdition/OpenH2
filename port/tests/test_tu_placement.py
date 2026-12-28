@@ -137,6 +137,11 @@ int main()
 	name.runtime_scenario_datum_index--;
 	assert(!object_name_placement_valid(&name, slot));
 	data.entries[127].header.name_index = slot;
+	name.runtime_object_type = NONE;
+	assert(!object_name_placement_valid(&name, slot));
+	name.runtime_object_type = NUMBER_OF_OBJECT_TYPES;
+	assert(!object_name_placement_valid(&name, slot));
+	name.runtime_object_type = _object_type_biped;
 	assert(object_name_placement_valid(&name, slot));
 	object_set_object_index_for_name_index(slot, 7);
 	assert(g_object_name_list[slot] == 7);

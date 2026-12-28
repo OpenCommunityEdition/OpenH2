@@ -3791,7 +3791,7 @@ static bool object_name_index_valid(short name_index)
 static bool object_name_placement_valid(scenario_object_name const *name, short name_index)
 {
 	long index = name->runtime_scenario_datum_index;
-	if (index < 0)
+	if (index < 0 || name->runtime_object_type < 0 || name->runtime_object_type >= NUMBER_OF_OBJECT_TYPES)
 		return false;
 
 	long size;
