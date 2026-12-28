@@ -1558,6 +1558,11 @@ void unit_set_desired_grenade_type(long unit_index, short grenade_type)
 
 short unit_add_grenade_type_to_inventory(long unit_index, short grenade_type, short grenade_count)
 {
+#ifdef OPENH2_NATIVE
+	/* port: an invalid grant must leave the selected grenade and inventory unchanged. */
+	if (grenade_type < 0 || grenade_type >= k_unit_grenade_types_count || grenade_count < 0)
+		return 0;
+#endif
 	unit_datum *unit = unit_get(unit_index);
 
 	match_assert(THIS_FILE, 7030, grenade_count>=0);

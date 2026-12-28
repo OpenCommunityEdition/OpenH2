@@ -33,6 +33,10 @@
 #include "ai/squads.h"
 #include "ai/swarms.h"
 #include "cache/cache_files.h"
+#ifdef OPENH2_NATIVE
+/* port: variants belong to the current map. */
+#include "cache/cache_file_tag_blocks.h"
+#endif
 #include "creatures/creatures.h"
 #include "cseries/allocation.h"
 #include "cseries/cseries_errors.h"
@@ -510,6 +514,12 @@ string_id actor_select_character_variant(
 {
 	struct character_definition *character = character_definition_get(character_definition_index);
 	string_id result = _string_id_empty_string;
+#ifdef OPENH2_NATIVE
+	/* port: keep the list of tied variants within the selection array. */
+	if (character->variants.count > k_maximum_character_variants ||
+		!cache_file_tag_block_valid<character_variant>(character->variants))
+		return result;
+#endif
 	if (character->variants.count == 1)
 	{
 		character_variant *variant = TAG_BLOCK_GET_ELEMENT(&character->variants, 0, character_variant);
