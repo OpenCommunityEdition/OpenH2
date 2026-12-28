@@ -20,9 +20,11 @@ needed for the headers and scenario tags tested here.
 
 From the repository root with the [desktop compiler](m1-desktop-host.md#build-and-run),
 run `python -m unittest discover -s port/tests -p test_tu_cache.py`.
-Use `python3` on Linux. The [asset-free probe](../port/tests/test_tu_cache.py)
+Use `python3` on Linux. Windows CI runs the suite after selecting LLVM
+23.1.4 for the MSVC standard library. The [asset-free probe](../port/tests/test_tu_cache.py)
 compiles the original TU header checks, build comparison and string ID
-loader with isolated storage and read callbacks.
+loader with isolated storage and read callbacks. It also checks native
+tag lookups with a synthetic table.
 
 For the local [executable replay](../port/tests/check_tu_startup.py) use
 Unicorn 2.1.4, the ignored `orig/references/tu-1.5-debug/halo2debug.xbe`
