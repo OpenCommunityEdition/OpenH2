@@ -31,6 +31,9 @@ builds pinned SDL3 and checks the x86 ABI. Run from the repository root.
    `Z_PREFIX`, `DEF_MEM_LEVEL=8` and the TU aliases for `zlibVersion` and
    `zError`. The driver checks the resulting `z_deflate`, `z_inflate`,
    `blam_zlibVersion` and `blam_zError` definitions in the x86 objects.
+   The [TU read test](../port/tests/tu_reads.cpp) uses the original fixed pool,
+   compressor and decoder to check a round trip and a successful retry
+   after a failed read. Native callers receive a byte count only on success.
    Linux moves enum definitions from this same tree into a temporary
    prefix to preserve the original declarations.
 2. Count complete i386 objects in `objects` that correspond to `units`.

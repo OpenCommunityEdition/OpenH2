@@ -295,6 +295,7 @@ def tu_reads():
                    root=PORT),
         tu_section("shell/shell.h", "#define BUILD_NUMBER", "\n"),
         tu_section(CSERIES, "void *csmemcpy("),
+        tu_section(CSERIES, "void *csmemmove("),
         # TU defines these two debug wrappers after undoing the C runtime macros.
         '#pragma push_macro("strlen")', "#undef strlen", tu_section(CSERIES, "unsigned int strlen_debug("),
         '#pragma pop_macro("strlen")',
@@ -383,7 +384,9 @@ def check_tu_reads(directory, compiled, cpp, sdl, library, unicode_object):
     (directory / "tu_reads.inc").write_text(tu_reads(), encoding="utf-8")
     (directory / "async_queue.inc").write_text(queue(tu=True), encoding="utf-8")
     exe = directory / ("tu_reads.exe" if WINDOWS else "tu_reads")
-    paths = [*TU_MEMORY, *MANIFEST["files"], "cseries/async_task_buffer.cpp"]
+    paths = [*TU_MEMORY, *MANIFEST["files"], "cseries/async_task_buffer.cpp",
+             "memory/data_compress.cpp", "memory/memory_pool.cpp", "zlib/blam_zlib_memory.cpp"]
+    paths.extend(path for path in compiled if path.startswith("zlib/") and path.endswith(".c") and path != "zlib/zip.c")
     objects = [compiled[path] for path in paths]
     objects.append(unicode_object)
     for source in (PORT / "src/cseries/async_io.cpp", PORT / SAVED_IO, PORT / PLAYER_STORAGE,
