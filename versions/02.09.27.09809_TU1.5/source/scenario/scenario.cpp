@@ -2,7 +2,10 @@
 
 #include "cseries/cseries.h"
 #ifdef OPENH2_NATIVE
-/* port: check animation graphs and first-person resources in the existing tag pass. */
+/* port: check authored definitions in the existing tag pass. */
+#include "ai/ai_dialogue.h"
+#include "ai/ai_mission_dialogue.h"
+#include "ai/squads.h"
 #include "animations/animation_definitions.h"
 #include "interface/first_person_weapons.h"
 #endif
@@ -153,6 +156,22 @@ static bool scenario_definitions_valid(void)
 		if (index != iterator.iterator.absolute_index - 1)
 			return false;
 		cache_file_tag_instance const *instance = &global_tag_instances[index];
+		if (instance->group_tag == AI_DIALOGUE_DEFINITION_TAG)
+		{
+			ai_dialogue_definitions const *definition = (ai_dialogue_definitions const *)instance->base_address;
+			if (!definition || instance->size < (long)sizeof(*definition) || (unsigned long)definition % alignof(ai_dialogue_definitions) ||
+				!ai_dialogue_definitions_valid(definition))
+				return false;
+			continue;
+		}
+		if (instance->group_tag == SCENARIO_GROUP_TAG)
+		{
+			scenario const *definition = (scenario const *)instance->base_address;
+			if (!definition || instance->size < (long)sizeof(*definition) || (unsigned long)definition % alignof(scenario) ||
+				!squad_definitions_valid(definition) || !mission_dialogue_scenes_valid(definition))
+				return false;
+			continue;
+		}
 		if (instance->group_tag == MODEL_ANIMATION_GRAPH_TAG)
 		{
 			if (!animation_graph_nodes_valid((c_model_animation_graph const *)instance->base_address, instance->size))

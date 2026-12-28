@@ -218,6 +218,11 @@ struct s_data_array;
 
 /* ---------- prototypes */
 
+#ifdef OPENH2_NATIVE
+/* port: check authored AI data during scenario loading. */
+bool ai_dialogue_definitions_valid(ai_dialogue_definitions const *definition);
+#endif
+
 ai_dialogue_definitions *ai_dialogue_globals_get(void);
 short ai_dialogue_get_involuntary_vocalization_index(short type);
 void ai_dialogue_started(long unit_index, short priority, short vocalization_index, long record_index, ai_information_packet *ai_packet);

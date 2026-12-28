@@ -35,6 +35,12 @@ struct ai_scene_role
 
 /* ---------- prototypes */
 
+#ifdef OPENH2_NATIVE
+/* port: check authored AI data during scenario loading. */
+struct scenario;
+bool mission_dialogue_scenes_valid(scenario const *scenario);
+#endif
+
 void mission_dialogue_initialize(void);
 void mission_dialogue_initialize_for_new_map(void);
 bool mission_dialogue_start_scene(string_id scene_name, long cs_index, long ai_index0, long ai_index1, long ai_index2);

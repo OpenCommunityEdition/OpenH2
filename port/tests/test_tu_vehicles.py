@@ -87,6 +87,24 @@ static s_cache_file_header const *cache_files_get_header() { return &header; }
         f'#include "{(Path(__file__).resolve().parents[1] / "include/cache/cache_file_tag_blocks.h").as_posix()}"',
         section("interface/first_person_weapons.cpp", "static bool first_person_weapon_model_valid("),
         section("interface/first_person_weapons.cpp", "bool first_person_weapon_nodes_valid("),
+        section("tag_files/tag_group_tags.h", "#define SCENARIO_GROUP_TAG ", "\n"),
+        section("ai/ai_mission_dialogue.h", "struct ai_scene\n", "\n};"),
+        section("ai/ai_mission_dialogue.h", "struct ai_scene_role\n", "\n};"),
+        section("ai/ai_mission_dialogue.cpp", "enum\n{\n\tk_maximum_ai_scenes", "\n};"),
+        section("ai/squads.h", "struct squad_definition\n", "\n};"),
+        section("ai/squads.h", "struct squad_group_definition\n", "\n};"),
+        section("ai/squads.cpp", "#define k_maximum_squads", "\n\n"),
+        r"""
+struct actor_starting_location_definition { long value; };
+struct scenario { tag_block ai_squads, ai_squad_groups, ai_mission_dialogue_scenes; };
+""",
+        section("ai/squads.cpp", "bool squad_definitions_valid("),
+        section("ai/ai_mission_dialogue.cpp", "bool mission_dialogue_scenes_valid("),
+        section("ai/ai_dialogue.h", "#define AI_DIALOGUE_DEFINITION_TAG ", "\n"),
+        section("ai/ai_dialogue.h", "enum\n{\n\tk_max_vocalizations", "\n};"),
+        section("ai/ai_dialogue.h", "struct vocalization\n", "\n};"),
+        section("ai/ai_dialogue.h", "struct ai_dialogue_definitions\n", "\n};"),
+        section("ai/ai_dialogue.cpp", "bool ai_dialogue_definitions_valid("),
         section(scenario, "static bool scenario_definitions_valid("),
         section(scenario, "bool scenario_load("),
     ))
@@ -178,6 +196,91 @@ int main()
 	assert(!scenario_load("test") && unloads == 6 && fixups == 2);
 	map.player.first_person_hands.index = NONE;
 	assert(scenario_load("test") && fixups == 3);
+}
+""")
+
+    def test_squads_and_scenes(self):
+        run_probe(scenario_source() + r"""
+int main()
+{
+	struct
+	{
+		cache_file_tags_header tags;
+		scenario definition;
+		squad_definition squads[k_maximum_squads];
+		squad_group_definition groups[k_maximum_squad_groups];
+		actor_starting_location_definition starts[k_maximum_starting_locations];
+		ai_scene scenes[k_maximum_ai_scenes];
+		ai_scene_role roles[k_maximum_scene_roles];
+	} map = {};
+	loaded = true;
+	tags = &map.tags;
+	header = {sizeof(map), sizeof(map) - sizeof(map.tags)};
+	global_tag_instances[1] = {SCENARIO_GROUP_TAG, 1, &map.definition, sizeof(map.definition)};
+	assert(scenario_load("test") && fixups == 1);
+	map.definition.ai_squads = {k_maximum_squads, map.squads};
+	map.definition.ai_squad_groups = {k_maximum_squad_groups, map.groups};
+	map.groups[0].parent_index = NONE;
+	map.squads[0].parent_index = k_maximum_squad_groups - 1;
+	map.squads[0].starting_locations = {k_maximum_starting_locations, map.starts};
+	map.definition.ai_mission_dialogue_scenes = {k_maximum_ai_scenes, map.scenes};
+	for (ai_scene &scene : map.scenes)
+		scene.roles = {k_maximum_scene_roles, map.roles};
+	assert(scenario_load("test") && fixups == 2);
+	map.squads[0].starting_locations.count++;
+	assert(!scenario_load("test") && unloads == 1);
+	map.squads[0].starting_locations.count--;
+	map.squads[0].parent_index++;
+	assert(!scenario_load("test") && unloads == 2);
+	map.squads[0].parent_index = NONE;
+	map.groups[0].parent_index = k_maximum_squad_groups;
+	assert(!scenario_load("test") && unloads == 3);
+	map.groups[0].parent_index = NONE;
+	map.definition.ai_squad_groups.count++;
+	assert(!scenario_load("test") && unloads == 4);
+	map.definition.ai_squad_groups.count--;
+	map.definition.ai_squads.count++;
+	assert(!scenario_load("test") && unloads == 5);
+	map.definition.ai_squads.count--;
+	map.definition.ai_mission_dialogue_scenes.count++;
+	assert(!scenario_load("test") && unloads == 6);
+	map.definition.ai_mission_dialogue_scenes.count--;
+	map.scenes[0].roles.count = 0;
+	assert(!scenario_load("test") && unloads == 7);
+	map.scenes[0].roles.count = k_maximum_scene_roles + 1;
+	assert(!scenario_load("test") && unloads == 8 && fixups == 2);
+	map.scenes[0].roles.count = 1;
+	assert(scenario_load("test") && fixups == 3);
+}
+""")
+
+    def test_dialogue_vocalizations(self):
+        run_probe(scenario_source() + r"""
+int main()
+{
+	struct
+	{
+		cache_file_tags_header tags;
+		ai_dialogue_definitions definition;
+		vocalization lines[k_max_vocalizations];
+	} map = {};
+	loaded = true;
+	tags = &map.tags;
+	header = {sizeof(map), sizeof(map) - sizeof(map.tags)};
+	global_tag_instances[1] = {AI_DIALOGUE_DEFINITION_TAG, 1, &map.definition, sizeof(map.definition)};
+	map.definition.vocalizations = {k_max_vocalizations, map.lines};
+	for (short index = 0; index < k_max_vocalizations; index++)
+		map.lines[index].parent_index = index - 1;
+	assert(scenario_load("test") && fixups == 1);
+	map.definition.vocalizations.count++;
+	assert(!scenario_load("test") && unloads == 1);
+	map.definition.vocalizations.count--;
+	map.lines[0].parent_index = k_max_vocalizations;
+	assert(!scenario_load("test") && unloads == 2);
+	map.lines[0].parent_index--;
+	assert(!scenario_load("test") && unloads == 3 && fixups == 1);
+	map.lines[0].parent_index = NONE;
+	assert(scenario_load("test") && fixups == 2);
 }
 """)
 
