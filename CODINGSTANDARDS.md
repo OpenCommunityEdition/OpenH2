@@ -180,7 +180,7 @@ relevant guide, test or concise code comment.
 - When writing C or C++ for the port, read a nearby TU 1.5 Debug implementation and
   trace a caller. Match its declaration order, indentation, braces, section
   headings and comment style. Use the original names and units at the
-  game interface. For example, keep [`pitch_in_cents`](versions/02.09.27.09809_TU1.5/source/sound/sound_manager.cpp#L2294-L2303)
+  game interface. For example, keep [`pitch_in_cents`](versions/02.09.27.09809_TU1.5/source/sound/sound_manager.cpp#L2314-L2323)
   in cents until the audio service converts it to a playback rate.
 - Keep original names for functions, macros, constants, types, fields and
   variables. Use the same engine term for the same thing at every call site.

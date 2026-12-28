@@ -26,6 +26,11 @@
 #include "sound/sound_math.h"
 #include "sound/sound_playback_controller.h"
 #include "tag_files/tag_files.h"
+#ifdef OPENH2_NATIVE
+/* port: verify the loaded loop before assigning its playback state. */
+#include "cache/cache_file_tag_blocks.h"
+#include <stdexcept>
+#endif
 #include "toolbox/misc_helpers.h"
 
 /* ---------- constants */
@@ -361,6 +366,25 @@ inline long c_track_sound_iterator::get_index() const
 
 /* ---------- code */
 
+#ifdef OPENH2_NATIVE
+/* port: each track and detail gets a fixed slot in the looping sound datum. */
+static void looping_sound_check_definition(looping_sound_definition const *definition)
+{
+	if (definition->tracks.count > k_maximum_tracks_per_looping_sound ||
+		definition->details.count > k_maximum_details_per_looping_sound ||
+		!cache_file_tag_block_valid<looping_sound_track>(definition->tracks) ||
+		!cache_file_tag_block_valid<looping_sound_detail>(definition->details))
+		throw std::runtime_error("Invalid looping sound definition");
+}
+
+/* port: the mix uses one slot per overlapping pitch range. */
+static void looping_sound_check_pitch_range(long count, long index)
+{
+	if (count < 0 || count > MAXIMUM_PITCH_RANGES_PER_SOUND || (index != NONE && (index < 0 || index >= count)))
+		throw std::runtime_error("Invalid looping sound pitch range");
+}
+#endif
+
 bool looping_sound_initialize(void)
 {
 	match_assert(THIS_FILE, 408, !g_looping_sound_data);
@@ -434,6 +458,10 @@ bool sound_refresh_looping(long definition_index, unsigned long playback_flags, 
 		if (sound_is_active())
 		{
 			looping_sound_definition *definition_a = looping_sound_definition_get(definition_index);
+#ifdef OPENH2_NATIVE
+			/* port: check tracks and details before allocating or refreshing a loop. */
+			looping_sound_check_definition(definition_a);
+#endif
 			bool synchronize_on_definition = in_source->spatialization_mode != _sound_spatialization_mode_none && TEST_BIT(definition_a->flags, _looping_sound_combine_all_3d_instances_bit);
 			long loop_identifier = synchronize_on_definition ? create_sound_identifier(definition_index, _sound_identifier_definition) : identifier;
 			long loop_index = looping_sound_find(definition_index, loop_identifier);
@@ -938,6 +966,10 @@ void process_looping_sounds(bool game_sound_updated_this_frame)
 		else
 		{
 			looping_sound_definition *definition = looping_sound_definition_get(loop->definition_index);
+#ifdef OPENH2_NATIVE
+			/* port: bound the complete loop before walking its slots. */
+			looping_sound_check_definition(definition);
+#endif
 
 			for (long track_index = 0; track_index < definition->tracks.count; track_index++)
 			{
@@ -969,6 +1001,11 @@ void process_looping_sounds(bool game_sound_updated_this_frame)
 						sound_datum const *primary_sound = sound_get(track->primary_sound_index);
 						long active_sound_definition_index = primary_sound->definition_index;
 						s_cache_file_sound_definition *definition = sound_definition_get(active_sound_definition_index);
+#ifdef OPENH2_NATIVE
+						/* port: validate the range before selecting a new pitch. */
+						if (TEST_BIT(definition->flags, _sound_definition_overlapping_pitch_ranges_bit))
+							looping_sound_check_pitch_range(sound_definition_get_pitch_range_count(definition), primary_sound->pitch_range_index);
+#endif
 						real pitch = sound_definition_map_pitch(definition, primary_sound->pitch, track->pitch_scale);
 						c_sound_playback_controller *controller = sound_playback_controller_get(loop->playback_controller_index);
 						unsigned long frame_random_seed = controller->get_random_seed();
@@ -995,6 +1032,12 @@ void process_looping_sounds(bool game_sound_updated_this_frame)
 
 									if (sound->definition_index == active_sound_definition_index && sound->type == _sound_loop_track)
 									{
+#ifdef OPENH2_NATIVE
+										/* port: validate each active track before indexing the mix. */
+										if (sound->pitch_range_index == NONE)
+											throw std::runtime_error("Missing looping sound pitch range");
+										looping_sound_check_pitch_range(sound_definition_get_pitch_range_count(definition), sound->pitch_range_index);
+#endif
 										match_assert(THIS_FILE, 1223, pitch_range_sounds[sound->pitch_range_index]==NONE);
 
 										pitch_range_sounds[sound->pitch_range_index] = sound_index;

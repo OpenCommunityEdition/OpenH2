@@ -19,7 +19,7 @@ captures to test the probe's validation and reporting.
 Run `python port/build.py game --report-only` on desktop x86. The
 [isolated test](../port/tests/tu_audio.cpp) uses TU listener and location
 layouts, the original [matrix transform](../versions/02.09.27.09809_TU1.5/source/math/matrix_math.cpp#L546)
-and [Doppler calculation](../versions/02.09.27.09809_TU1.5/source/sound/sound_manager.cpp#L3347-L3363).
+and [Doppler calculation](../versions/02.09.27.09809_TU1.5/source/sound/sound_manager.cpp#L3367-L3383).
 The full sound manager still needs Xbox platform declarations. Run
 `python port/tests/check_tu_audio.py` locally with the [pinned TU
 executable and Unicorn](m0-retail.md#repeat-the-tu-checks) to repeat
@@ -50,8 +50,8 @@ intercepts disposal before resource release.
 
 The TU `DSPImage` section matches the [retail section](#spatial-routing-and-effects)
 in size and SHA-256. Loading effects, committing a scene and producing
-PCM remain open. Trace [ordinary](../versions/02.09.27.09809_TU1.5/source/sound/sound_manager.cpp#L2294-L2304)
-and [looping](../versions/02.09.27.09809_TU1.5/source/sound/looping_sound_manager.cpp#L1457-L1465)
+PCM remain open. Trace [ordinary](../versions/02.09.27.09809_TU1.5/source/sound/sound_manager.cpp#L2314-L2324)
+and [looping](../versions/02.09.27.09809_TU1.5/source/sound/looping_sound_manager.cpp#L1498-L1508)
 sources next. Check the playback controller, class and output factors,
 including zero, through [SetPitch](../versions/02.09.27.09809_TU1.5/source/sound/sound_dsound_xbox.cpp#L1581-L1612).
 Require a single shift and compare the resulting samples.
@@ -101,7 +101,7 @@ voices play, when they start and what pitch they request in TU Debug.
 Implement Xbox service semantics in `xbox/dsound.cpp`, signal processing
 in `audio/mixer.cpp` and device delivery in `audio/audio_output.cpp`.
 
-Integrate in stages through [TU sound_render](../versions/02.09.27.09809_TU1.5/source/sound/sound_manager.cpp#L504).
+Integrate in stages through [TU sound_render](../versions/02.09.27.09809_TU1.5/source/sound/sound_manager.cpp#L508).
 First verify voice limits, priority, packet completion and synchronised
 starts. Next verify immediate and deferred changes at the original scene
 commit, including listener selection and a single Doppler shift. Then
