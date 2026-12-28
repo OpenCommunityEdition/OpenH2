@@ -1168,9 +1168,28 @@ static bool geometry_cache_start_loading_block(geometry_block_info *block_info, 
 
 static bool geometry_cache_can_load_block(geometry_block_info *block_info)
 {
+#ifdef OPENH2_NATIVE
+	/* port: leave both protection pages outside the rounded transfer. */
+	if (!block_info || !xbox_geometry_cache_globals.cache || !xbox_geometry_cache_globals.cache_base_address ||
+		block_info->geometry_block_offset == NONE || !block_info->flags.test(_geometry_block_cached_bit))
+		return false;
+
+	long capacity = xbox_geometry_cache_globals.cache_size;
+	long size = block_info->geometry_block_size;
+	if (capacity <= 2 * k_geometry_cache_page_size || capacity > k_geometry_cache_large_size ||
+		size <= 0 || size > capacity - 2 * k_geometry_cache_page_size)
+		return false;
+
+	long allocation = align_up(size, k_geometry_cache_page_size_bits);
+	long transfer = cache_file_round_up_read_size(size);
+	long offset = cache_file_offset_make_not_shared(block_info->geometry_block_offset);
+	return allocation <= capacity - 2 * k_geometry_cache_page_size && transfer >= size &&
+		transfer <= allocation && cache_file_round_up_read_size(offset) == offset;
+#else
 	bool result = true;
 
 	return result;
+#endif
 }
 
 void geometry_cache_list_print_string(char *buffer, long buffer_size, long block_index)
