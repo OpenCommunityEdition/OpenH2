@@ -237,6 +237,9 @@ def tag_sections_source():
         "struct s_cache_file_structure_bsp_header;",
         section(cache, "static struct\n{\n\tbool tags_loaded;", "} g_cache_file_globals;"),
         section(cache, "static bool cache_file_tag_sections_valid("),
+        # Only the size and alignment of each TU root are needed here.
+        "struct alignas(4) scenario { byte data[992]; };",
+        "struct alignas(4) s_game_globals { byte data[644]; };",
         section(cache, "static bool cache_file_tags_header_valid("),
     ))
 
@@ -339,15 +342,15 @@ int main()
 int main()
 {
 	s_cache_file_header header = {};
-	header.size = 4096;
+	header.size = 5632;
 	header.tags_offset = 2048;
 	header.tags_header_size = 512;
-	header.tag_data_size = 512;
+	header.tag_data_size = 2048;
 	header.total_tags_size = 4096;
 	header.debug_tag_name_count = 2;
 	header.debug_tag_name_data_size = 4;
-	header.debug_tag_name_data_offset = 3072;
-	header.debug_tag_name_index_offset = 3584;
+	header.debug_tag_name_data_offset = 4608;
+	header.debug_tag_name_index_offset = 5120;
 	alignas(16) byte allocation[4096] = {};
 	assert(cache_file_tag_sections_valid(&header, sizeof(allocation)));
 	assert(!cache_file_tag_sections_valid(&header, sizeof(allocation) - 1));
@@ -365,8 +368,19 @@ int main()
 	tags->tag_count = header.debug_tag_name_count;
 	tags->scenario_tag_index = 0x10000;
 	tags->game_globals_tag_index = 0x20001;
-	tags->tag_instances[0] = {SCENARIO_GROUP_TAG, tags->scenario_tag_index, allocation + 3584, 256};
-	tags->tag_instances[1] = {GAME_GLOBALS_DEFINITION_TAG, tags->game_globals_tag_index, allocation + 3840, 256};
+	tags->tag_instances[0] = {SCENARIO_GROUP_TAG, tags->scenario_tag_index, allocation + 2048, sizeof(scenario)};
+	tags->tag_instances[1] = {GAME_GLOBALS_DEFINITION_TAG, tags->game_globals_tag_index, allocation + sizeof(allocation) - sizeof(s_game_globals), sizeof(s_game_globals)};
+	for (long index = 0; index < tags->tag_count; index++)
+	{
+		cache_file_tag_instance &instance = tags->tag_instances[index];
+		instance.size--;
+		assert(!cache_file_tags_header_valid(&header, tags));
+		instance.size++;
+		void *base = instance.base_address;
+		instance.base_address = allocation + 2049;
+		assert(!cache_file_tags_header_valid(&header, tags));
+		instance.base_address = base;
+	}
 	assert(cache_file_tags_header_valid(&header, tags));
 	tags->tag_instances[1].size++;
 	assert(!cache_file_tags_header_valid(&header, tags));

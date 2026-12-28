@@ -371,7 +371,7 @@ static bool cache_file_tags_header_valid(s_cache_file_header const *header, cach
 			return false;
 	}
 
-	auto valid_tag = [tags](long tag_index, unsigned long group_tag)
+	auto valid_tag = [tags](long tag_index, unsigned long group_tag, long minimum_size, long alignment)
 	{
 		long index = DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index);
 		if (index >= tags->tag_count)
@@ -379,10 +379,10 @@ static bool cache_file_tags_header_valid(s_cache_file_header const *header, cach
 
 		cache_file_tag_instance const *instance = tags->tag_instances + index;
 		return instance->tag_index == tag_index && instance->group_tag == group_tag &&
-			instance->base_address && instance->size > 0;
+			instance->base_address && !((unsigned long)instance->base_address % alignment) && instance->size >= minimum_size;
 	};
-	return valid_tag(tags->scenario_tag_index, SCENARIO_GROUP_TAG) &&
-		valid_tag(tags->game_globals_tag_index, GAME_GLOBALS_DEFINITION_TAG);
+	return valid_tag(tags->scenario_tag_index, SCENARIO_GROUP_TAG, sizeof(scenario), alignof(scenario)) &&
+		valid_tag(tags->game_globals_tag_index, GAME_GLOBALS_DEFINITION_TAG, sizeof(s_game_globals), alignof(s_game_globals));
 }
 #endif
 
