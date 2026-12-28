@@ -10,6 +10,10 @@
 #include "ai/character_definitions.h"
 #include "ai/cl_engine.h"
 #include "cache/cache_files.h"
+#ifdef OPENH2_NATIVE
+/* port: AI definitions use shared tag blocks. */
+#include "cache/cache_file_tag_blocks.h"
+#endif
 #include "cseries/cseries_errors.h"
 #include "game/game_globals.h"
 #include "memory/data.h"
@@ -114,6 +118,24 @@ static string_id get_default_mission_dialogue_sound_effect_id(void);
 unsigned long *g_scenes_played;
 
 /* ---------- public code */
+
+#ifdef OPENH2_NATIVE
+/* port: check the scene flags and role array limits before a mission starts. */
+bool mission_dialogue_scenes_valid(scenario const *scenario)
+{
+	tag_block const &scenes = scenario->ai_mission_dialogue_scenes;
+	if (scenes.count > k_maximum_ai_scenes || !cache_file_tag_block_valid<ai_scene>(scenes))
+		return false;
+	for (long index = 0; index < scenes.count; index++)
+	{
+		ai_scene const *scene = TAG_BLOCK_GET_ELEMENT(&scenes, index, ai_scene const);
+		if (scene->roles.count <= 0 || scene->roles.count > k_maximum_scene_roles ||
+			!cache_file_tag_block_valid<ai_scene_role>(scene->roles))
+			return false;
+	}
+	return true;
+}
+#endif
 
 void mission_dialogue_initialize(void)
 {

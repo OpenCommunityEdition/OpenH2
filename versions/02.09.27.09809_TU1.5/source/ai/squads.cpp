@@ -22,6 +22,10 @@
 #include "ai/swarms.h"
 #include "ai/zone.h"
 #include "cache/cache_files.h"
+#ifdef OPENH2_NATIVE
+/* port: AI definitions use shared tag blocks. */
+#include "cache/cache_file_tag_blocks.h"
+#endif
 #include "creatures/creature_definitions.h"
 #include "cseries/cseries_errors.h"
 #include "editor/editor_stubs.h"
@@ -140,6 +144,35 @@ static bool force_active_in_editor = true;
 #endif
 
 /* ---------- code */
+
+#ifdef OPENH2_NATIVE
+/* port: validate the squad data before creating datums or walking the parent lists. */
+bool squad_definitions_valid(scenario const *scenario)
+{
+	tag_block const &groups = scenario->ai_squad_groups;
+	tag_block const &squads = scenario->ai_squads;
+	if (groups.count > k_maximum_squad_groups || squads.count > k_maximum_squads ||
+		!cache_file_tag_block_valid<squad_group_definition>(groups) ||
+		!cache_file_tag_block_valid<squad_definition>(squads))
+		return false;
+
+	for (long index = 0; index < groups.count; index++)
+	{
+		short parent = TAG_BLOCK_GET_ELEMENT(&groups, index, squad_group_definition const)->parent_index;
+		if (parent != NONE && (parent < 0 || parent >= groups.count))
+			return false;
+	}
+	for (long index = 0; index < squads.count; index++)
+	{
+		squad_definition const *squad = TAG_BLOCK_GET_ELEMENT(&squads, index, squad_definition const);
+		if ((squad->parent_index != NONE && (squad->parent_index < 0 || squad->parent_index >= groups.count)) ||
+			squad->starting_locations.count > k_maximum_starting_locations ||
+			!cache_file_tag_block_valid<actor_starting_location_definition>(squad->starting_locations))
+			return false;
+	}
+	return true;
+}
+#endif
 
 void squads_initialize(void)
 {

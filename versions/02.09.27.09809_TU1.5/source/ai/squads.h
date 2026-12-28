@@ -268,6 +268,11 @@ struct squad_area_iterator
 
 /* ---------- prototypes */
 
+#ifdef OPENH2_NATIVE
+/* port: check authored AI data during scenario loading. */
+bool squad_definitions_valid(scenario const *scenario);
+#endif
+
 void squad_create(long squad_index, short scripted_starting_location_index, short count, bool callback, bool run_garbage_collection);
 void squad_area_iterator_new(squad_area_iterator *iterator, short squad_index, short area_type_flags, short area_type);
 short squad_area_iterator_next(squad_area_iterator *iterator);

@@ -21,6 +21,10 @@
 #include "ai/squads.h"
 #include "ai/styles.h"
 #include "cache/cache_files.h"
+#ifdef OPENH2_NATIVE
+/* port: AI definitions use shared tag blocks. */
+#include "cache/cache_file_tag_blocks.h"
+#endif
 #include "camera/observer.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/profile.h"
@@ -556,6 +560,27 @@ short g_vocalization_log_by_team[k_dialogue_team_count][k_max_vocalizations];
 short g_vocalization_log[k_max_vocalizations];
 
 /* ---------- code */
+
+#ifdef OPENH2_NATIVE
+/* port: vocalizations and their fallbacks share the team timer and log indices. */
+bool ai_dialogue_definitions_valid(ai_dialogue_definitions const *definition)
+{
+	tag_block const &vocalizations = definition->vocalizations;
+	if (vocalizations.count > k_max_vocalizations || !cache_file_tag_block_valid<vocalization>(vocalizations))
+		return false;
+	for (long index = 0; index < vocalizations.count; index++)
+	{
+		long current = index;
+		for (long depth = 0; current != NONE; depth++)
+		{
+			if (current < 0 || current >= vocalizations.count || depth >= vocalizations.count)
+				return false;
+			current = TAG_BLOCK_GET_ELEMENT(&vocalizations, current, vocalization const)->parent_index;
+		}
+	}
+	return true;
+}
+#endif
 
 void ai_dialogue_initialize(void)
 {
