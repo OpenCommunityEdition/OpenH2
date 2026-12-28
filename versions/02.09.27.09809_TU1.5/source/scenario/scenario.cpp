@@ -1,6 +1,10 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifdef OPENH2_NATIVE
+/* port: check authored animation graphs in the existing tag pass. */
+#include "animations/animation_definitions.h"
+#endif
 #include "cache/cache_files.h"
 #include "camera/observer.h"
 #include "creatures/creature_definitions.h"
@@ -135,8 +139,8 @@ char const *scenario_get_structure_bsp_path(short structure_bsp_index)
 }
 
 #ifdef OPENH2_NATIVE
-/* port: use the same set of vehicle tags as scenario_tags_fixup. */
-static bool scenario_vehicle_definitions_valid(void)
+/* port: check the definitions before scenario_tags_fixup changes them. */
+static bool scenario_definitions_valid(void)
 {
 	tag_iterator iterator;
 	long tag_index;
@@ -148,6 +152,12 @@ static bool scenario_vehicle_definitions_valid(void)
 		if (index != iterator.iterator.absolute_index - 1)
 			return false;
 		cache_file_tag_instance const *instance = &global_tag_instances[index];
+		if (instance->group_tag == MODEL_ANIMATION_GRAPH_TAG)
+		{
+			if (!animation_graph_nodes_valid((c_model_animation_graph const *)instance->base_address, instance->size))
+				return false;
+			continue;
+		}
 		if (instance->group_tag != VEHICLE_DEFINITION_TAG)
 			continue;
 
@@ -169,9 +179,9 @@ bool scenario_load(char const *name)
 	{
 #ifdef OPENH2_NATIVE
 		/* port: reject the load before any tag has been fixed up. */
-		if (!scenario_vehicle_definitions_valid())
+		if (!scenario_definitions_valid())
 		{
-			error(_error_log, "invalid vehicle definition in scenario '%s'", name);
+			error(_error_log, "invalid tag definition in scenario '%s'", name);
 			scenario_unload();
 			return false;
 		}

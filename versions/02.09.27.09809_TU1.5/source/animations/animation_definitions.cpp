@@ -446,6 +446,51 @@ c_model_animation_graph const *c_model_animation_graph::get_parent_graph() const
 	return graph;
 }
 
+#ifdef OPENH2_NATIVE
+/* port: both matrix builders walk a single tree rooted at node zero. */
+bool animation_graph_nodes_valid(c_model_animation_graph const *graph, long size)
+{
+	if (!graph || (unsigned long)graph % alignof(c_model_animation_graph) || size < (long)sizeof(*graph))
+		return false;
+
+	tag_block const &nodes = graph->resources.node_list;
+	if (!nodes.count)
+		return true;
+	unsigned long offset = (unsigned long)nodes.address - (unsigned long)graph;
+	if (nodes.count < 0 || nodes.count > MAXIMUM_NODES_PER_MODEL || !nodes.address ||
+		offset < sizeof(*graph) || offset % alignof(animation_graph_node) || offset >= (unsigned long)size ||
+		(unsigned long)nodes.count > (size - offset) / sizeof(animation_graph_node))
+		return false;
+
+	animation_graph_node const *root = graph->get_node(0);
+	if (root->parent_node_index != NONE || root->next_sibling_node_index != NONE)
+		return false;
+
+	bool visited[MAXIMUM_NODES_PER_MODEL] = {};
+	short node_stack[MAXIMUM_NODES_PER_MODEL];
+	node_stack[0] = 0;
+	visited[0] = true;
+	long write_index = 1;
+	for (long read_index = 0; read_index < write_index; read_index++)
+	{
+		short parent = node_stack[read_index];
+		short child = graph->get_node(parent)->first_child_node_index;
+		while (child != NONE)
+		{
+			if (child < 0 || child >= nodes.count || visited[child] || write_index >= nodes.count)
+				return false;
+			animation_graph_node const *node = graph->get_node(child);
+			if (node->parent_node_index != parent)
+				return false;
+			node_stack[write_index++] = child;
+			visited[child] = true;
+			child = node->next_sibling_node_index;
+		}
+	}
+	return write_index == nodes.count;
+}
+#endif
+
 animation_graph_node *c_model_animation_graph::get_node(long index) const
 {
 	return TAG_BLOCK_GET_ELEMENT(&resources.node_list, index, animation_graph_node);

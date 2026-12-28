@@ -56,9 +56,10 @@ disc and temporary data local.
 
 The [native scenario checks](../port/tests/test_tu_cache.py) cover the
 tag allocation, table layout and required scenario and globals entries.
-The [vehicle check](../port/tests/test_tu_vehicles.py) observes the TU
-decision to proceed with fixup or unload the scenario. It uses synthetic
-records and stops before Havok construction.
+The [scenario checks](../port/tests/test_tu_vehicles.py) exercise the TU
+decision to proceed with fixup or unload the scenario. They use synthetic
+vehicle definitions and animation graphs and stop before Havok construction
+and animation playback.
 These checks run separately from the Xbox replay. The complete native
 scenario loader still needs a linked game.
 
