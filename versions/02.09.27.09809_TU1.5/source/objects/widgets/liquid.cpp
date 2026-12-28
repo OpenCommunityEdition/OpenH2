@@ -100,6 +100,10 @@ long liquid_new(long liquid_definition_index, long object_index)
 	{
 		real time = game_time_get_safe_in_seconds();
 		liquid_definition *definition = liquid_definition_get(liquid_definition_index);
+#ifdef OPENH2_NATIVE
+		/* port: check the arcs before using the fixed state array. */
+		rasterizer_liquid_check_definition(definition);
+#endif
 
 		if (definition->type == _liquid_type_projectile_from_weapon)
 		{
