@@ -351,8 +351,16 @@ void collision_features_from_surface(
 	real_point3d points[MAXIMUM_VERTICES_PER_COLLISION_SURFACE];
 	short point_count;
 
+#ifdef OPENH2_NATIVE
+	/* port: do not publish a collision feature for an incomplete surface. */
+	point_count = collision_surface_polygon(bsp, surface_index, points);
+	if (!point_count)
+		return;
+	surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, surface_index, collision_surface const);
+#else
 	surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, surface_index, collision_surface const);
 	point_count = collision_surface_polygon(bsp, surface_index, points);
+#endif
 	bsp3d_get_plane_from_designator(&bsp->bsp3d, surface->plane_designator, &plane);
 
 	if (matrix)

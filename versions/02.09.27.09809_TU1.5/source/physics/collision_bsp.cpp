@@ -189,13 +189,29 @@ short collision_surface_polygon(
 	real_point3d *points)
 {
 	short point_count = 0;
+#ifdef OPENH2_NATIVE
+	/* port: a rejected surface has no polygon. */
+	if (!bsp || !points || !bsp->surfaces.address || !bsp->edges.address || !bsp->vertices.address ||
+		surface_index < 0 || surface_index >= bsp->surfaces.count)
+		return 0;
+#endif
 	long first_edge_index = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, surface_index, collision_surface)->first_edge_index;
 	long edge_index = first_edge_index;
 
 	do
 	{
+#ifdef OPENH2_NATIVE
+		/* port: a complete ring must fit the original point array. */
+		if (point_count >= MAXIMUM_VERTICES_PER_COLLISION_SURFACE || edge_index >= bsp->edges.count)
+			return 0;
+#endif
 		collision_edge const *edge = TAG_BLOCK_GET_ELEMENT(&bsp->edges, edge_index, collision_edge);
 		bool edge_reversed = edge->surface_indices[1] == surface_index;
+#ifdef OPENH2_NATIVE
+		/* port: use only the vertex on this side of the surface. */
+		if (edge->surface_indices[edge_reversed] != surface_index || edge->vertex_indices[edge_reversed] >= bsp->vertices.count)
+			return 0;
+#endif
 		collision_vertex const *vertex = TAG_BLOCK_GET_ELEMENT(&bsp->vertices, edge->vertex_indices[edge_reversed], collision_vertex);
 
 		match_assert(THIS_FILE, 233, point_count<MAXIMUM_VERTICES_PER_COLLISION_SURFACE);
