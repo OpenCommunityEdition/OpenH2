@@ -19,6 +19,12 @@
 #include "saved_games/game_state.h"
 #include "scenario/scenario.h"
 #include "tag_files/tag_groups.h"
+#ifdef OPENH2_NATIVE
+/* port: the active scenario supplies the AI definitions. */
+#include "cache/cache_files.h"
+#include "cache/cache_file_tag_blocks.h"
+#include <stdexcept>
+#endif
 
 #include <string.h>
 
@@ -198,10 +204,38 @@ bool orders_complete(order_ending_definition *ending, long squad_index, long squ
 	return satisfied >= required;
 }
 
+#ifdef OPENH2_NATIVE
+/* port: each trigger owns one activation flag, shared by orders and dialogue. */
+static void trigger_definitions_check(tag_block const &triggers)
+{
+	if (triggers.count > k_maximum_triggers || !cache_file_tag_block_valid<trigger_definition>(triggers))
+		throw std::runtime_error("Invalid AI trigger definitions");
+}
+
+static trigger_definition *trigger_definition_get(long index)
+{
+	tag_block const &triggers = global_scenario_get()->ai_triggers;
+	trigger_definitions_check(triggers);
+	if (!VALID_INDEX(index, triggers.count))
+		throw std::runtime_error("Invalid AI trigger reference");
+
+	trigger_definition *trigger = TAG_BLOCK_GET_ELEMENT(&triggers, index, trigger_definition);
+	if (trigger->conditions.count > SHORT_MAX ||
+		!cache_file_tag_block_valid<order_completion_condition_definition>(trigger->conditions))
+		throw std::runtime_error("Invalid AI trigger conditions");
+	return trigger;
+}
+#endif
+
 bool trigger_test(short trigger_index, long squad_index, long squad_group_index)
 {
 	bool result = false;
+#ifdef OPENH2_NATIVE
+	/* port: reject invalid references before applying inversion or latch state. */
+	trigger_definition *trigger = trigger_definition_get(trigger_index);
+#else
 	trigger_definition *trigger = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_triggers, trigger_index, trigger_definition);
+#endif
 
 	if (TEST_BIT(trigger->flags, _trigger_latch_bit) && g_trigger_activations->test(trigger_index))
 	{
@@ -760,6 +794,10 @@ short trigger_get_by_name(char const *name)
 
 	if (scenario)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: name lookup scans the same table as trigger_test. */
+		trigger_definitions_check(scenario->ai_triggers);
+#endif
 		for (short i = 0; i < scenario->ai_triggers.count; i++)
 		{
 			trigger_definition *trigger = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_triggers, i, trigger_definition);
@@ -894,7 +932,12 @@ bool ai_verify_order(long order_index, bool report_errors)
 
 bool ai_verify_trigger(long trigger_index, bool report_errors)
 {
+#ifdef OPENH2_NATIVE
+	/* port: reject invalid references before applying inversion or latch state. */
+	trigger_definition *trigger = trigger_definition_get(trigger_index);
+#else
 	trigger_definition *trigger = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_triggers, trigger_index, trigger_definition);
+#endif
 	scenario *scenario = global_scenario_get();
 	bool result = true;
 

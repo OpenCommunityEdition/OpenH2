@@ -49,6 +49,10 @@
 #include "structures/structure_bsp_definitions.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
+#ifdef OPENH2_NATIVE
+/* port: report a bad area through the native shell. */
+#include <stdexcept>
+#endif
 #include "units/bipeds.h"
 #include "units/unit_action_system.h"
 #include "units/units.h"
@@ -165,6 +169,20 @@ static profile_section ai_general_firing_position_select = { "ai_general_firing_
 static profile_section ai_firing_position_get_owner = { "ai_firing_position_get_owner", NONE, true };
 
 /* ---------- code */
+
+#ifdef OPENH2_NATIVE
+/* port: an empty area can have no starting index. */
+static void area_check_firing_positions(zone_definition const *zone, long index)
+{
+	if (!VALID_INDEX(index, zone->areas.count))
+		throw std::runtime_error("Invalid AI area");
+
+	area_definition const *area = TAG_BLOCK_GET_ELEMENT(&zone->areas, index, area_definition const);
+	if (area->count < 0 || (area->count && (area->starting_index < 0 ||
+		area->count > zone->firing_points.count - area->starting_index)))
+		throw std::runtime_error("Invalid AI firing positions");
+}
+#endif
 
 unsigned long firing_position_ref_hash_function(void const *key)
 {
@@ -1494,6 +1512,10 @@ bool actor_nearby_firing_positions(long actor_index, ai_point3d *test_point, lon
 			while (!success && squad_area_iterator_next(&iterator) != NONE)
 			{
 				zone_definition *zone_def = zone_definition_get(iterator.zone_index);
+#ifdef OPENH2_NATIVE
+				/* port: check the range before using the area. */
+				area_check_firing_positions(zone_def, iterator.area_index);
+#endif
 				area_definition *area_def = TAG_BLOCK_GET_ELEMENT(&zone_def->areas, iterator.area_index, area_definition);
 				for (short fpindex = area_def->starting_index; fpindex < area_def->starting_index + area_def->count; fpindex++)
 				{
@@ -2802,6 +2824,10 @@ short area_get_available_firing_positions(long actor_index, long zone_index, lon
 			zone_definition *zone_def = zone_definition_get(zone_index);
 			if (zone_def->runtime_structure_bsp_reference_index == global_structure_bsp_index_get())
 			{
+#ifdef OPENH2_NATIVE
+				/* port: check the range before using the area. */
+				area_check_firing_positions(zone_def, area_index);
+#endif
 				area_definition *area = TAG_BLOCK_GET_ELEMENT(&zone_def->areas, area_index, area_definition);
 				if (use_vehicle_areas == TEST_BIT(area->flags, _area_flags_vehicle_bit))
 				{
@@ -2992,6 +3018,10 @@ bool area_valid_firing_positions(short zone_index, short area_index, firing_posi
 	if (!FIRING_POSITION_REF_DYNAMIC(firing_position_index) && zone_index != NONE && area_index != NONE && zone_index == firing_position_index.source_index)
 	{
 		zone_definition *zone = zone_definition_get(zone_index);
+#ifdef OPENH2_NATIVE
+		/* port: check the range before using the area. */
+		area_check_firing_positions(zone, area_index);
+#endif
 		area_definition *area = TAG_BLOCK_GET_ELEMENT(&zone->areas, area_index, area_definition);
 		result = (firing_position_index.firing_position_index >= area->starting_index &&
 			firing_position_index.firing_position_index < area->starting_index + area->count);
@@ -3276,6 +3306,11 @@ short firing_position_get_area(firing_position_ref ref)
 bool verify_firing_position(short zone_index, short firing_position_index, bool verbose)
 {
 	zone_definition *zone = zone_definition_get(zone_index);
+#ifdef OPENH2_NATIVE
+	/* port: an absent firing position cannot be verified. */
+	if (!VALID_INDEX(firing_position_index, zone->firing_points.count))
+		return false;
+#endif
 	firing_position_definition *firing_point = TAG_BLOCK_GET_ELEMENT(&zone->firing_points, firing_position_index, firing_position_definition);
 	bool result = true;
 
