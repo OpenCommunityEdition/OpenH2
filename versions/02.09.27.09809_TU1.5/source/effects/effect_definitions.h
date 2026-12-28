@@ -157,4 +157,9 @@ struct effect_definition
 	real never_play_distance;
 };
 
+#ifdef OPENH2_NATIVE
+/* port: validate the location table once when loading the map. */
+bool effect_locations_valid(effect_definition const *definition, long size);
+#endif
+
 #endif // __EFFECT_DEFINITIONS_H__

@@ -7,6 +7,7 @@
 #include "ai/ai_mission_dialogue.h"
 #include "ai/squads.h"
 #include "animations/animation_definitions.h"
+#include "effects/effect_definitions.h"
 #include "interface/first_person_weapons.h"
 #include "items/weapons.h"
 #endif
@@ -161,6 +162,13 @@ static bool scenario_definitions_valid(void)
 		if (index != iterator.iterator.absolute_index - 1)
 			return false;
 		cache_file_tag_instance const *instance = &global_tag_instances[index];
+		/* port: validate shared event locations before creating any effects. */
+		if (instance->group_tag == EFFECT_DEFINITION_TAG)
+		{
+			if (!effect_locations_valid((effect_definition const *)instance->base_address, instance->size))
+				return false;
+			continue;
+		}
 		if (instance->group_tag == AI_DIALOGUE_DEFINITION_TAG)
 		{
 			ai_dialogue_definitions const *definition = (ai_dialogue_definitions const *)instance->base_address;

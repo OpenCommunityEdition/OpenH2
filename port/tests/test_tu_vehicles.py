@@ -127,12 +127,78 @@ struct scenario { tag_block ai_squads, ai_squad_groups, ai_mission_dialogue_scen
           for name in ("bsp3d", "bsp2d", "collision_bsp", "collision_surface", "collision_edge", "collision_vertex")),
         section("physics/collision_model_definitions.h", "enum\n{\n\tk_maximum_collision_model_nodes", "\n\tcollision_bsp bsp;\n};"),
         section("physics/collision_model_definitions.cpp", "bool collision_model_definition_valid("),
+        section("tag_files/tag_group_tags.h", "#define EFFECT_DEFINITION_TAG ", "\n"),
+        section("effects/effect_definitions.h", "enum\n{\n\tMAXIMUM_EFFECT_LOCATIONS", "\n};"),
+        r"""
+struct effect_location_definition { long name; };
+struct effect_part_definition { short location_index; };
+struct effect_acceleration_definition { short location_index; };
+struct c_beam_definition { short index; short get_location_index() const { return index; } };
+struct c_particle_system_definition { long index; long get_location_index() const { return index; } };
+struct effect_definition
+{
+	tag_block locations, events;
+	tag_reference looping_sound;
+	short looping_sound_location_index;
+};
+""",
+        section("effects/effect_definitions.h", "struct effect_event_definition\n", "\n};"),
+        section("effects/effects.cpp", "bool effect_locations_valid("),
         section(scenario, "static bool scenario_definitions_valid("),
         section(scenario, "bool scenario_load("),
     ))
 
 
 class TUScenarioDefinitions(unittest.TestCase):
+    def test_effect_locations(self):
+        run_probe(scenario_source() + r"""
+int main()
+{
+	struct
+	{
+		cache_file_tags_header table;
+		effect_definition effect;
+		effect_location_definition locations[MAXIMUM_EFFECT_LOCATIONS + 1];
+		effect_event_definition event;
+		c_beam_definition beam;
+		c_particle_system_definition particle;
+		effect_acceleration_definition acceleration;
+		effect_part_definition part;
+	} map = {};
+	tags = &map.table;
+	header = {sizeof(map), sizeof(map) - sizeof(map.table)};
+	loaded = true;
+	auto &effect = map.effect;
+	global_tag_instances[1] = {EFFECT_DEFINITION_TAG, 1, &effect, sizeof(effect)};
+	effect.looping_sound_location_index = NONE;
+	assert(scenario_load("test"));
+	effect.locations = {MAXIMUM_EFFECT_LOCATIONS + 1, map.locations};
+	assert(!scenario_load("test"));
+	effect.locations.count--;
+	effect.events = {1, &map.event};
+	map.event.beams = {1, &map.beam};
+	map.event.particle_systems = {1, &map.particle};
+	map.event.accelerations = {1, &map.acceleration};
+	map.event.parts = {1, &map.part};
+	map.acceleration.location_index = NONE;
+	map.beam.index = MAXIMUM_EFFECT_LOCATIONS;
+	assert(!scenario_load("test"));
+	map.beam.index--;
+	map.particle.index = MAXIMUM_EFFECT_LOCATIONS;
+	assert(!scenario_load("test"));
+	map.particle.index = map.beam.index;
+	map.acceleration.location_index = MAXIMUM_EFFECT_LOCATIONS;
+	assert(!scenario_load("test"));
+	map.acceleration.location_index = NONE;
+	effect.looping_sound_location_index = MAXIMUM_EFFECT_LOCATIONS;
+	assert(!scenario_load("test") && fixups == 1 && unloads == 5);
+	effect.looping_sound_location_index--;
+	assert(scenario_load("test") && fixups == 2);
+	map.particle.index = NONE;
+	assert(scenario_load("test") && fixups == 3);
+}
+""")
+
     def test_animation_nodes(self):
         run_probe(scenario_source() + r"""
 int main()
