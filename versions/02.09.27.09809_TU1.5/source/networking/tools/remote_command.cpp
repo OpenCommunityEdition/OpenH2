@@ -334,6 +334,8 @@ static data_packet_group_definition remote_command_packets_group =
 void remote_command_initialize(
 	void)
 {
+#ifndef OPENH2_NATIVE
+	/* port: native builds keep the game system slot without starting a developer service. */
 	remote_command_globals.reception_header_size = NONE;
 	remote_command_globals.last_light_modify_index = NONE;
 	data_packet_group_initialize(&remote_command_packets_group);
@@ -364,6 +366,7 @@ void remote_command_initialize(
 			error(_error_silent, "### ERROR remote command client couldn't create_transport_endpoint() for incoming commands");
 		}
 	}
+#endif
 }
 
 void remote_command_transport_shutdown(
@@ -375,12 +378,15 @@ void remote_command_transport_shutdown(
 void remote_command_dispose(
 	void)
 {
+#ifndef OPENH2_NATIVE
+	/* port: no native transport was opened. */
 	remote_command_disconnect();
 	if (remote_command_globals.listen_endpoint != NULL)
 	{
 		transport_endpoint_delete(remote_command_globals.listen_endpoint);
 		remote_command_globals.listen_endpoint = NULL;
 	}
+#endif
 }
 
 bool remote_command_connect(
@@ -437,6 +443,8 @@ bool remote_command_send(
 void remote_command_process(
 	void)
 {
+#ifndef OPENH2_NATIVE
+	/* port: the native frame loop does not poll developer services. */
 	if (remote_command_globals.listen_endpoint != NULL && transport_endpoint_readable(remote_command_globals.listen_endpoint))
 	{
 		transport_endpoint *endpoint = transport_endpoint_accept(remote_command_globals.listen_endpoint);
@@ -509,6 +517,7 @@ void remote_command_process(
 			}
 		}
 	}
+#endif
 }
 
 bool remote_scenario_update(
@@ -638,6 +647,10 @@ static bool remote_command_send_encoded(
 	long payload_size,
 	void const *payload)
 {
+#ifdef OPENH2_NATIVE
+	/* port: native builds have no developer transport for outgoing commands. */
+	return false;
+#else
 	bool success = false;
 
 	match_assert(THIS_FILE, 721, (encoded_command_size > 0) && (encoded_command_size <= MAXIMUM_ENCODED_REMOTE_COMMAND_PACKET_SIZE));
@@ -677,6 +690,7 @@ static bool remote_command_send_encoded(
 	}
 
 	return success;
+#endif
 }
 
 static bool remote_command_process_received_chunk(

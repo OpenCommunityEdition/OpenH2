@@ -101,7 +101,6 @@ both networking/online/voice_xbox.cpp
 linux networking/tools/http_client.cpp
 linux networking/tools/network_debug_dump.cpp
 linux networking/tools/network_webstats.cpp
-linux networking/tools/remote_command.cpp
 linux networking/transport/transport.cpp
 linux networking/transport/transport_endpoint_set_winsock.cpp
 linux networking/transport/transport_endpoint_winsock.cpp

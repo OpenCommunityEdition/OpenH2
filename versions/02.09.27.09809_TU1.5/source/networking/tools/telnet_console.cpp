@@ -51,6 +51,8 @@ static bool g_in_telnet_console_print;
 void telnet_console_initialize(
 	void)
 {
+#ifndef OPENH2_NATIVE
+	/* port: native builds keep the game system slot without starting a developer service. */
 	csmemset(&g_telnet_console, 0, sizeof(g_telnet_console));
 	g_telnet_console.listening_endpoint = transport_endpoint_create(_transport_type_tcp);
 
@@ -85,6 +87,7 @@ void telnet_console_initialize(
 	{
 		error(_error_silent, "transport_endpoint_create() failed on telnet console endpoint");
 	}
+#endif
 }
 
 void telnet_console_transport_shutdown(
@@ -96,6 +99,8 @@ void telnet_console_transport_shutdown(
 void telnet_console_dispose(
 	void)
 {
+#ifndef OPENH2_NATIVE
+	/* port: no native transport was opened. */
 	if (g_telnet_console.initialized)
 	{
 		if (g_telnet_console.listening_endpoint != NULL)
@@ -113,11 +118,14 @@ void telnet_console_dispose(
 	}
 
 	csmemset(&g_telnet_console, 0, sizeof(g_telnet_console));
+#endif
 }
 
 void telnet_console_process(
 	void)
 {
+#ifndef OPENH2_NATIVE
+	/* port: the native frame loop does not poll developer services. */
 	if (g_telnet_console.initialized)
 	{
 		if (transport_endpoint_readable(g_telnet_console.listening_endpoint))
@@ -190,11 +198,14 @@ void telnet_console_process(
 			}
 		}
 	}
+#endif
 }
 
 void telnet_console_print(
 	char *string)
 {
+#ifndef OPENH2_NATIVE
+	/* port: native diagnostics stay local. */
 	if (g_telnet_console.initialized && string != NULL && string[0] != '\0' && !g_in_telnet_console_print)
 	{
 		g_in_telnet_console_print = true;
@@ -236,6 +247,7 @@ void telnet_console_print(
 
 		g_in_telnet_console_print = false;
 	}
+#endif
 }
 
 /* ---------- private code */
