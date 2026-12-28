@@ -16,6 +16,8 @@ class TUShader(unittest.TestCase):
             r"""
 #include <assert.h>
 #include <stdexcept>
+#include <string.h>
+#define csmemset memset
 #define OPENH2_NATIVE
 #define NONE (-1)
 #define NUMBEROF(a) (sizeof(a) / sizeof((a)[0]))
@@ -59,6 +61,7 @@ static struct
 	s_pixel_shader_fragment fragments[2];
 	s_pixel_shader_permutation_new permutations[3];
 	s_pixel_shader_combiner combiners[9];
+	s_render_state states[1];
 } tags;
 static void *cache_file_globals_get_tags_header() { return &tags; }
 static unsigned long component_masks[] = {~0UL};
@@ -69,6 +72,8 @@ struct constants
 	auto *get_pixel_constant(long) { return &color; }
 	auto *get_remapping(long) { return &remap; }
 };
+static float const k_maximum_mipmap_lod = 2.0f;
+static long restored;
 struct c_shader_submission_interface_new
 {
 	s_shader_pass_postprocess_definition_new *m_shader_pass_definition;
@@ -78,11 +83,22 @@ struct c_shader_submission_interface_new
 	D3DPIXELSHADERDEF m_pixel_shader;
 	unsigned long m_dirty_pixel_constants[2];
 	char m_fragment_first_stages[16];
+	long m_shader_index;
+	void *m_template_level_of_detail, *m_template_pass, *m_template_implementation;
+	unsigned long m_dirty_switch_externs[1];
+	struct { long bitmap_group_index; float mipmap_lod; } m_textures[1];
+	void reset();
+	void submit_render_states(s_tag_block_index const &states)
+	{
+		assert(states.start_index == 0 && states.count == 1);
+		restored++;
+	}
 	void build_pixel_shader();
 	void submit(long, long, long, long, long, float) { build_pixel_shader(); }
 	void submit_pixel_constants(s_tag_block_index const &);
 };
 """,
+            section(submit, "inline void c_shader_submission_interface_new::reset()"),
             section(submit, "static void check_pixel_shader("),
             section(submit, "static void check_pixel_constant_stage("),
             section(submit, "void c_shader_submission_interface_new::build_pixel_shader("),
@@ -135,13 +151,22 @@ int main()
 	assert(view.m_pixel_shader.PSConstant0[7] == 17);
 	view.m_switch_externs[0] = 2;
 	try { view.build_pixel_shader(); assert(false); } catch (std::runtime_error const &) {}
+	pass.render_states = {1, tags.states};
+	impl.default_render_states = {0, 1};
 	g_shader_submit_interface = view;
 	try { submit(0, 0, 0, 0, 0, 0); assert(false); } catch (std::runtime_error const &) {}
 	assert(shader_submit_initialize_pending && exits == 1 && !g_shader_submit_interface.m_shader_pass_implementation);
-	view.m_switch_externs[0] = 0;
-	g_shader_submit_interface = view;
+	auto &gpu = g_shader_submit_interface;
+	assert(restored == 1 && gpu.m_shader_index == NONE && gpu.m_dirty_switch_externs[0] == ~0UL);
+	assert(gpu.m_switch_externs[0] == 2);
+	gpu.m_shader_pass_definition = &pass;
+	gpu.m_shader_pass_implementation = &impl;
+	gpu.m_switch_externs[0] = 0;
 	submit(0, 0, 0, 0, 0, 0);
-	assert(g_shader_submit_interface.m_pixel_shader.PSCombinerCount == 7);
+	assert(gpu.m_pixel_shader.PSCombinerCount == 7);
+	impl.default_render_states.count++;
+	gpu.reset();
+	assert(restored == 1 && !gpu.m_shader_pass_implementation);
 	impl.ps_fragments.count = 0;
 	mapping.combiner_stage_index = 0;
 	view.submit_pixel_constants({0, 1});

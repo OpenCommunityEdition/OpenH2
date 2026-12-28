@@ -677,7 +677,16 @@ inline void c_shader_submission_interface_new::reset()
 {
 	if (m_shader_pass_implementation != NULL)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: a rejected pass can only restore defaults inside its loaded state table. */
+		s_tag_block_index const &states = m_shader_pass_implementation->default_render_states;
+		if (states.count && m_shader_pass_definition &&
+			cache_file_tag_block_valid<s_render_state>(m_shader_pass_definition->render_states) &&
+			states.start_index + states.count <= m_shader_pass_definition->render_states.count)
+			submit_render_states(states);
+#else
 		submit_render_states(m_shader_pass_implementation->default_render_states);
+#endif
 	}
 
 	m_shader_index = NONE;
@@ -4338,7 +4347,7 @@ void rasterizer_shader_submit(long shader_index, long level_of_detail, long laye
 	}
 	catch (...)
 	{
-		g_shader_submit_interface = c_shader_submission_interface_new();
+		g_shader_submit_interface.reset();
 		shader_submit_initialize_pending = true;
 		profile_exit(rasterizer_shader_submit_profile);
 		throw;
