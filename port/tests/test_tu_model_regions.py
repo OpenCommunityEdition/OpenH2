@@ -94,10 +94,14 @@ int main()
 	assert(geometry(true) && geometry(false) && attempts == 2);
 	assert(offsets() && info.region_zsort_offset_enums[0][MAXIMUM_REGIONS_PER_MODEL - 1] == 4);
 	model.regions.count++;
-	assert(!geometry(true) && !geometry(false) && attempts == 2);
+	previous = true;
+	assert(!geometry(true) && !previous);
+	previous = true;
+	assert(!geometry(false) && !previous && attempts == 2);
 	model.regions.count--;
 	definition.runtime_regions.count++;
-	assert(!offsets() && !geometry(false) && attempts == 2);
+	previous = true;
+	assert(!offsets() && !geometry(false) && !previous && attempts == 2);
 	definition.runtime_regions.count--;
 	map.variant.runtime_variant_region_indices[0] = 1;
 	assert(!offsets());

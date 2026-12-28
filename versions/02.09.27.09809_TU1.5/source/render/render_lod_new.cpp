@@ -672,7 +672,8 @@ static bool render_lod_new_find_geometry(
 	render_model_definition const *render_model = render_model_definition_get(render_model_index);
 
 #ifdef OPENH2_NATIVE
-	/* port: check both geometry attempts before selecting permutations. */
+	/* port: the caller reads this flag even when no geometry is selected. */
+	*using_old_permutation = false;
 	if (render_model->regions.count > MAXIMUM_REGIONS_PER_MODEL || !cache_file_tag_block_valid<render_model_region>(render_model->regions))
 		return false;
 #endif
