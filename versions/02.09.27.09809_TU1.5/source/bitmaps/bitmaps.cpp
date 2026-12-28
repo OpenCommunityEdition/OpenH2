@@ -13,6 +13,11 @@
 #include "math/integer_math.h"
 #include "rasterizer/rasterizer_swizzle.h"
 #include "rasterizer/xbox/rasterizer_xbox_bitmaps.h"
+#ifdef OPENH2_NATIVE
+/* port: TU addresses pixels with signed long bit offsets. */
+#include <limits.h>
+#include <stdexcept>
+#endif
 
 /* ---------- constants */
 
@@ -218,6 +223,25 @@ bool bitmap_format_is_compressed(short format)
 	return compressed;
 }
 
+#ifdef OPENH2_NATIVE
+/* port: the constructor still owns the descriptor if sizing or allocation fails. */
+static void bitmap_new_pixels(bitmap_data *bitmap, long line)
+{
+	try
+	{
+		long size = bitmap_get_pixel_data_size(bitmap);
+		bitmap->base_address = match_malloc(THIS_FILE, line, size);
+		if (!bitmap->base_address)
+			throw std::runtime_error("Bitmap allocation failed");
+	}
+	catch (...)
+	{
+		match_free(THIS_FILE, line, bitmap);
+		throw;
+	}
+}
+#endif
+
 bitmap_data *bitmap_2d_new(short width, short height, short mipmap_count_excluding_highest, short format, word flags)
 {
 	match_assert(THIS_FILE, 213, bitmap_format_type_valid_width (format, _bitmap_type_2d, width));
@@ -256,7 +280,12 @@ bitmap_data *bitmap_2d_new(short width, short height, short mipmap_count_excludi
 
 		if (!TEST_BIT(flags, _bitmap_preallocated_bit))
 		{
+#ifdef OPENH2_NATIVE
+			/* port: size the complete image before allocating. */
+			bitmap_new_pixels(bitmap, 249);
+#else
 			bitmap->base_address = match_malloc(THIS_FILE, 249, bitmap_get_pixel_data_size(bitmap));
+#endif
 		}
 
 		if (bitmap->base_address || TEST_BIT(flags, _bitmap_preallocated_bit))
@@ -280,6 +309,11 @@ bitmap_data *bitmap_3d_new(short width, short height, short depth, short mipmap_
 {
 	match_assert(THIS_FILE, 279, bitmap_format_type_valid_width (format, _bitmap_type_3d, width));
 	match_assert(THIS_FILE, 280, bitmap_format_type_valid_height(format, _bitmap_type_3d, height));
+#ifdef OPENH2_NATIVE
+	/* port: preserve the depth when storing it in the descriptor. */
+	if (depth < 1 || depth > CHAR_MAX)
+		throw std::runtime_error("Invalid bitmap depth");
+#endif
 	match_assert(THIS_FILE, 281, bitmap_format_type_valid_depth (format, _bitmap_type_3d, depth));
 
 	bitmap_data *bitmap = (bitmap_data *)match_malloc(THIS_FILE, 283, sizeof(bitmap_data));
@@ -311,7 +345,12 @@ bitmap_data *bitmap_3d_new(short width, short height, short depth, short mipmap_
 			SET_BIT(bitmap->flags, _bitmap_palettized_bit, true);
 		}
 
+#ifdef OPENH2_NATIVE
+		/* port: size the complete image before allocating. */
+		bitmap_new_pixels(bitmap, 312);
+#else
 		bitmap->base_address = match_malloc(THIS_FILE, 312, bitmap_get_pixel_data_size(bitmap));
+#endif
 
 		if (bitmap->base_address)
 		{
@@ -362,7 +401,12 @@ bitmap_data *bitmap_cube_map_new(short width, short mipmap_count_excluding_highe
 			SET_BIT(bitmap->flags, _bitmap_palettized_bit, true);
 		}
 
+#ifdef OPENH2_NATIVE
+		/* port: size the complete image before allocating. */
+		bitmap_new_pixels(bitmap, 372);
+#else
 		bitmap->base_address = match_malloc(THIS_FILE, 372, bitmap_get_pixel_data_size(bitmap));
+#endif
 
 		if (bitmap->base_address)
 		{
@@ -1047,11 +1091,30 @@ long bitmap_get_pixel_count(bitmap_data const *bitmap)
 {
 	long pixel_count = 0;
 
+#ifdef OPENH2_NATIVE
+	/* port: check the descriptor before any mip shift or format lookup. */
+	if (!bitmap || !bitmap_verify(bitmap, false) ||
+		(bitmap->type == _bitmap_type_cube_map && bitmap->height != bitmap->width) ||
+		bitmap_format_is_compressed(bitmap->format) != TEST_BIT(bitmap->flags, _bitmap_compressed_bit))
+		throw std::runtime_error("Invalid bitmap dimensions");
+	long bits = bitmap_format_get_bits_per_pixel(bitmap->format);
+	if (bits <= 0)
+		throw std::runtime_error("Invalid bitmap format");
+#else
 	match_assert(THIS_FILE, 1200, bitmap_verify(bitmap, FALSE));
+#endif
 
 	for (short mipmap_index = 0; mipmap_index <= bitmap->mipmap_count; mipmap_index++)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: all levels share one signed bit offset in the address helpers. */
+		long count = bitmap_mipmap_get_pixel_count(bitmap, mipmap_index);
+		if (count > LONG_MAX / bits - pixel_count)
+			throw std::runtime_error("Bitmap pixel data too large");
+		pixel_count += count;
+#else
 		pixel_count += bitmap_mipmap_get_pixel_count(bitmap, mipmap_index);
+#endif
 	}
 
 	return pixel_count;
@@ -1139,6 +1202,12 @@ long bitmap_mipmap_get_pixel_count(bitmap_data const *bitmap, short mipmap_index
 	width = bitmap_mipmap_get_width(bitmap, mipmap_index);
 	height = bitmap_mipmap_get_height(bitmap, mipmap_index);
 	depth = bitmap_mipmap_get_depth(bitmap, mipmap_index);
+#ifdef OPENH2_NATIVE
+	/* port: include every face before multiplying in the TU count type. */
+	long faces = bitmap->type == _bitmap_type_cube_map ? k_faces_per_cube_count : 1;
+	if (depth <= 0 || width <= 0 || height <= 0 || width * height > LONG_MAX / faces / depth)
+		throw std::runtime_error("Invalid bitmap mipmap size");
+#endif
 	mipmap_pixel_count = width * height * depth;
 
 	if (bitmap->type == _bitmap_type_cube_map)
