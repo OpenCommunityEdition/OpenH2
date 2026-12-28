@@ -264,6 +264,76 @@ def header_cases():
 
 
 class TUCache(unittest.TestCase):
+    def test_native_tag_lookup(self):
+        cache = "cache/cache_files.cpp"
+        source = "\n".join((
+            "#include <stdexcept>",
+            tag_sections_source(),
+            section("cache/cache_files.h", "#if !defined(DEBUG) && !defined(OPENH2_NATIVE)", "\n#endif"),
+            section("cache/cache_files.h", "#if defined(DEBUG) || defined(OPENH2_NATIVE)", "\n#endif"),
+            section("memory/data.h", "#define DATUM_INDEX_TO_IDENTIFIER(", "\n"),
+            r"""
+static cache_file_tag_instance *global_tag_instances;
+static s_cache_file_tag_group group = {SCENARIO_GROUP_TAG, {GAME_GLOBALS_DEFINITION_TAG, (unsigned long)NONE}};
+static s_cache_file_tag_group const *cache_files_find_tag_group(unsigned long tag)
+{
+	return group.group_tag == tag ? &group : nullptr;
+}
+""",
+            section(cache, "static cache_file_tag_instance *cache_file_tag_instance_try_and_get_unsafe(long tag_index)\n{"),
+            section(cache, "static cache_file_tag_instance *cache_file_tag_instance_get(long tag_index)\n{"),
+            section(cache, "void *tag_try_and_get_unsafe("),
+            section(cache, "void *tag_get("),
+            r"""
+int main()
+{
+	long definition = 42;
+	long index = 0x10000;
+	cache_file_tag_instance instance = {SCENARIO_GROUP_TAG, index, &definition, sizeof(definition)};
+	cache_file_tags_header tags = {};
+	tags.tag_count = 1;
+	tags.tag_instances = &instance;
+	assert(!tag_try_and_get_unsafe(SCENARIO_GROUP_TAG, index));
+	g_cache_file_globals.tags_header = &tags;
+	global_tag_instances = tags.tag_instances;
+	g_cache_file_globals.tags_loaded = true;
+	assert(tag_get(SCENARIO_GROUP_TAG, index) == &definition);
+	assert(tag_get(GAME_GLOBALS_DEFINITION_TAG, index) == &definition);
+	assert(!tag_try_and_get_unsafe(SCENARIO_GROUP_TAG, index + 1));
+	assert(!tag_try_and_get_unsafe(SCENARIO_GROUP_TAG, 0x20000));
+	assert(!tag_try_and_get_unsafe(0, index));
+	instance.tag_index = 0;
+	assert(!tag_try_and_get_unsafe(SCENARIO_GROUP_TAG, 0));
+	instance.tag_index = index;
+	tags.tag_instances = nullptr;
+	assert(!tag_try_and_get_unsafe(SCENARIO_GROUP_TAG, index));
+	tags.tag_instances = &instance;
+	instance.group_tag = 0;
+	assert(!tag_try_and_get_unsafe(SCENARIO_GROUP_TAG, index));
+	instance.group_tag = SCENARIO_GROUP_TAG;
+	instance.base_address = nullptr;
+	assert(cache_file_tag_instance_get(index) == &instance);
+	try
+	{
+		tag_get(SCENARIO_GROUP_TAG, index);
+		assert(false);
+	}
+	catch (std::runtime_error const &) {}
+	instance.base_address = &definition;
+	g_cache_file_globals.tags_loaded = false;
+	try
+	{
+		cache_file_tag_instance_get(index);
+		assert(false);
+	}
+	catch (std::runtime_error const &) {}
+	g_cache_file_globals.tags_loaded = true;
+	assert(tag_get(SCENARIO_GROUP_TAG, index) == &definition);
+}
+""",
+        ))
+        run_probe(source, includes=[PORT / "include"])
+
     def test_native_tag_sections(self):
         source = tag_sections_source() + r"""
 int main()

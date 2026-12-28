@@ -39,7 +39,7 @@ enum e_cache_file_progress_type
 
 /* ---------- macros */
 
-#ifndef DEBUG
+#if !defined(DEBUG) && !defined(OPENH2_NATIVE) /* port: native lookups always check the loaded table. */
 #define tag_get(group_tag, tag_index) (::global_tag_instances[DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index)].base_address)
 #endif
 
@@ -178,7 +178,7 @@ void const *cache_file_globals_get_tag_cache_base_address(void);
 long cache_files_get_total_tags_size(void);
 char const *tag_get_name(long tag_index);
 
-#ifdef DEBUG
+#if defined(DEBUG) || defined(OPENH2_NATIVE) /* port: use the same function in both native builds. */
 void *tag_get(unsigned long expected_group_tag, long tag_index);
 #endif
 

@@ -6,8 +6,9 @@
 #include "cache/cache_files.h"
 #include "cache/cache_files_windows.h"
 #ifdef OPENH2_NATIVE
-/* port: check native cache transfers against the map and the destination. */
+/* port: check cache transfers and fail required lookups with a shell error. */
 #include "cache/cache_file_reads.h"
+#include <stdexcept>
 #endif
 #include "cache/geometry_cache.h"
 #include "cache/physical_memory_map.h"
@@ -667,7 +668,16 @@ void tag_files_close(void)
 	cache_files_dispose();
 }
 
-#ifdef DEBUG
+#ifdef OPENH2_NATIVE
+/* port: required tag callers cannot continue with a missing definition. */
+void *tag_get(unsigned long expected_group_tag, long tag_index)
+{
+	void *definition = tag_try_and_get_unsafe(expected_group_tag, tag_index);
+	if (!definition)
+		throw std::runtime_error("Missing required tag definition");
+	return definition;
+}
+#elif defined(DEBUG)
 void *tag_get(unsigned long expected_group_tag, long tag_index)
 {
 	cache_file_tag_instance *tag_instance = cache_file_tag_instance_get(tag_index);
@@ -704,6 +714,11 @@ void *tag_try_and_get_unsafe(unsigned long expected_group_tag, long tag_index)
 	{
 		s_cache_file_tag_group const *group = cache_files_find_tag_group(tag_instance->group_tag);
 
+#ifdef OPENH2_NATIVE
+		/* port: an optional lookup can fail before the group is known. */
+		if (!group)
+			return NULL;
+#endif
 		match_assert(THIS_FILE, 724, group);
 
 		if (group->group_tag == expected_group_tag ||
@@ -925,6 +940,13 @@ long tag_iterator_next(tag_iterator *iterator)
 
 static cache_file_tag_instance *cache_file_tag_instance_get(long tag_index)
 {
+#ifdef OPENH2_NATIVE
+	/* port: BSP binding requires a valid instance even before it has an address. */
+	cache_file_tag_instance *instance = cache_file_tag_instance_try_and_get_unsafe(tag_index);
+	if (!instance)
+		throw std::runtime_error("Missing required tag instance");
+	return instance;
+#else
 	short identifier = DATUM_INDEX_TO_IDENTIFIER(tag_index);
 	short absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index);
 	cache_file_tag_instance *tag_instance;
@@ -941,6 +963,7 @@ static cache_file_tag_instance *cache_file_tag_instance_get(long tag_index)
 		csnzprintf(temporary, sizeof(temporary), "tag index %08x should be %08x", tag_index, tag_instance->tag_index));
 
 	return tag_instance;
+#endif
 }
 
 static cache_file_tag_instance *cache_file_tag_instance_try_and_get_unsafe(long tag_index)
@@ -948,6 +971,13 @@ static cache_file_tag_instance *cache_file_tag_instance_try_and_get_unsafe(long 
 	short absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index);
 	cache_file_tag_instance *tag_instance = NULL;
 
+#ifdef OPENH2_NATIVE
+	/* port: a datum must belong to the active table and include its identifier. */
+	if (!g_cache_file_globals.tags_loaded || !g_cache_file_globals.tags_header || !global_tag_instances ||
+		global_tag_instances != g_cache_file_globals.tags_header->tag_instances ||
+		tag_index == NONE || !DATUM_INDEX_TO_IDENTIFIER(tag_index))
+		return NULL;
+#endif
 	match_assert(THIS_FILE, 1023, g_cache_file_globals.tags_loaded);
 	match_assert(THIS_FILE, 1024, global_tag_instances);
 
