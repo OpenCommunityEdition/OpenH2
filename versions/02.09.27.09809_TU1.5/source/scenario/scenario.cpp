@@ -180,6 +180,13 @@ static bool scenario_definitions_valid(void)
 				return false;
 			continue;
 		}
+		/* port: collision_model_fixup binds physics definitions to these BSPs. */
+		if (instance->group_tag == COLLISION_MODEL_DEFINITION_TAG)
+		{
+			if (!collision_model_definition_valid((collision_model_definition const *)instance->base_address, instance->size))
+				return false;
+			continue;
+		}
 		if (instance->group_tag == MODEL_ANIMATION_GRAPH_TAG)
 		{
 			if (!animation_graph_nodes_valid((c_model_animation_graph const *)instance->base_address, instance->size))
