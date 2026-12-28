@@ -401,7 +401,14 @@ void game_engine_initialize_for_new_map(void)
 		else
 		{
 			s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, globals->multiplayer_globals.index);
+#ifdef OPENH2_NATIVE
+			/* port: campaign maps can have an empty multiplayer definition. */
+			if ((unsigned long)multiplayer_globals % alignof(s_multiplayer_globals_definition) ||
+				global_tag_instances[DATUM_INDEX_TO_ABSOLUTE_INDEX(globals->multiplayer_globals.index)].size < (long)sizeof(*multiplayer_globals) ||
+				multiplayer_globals->runtime.count == 0)
+#else
 			if (multiplayer_globals->runtime.count == 0)
+#endif
 			{
 				fail = true;
 			}
