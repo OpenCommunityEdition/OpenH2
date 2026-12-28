@@ -1180,7 +1180,9 @@ Test a physical controller on each desktop as well as replayed input traces.
 For [M2 Xbox timing](phase-1.md#m2-xbox-timing), start with the
 [TU clock and campaign seed replay](m0-comparisons.md#tu-clock-and-campaign-seed).
 It supplies the blank rate and network availability. M2.14 must also exercise
-the callers that produce those inputs on Windows and Linux x86.
+the callers that produce those inputs on Windows and Linux x86. Verify that
+new game options select 30 ticks/s from the 60 Hz guest clock even when the
+desktop starts at 50 Hz. Check the rate again after a map change and restore.
 
 ### Trace one Xbox frame
 
@@ -1219,8 +1221,9 @@ agreement remain open.
 
 Also replay a 250 ms stall in normal play and during a cinematic, partial
 and complete discard, pause and map restart. Compare the [known results](m0-comparisons.md#tu-clock-and-campaign-seed)
-and [checkpoint decisions](m0-comparisons.md#tu-checkpoint-fallback) at 25 and
-30 ticks/s. With identical device events and packet arrivals, vary host delivery
+and [checkpoint decisions](m0-comparisons.md#tu-checkpoint-fallback) at
+30 ticks/s. Retain the separate 25 ticks/s PAL50 reference cases in the
+isolated replay only. With identical device events and packet arrivals, vary host delivery
 and report the first differing frame, tick and field. Keep interpolation for
 [M7](phase-1.md#m7-frame-presentation).
 

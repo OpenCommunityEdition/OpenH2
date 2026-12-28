@@ -129,6 +129,12 @@ must deliver the complete running executable and interactive menu.
 
 ### M2 Xbox timing
 
+**Run native gameplay at 30 simulation ticks per second.** Supply TU with a
+60 Hz Xbox video clock on every host, including a desktop set to 50 Hz. Use
+the same base rate in campaign and multiplayer, with every data source and
+with interpolation on or off. Keep TU pause, speed, catch-up and network
+rules intact. The number of ticks completed in a given frame can still vary.
+
 Keep three counts separate on Windows and Linux x86. An **Xbox frame** is one
 iteration of the [main loop](../versions/02.09.27.09809_TU1.5/source/main/main.cpp#L259-L317).
 It can complete zero, one or several **simulation ticks**. A **desktop present**
@@ -138,11 +144,12 @@ select a new game tick rate.
 The [Xbox video mode](../versions/02.09.27.09809_TU1.5/source/rasterizer/xbox/rasterizer_xbox_main.cpp#L278-L293)
 sets the vertical blank rate. [New game options](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L665-L674)
 use [half that rate](../versions/02.09.27.09809_TU1.5/source/main/main_time.cpp#L317-L332).
-NTSC and PAL60 default to 30 ticks/s. PAL50 defaults to 25. If the rate is
-unavailable, TU uses 60 Hz. Preserve the selected options, TU speed changes
-and rate scaling.
+This gives the original NTSC and PAL60 rate of 30 ticks/s. TU also falls back
+to 60 Hz when the video rate is unavailable. Keep the original PAL50 result
+of 25 ticks/s for Xbox reference tests only. A 50 Hz desktop must never
+select PAL50.
 
-1. **M2.9 graphics.** Supply Xbox vertical blanks from monotonic elapsed time.
+1. **M2.9 graphics.** Schedule 60 Xbox vertical blanks per second from monotonic elapsed time.
    Preserve swap callbacks, the normal two-blank minimum during throttled play,
    late frames, temporary throttle overrides and clock resets. Keep the guest
    clock running when the host cannot present, subject to TU pause rules.
@@ -152,7 +159,7 @@ and rate scaling.
    with `game_tick_length()`. Keep both network milliseconds and absolute Xbox
    time, including its rate.
 3. **M2.14 integration.** Run the [timing and media checks](m2-integration.md#time-and-media)
-   at both rates. Vary desktop delivery while replaying identical Xbox inputs.
+   at 30 ticks/s. Vary desktop delivery while replaying identical Xbox inputs.
    Compare each frame and each completed tick. Carry isolated results into
    linked menu, mission and multiplayer checks in M3–M5. Freeze the stock traces
    in M6 before adding [interpolated frames](#m7-frame-presentation).
@@ -642,7 +649,7 @@ interval to 0–1. At steady 30 Hz and 120 FPS the four pictures span 0%, 25%,
 50% and 75% of the motion before the next endpoint. At 144 FPS the ratio is
 4.8 pictures per tick. Use timestamps even when TU has no fractional tick left.
 Compare endpoints with stock captures and intermediate poses with known motion.
-Budget 33.3 ms at 30 Hz or 40 ms at 25 Hz for this proposed delay. Measure
+Budget one 30 Hz tick (33.3 ms) for this proposed delay. Measure
 input-to-display latency and audio alignment before accepting it.
 
 Hold the last valid pose while its clock is stopped or a sample is missing.
@@ -651,9 +658,13 @@ network correction, BSP switch, checkpoint restore, session or view change.
 Reject reversed or duplicate sample times. Test fast continuous motion alongside
 each jump. Check that no stale pose crosses a load, failed load or recovery.
 
-**Acceptance on both desktops.** Run stock, below-tick caps, 30, 60, 90, 120,
-144, 165 and 240 FPS and uncapped output at both Xbox video rates. Include uneven
-intervals, CPU and GPU stalls and focus changes. Record actual presentation
+**Acceptance on both desktops.** Keep the simulation at 30 ticks/s for stock
+output, caps below 30 FPS, caps of 30, 50, 60, 90, 120, 144, 165 and 240 FPS,
+and uncapped rendering. In a steady, unpaused local replay at normal speed,
+verify 300 completed ticks over 600 guest blanks at every presentation rate.
+Switch the host between 50 Hz and 60 Hz during play and verify the guest clock
+stays at 60 Hz. Test uneven intervals, CPU and GPU stalls and focus changes
+separately against TU catch-up and pause behaviour. Record actual presentation
 intervals, repeated and dropped pictures, queue depth and the [timing metrics](#parity-review).
 Verify that each cap limits desktop output without changing the Xbox schedule.
 In uncapped mode check that the software limiter is inactive and report any
@@ -685,7 +696,7 @@ lifetimes and round trips with host memory above 4 GiB.
 
 | Area | Required evidence |
 | --- | --- |
-| Engine and ABI | Use TU 1.5 Debug for code and behaviour. Check guest sizes, offsets and packing. Audit pointer casts, calling conventions and x86 assembly. Compare arithmetic, checksums, Havok and simulation ticks with the verified desktop runs. |
+| Engine and ABI | Use TU 1.5 Debug for code and behaviour. Check guest sizes, offsets and packing. Audit pointer casts, calling conventions and x86 assembly. Compare arithmetic, checksums, Havok and the 30 ticks/s simulation with the verified desktop runs across display refresh rates. |
 | Data and lifecycle | Select a player-supplied ISO or local MCC or Vista game data. Test each alone. Verify read-only access, permissions, cache isolation, saves, low storage, interrupted map copies, process death and restart. |
 | Devices | Verify SDL3, Vulkan surface recreation, MCPX spatial audio and voice, input and split-screen. Test suspend, resume, focus, device changes, sustained performance and thermal throttling. |
 | Multiplayer | Verify System Link, matchmaking, social features and voice with Android, Windows and Linux peers. Swap host roles and compare simulation and results before and after interruptions. |
