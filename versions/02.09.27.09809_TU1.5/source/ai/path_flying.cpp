@@ -22,6 +22,12 @@
 #include "scenario/scenario.h"
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_groups.h"
+#ifdef OPENH2_NATIVE
+/* port: resolve area references in the loaded scenario. */
+#include "cache/cache_files.h"
+#include "cache/cache_file_tag_blocks.h"
+#include <stdexcept>
+#endif
 
 /* ---------- constants */
 
@@ -58,6 +64,31 @@ static bool flight_hint_build_3d_path(real_point3d const *start_point, long igno
 
 /* ---------- code */
 
+#ifdef OPENH2_NATIVE
+/* port: each reference indexes both a visited hint and a point within that hint. */
+static void flight_hint_references_check(area_definition const *area)
+{
+	tag_block const &references = area->flight_hint_references;
+	if (references.count > SHORT_MAX || !cache_file_tag_block_valid<flight_hint_reference>(references))
+		throw std::runtime_error("Invalid flight hint references");
+	for (long i = 0; i < references.count; i++)
+	{
+		flight_hint_reference const *reference = TAG_BLOCK_GET_ELEMENT(&references, i, flight_hint_reference);
+		if (!VALID_INDEX(reference->flight_hint_index, k_max_flight_hints_per_area) ||
+			!VALID_INDEX(reference->point_index, k_max_points_per_flight_hint))
+			throw std::runtime_error("Invalid flight hint reference");
+	}
+}
+
+/* port: the walk also visits points between the references. */
+static void flight_hint_check_points(user_flight_hint const *hint)
+{
+	if (hint->points.count < 0 || hint->points.count > k_max_points_per_flight_hint ||
+		(hint->points.count && !hint->points.address))
+		throw std::runtime_error("Invalid flight hint size");
+}
+#endif
+
 void flight_evaluation_cache_new(flight_evaluation_cache *cache)
 {
 	cache->point_count = 0;
@@ -86,6 +117,10 @@ void flight_evaluation_cache_add_area(flight_evaluation_cache *cache, short zone
 					hint_visited.clear();
 					area = TAG_BLOCK_GET_ELEMENT(&zone->areas, area_index, area_definition);
 
+#ifdef OPENH2_NATIVE
+					/* port: check the area before indexing the visited flags. */
+					flight_hint_references_check(area);
+#endif
 					for (short flight_index = 0; flight_index < area->flight_hint_references.count; flight_index++)
 					{
 						flight_hint_reference *flight = TAG_BLOCK_GET_ELEMENT(&area->flight_hint_references, flight_index, flight_hint_reference);
@@ -114,6 +149,10 @@ void flight_evaluation_cache_add_area(flight_evaluation_cache *cache, short zone
 							{
 								user_flight_hint *hint = TAG_BLOCK_GET_ELEMENT(&user_hint_data->flight_hints, flight->flight_hint_index, user_flight_hint);
 
+#ifdef OPENH2_NATIVE
+								/* port: cache only points supported by the path walk. */
+								flight_hint_check_points(hint);
+#endif
 								for (short point_index = 0; point_index < hint->points.count; point_index++)
 								{
 									match_assert(THIS_FILE, 174, cache->point_count < k_max_flight_hint_evaluations);
@@ -231,6 +270,10 @@ static bool firing_position_path_3d_available(
 
 				hint_visited.clear();
 
+#ifdef OPENH2_NATIVE
+				/* port: check the area before indexing the visited flags. */
+				flight_hint_references_check(area);
+#endif
 				for (short flight_ref_index = 0; flight_ref_index < area->flight_hint_references.count; flight_ref_index++)
 				{
 					flight_hint_reference *flight_ref = TAG_BLOCK_GET_ELEMENT(&area->flight_hint_references, flight_ref_index, flight_hint_reference);
@@ -321,10 +364,20 @@ static short test_cache_entry_internal(
 		if (pf_data != NULL && pf_data->user_hints.count > 0)
 		{
 			user_hint_data *user_hint_data = TAG_BLOCK_GET_ELEMENT(&pf_data->user_hints, 0, ::user_hint_data);
+#ifdef OPENH2_NATIVE
+			/* port: only test entries present in the current BSP. */
+			if (!VALID_INDEX(entry->flight_hint_index, user_hint_data->flight_hints.count))
+				return result;
+#endif
 			user_flight_hint *hint = TAG_BLOCK_GET_ELEMENT(&user_hint_data->flight_hints, entry->flight_hint_index, user_flight_hint);
 			real_point3d *flight_point;
 			bool clear = false;
 
+#ifdef OPENH2_NATIVE
+			/* port: an unavailable point stays obstructed. */
+			if (!VALID_INDEX(entry->point_index, hint->points.count))
+				return result;
+#endif
 			match_assert(THIS_FILE, 272, (entry->point_index >= 0) && (entry->point_index < hint->points.count));
 
 			flight_point = &TAG_BLOCK_GET_ELEMENT(&hint->points, entry->point_index, user_hint_flight_point)->point;
@@ -631,6 +684,10 @@ static bool flight_hint_build_3d_path(
 					ai_point_get_position(&firing_position->position, &destination_point);
 					hint_visited.clear();
 
+#ifdef OPENH2_NATIVE
+					/* port: check the area before indexing the visited flags. */
+					flight_hint_references_check(area);
+#endif
 					for (short ref_index = 0; ref_index < area->flight_hint_references.count; ref_index++)
 					{
 						flight_hint_reference *flight_ref = TAG_BLOCK_GET_ELEMENT(&area->flight_hint_references, ref_index, flight_hint_reference);
@@ -656,6 +713,10 @@ static bool flight_hint_build_3d_path(
 								c_static_flags<k_max_points_per_flight_hint> points_referenced;
 
 								hint = TAG_BLOCK_GET_ELEMENT(&user_hint_data->flight_hints, flight_hint_index, user_flight_hint);
+#ifdef OPENH2_NATIVE
+								/* port: bound the point walk before using the point flags. */
+								flight_hint_check_points(hint);
+#endif
 								points_referenced.clear();
 
 								{

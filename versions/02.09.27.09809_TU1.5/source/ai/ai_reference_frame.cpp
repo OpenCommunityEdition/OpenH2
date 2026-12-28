@@ -12,6 +12,10 @@
 #include "physics/collision_models.h"
 #include "scenario/scenario.h"
 #include "tag_files/tag_groups.h"
+#ifdef OPENH2_NATIVE
+/* port: report invalid map references to the native shell. */
+#include <stdexcept>
+#endif
 
 /* ---------- constants */
 
@@ -28,6 +32,15 @@ ai_reference_frame *g_ai_reference_frame_data;
 
 /* ---------- public code */
 
+#ifdef OPENH2_NATIVE
+/* port: frame storage is allocated separately from the environment object table. */
+static void ai_reference_frame_check(short index)
+{
+	if (!g_ai_reference_frame_data || index < 0 || index >= k_maximum_reference_frames_per_map)
+		throw std::runtime_error("Invalid AI reference frame");
+}
+#endif
+
 bool environment_object_refresh_reference_frame(pathfinding_data *data, long object_index)
 {
 	bool result = false;
@@ -37,9 +50,26 @@ bool environment_object_refresh_reference_frame(pathfinding_data *data, long obj
 		pathfinding_object_reference *object_ref = TAG_BLOCK_GET_ELEMENT(&data->object_refs, object_ref_index, pathfinding_object_reference);
 		if (TEST_FLAG(object_ref->flags, _pathfinding_object_mobile_bit))
 		{
+#ifdef OPENH2_NATIVE
+			/* port: validate every assignment before changing any frame for this object. */
+			if (object_ref->nodes.count < 0 || object_ref->nodes.count > SHORT_MAX ||
+				(object_ref->nodes.count && !object_ref->nodes.address))
+				throw std::runtime_error("Invalid AI reference node count");
+			for (long i = 0; i < object_ref->nodes.count; i++)
+			{
+				environment_object_node_reference const *node = TAG_BLOCK_GET_ELEMENT(&object_ref->nodes, i, environment_object_node_reference);
+				if (node->reference_frame_index != NONE)
+					ai_reference_frame_check(node->reference_frame_index);
+			}
+#endif
 			for (short node_index = 0; node_index < object_ref->nodes.count; node_index++)
 			{
 				environment_object_node_reference *node_ref = TAG_BLOCK_GET_ELEMENT(&object_ref->nodes, node_index, environment_object_node_reference);
+#ifdef OPENH2_NATIVE
+				/* port: nodes without a frame have no entry to update. */
+				if (node_ref->reference_frame_index == NONE)
+					continue;
+#endif
 				/* an original bug: the array has only k_maximum_reference_frames_per_map entries, so this lets bad indices through */
 				match_assert(THIS_FILE, 54, node_ref->reference_frame_index < k_maximum_environment_objects_per_scenario);
 				ai_reference_frame *frame = &g_ai_reference_frame_data[node_ref->reference_frame_index];
@@ -128,6 +158,10 @@ collision_bsp const *ai_reference_frame_get_collision_bsp(short ai_reference_fra
 	collision_bsp const *bsp = NULL;
 	if (ai_reference_frame_index != NONE)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: use the same frame limit as the refresh caller. */
+		ai_reference_frame_check(ai_reference_frame_index);
+#endif
 		match_assert(THIS_FILE, 160, (ai_reference_frame_index >= 0) && (ai_reference_frame_index < k_maximum_reference_frames_per_map));
 		ai_reference_frame *frame = &g_ai_reference_frame_data[ai_reference_frame_index];
 		if (frame->object_index != NONE)
@@ -191,6 +225,10 @@ bool ai_reference_frame_transform_point(short ai_reference_frame_index, real_poi
 	bool result = false;
 	if (ai_reference_frame_index != NONE)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: use the same frame limit as the refresh caller. */
+		ai_reference_frame_check(ai_reference_frame_index);
+#endif
 		match_assert(THIS_FILE, 242, (ai_reference_frame_index >= 0) && (ai_reference_frame_index < k_maximum_reference_frames_per_map));
 		ai_reference_frame *frame = &g_ai_reference_frame_data[ai_reference_frame_index];
 		if (frame->object_index != NONE)
@@ -267,6 +305,10 @@ bool ai_reference_frame_transform_vector(short ai_reference_frame_index, real_ve
 	bool result = false;
 	if (ai_reference_frame_index != NONE)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: use the same frame limit as the refresh caller. */
+		ai_reference_frame_check(ai_reference_frame_index);
+#endif
 		match_assert(THIS_FILE, 344, (ai_reference_frame_index >= 0) && (ai_reference_frame_index < k_maximum_reference_frames_per_map));
 		ai_reference_frame *frame = &g_ai_reference_frame_data[ai_reference_frame_index];
 		if (frame->object_index != NONE)
@@ -310,6 +352,10 @@ bool ai_reference_frame_inverse_transform_point(short ai_reference_frame_index, 
 	bool result = false;
 	if (ai_reference_frame_index != NONE)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: use the same frame limit as the refresh caller. */
+		ai_reference_frame_check(ai_reference_frame_index);
+#endif
 		match_assert(THIS_FILE, 401, (ai_reference_frame_index >= 0) && (ai_reference_frame_index < k_maximum_reference_frames_per_map));
 		ai_reference_frame *frame = &g_ai_reference_frame_data[ai_reference_frame_index];
 		if (frame->object_index != NONE)
@@ -353,6 +399,10 @@ bool ai_reference_frame_inverse_transform_vector(short ai_reference_frame_index,
 	bool result = false;
 	if (ai_reference_frame_index != NONE)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: use the same frame limit as the refresh caller. */
+		ai_reference_frame_check(ai_reference_frame_index);
+#endif
 		match_assert(THIS_FILE, 458, (ai_reference_frame_index >= 0) && (ai_reference_frame_index < k_maximum_reference_frames_per_map));
 		ai_reference_frame *frame = &g_ai_reference_frame_data[ai_reference_frame_index];
 		if (frame->object_index != NONE)
@@ -569,6 +619,11 @@ bool ai_reference_frame_verify(short frame_index)
 	}
 	else
 	{
+#ifdef OPENH2_NATIVE
+		/* port: verification can report an unavailable frame directly. */
+		if (!g_ai_reference_frame_data || frame_index < 0 || frame_index >= k_maximum_reference_frames_per_map)
+			return false;
+#endif
 		ai_reference_frame *frame = &g_ai_reference_frame_data[frame_index];
 		if (frame->object_index == NONE)
 		{
