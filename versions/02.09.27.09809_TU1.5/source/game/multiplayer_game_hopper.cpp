@@ -363,7 +363,13 @@ bool multiplayer_game_hopper_pick_game(e_network_game_hopper hopper, e_map_id *o
 				if (multiplayer_game_hopper_file_map_exists(playlist.entry[entry_index].map_id))
 				{
 					preference = PIN(playlist.entry[entry_index].preference, 1, 1000);
+#ifdef OPENH2_NATIVE
+					/* port: only the first 64 entries fit the diagnostic mask. All entries still participate. */
+					if (entry_index < (long)SIZEOF_BITS(valid_entry_mask))
+						valid_entry_mask |= 1ULL << entry_index;
+#else
 					SET_FLAG(valid_entry_mask, entry_index, true);
+#endif
 				}
 
 				preference_total += preference;
