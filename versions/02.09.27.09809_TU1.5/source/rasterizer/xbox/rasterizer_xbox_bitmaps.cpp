@@ -202,6 +202,11 @@ void rasterizer_bitmap_2d_changed_rect(bitmap_data *bitmap, rectangle2d const *r
 
 void rasterizer_bitmap_changed(bitmap_data *bitmap)
 {
+#ifdef OPENH2_NATIVE
+	/* port: volume and cube uploads can call the swizzle writers directly. */
+	if (!bitmap || (bitmap->type != _bitmap_type_2d && !rasterizer_xbox_bitmap_valid(bitmap)))
+		return;
+#endif
 	match_assert(THIS_FILE, 248, bitmap);
 
 	rasterizer_profile_lock_begin(_rasterizer_lock_texture);

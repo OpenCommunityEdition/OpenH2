@@ -9,6 +9,11 @@
 #include "rasterizer/rasterizer_swizzle.h"
 
 #include <stddef.h>
+#ifdef OPENH2_NATIVE
+/* port: reject unsupported swizzle dimensions before writing pixels. */
+#include <limits.h>
+#include <stdexcept>
+#endif
 #include <xtl.h>
 
 /* ---------- macros */
@@ -137,6 +142,16 @@ void bitmap_swizzle_vector3d(
 	result[1]= result_y;
 	result[2]= result_z;
 }
+
+#ifdef OPENH2_NATIVE
+/* port: the TU masks interleave whole coordinate bits, including in direct uploads. */
+static bool swizzle_dimensions_valid(long width, long height, long depth)
+{
+	return width > 0 && height > 0 && depth > 0 &&
+		!(width & (width - 1)) && !(height & (height - 1)) && !(depth & (depth - 1)) &&
+		width <= LONG_MAX / (long)sizeof(unsigned long) / height / depth;
+}
+#endif
 
 void rasterizer_xbox_bitmap_swizzle2d_byte(
 	void *dst,
@@ -332,6 +347,15 @@ bool rasterizer_xbox_bitmap_valid(
 {
 	bool valid= true;
 
+#ifdef OPENH2_NATIVE
+	/* port: validate size and actual dimensions independently of the stored flags. */
+	if (!bitmap || !bitmap_verify(bitmap, false) || bitmap_get_pixel_data_size(bitmap) <= 0)
+		return false;
+	if (!TEST_BIT(bitmap->flags, _bitmap_compressed_bit) &&
+		(bitmap->type != _bitmap_type_2d || !TEST_BIT(bitmap->flags, _bitmap_linear_bit)) &&
+		!swizzle_dimensions_valid(bitmap->width, bitmap->height, bitmap->depth))
+		return false;
+#endif
 	match_assert(THIS_FILE, 340, bitmap);
 
 	if (!TEST_BIT(bitmap->flags, _bitmap_compressed_bit) && !TEST_BIT(bitmap->flags, _bitmap_linear_bit))
@@ -362,6 +386,11 @@ bool rasterizer_xbox_bitmap_swizzle(
 	bool swizzled= false;
 	short mipmap_index;
 
+#ifdef OPENH2_NATIVE
+	/* port: reject unsupported layouts before allocating the first temporary level. */
+	if (!rasterizer_xbox_bitmap_valid(bitmap) || !bitmap->base_address)
+		return false;
+#endif
 	match_assert(THIS_FILE, 379, bitmap);
 	match_assert(THIS_FILE, 380, bitmap->base_address);
 
@@ -578,6 +607,14 @@ bool rasterizer_xbox_bitmap_rebuild_hardware_format(
 	static short const face_mapping_inverse_table[k_cube_map_faces_count]= { 0, 2, 1, 3, 4, 5 };
 	bitmap_data const *bitmap= hardware_bitmap;
 	bool success= true;
+#ifdef OPENH2_NATIVE
+	/* port: a failed layout check must also stop the outer rebuild. */
+	if (!rasterizer_xbox_bitmap_valid(bitmap) || !bitmap->base_address)
+	{
+		*swizzled= false;
+		return false;
+	}
+#endif
 	long size= rasterizer_xbox_bitmap_get_pixel_data_size(bitmap);
 	long offset= 0;
 	char *buffer= NULL;
@@ -676,6 +713,11 @@ static void compute_swizzle_masks(
 	unsigned long j= 1;
 	unsigned long k;
 
+#ifdef OPENH2_NATIVE
+	/* port: direct calls to the six pixel writers also use these masks. */
+	if (!swizzle_dimensions_valid(width, height, depth))
+		throw std::runtime_error("Invalid bitmap swizzle dimensions");
+#endif
 	ax= ay= az= 0;
 	do
 	{
