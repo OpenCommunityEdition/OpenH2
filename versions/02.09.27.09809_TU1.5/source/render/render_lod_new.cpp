@@ -4,6 +4,11 @@
 #include "render/render_lod_new.h"
 
 #include "cache/cache_files.h"
+#ifdef OPENH2_NATIVE
+/* port: verify the model regions used by the fixed LOD arrays. */
+#include "cache/cache_file_tag_blocks.h"
+#include <stdexcept>
+#endif
 #include "cseries/cseries_errors.h"
 #include "game/game_globals.h"
 #include "game/player_control.h"
@@ -601,12 +606,27 @@ static void render_lod_new_get_region_zsort_offsets(
 
 	if (object->object.model_variant_index != NONE && render_model_count == 1)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: the variant and sort tables share the model region limit. */
+		if (!model_definition->runtime_regions.count)
+			return;
+		if (model_definition->runtime_regions.count < 0 || model_definition->runtime_regions.count > MAXIMUM_REGIONS_PER_MODEL ||
+			!VALID_INDEX(object->object.model_variant_index, model_definition->variants.count) ||
+			!cache_file_tag_block_valid<s_model_variant>(model_definition->variants))
+			throw std::runtime_error("Invalid model variant");
+#endif
 		for (long region_index = 0; region_index < model_definition->runtime_regions.count; region_index++)
 		{
 			s_model_variant const *variant = TAG_BLOCK_GET_ELEMENT(&model_definition->variants, object->object.model_variant_index, s_model_variant);
 
 			if (variant->runtime_variant_region_indices[region_index] != NONE)
 			{
+#ifdef OPENH2_NATIVE
+				/* port: each populated slot must identify a loaded variant region. */
+				if (!VALID_INDEX(variant->runtime_variant_region_indices[region_index], variant->regions.count) ||
+					!cache_file_tag_block_valid<s_model_variant_region>(variant->regions))
+					throw std::runtime_error("Invalid model variant region");
+#endif
 				s_model_variant_region const *variant_region = TAG_BLOCK_GET_ELEMENT(&variant->regions, variant->runtime_variant_region_indices[region_index], s_model_variant_region);
 
 				info->region_zsort_offset_enums[0][region_index] = variant_region->sort_offset;
@@ -651,6 +671,12 @@ static bool render_lod_new_find_geometry(
 	bool in_cache = false;
 	render_model_definition const *render_model = render_model_definition_get(render_model_index);
 
+#ifdef OPENH2_NATIVE
+	/* port: the caller reads this flag even when no geometry is selected. */
+	*using_old_permutation = false;
+	if (render_model->regions.count > MAXIMUM_REGIONS_PER_MODEL || !cache_file_tag_block_valid<render_model_region>(render_model->regions))
+		return false;
+#endif
 	match_assert(THIS_FILE, 806, desired_level_of_detail && section_indices && region_count && using_old_permutation);
 	match_assert(THIS_FILE, 807, *desired_level_of_detail>=0 && *desired_level_of_detail<NUMBER_OF_GEOMETRY_DETAIL_LEVELS);
 
@@ -662,6 +688,11 @@ static bool render_lod_new_find_geometry(
 		if (!first_person)
 		{
 			object_get_region_information(object_index, region_count, &desired_permutation_indices, &last_rendered_permutation_indices, NULL);
+#ifdef OPENH2_NATIVE
+			/* port: use object permutations only with the corresponding region table. */
+			if (*region_count != render_model->regions.count)
+				return false;
+#endif
 			match_assert(THIS_FILE, 821, *region_count==render_model->regions.count);
 			last_rendered_permutation_indices = render_object_get_render_state_last_permutations(object_index);
 		}
