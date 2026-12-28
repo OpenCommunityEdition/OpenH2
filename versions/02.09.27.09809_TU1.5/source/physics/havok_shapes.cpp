@@ -20,6 +20,11 @@
 #include "objects/scenery_definitions.h"
 #include "physics/breakable_surfaces.h"
 #include "physics/collision_bsp_definitions.h"
+#ifdef OPENH2_NATIVE
+/* port: share surface assembly with collision features. */
+#include "physics/collision_bsp.h"
+#include <stdexcept>
+#endif
 #include "physics/collision_bsp_physics_definitions.h"
 #include "physics/collision_model_definitions.h"
 #include "physics/collisions.h"
@@ -342,6 +347,18 @@ c_collision_surface_shape::c_collision_surface_shape(collision_bsp const *bsp, b
 	m_structure_bsp_surface(structure_bsp_surface),
 	m_model_definition_index(model_definition_index)
 {
+#ifdef OPENH2_NATIVE
+	/* port: construct a shape only from a complete surface polygon. */
+	real_point3d points[MAXIMUM_VERTICES_PER_COLLISION_SURFACE];
+	short count = collision_surface_polygon(bsp, surface_index, points);
+	if (count < k_vertices_per_triangle_count)
+		throw std::runtime_error("Invalid collision surface");
+	collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, surface_index, collision_surface);
+
+	for (short index = 0; index < count; index++)
+	{
+		real_point3d const *p = &points[index];
+#else
 	collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, surface_index, collision_surface);
 	long first_edge_index = surface->first_edge_index;
 	long edge_index = first_edge_index;
@@ -351,6 +368,7 @@ c_collision_surface_shape::c_collision_surface_shape(collision_bsp const *bsp, b
 		collision_edge const *edge = TAG_BLOCK_GET_ELEMENT(&bsp->edges, edge_index, collision_edge);
 		bool edge_is_reversed = edge->surface_indices[1] == surface_index;
 		real_point3d const *p = &TAG_BLOCK_GET_ELEMENT(&bsp->vertices, edge->vertex_indices[edge_is_reversed], collision_vertex)->point;
+#endif
 		real_point3d q;
 
 		if (transform != NULL)
@@ -363,9 +381,14 @@ c_collision_surface_shape::c_collision_surface_shape(collision_bsp const *bsp, b
 		m_points[m_point_count].setInt24W(m_point_count);
 		m_point_count++;
 
+#ifdef OPENH2_NATIVE
+		/* port: the native polygon is already in edge order. */
+	}
+#else
 		edge_index = edge->edge_indices[edge_is_reversed];
 	}
 	while (edge_index != first_edge_index);
+#endif
 
 	m_material_index = surface->material_index;
 	m_collision_surface_flags = surface->flags;
