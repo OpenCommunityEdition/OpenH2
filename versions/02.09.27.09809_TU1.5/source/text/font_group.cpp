@@ -14,6 +14,10 @@
 #include "text/font_group.h"
 
 #include <xtl.h>
+#ifdef OPENH2_NATIVE
+/* port: check table names and lengths before use. */
+#include <string.h>
+#endif
 
 /* ---------- constants */
 
@@ -126,6 +130,83 @@ void font_initialize_emergancy(void)
 	}
 }
 
+#ifdef OPENH2_NATIVE
+/* port: the utility copy stores a terminator inside the async read limit.
+   Check both the public IDs and the distinct files before loading. */
+static bool font_table_valid(char const *text, unsigned long length)
+{
+	if (!length || length >= k_maximum_font_table_size - 1 || memchr(text, 0, length))
+		return false;
+
+	char buffer[k_maximum_font_table_size];
+	csmemcpy(buffer, text, length);
+	buffer[length] = 0;
+	char const *names[k_maximum_font_index_count];
+	long files = 0;
+	long count = 0;
+	csstrtok_data data;
+	for (char *name = csstrtok(buffer, "\t\n\r ", true, &data); name; name = csstrtok(NULL, "\t\n\r ", true, &data))
+	{
+		if (++count > k_public_font_id_count || strlen(name) > k_maximum_font_name ||
+			strpbrk(name, ":/\\") || !strcmp(name, ".") || !strcmp(name, ".."))
+			return false;
+
+		long index = 0;
+		while (index < files && csstricmp(name, names[index]))
+			index++;
+		if (index == files)
+		{
+			if (files == k_maximum_font_index_count)
+				return false;
+			names[files++] = name;
+		}
+		else if (strcmp(name, names[index]))
+		{
+			/* The copy loop folds case. The font ID lookup compares exact names. */
+			return false;
+		}
+	}
+	return count != 0;
+}
+
+/* port: the character records follow the complete index, then the packed pixels. */
+static bool font_file_valid(s_font_header const &header, unsigned long size)
+{
+	if (size == INVALID_FILE_SIZE || (unsigned long)header.version != k_font_version ||
+		header.character_count <= 0 || header.character_count >= MEG ||
+		header.total_packed_character_size <= 0 || header.total_packed_character_size >= 128 * MEG ||
+		header.kerning_pair_count < 0 || header.kerning_pair_count > k_font_maximum_number_of_kerning_pairs)
+		return false;
+	unsigned long const characters = 0x40400; /* k_font_file_characters_offset in font_cache.cpp */
+	unsigned long pixels = characters + header.character_count * sizeof(s_font_character);
+	return pixels <= size && (unsigned long)header.total_packed_character_size <= size - pixels;
+}
+
+/* port: blocking loads own their file until shutdown or a later load fails. */
+static void font_close_files(void)
+{
+	for (long index = 0; index < NUMBEROF(font_header_globals); index++)
+	{
+		s_font_header_global *header = &font_header_globals[index];
+		if (header->loading_started && file_handle_is_valid(header->file))
+			CloseHandle(header->file.handle);
+	}
+	for (long index = 0; index < NUMBEROF(g_font_indices); index++)
+		g_font_indices[index] = _font_index_fallback;
+	g_fonts_initialized = false;
+}
+
+/* port: keep the fallback cache usable if the host returns from a media error. */
+static void font_load_failed(void)
+{
+	font_close_files();
+	csmemset(font_header_globals, 0, sizeof(font_header_globals));
+	font_invalidate_cached_fonts();
+	damaged_media_halt_and_display_error();
+	font_cache_new();
+}
+#endif
+
 void font_initialize(void)
 {
 	bool success = true;
@@ -142,7 +223,13 @@ void font_initialize(void)
 		success = cache_files_copy_fonts();
 		if (!success)
 		{
+#ifdef OPENH2_NATIVE
+			/* port: never use an older table after copy failure. */
+			font_load_failed();
+			return;
+#else
 			damaged_media_halt_and_display_error();
+#endif
 		}
 
 		c_static_string<256> full_file_name;
@@ -158,6 +245,15 @@ void font_initialize(void)
 		async_read_entire_file(full_file_name, buffer, sizeof(buffer) - 1, &file_size, _async_category_text, _async_priority_blocking_generic, &async_success, &done);
 		async_yield_until_done_attributed(&done, false, _yield_for_font_cache);
 
+#ifdef OPENH2_NATIVE
+		/* port: the utility copy includes the terminator and the read can be truncated. */
+		if (!async_success || !file_size || file_size > sizeof(buffer) - 1 ||
+			buffer[file_size - 1] || !font_table_valid(buffer, file_size - 1))
+		{
+			font_load_failed();
+			return;
+		}
+#endif
 		if (async_success)
 		{
 			long font_table_index = 0;
@@ -195,6 +291,14 @@ void font_initialize(void)
 					{
 						g_font_indices[font_table_index] = internal_font_index;
 						font_load(internal_font_index, name, true);
+#ifdef OPENH2_NATIVE
+						/* port: discard partial font assignments after a failed blocking read. */
+						if (!font_header_globals[internal_font_index].loading_started)
+						{
+							font_load_failed();
+							return;
+						}
+#endif
 						internal_font_index++;
 					}
 
@@ -530,6 +634,11 @@ static bool read_font_table(s_file_reference *file, long size, char *text)
 		async_close_file(file_handle, _async_category_text, _async_priority_blocking_generic, &done);
 		async_yield_until_done_attributed(&done, false, _yield_for_font_cache);
 
+#ifdef OPENH2_NATIVE
+		/* port: check the original table before terminating or using any file names. */
+		if (bytes_read <= 0 || bytes_read >= size || !font_table_valid(text, bytes_read))
+			return false;
+#endif
 		long last_character = MIN(bytes_read, size - 1);
 		text[last_character] = '\0';
 		success = bytes_read != 0;
@@ -541,6 +650,10 @@ static bool read_font_table(s_file_reference *file, long size, char *text)
 void font_dispose(void)
 {
 	font_cache_delete();
+#ifdef OPENH2_NATIVE
+	/* port: release the opened font files before clearing their handles. */
+	font_close_files();
+#endif
 	csmemset(font_header_globals, 0, sizeof(font_header_globals));
 }
 
@@ -566,6 +679,11 @@ static void font_load(e_font_index font, char const *filename, bool blocking)
 	if (blocking)
 	{
 		async_yield_until_done_attributed(&header->loading_finished, false, _yield_for_font_cache);
+#ifdef OPENH2_NATIVE
+		/* port: a failed worker request is complete but has no header. */
+		if (!header->loading_started)
+			return;
+#endif
 		font_header_validate(&header->public_header);
 
 		if (header->public_header.version != k_font_version)
@@ -606,9 +724,24 @@ static e_async_completion font_load_callback(s_async_task *in_task)
 		BOOL success;
 
 		new_position = SetFilePointer(header->file.handle, k_font_file_public_header_offset, NULL, FILE_BEGIN);
+#ifdef OPENH2_NATIVE
+		/* port: publish only a complete header backed by the opened file. */
+		s_font_header candidate;
+		success = new_position == k_font_file_public_header_offset &&
+			ReadFile(header->file.handle, &candidate, sizeof(candidate), &bytes_read, NULL);
+		if (!success || bytes_read != sizeof(candidate) || !font_file_valid(candidate, GetFileSize(header->file.handle, NULL)))
+		{
+			CloseHandle(header->file.handle);
+			invalidate_file_handle(&header->file);
+			header->loading_started = false;
+			return _async_completion_done;
+		}
+		header->public_header = candidate;
+#else
 		match_assert(THIS_FILE, 665, new_position == k_font_file_public_header_offset);
 
 		success = ReadFile(header->file.handle, &header->public_header, sizeof(header->public_header), &bytes_read, NULL);
+#endif
 		match_assert(THIS_FILE, 671, success);
 		match_assert(THIS_FILE, 672, bytes_read == sizeof(header->public_header));
 
