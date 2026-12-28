@@ -93,9 +93,7 @@ static bool physics_model_bodies_valid(s_physics_model_definition const *model)
 	s_physics_model_rigid_body const *bodies = (s_physics_model_rigid_body const *)model->rigid_bodies.address;
 	for (long index = 0; index < model->rigid_bodies.count; index++)
 	{
-		long alternate = bodies[index].no_phantom_power_version_rigid_body_index;
-		if (bodies[index].node_index < NONE || bodies[index].node_index >= model->nodes.count ||
-			alternate < NONE || alternate >= model->rigid_bodies.count)
+		if (bodies[index].node_index < NONE || bodies[index].node_index >= model->nodes.count)
 			return false;
 	}
 

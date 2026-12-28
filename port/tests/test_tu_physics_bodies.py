@@ -36,7 +36,7 @@ struct s_physics_model_node
 	enum { _does_not_animate_bit };
 	struct { bool test(int) { return false; } } flags;
 };
-struct s_physics_model_rigid_body { short node_index, no_phantom_power_version_rigid_body_index, motion_type; };
+struct s_physics_model_rigid_body { short node_index, no_phantom_power_version_rigid_body_index, motion_type; unsigned short flags; };
 struct s_physics_model_node_constraint_edge_constraint {};
 struct s_physics_model_node_constraint_edge { short node_index_a, node_index_b; tag_block constraint_references; };
 struct s_physics_model_definition { tag_block nodes, rigid_bodies, node_constraint_edges; };
@@ -98,6 +98,15 @@ struct c_havok_component
 };
 """,
             section(component, "e_rigid_body_size c_havok_component::build_physics_model_component("),
+            section("physics/physics_model_definitions.h", "enum e_rigid_body_flag\n{", "\n};"),
+            r"""
+#undef TEST_BIT
+#define TEST_BIT(value, bit) (((value) & FLAG(bit)) != 0)
+#define IN_RANGE(value, begin, end) ((value) >= (begin) && (value) <= (end))
+""",
+            section(component, "static long convert_rigid_body_index_to_alternate_no_phantom_version("
+                    "s_physics_model_instance const *instance, bool phantom_power_was_off_last_update, long rigid_body_index, "
+                    "bool *has_rigid_body_with_no_phantom_power_version, bool *using_rigid_body_no_phantom_power_version)\n{"),
             r"""
 int main()
 {
@@ -111,9 +120,16 @@ int main()
 	b.node_index = model.nodes.count;
 	assert(!physics_model_bodies_valid(&model));
 	b.node_index--;
+	s_physics_model_instance instance = {&model};
+	bool has, used;
+	auto alternate = [&] { return convert_rigid_body_index_to_alternate_no_phantom_version(&instance, true, 0, &has, &used); };
+	b.no_phantom_power_version_rigid_body_index = 1;
+	assert(physics_model_bodies_valid(&model) && alternate() == 0 && !has && !used);
+	b.flags = FLAG(_rigid_body_flag_has_no_phantom_power_version_bit);
 	b.no_phantom_power_version_rigid_body_index = model.rigid_bodies.count;
-	assert(!physics_model_bodies_valid(&model));
-	b.no_phantom_power_version_rigid_body_index = NONE;
+	assert(physics_model_bodies_valid(&model) && alternate() == 0 && !has && !used);
+	b.no_phantom_power_version_rigid_body_index = 1;
+	assert(alternate() == 1 && has && used);
 	data.edge.node_index_b++;
 	assert(!physics_model_bodies_valid(&model));
 	data.edge.node_index_b--;
