@@ -66,6 +66,10 @@ public:
 	void clear();
 	long add_block(long block_size, void const *block_data);
 	void retrieve_block(long block_index, long block_size, void *block_buffer);
+#ifdef OPENH2_NATIVE
+	/* port: check the queued block before consuming it. */
+	bool can_remove_block(long block_size);
+#endif
 	void remove_block(long block_size, void *block_buffer);
 
 private:

@@ -277,6 +277,26 @@ void c_ring_stream::retrieve_block(long block_index, long block_size, void *bloc
 	}
 }
 
+#ifdef OPENH2_NATIVE
+/* port: enforced streams include the block signature in data_size. */
+bool c_ring_stream::can_remove_block(long block_size)
+{
+	if (!attached() || block_size < 0 || block_size > data_size)
+		return false;
+#ifdef DEBUG
+	if (block_boundaries_enforced)
+	{
+		s_ring_stream_block_signature signature;
+		if (data_size - block_size < (long)sizeof(signature))
+			return false;
+		read_data_internal(start_offset, sizeof(signature), &signature);
+		return signature.signature == k_ring_stream_block_signature && signature.block_size == block_size;
+	}
+#endif
+	return true;
+}
+#endif
+
 void c_ring_stream::remove_block(long block_size, void *block_buffer)
 {
 	long block_data_size = block_size;

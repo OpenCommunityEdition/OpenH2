@@ -1179,10 +1179,32 @@ void c_simulation_view::synchronous_catchup_send_data()
 			if (channel->get_message_space_available() >= k_message_space_required)
 			{
 				s_synchronous_catchup_item_header item_header;
+#ifdef OPENH2_NATIVE
+				/* port: updates can use the full positive range of the signed item size. */
+				byte item_data[SHORT_MAX];
+				if (!m_synchronous_catchup_stream.can_remove_block(sizeof(item_header)))
+				{
+					kill_view(_simulation_view_reason_synchronous_catchup_fail);
+					return;
+				}
+#else
 				byte item_data[k_synchronous_catchup_maximum_gamestate_block_size];
+#endif
 
 				item_transmitted = false;
 				m_synchronous_catchup_stream.remove_block(sizeof(item_header), &item_header);
+#ifdef OPENH2_NATIVE
+				/* port: check each queued record against its producer before removing data. */
+				if ((item_header.item_size && !m_synchronous_catchup_stream.can_remove_block(item_header.item_size)) ||
+					(item_header.item_type == _synchronous_catchup_item_join && item_header.item_size != 0) ||
+					(item_header.item_type == _synchronous_catchup_item_gamestate && item_header.item_size > k_synchronous_catchup_maximum_gamestate_block_size) ||
+					(item_header.item_type == _synchronous_catchup_item_update && !item_header.item_size) ||
+					item_header.item_type < 0 || item_header.item_type >= k_synchronous_catchup_item_type_count)
+				{
+					kill_view(_simulation_view_reason_synchronous_catchup_fail);
+					return;
+				}
+#endif
 				if (item_header.item_size > 0)
 				{
 					m_synchronous_catchup_stream.remove_block(item_header.item_size, item_data);
@@ -1201,7 +1223,12 @@ void c_simulation_view::synchronous_catchup_send_data()
 				break;
 				case _synchronous_catchup_item_gamestate:
 				{
+#ifdef OPENH2_NATIVE
+					/* port: reserve only the header and one checked gamestate block. */
+					byte message_buffer[sizeof(s_network_message_synchronous_gamestate) + k_synchronous_catchup_maximum_gamestate_block_size];
+#else
 					byte message_buffer[k_network_message_maximum_size];
+#endif
 					s_network_message_synchronous_gamestate *message = (s_network_message_synchronous_gamestate *)message_buffer;
 					void *gamestate_data = message_buffer + sizeof(s_network_message_synchronous_gamestate);
 					csmemset(message, 0, sizeof(*message));
@@ -1324,6 +1351,11 @@ bool c_simulation_view::synchronous_catchup_submit_simulation_update(struct simu
 	long encoded_size;
 	if (simulation_update_write_to_buffer(update, sizeof(encoded_buffer), encoded_buffer, &encoded_size))
 	{
+#ifdef OPENH2_NATIVE
+		/* port: reject an unrepresentable length before adding either block. */
+		if (encoded_size <= 0 || encoded_size > SHORT_MAX)
+			return false;
+#endif
 		s_synchronous_catchup_item_header update_header;
 		csmemset(&update_header, 0, sizeof(update_header));
 		update_header.item_type = _synchronous_catchup_item_update;
