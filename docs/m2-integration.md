@@ -1177,18 +1177,85 @@ Test a physical controller on each desktop as well as replayed input traces.
 
 ## Time and media
 
-- **Time and physics.** Preserve input sampling, simulation and network order,
-  [game_time_update](../versions/02.09.27.09809_TU1.5/source/game/game_time.cpp),
-  `main_render` and `sound_render`. Replay identical inputs at different
-  presentation rates and compare tick counts and state. [havok_update](../versions/02.09.27.09809_TU1.5/source/physics/havok.cpp)
+For [M2 Xbox timing](phase-1.md#m2-xbox-timing), start with the
+[TU clock and campaign seed replay](m0-comparisons.md#tu-clock-and-campaign-seed).
+It supplies the blank rate and network availability. M2.14 must also exercise
+the callers that produce those inputs on Windows and Linux x86. Verify that
+new game options select 30 ticks/s from the 60 Hz guest clock even when the
+desktop starts at 50 Hz. Check the rate again after a map change and restore.
+
+### Trace one Xbox frame
+
+1. Record the guest blank index, swap count and milliseconds before and after
+   [main_time_update](../versions/02.09.27.09809_TU1.5/source/main/main_time.cpp#L107-L305).
+   Compare the target with the observed blank. Trace the [wait before present](../versions/02.09.27.09809_TU1.5/source/main/main_time.cpp#L385-L423)
+   and the [vertical blank callback](../versions/02.09.27.09809_TU1.5/source/rasterizer/xbox/rasterizer_xbox_main.cpp#L1569-L1582).
+   The callback increments the blank index even when the swap count is unchanged.
+   Include late and missing callbacks, the timeout fallback and temporary
+   throttle changes. Repeat after focus changes, BSP switches and restore.
+2. Follow the [main loop](../versions/02.09.27.09809_TU1.5/source/main/main.cpp#L259-L317)
+   from input through UI and movie updates, network receive and update,
+   simulation maintenance and network life cycle. During play, record
+   [game_time_update](../versions/02.09.27.09809_TU1.5/source/game/game_time.cpp#L132-L284),
+   player actions, game updates and network send in order. Compare shell,
+   world and game time, requested ticks and fractional carry. Record how many
+   ticks [game_update](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L570-L584)
+   runs or discards and how often [game_time_advance](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L650-L654)
+   runs. A tick can record an update without advancing game time.
+   Check paused, pregame and blocking-load paths separately.
+3. Record [game_frame](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L540-L568),
+   director, observer, rumble, `main_render` and `sound_render`. A frame can
+   have positive game time and zero ticks. Preserve the updates outside the
+   positive-time condition too. Check that [blocked caches](../versions/02.09.27.09809_TU1.5/source/main/main_render.cpp#L126-L151)
+   suppress the guest present while the frame still reaches the throttle and sound.
+
+For network or playback frames, capture the return value of
+[`simulation_time_get_maximum_available`](../versions/02.09.27.09809_TU1.5/source/game/game_time.cpp#L182-L200)
+and its remote-time flag before TU applies further limits. In the TU source
+`game_ticks_available` stays zero and the [statistics output](../versions/02.09.27.09809_TU1.5/source/game/game_time.cpp#L470-L481)
+rounds fractional ticks to three decimals. The `avl` and `left` columns cannot
+verify queue depth or exact carry. Compare the stored 32-bit fraction directly.
+
+### Timing cases
+
+The following observations come from isolated calls in the pinned TU 1.5 Debug
+executable under Unicorn 2.1.4. The extra probes supplied inputs in memory.
+They supplement the checked-in replay. Live swaps, full gameplay and peer
+agreement remain open.
+
+| Input | Observed result and regression check |
+| --- | --- |
+| Throttled gameplay, device interval one, reset at blank 100. Independently advance the observed index by 0, 1, 2, 3, 5 or 720. | At 60 and 50 Hz `main_time_get_absolute()` returned 102, 102, 102, 103, 105 and 820 respectively. The final elapsed time clamped to 10 seconds. Verify the wait and swap separately. |
+| Fresh 30 Hz campaign clock, seed 42 and the [default frame input](../port/tests/check_tu_time.py). Feed 1/144 s directly to the game clock as a 32-bit float. | Tick 5 arrived on call 25. Call 144 had completed 29 ticks with 0.99999857 of a tick left. Tick 30 arrived on call 145. Seeds agreed at equal ticks with the 1/30 s control. Keep desktop intervals out of the game clock and retain TU rounding. |
+| Fresh 30 Hz clock, two updates available and remote matching enabled. Compare one 1/60 s call with one 1/30 s call. | TU returned two ticks for the shorter interval and one for the longer. Repeat through the [synchronous client queue](../versions/02.09.27.09809_TU1.5/source/simulation/simulation_world.cpp#L495-L528) before claiming network parity. |
+
+Also replay a 250 ms stall in normal play and during a cinematic, partial
+and complete discard, pause and map restart. Compare the [known results](m0-comparisons.md#tu-clock-and-campaign-seed)
+and [checkpoint decisions](m0-comparisons.md#tu-checkpoint-fallback) at
+30 ticks/s. Retain the separate 25 ticks/s PAL50 reference cases in the
+isolated replay only. With identical device events and packet arrivals, vary host delivery
+and report the first differing frame, tick and field. Keep interpolation for
+[M7](phase-1.md#m7-frame-presentation).
+
+### Subsystem checks
+
+- **Input and networking.** After a successful [zoom press](../versions/02.09.27.09809_TU1.5/source/game/player_control.cpp#L352-L377),
+  release after 15 held updates and check that zoom stays selected. Repeat
+  with 16 held updates and check that the saved level returns. Count the
+  updates after the initial press. Verify mouse displacement is
+  consumed once per input sample. Compare [packet slots](../versions/02.09.27.09809_TU1.5/source/networking/session/network_observer.cpp#L766-L789)
+  using the [absolute clock and milliseconds](../versions/02.09.27.09809_TU1.5/source/networking/network_time.cpp#L33-L77).
+- **Physics and rendering.** [havok_update](../versions/02.09.27.09809_TU1.5/source/physics/havok.cpp#L1397-L1427)
   calls an external world simulation using `game_tick_length` and explicit
-  floating-point handling. Test the [native Havok adapter](phase-1.md#native-havok-adapter)
+  floating-point handling. Check how [render_frame](../versions/02.09.27.09809_TU1.5/source/render/render.cpp#L186-L248)
+  releases and restores Havok update memory. Test the [native Havok adapter](phase-1.md#native-havok-adapter)
   against the M0 reference cases. Compare falling bodies, contacts,
   ray casts, constraints, vehicles and checkpoint restores tick by tick.
   The [surface test](../port/tests/test_tu_collision.py) checks point order
   and confirms that only complete surfaces reach the feature builder.
   It runs without a Havok world.
-- **Media.** Trace [Bink playback](../versions/02.09.27.09809_TU1.5/source/bink/bink_playback.cpp)
+- **Media.** [Bink playback](../versions/02.09.27.09809_TU1.5/source/bink/bink_playback.cpp#L144-L213)
+  can decode audio and video during rendering. Trace both throttle paths
   through video upload and sound routing. Verify decoding, pacing, channel
   mapping, synchronisation, skip, interruption and return to gameplay. Test
   engine-driven cinematics separately.
