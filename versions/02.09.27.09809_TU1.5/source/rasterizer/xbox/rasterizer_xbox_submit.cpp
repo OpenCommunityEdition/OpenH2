@@ -526,6 +526,10 @@ inline unsigned long get_vertex_shader_attributes(
 	unsigned long attributes= 0;
 	c_vertex_shader_definition const *definition= c_vertex_shader_definition::get(vertex_shader_index);
 	c_vertex_shader_classification const *classification= definition->get_classification(vertex_shader_class);
+#ifdef OPENH2_NATIVE
+	/* port: validate the attribute bits before setting them. */
+	classification->check_registers(k_maximum_vertex_streams, NUMBER_OF_RASTERIZER_VERTEX_ATTRIBUTES);
+#endif
 
 	for (unsigned long register_index= 0; register_index<classification->get_register_count(); register_index++)
 	{
@@ -583,6 +587,11 @@ inline void c_gpu_frontend::set_shader_input_declaration(
 	rasterizer_vertex_declaration const *declaration,
 	long stream_index)
 {
+#ifdef OPENH2_NATIVE
+	/* port: a declaration can also be submitted without a vertex buffer. */
+	if (stream_index<0 || stream_index>=NUMBEROF(m_shader_input_declarations))
+		throw std::runtime_error("invalid vertex declaration stream");
+#endif
 	m_shader_input_declarations[stream_index]= declaration;
 	if (m_submitted_declarations[stream_index]!=declaration)
 	{
@@ -646,6 +655,12 @@ inline void c_gpu_frontend::build_declarations(
 	long input_index;
 	long stream_index;
 	long registers[NUMBER_OF_RASTERIZER_VERTEX_ATTRIBUTES];
+#ifdef OPENH2_NATIVE
+	/* port: preserve the previous format until every stream is ready. */
+	D3DVERTEXATTRIBUTEFORMAT *output= attribute_format;
+	D3DVERTEXATTRIBUTEFORMAT pending;
+	attribute_format= &pending;
+#endif
 
 	csmemset(attribute_format, 0, sizeof(*attribute_format));
 	for (input_index= 0; input_index<k_maximum_vertex_streams; input_index++)
@@ -654,6 +669,11 @@ inline void c_gpu_frontend::build_declarations(
 	}
 	csmemset(registers, NONE, sizeof(registers));
 
+#ifdef OPENH2_NATIVE
+	/* port: the active shader block selects the register table. */
+	if (m_shader_block_index<0 || m_shader_block_index>=NUMBEROF(m_uploaded_shaders_blocks))
+		throw std::runtime_error("invalid vertex shader block");
+#endif
 	match_assert(THIS_FILE, 276, m_shader_block_index>=0 && m_shader_block_index<NUMBEROF(m_uploaded_shaders_blocks));
 	s_uploaded_shader_block const *block= &m_uploaded_shaders_blocks[m_shader_block_index];
 
@@ -661,6 +681,10 @@ inline void c_gpu_frontend::build_declarations(
 	{
 		c_vertex_shader_definition const *definition= c_vertex_shader_definition::get(block->shader_index);
 		c_vertex_shader_classification const *classification= definition->get_classification(block->classification);
+#ifdef OPENH2_NATIVE
+		/* port: each mapped register needs an input in the hardware declaration. */
+		classification->check_registers(NUMBEROF(attribute_format->Input), NUMBEROF(registers));
+#endif
 
 		for (unsigned long register_index= 0; register_index<classification->get_register_count(); register_index++)
 		{
@@ -693,6 +717,11 @@ inline void c_gpu_frontend::build_declarations(
 
 				if (element->attribute>=0)
 				{
+#ifdef OPENH2_NATIVE
+					/* port: the declaration also supplies an attribute index. */
+					if (element->attribute>=NUMBEROF(registers) || element->format<0 || element->format>=k_number_of_vertex_element_types)
+						throw std::runtime_error("invalid vertex register mapping");
+#endif
 					long register_index= registers[element->attribute];
 
 					if (register_index>=0)
@@ -721,11 +750,27 @@ inline void c_gpu_frontend::build_declarations(
 				}
 			}
 
+#ifndef OPENH2_NATIVE
+			/* port: native submission consumes the declarations together below. */
 			m_submitted_declarations[stream_index]= declaration;
 			m_shader_input_declarations[stream_index]= NULL;
 			m_declarations_dirty= false;
+#endif
 		}
 	}
+#ifdef OPENH2_NATIVE
+	/* port: commit only the streams visited by this submission. */
+	*output= pending;
+	for (long index= 0; index<stream_index; index++)
+	{
+		if (m_shader_input_declarations[index])
+		{
+			m_submitted_declarations[index]= m_shader_input_declarations[index];
+			m_shader_input_declarations[index]= NULL;
+			m_declarations_dirty= false;
+		}
+	}
+#endif
 }
 
 bool rasterizer_submit_vertex_shader_constant(
@@ -865,6 +910,11 @@ inline void c_gpu_frontend::set_stream(
 	unsigned long offset,
 	long stream_index)
 {
+#ifdef OPENH2_NATIVE
+	/* port: reject an extra stream before changing any input state. */
+	if (stream_index<0 || stream_index>=NUMBEROF(m_stream_inputs))
+		throw std::runtime_error("invalid vertex stream");
+#endif
 	match_assert(THIS_FILE, 245, stream_index>=0 && stream_index<16);
 
 	if (m_stream_inputs[stream_index].Stride!=stride ||
