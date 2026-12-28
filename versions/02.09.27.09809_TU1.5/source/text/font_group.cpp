@@ -903,6 +903,11 @@ long font_unpack_character_pixels(long size, void *in_src, word *in_dst)
 		case _font_character_pack_rle_1:
 			if ((run_length = *src & k_font_character_pack_run_length_mask) == 0 && pack_mode == _font_character_pack_rle_0)
 			{
+#ifdef OPENH2_NATIVE
+				/* port: a colour change needs the complete word after its control byte. */
+				if (bytes_remaining < 3)
+					return NONE;
+#endif
 				word src_hi = src[1] << 8;
 				word src_low = src[2];
 

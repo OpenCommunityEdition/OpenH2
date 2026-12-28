@@ -91,6 +91,10 @@ struct s_font_cache_predicted_datum : s_datum_header
 struct s_font_pixel_datum : s_datum_header
 {
 	bool volatile ready;
+#ifdef OPENH2_NATIVE
+	/* port: completion alone does not establish a complete pixel read. */
+	long volatile bytes_read;
+#endif
 	e_character_data_index character_data_index;
 	long async_task_id;
 };
@@ -256,6 +260,18 @@ bool font_cache_get_pixels(e_character_data_index character_data_index, c_static
 	if (success)
 	{
 		s_character_datum const *character = character_get(character_data_index);
+#ifdef OPENH2_NATIVE
+		/* port: count the decoded pixels before writing the hardware cache buffer. */
+		s_font_character const &glyph = character->character;
+		if (glyph.bitmap_width <= 0 || glyph.bitmap_width > k_font_character_maximum_bitmap_width ||
+			glyph.bitmap_height <= 0 || glyph.bitmap_height > k_font_character_maximum_bitmap_height ||
+			!glyph.packed_size || glyph.packed_size > k_font_maximum_packed_byte_count)
+			return false;
+		long count = glyph.bitmap_width * glyph.bitmap_height;
+		if (count > pixel_buffer->get_count() ||
+			font_unpack_character_pixels(glyph.packed_size, font_pixel_get_address(character->pixels_index), NULL) != count)
+			return false;
+#endif
 		void *pixels = font_pixel_get_address(character->pixels_index);
 
 		font_unpack_character_pixels(character->character.packed_size, pixels, pixel_buffer->get_elements());
@@ -273,6 +289,11 @@ static bool font_cache_load_internal_pixels(e_character_data_index character_dat
 	{
 		s_character_datum const *character = character_get(character_data_index);
 
+#ifdef OPENH2_NATIVE
+		/* port: spacing characters have metrics but no pixel allocation. */
+		if (!character->character.packed_size)
+			return !character->character.bitmap_width || !character->character.bitmap_height;
+#endif
 		if (character->pixels_index == NONE)
 		{
 			pixel_data_create(character_data_index, block);
@@ -282,6 +303,11 @@ static bool font_cache_load_internal_pixels(e_character_data_index character_dat
 		{
 			void *pixels = pixel_data_get(character->pixels_index, block);
 
+#ifdef OPENH2_NATIVE
+			/* port: an incomplete read may have released this block. */
+			if (character->pixels_index == NONE)
+				return false;
+#endif
 			pixel_data_touch(character->pixels_index);
 			success = pixels != NULL;
 		}
@@ -619,6 +645,14 @@ static void character_data_do_work_lifecycle_character_data_being_read(s_charact
 
 static void font_character_make_valid(s_font_character *font_character)
 {
+#ifdef OPENH2_NATIVE
+	/* port: keep empty glyphs, and never adjust a read to a different packed size. */
+	if (font_character->bitmap_width < 0 || font_character->bitmap_width > k_font_character_maximum_bitmap_width ||
+		font_character->bitmap_height < 0 || font_character->bitmap_height > k_font_character_maximum_bitmap_height ||
+		font_character->packed_size > k_font_maximum_packed_byte_count ||
+		((font_character->packed_size == 0) != (font_character->bitmap_width == 0 || font_character->bitmap_height == 0)))
+		csmemset(font_character, 0, sizeof(*font_character));
+#else
 	if (font_character->bitmap_width < 0 || font_character->bitmap_width > k_font_character_maximum_bitmap_width ||
 		font_character->bitmap_height < 0 || font_character->bitmap_height > k_font_character_maximum_bitmap_height ||
 		font_character->packed_size <= 0 || font_character->packed_size > k_font_maximum_packed_byte_count)
@@ -629,6 +663,7 @@ static void font_character_make_valid(s_font_character *font_character)
 		font_character->packed_size = PIN(font_character->packed_size, 1, k_font_maximum_packed_byte_count);
 		font_invalidate_cached_fonts();
 	}
+#endif
 }
 
 static void character_data_idle(void)
@@ -776,6 +811,14 @@ static void *pixel_data_get(long pixels_index, bool block)
 
 		if (font_pixel_datum->ready)
 		{
+#ifdef OPENH2_NATIVE
+			/* port: discard an incomplete block so the next request can retry. */
+			if (font_pixel_datum->bytes_read != character_get(font_pixel_datum->character_data_index)->character.packed_size)
+			{
+				lruv_block_delete(font_cache_globals.pixel_cache, pixels_index);
+				return NULL;
+			}
+#endif
 			pixels = font_pixel_get_address(pixels_index);
 		}
 	}
@@ -812,7 +855,13 @@ static bool pixel_data_create(e_character_data_index character_data_index, bool 
 
 				character->pixels_index = pixels_index;
 				font_pixel_datum->character_data_index = character_data_index;
+#ifdef OPENH2_NATIVE
+				/* port: retain the read count until the asynchronous request finishes. */
+				font_pixel_datum->bytes_read = 0;
+				font_pixel_datum->async_task_id = font_read_position(character->key.font_index, pixels, packed_size, character->character.pixel_address, priority, &font_pixel_datum->bytes_read, &font_pixel_datum->ready);
+#else
 				font_pixel_datum->async_task_id = font_read_position(character->key.font_index, pixels, packed_size, character->character.pixel_address, priority, NULL, &font_pixel_datum->ready);
+#endif
 				if (block)
 				{
 					async_yield_until_done_attributed(&font_pixel_datum->ready, false, _yield_for_font_cache);
