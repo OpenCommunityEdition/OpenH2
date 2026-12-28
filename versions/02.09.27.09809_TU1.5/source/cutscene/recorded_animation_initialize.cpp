@@ -96,6 +96,23 @@ static unit_control_data_entry *unit_control_data_map[RECORDED_ANIMATION_UNIT_CO
 
 /* ---------- public code */
 
+#ifdef OPENH2_NATIVE
+/* port: use the same cumulative field maps as recorded_animation_initialize_unit_control. */
+long recorded_animation_unit_control_size(unsigned char unit_version)
+{
+	if (unit_version > RECORDED_ANIMATION_UNIT_CONTROL_DATA_VERSION)
+		return NONE;
+
+	long size = 0;
+	for (short index = 0; index < MAX(unit_version, 1); index++)
+	{
+		for (unit_control_data_entry const *entry = unit_control_data_map[index]; entry->size != NONE; entry++)
+			size += entry->size;
+	}
+	return size;
+}
+#endif
+
 void recorded_animation_byteswap_unit_control(char **playback_stream, unsigned char unit_version)
 {
 	for (short map_entry_index = 0; map_entry_index < MAX(unit_version, 1); map_entry_index++)
