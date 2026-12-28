@@ -129,15 +129,37 @@ bool string_id_load_strings(s_cache_file_header *header)
 {
 	bool success = true;
 
+#ifdef OPENH2_NATIVE
+	/* port: check both transfers before reading or publishing a table. */
+	g_string_id_count = 0;
+	g_string_id_buffers_offset = 0;
+	if (!header || header->string_id_count <= 0 || header->string_id_count > k_maximum_string_ids ||
+		header->string_id_data_count <= 0 || header->string_id_data_count > k_maximum_string_id_storage)
+		return false;
+
+	auto valid_read = [header](long offset, long size, long capacity)
+	{
+		long read_count = cache_file_round_up_read_size(size);
+		return offset >= (long)sizeof(*header) && offset % cache_file_round_up_read_size(1) == 0 &&
+			offset <= header->size && read_count <= header->size - offset && read_count <= capacity;
+	};
+	if (!valid_read(header->string_id_index_offset, header->string_id_count * sizeof(long), sizeof(g_string_id_index_buffer)) ||
+		!valid_read(header->string_id_data_offset, header->string_id_data_count, sizeof(g_string_id_storage)))
+		return false;
+#else
 	g_string_id_buffers_offset = header->string_id_buffers_offset;
 	g_string_id_count = header->string_id_count;
+#endif
 
 	if (success)
 	{
 		long offset = header->string_id_index_offset;
 		long read_count = cache_file_round_up_read_size(header->string_id_count * sizeof(long));
 
+#ifndef OPENH2_NATIVE
+		/* port: the native check above accepts an exact fit. */
 		match_assert(THIS_FILE, 5357, read_count < sizeof(g_string_id_index_buffer));
+#endif
 		success = cache_file_blocking_read(NONE, offset, read_count, g_string_id_index_buffer);
 	}
 
@@ -146,8 +168,26 @@ bool string_id_load_strings(s_cache_file_header *header)
 		long offset = header->string_id_data_offset;
 		long read_count = cache_file_round_up_read_size(header->string_id_data_count);
 
+#ifdef OPENH2_NATIVE
+		/* port: require the complete data and a terminated string for every index. */
+		if (!cache_file_blocking_read(NONE, offset, read_count, g_string_id_storage))
+			return false;
+
+		for (long index = 0; index < header->string_id_count; index++)
+		{
+			long start = g_string_id_index_buffer[index];
+			if (start < 0 || start >= header->string_id_data_count)
+				return false;
+			long remaining = header->string_id_data_count - start;
+			if (!memchr(g_string_id_storage + start, 0, remaining < k_string_id_length ? remaining : k_string_id_length))
+				return false;
+		}
+		g_string_id_buffers_offset = header->string_id_buffers_offset;
+		g_string_id_count = header->string_id_count;
+#else
 		match_assert(THIS_FILE, 5372, read_count < sizeof(g_string_id_storage));
 		cache_file_blocking_read(NONE, offset, read_count, g_string_id_storage);
+#endif
 	}
 
 	return success;

@@ -90,12 +90,21 @@ static_assert(offsetof(s_cache_file_header, debug_tag_name_count) == 0x2C0);
 
 static long reads;
 static long failed_read;
+static bool exact_fit;
 
 static bool cache_file_blocking_read(long tag_index, long offset, long size, void *buffer)
 {
 	++reads;
 	assert(tag_index == NONE);
-	if (reads == 1)
+	if (exact_fit)
+	{
+		if (reads == 1)
+			assert(offset == 2048 && size == sizeof(g_string_id_index_buffer) && buffer == g_string_id_index_buffer);
+		else
+			assert(reads == 2 && offset == 2048 + sizeof(g_string_id_index_buffer) &&
+				size == sizeof(g_string_id_storage) && buffer == g_string_id_storage);
+	}
+	else if (reads == 1)
 		assert(offset == 2048 && size == 512 && buffer == g_string_id_index_buffer);
 	else
 		assert(reads == 2 && offset == 2560 && size == 1024 && buffer == g_string_id_storage);
@@ -130,6 +139,8 @@ int main(int argc, char **argv)
 		return 1;
 
 	header = {};
+	header.size = 3584;
+	header.string_id_buffers_offset = 2048;
 	header.string_id_count = 128;
 	header.string_id_data_count = 513;
 	header.string_id_index_offset = 2048;
@@ -138,24 +149,66 @@ int main(int argc, char **argv)
 	{
 		reads = 0;
 		bool loaded = string_id_load_strings(&header);
+#ifdef OPENH2_NATIVE
+		assert(loaded == (failed_read == 0));
+		assert(g_string_id_count == (loaded ? header.string_id_count : 0));
+		assert(g_string_id_buffers_offset == (loaded ? header.string_id_buffers_offset : 0));
+#else
 		/* TU returns the index read result even when string data fails. */
 		assert(loaded == (failed_read != 1));
+#endif
 		assert(reads == (failed_read == 1 ? 1 : 2));
 	}
+#ifdef OPENH2_NATIVE
+	failed_read = 0;
+	reads = 0;
+	s_cache_file_header invalid = header;
+	invalid.size--;
+	assert(!string_id_load_strings(&invalid));
+	invalid = header;
+	invalid.string_id_count = k_maximum_string_ids + 1;
+	assert(!string_id_load_strings(&invalid));
+	invalid = header;
+	invalid.string_id_data_count = -1;
+	assert(!string_id_load_strings(&invalid));
+	invalid = header;
+	invalid.string_id_index_offset++;
+	assert(!string_id_load_strings(&invalid));
+	assert(reads == 0);
+
+	g_string_id_index_buffer[0] = header.string_id_data_count;
+	assert(!string_id_load_strings(&header) && !g_string_id_count);
+	reads = 0;
+	g_string_id_index_buffer[0]--;
+	g_string_id_storage[header.string_id_data_count - 1] = 'x';
+	assert(!string_id_load_strings(&header) && !g_string_id_count);
+	reads = 0;
+	g_string_id_storage[header.string_id_data_count - 1] = 0;
+	assert(string_id_load_strings(&header) && g_string_id_count == header.string_id_count);
+
+	exact_fit = true;
+	reads = 0;
+	header.string_id_count = k_maximum_string_ids;
+	header.string_id_data_count = k_maximum_string_id_storage;
+	header.string_id_data_offset = 2048 + sizeof(g_string_id_index_buffer);
+	header.size = header.string_id_data_offset + sizeof(g_string_id_storage);
+	assert(string_id_load_strings(&header) && reads == 2 && g_string_id_count == k_maximum_string_ids);
+#endif
 	return 0;
 }
 """,
     ))
 
 
-def check_headers(headers):
+def check_headers(headers, native=False):
     headers = tuple(headers)
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "headers.bin"
         if any(len(header) != SECTOR for header in headers):
             raise ValueError("Expected complete cache headers")
         path.write_bytes(b"".join(headers))
-        return run_probe(probe_source(), str(path)).splitlines()
+        source = ("#define OPENH2_NATIVE\n" if native else "") + probe_source()
+        return run_probe(source, str(path)).splitlines()
 
 
 def header_cases():
@@ -183,4 +236,6 @@ def header_cases():
 class TUCache(unittest.TestCase):
     def test_tu_debug_header_and_string_reads(self):
         headers, expected = zip(*header_cases())
-        self.assertEqual(check_headers(headers), [str(int(valid)) for valid in expected])
+        for native in (False, True):
+            with self.subTest(native=native):
+                self.assertEqual(check_headers(headers, native), [str(int(valid)) for valid in expected])
