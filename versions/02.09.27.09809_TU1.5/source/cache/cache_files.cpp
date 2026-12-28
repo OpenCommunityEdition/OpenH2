@@ -5,6 +5,10 @@
 #include "cache/cache_file_verification.h"
 #include "cache/cache_files.h"
 #include "cache/cache_files_windows.h"
+#ifdef OPENH2_NATIVE
+/* port: check native cache transfers against the map and the destination. */
+#include "cache/cache_file_reads.h"
+#endif
 #include "cache/geometry_cache.h"
 #include "cache/physical_memory_map.h"
 #include "cseries/cseries_errors.h"
@@ -301,6 +305,78 @@ long cache_files_get_total_tags_size(void)
 	return g_cache_file_globals.tags_loaded ? cache_files_get_header()->total_tags_size : 0;
 }
 
+#ifdef OPENH2_NATIVE
+/* port: verify the disc transfers and level allocation before loading a scenario. */
+static bool cache_file_tag_sections_valid(s_cache_file_header const *header, long remaining)
+{
+	long page_size = cache_file_round_up_read_size(1);
+	long table = header->tags_header_size;
+	long data = header->tag_data_size;
+	long total = header->total_tags_size;
+
+	if (header->tags_offset < (long)sizeof(*header) || header->tags_offset % page_size ||
+		header->tags_offset > header->size || table < (long)sizeof(cache_file_tags_header) ||
+		table % page_size || data <= 0 || data % page_size ||
+		total <= 0 || total % k_physical_memory_page_size || total > remaining || table > total || data > total - table)
+		return false;
+	long available = header->size - header->tags_offset;
+	if (table > available || data > available - table)
+		return false;
+
+	if (header->debug_tag_name_count <= 0 || header->debug_tag_name_count > k_maximum_cache_file_tags ||
+		header->debug_tag_name_data_size <= 0 || header->debug_tag_name_data_size > k_cache_file_debug_tag_name_buffer_size)
+		return false;
+
+	return cache_file_read_fits(header, header->debug_tag_name_data_offset, header->debug_tag_name_data_size,
+			sizeof(g_cache_file_globals.debug_tag_name_buffer)) &&
+		cache_file_read_fits(header, header->debug_tag_name_index_offset, header->debug_tag_name_count * sizeof(long),
+			sizeof(g_cache_file_globals.debug_tag_name_offsets));
+}
+
+/* port: verify the in-memory tables and both required tags before using them. */
+static bool cache_file_tags_header_valid(s_cache_file_header const *header, cache_file_tags_header const *tags)
+{
+	unsigned long base = (unsigned long)tags;
+	auto in_table = [base, header](void const *address, long count, unsigned long size)
+	{
+		unsigned long offset = (unsigned long)address - base;
+		return count > 0 && !(offset % sizeof(long)) && offset >= sizeof(cache_file_tags_header) &&
+			offset <= (unsigned long)header->tags_header_size && (unsigned long)count <= (header->tags_header_size - offset) / size;
+	};
+	if (tags->tag_count != header->debug_tag_name_count ||
+		!in_table(tags->tag_groups, tags->tag_group_count, sizeof(s_cache_file_tag_group)) ||
+		!in_table(tags->tag_instances, tags->tag_count, sizeof(cache_file_tag_instance)))
+		return false;
+
+	for (long index = 0; index < tags->tag_count; index++)
+	{
+		cache_file_tag_instance const *instance = tags->tag_instances + index;
+		if (!instance->base_address)
+			continue;
+
+		unsigned long offset = (unsigned long)instance->base_address - base;
+		if (DATUM_INDEX_TO_ABSOLUTE_INDEX(instance->tag_index) != index ||
+			instance->size < 0 || instance->size > header->tag_data_size ||
+			offset < (unsigned long)(header->total_tags_size - header->tag_data_size) ||
+			offset > (unsigned long)(header->total_tags_size - instance->size))
+			return false;
+	}
+
+	auto valid_tag = [tags](long tag_index, unsigned long group_tag)
+	{
+		long index = DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index);
+		if (index >= tags->tag_count)
+			return false;
+
+		cache_file_tag_instance const *instance = tags->tag_instances + index;
+		return instance->tag_index == tag_index && instance->group_tag == group_tag &&
+			instance->base_address && instance->size > 0;
+	};
+	return valid_tag(tags->scenario_tag_index, SCENARIO_GROUP_TAG) &&
+		valid_tag(tags->game_globals_tag_index, GAME_GLOBALS_DEFINITION_TAG);
+}
+#endif
+
 bool scenario_tags_load(char const *name)
 {
 	long tag_index = NONE;
@@ -318,7 +394,14 @@ bool scenario_tags_load(char const *name)
 		online_cheater_record_local_detection(&failure, sizeof(failure));
 	}
 
+#ifdef OPENH2_NATIVE
+	/* port: send rejected headers through the same cleanup as failed reads. */
+	success = success && cache_file_header_verify_and_version(&g_cache_file_globals.header, name, false) &&
+		cache_file_tag_sections_valid(&g_cache_file_globals.header, physical_memory_get_remaining());
+	if (success)
+#else
 	if (success && cache_file_header_verify_and_version(&g_cache_file_globals.header, name, false))
+#endif
 	{
 		g_cache_file_globals.tag_cache_base_address = _physical_memory_malloc(_memory_stage_level_initialize, "tag cache",
 			g_cache_file_globals.header.total_tags_size, FLAG(_physical_memory_fixed_address_bit), THIS_FILE, 380);
@@ -329,7 +412,13 @@ bool scenario_tags_load(char const *name)
 			error(_error_log, "failed to allocate the physical memory for the tags");
 		}
 
+#ifdef OPENH2_NATIVE
+		/* port: only change protection on an allocated tag cache. */
+		if (success)
+			cache_files_enable_writes();
+#else
 		cache_files_enable_writes();
+#endif
 
 		if (success)
 		{
@@ -378,6 +467,10 @@ bool scenario_tags_load(char const *name)
 			success = success && tags_header->tag_instances != NULL;
 			success = success && tags_header->tag_count > 0;
 			success = success && tags_header->signature == k_cache_file_tags_header_signature;
+#ifdef OPENH2_NATIVE
+			/* port: validate the TU table before binding it to the scenario. */
+			success = success && cache_file_tags_header_valid(&g_cache_file_globals.header, tags_header);
+#endif
 
 			if (success)
 			{
@@ -435,6 +528,10 @@ bool scenario_tags_load(char const *name)
 	if (!success)
 	{
 		error(_error_log, "failed to load tags for cache file");
+#ifdef OPENH2_NATIVE
+		/* port: clear the table before returning its storage. */
+		g_cache_file_globals.tags_header = NULL;
+#endif
 
 		if (g_cache_file_globals.tag_cache_base_address != NULL)
 		{

@@ -23,7 +23,7 @@ def cached_header(path, header):
     return header[:32] + name.ljust(256, b"\0") + header[288:]
 
 
-def probe_source():
+def header_source():
     header = "cache/cache_files.h"
     cache = "cache/cache_files.cpp"
     windows = "cache/cache_files_windows.cpp"
@@ -70,6 +70,7 @@ static void error(int, char const *, ...) { ++errors; }
         section(windows, "enum\n{\n\tk_cache_file_single_player_maximum_size", "\n};"),
         section(windows, "long cache_file_get_maximum_size("),
         section(windows, "long cache_file_round_up_read_size("),
+        '#ifdef OPENH2_NATIVE\n#include "cache/cache_file_reads.h"\n#endif',
         section(cache, "bool cache_file_header_verify("),
         section(cache, "bool cache_file_header_verify_and_version("),
         section(strings, "enum\n{\n\tSTRING_ID_INDEX_BITS", "\n};"),
@@ -88,6 +89,14 @@ static_assert(offsetof(s_cache_file_header, name) == 0x198);
 static_assert(offsetof(s_cache_file_header, tag_path) == 0x1BC);
 static_assert(offsetof(s_cache_file_header, debug_tag_name_count) == 0x2C0);
 
+""",
+    ))
+
+
+def probe_source():
+    return "\n".join((
+        header_source(),
+        r"""
 static long reads;
 static long failed_read;
 static bool exact_fit;
@@ -111,7 +120,7 @@ static bool cache_file_blocking_read(long tag_index, long offset, long size, voi
 	return reads != failed_read;
 }
 """,
-        section(strings, "bool string_id_load_strings("),
+        section("tag_files/tag_groups.cpp", "bool string_id_load_strings("),
         r"""
 int main(int argc, char **argv)
 {
@@ -208,7 +217,28 @@ def check_headers(headers, native=False):
             raise ValueError("Expected complete cache headers")
         path.write_bytes(b"".join(headers))
         source = ("#define OPENH2_NATIVE\n" if native else "") + probe_source()
-        return run_probe(source, str(path)).splitlines()
+        return run_probe(source, str(path), includes=(PORT / "include",)).splitlines()
+
+
+def tag_sections_source():
+    cache = "cache/cache_files.cpp"
+    header = "cache/cache_files.h"
+    return "\n".join((
+        "#define OPENH2_NATIVE",
+        header_source(),
+        section("cseries/cseries.h", "#define UNSIGNED_SHORT_MAX ", "\n"),
+        section("cseries/cseries.h", "enum\n{\n\tk_unsigned_short_max", "\n};"),
+        section("memory/data.h", "#define DATUM_INDEX_TO_ABSOLUTE_INDEX(", "\n"),
+        section("tag_files/tag_group_tags.h", "#define SCENARIO_GROUP_TAG ", "\n"),
+        section("tag_files/tag_group_tags.h", "#define GAME_GLOBALS_DEFINITION_TAG ", "\n"),
+        section(header, "struct s_cache_file_tag_group\n", "\n};"),
+        section(header, "struct cache_file_tag_instance\n", "\n};"),
+        section(header, "struct cache_file_tags_header\n", "\n};"),
+        "struct s_cache_file_structure_bsp_header;",
+        section(cache, "static struct\n{\n\tbool tags_loaded;", "} g_cache_file_globals;"),
+        section(cache, "static bool cache_file_tag_sections_valid("),
+        section(cache, "static bool cache_file_tags_header_valid("),
+    ))
 
 
 def header_cases():
@@ -234,6 +264,48 @@ def header_cases():
 
 
 class TUCache(unittest.TestCase):
+    def test_native_tag_sections(self):
+        source = tag_sections_source() + r"""
+int main()
+{
+	s_cache_file_header header = {};
+	header.size = 4096;
+	header.tags_offset = 2048;
+	header.tags_header_size = 512;
+	header.tag_data_size = 512;
+	header.total_tags_size = 4096;
+	header.debug_tag_name_count = 2;
+	header.debug_tag_name_data_size = 4;
+	header.debug_tag_name_data_offset = 3072;
+	header.debug_tag_name_index_offset = 3584;
+	alignas(16) byte allocation[4096] = {};
+	assert(cache_file_tag_sections_valid(&header, sizeof(allocation)));
+	assert(!cache_file_tag_sections_valid(&header, sizeof(allocation) - 1));
+	header.size--;
+	assert(!cache_file_tag_sections_valid(&header, sizeof(allocation)));
+	header.size++;
+	header.tag_data_size++;
+	assert(!cache_file_tag_sections_valid(&header, sizeof(allocation)));
+	header.tag_data_size--;
+
+	cache_file_tags_header *tags = (cache_file_tags_header *)allocation;
+	tags->tag_groups = (s_cache_file_tag_group *)(tags + 1);
+	tags->tag_group_count = 2;
+	tags->tag_instances = (cache_file_tag_instance *)(tags->tag_groups + 2);
+	tags->tag_count = header.debug_tag_name_count;
+	tags->scenario_tag_index = 0x10000;
+	tags->game_globals_tag_index = 0x20001;
+	tags->tag_instances[0] = {SCENARIO_GROUP_TAG, tags->scenario_tag_index, allocation + 3584, 256};
+	tags->tag_instances[1] = {GAME_GLOBALS_DEFINITION_TAG, tags->game_globals_tag_index, allocation + 3840, 256};
+	assert(cache_file_tags_header_valid(&header, tags));
+	tags->tag_instances[1].size++;
+	assert(!cache_file_tags_header_valid(&header, tags));
+	tags->tag_instances[1].size--;
+	assert(cache_file_tags_header_valid(&header, tags));
+}
+"""
+        run_probe(source, includes=(PORT / "include",))
+
     def test_tu_debug_header_and_string_reads(self):
         headers, expected = zip(*header_cases())
         for native in (False, True):
