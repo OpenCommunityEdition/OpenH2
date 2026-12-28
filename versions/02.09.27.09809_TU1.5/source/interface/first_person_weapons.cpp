@@ -12,6 +12,10 @@ FIRST_PERSON_WEAPONS.CPP
 #include "animations/animation_interpolation.h"
 #include "animations/animation_manager.h"
 #include "cache/cache_files.h"
+#ifdef OPENH2_NATIVE
+/* port: first-person definitions can share blocks in tag memory. */
+#include "cache/cache_file_tag_blocks.h"
+#endif
 #include "cache/predicted_resources.h"
 #include "camera/director.h"
 #include "cseries/cseries_errors.h"
@@ -217,6 +221,75 @@ static s_first_person_orientations *first_person_weapon_orientations;
 s_status_line g_first_person_weapon_status[k_first_person_status_line_count];
 
 /* ---------- code */
+
+#ifdef OPENH2_NATIVE
+/* port: only first-person references use the smaller remapping and orientation arrays. */
+static bool first_person_weapon_model_valid(long index, unsigned long group_tag)
+{
+	if (index == NONE)
+		return true;
+	cache_file_tags_header const *tags = cache_file_globals_get_tags_header();
+	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(index);
+	if (absolute_index < 0 || absolute_index >= tags->tag_count)
+		return false;
+	cache_file_tag_instance const &instance = tags->tag_instances[absolute_index];
+	if (instance.tag_index != index || instance.group_tag != group_tag || !instance.base_address)
+		return false;
+
+	if (group_tag == MODEL_ANIMATION_GRAPH_TAG)
+	{
+		c_model_animation_graph const *graph = (c_model_animation_graph const *)instance.base_address;
+		return instance.size >= (long)sizeof(*graph) && !((unsigned long)graph % alignof(c_model_animation_graph)) &&
+			graph->resources.node_list.count > 0 && graph->resources.node_list.count <= MAXIMUM_NODES_PER_FIRST_PERSON_MODEL;
+	}
+
+	render_model_definition const *model = (render_model_definition const *)instance.base_address;
+	return instance.size >= (long)sizeof(*model) && !((unsigned long)model % alignof(render_model_definition)) &&
+		model->nodes.count > 0 && model->nodes.count <= MAXIMUM_NODES_PER_FIRST_PERSON_MODEL &&
+		cache_file_tag_block_valid<render_model_node>(model->nodes);
+}
+
+bool first_person_weapon_nodes_valid(cache_file_tag_instance const *instance)
+{
+	if (!instance->base_address)
+		return false;
+
+	if (instance->group_tag == WEAPON_DEFINITION_TAG)
+	{
+		weapon_definition const *definition = (weapon_definition const *)instance->base_address;
+		if (instance->size < (long)sizeof(*definition) || (unsigned long)definition % alignof(weapon_definition))
+			return false;
+		tag_block const &block = definition->weapon.interface_definition.first_person;
+		if (!cache_file_tag_block_valid<weapon_first_person_interface_definition>(block))
+			return false;
+		for (long index = 0; index < block.count; index++)
+		{
+			weapon_first_person_interface_definition const *entry =
+				TAG_BLOCK_GET_ELEMENT(&block, index, weapon_first_person_interface_definition const);
+			if (!first_person_weapon_model_valid(entry->model.index, RENDER_MODEL_DEFINITION_TAG) ||
+				!first_person_weapon_model_valid(entry->animations.index, MODEL_ANIMATION_GRAPH_TAG))
+				return false;
+		}
+	}
+	else if (instance->group_tag == GAME_GLOBALS_DEFINITION_TAG)
+	{
+		s_game_globals const *globals = (s_game_globals const *)instance->base_address;
+		if (instance->size < (long)sizeof(*globals) || (unsigned long)globals % alignof(s_game_globals))
+			return false;
+		tag_block const &block = globals->player_representation;
+		if (!cache_file_tag_block_valid<s_game_globals_player_representation>(block))
+			return false;
+		for (long index = 0; index < block.count; index++)
+		{
+			s_game_globals_player_representation const *representation =
+				TAG_BLOCK_GET_ELEMENT(&block, index, s_game_globals_player_representation const);
+			if (!first_person_weapon_model_valid(representation->first_person_hands.index, RENDER_MODEL_DEFINITION_TAG))
+				return false;
+		}
+	}
+	return true;
+}
+#endif
 
 void first_person_weapons_initialize(void)
 {

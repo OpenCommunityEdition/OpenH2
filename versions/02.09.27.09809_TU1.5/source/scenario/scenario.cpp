@@ -2,8 +2,9 @@
 
 #include "cseries/cseries.h"
 #ifdef OPENH2_NATIVE
-/* port: check authored animation graphs in the existing tag pass. */
+/* port: check animation graphs and first-person resources in the existing tag pass. */
 #include "animations/animation_definitions.h"
+#include "interface/first_person_weapons.h"
 #endif
 #include "cache/cache_files.h"
 #include "camera/observer.h"
@@ -155,6 +156,12 @@ static bool scenario_definitions_valid(void)
 		if (instance->group_tag == MODEL_ANIMATION_GRAPH_TAG)
 		{
 			if (!animation_graph_nodes_valid((c_model_animation_graph const *)instance->base_address, instance->size))
+				return false;
+			continue;
+		}
+		if (instance->group_tag == WEAPON_DEFINITION_TAG || instance->group_tag == GAME_GLOBALS_DEFINITION_TAG)
+		{
+			if (!first_person_weapon_nodes_valid(instance))
 				return false;
 			continue;
 		}
