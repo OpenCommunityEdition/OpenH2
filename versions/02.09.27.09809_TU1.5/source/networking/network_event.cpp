@@ -384,6 +384,9 @@ static void network_event_generate(e_network_event_level event_level, long event
 
 #ifdef DEBUG
 				match_vwarn(THIS_FILE, 454, false, critical_message);
+#elif defined(OPENH2_NATIVE)
+				/* port: the event text is already formatted. */
+				error(_error_category_networking, _error_log, "%s", critical_message);
 #else
 				error(_error_category_networking, _error_log, critical_message);
 #endif
