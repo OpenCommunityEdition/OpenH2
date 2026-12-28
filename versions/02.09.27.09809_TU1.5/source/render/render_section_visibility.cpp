@@ -30,6 +30,10 @@
 #include "visibility/visibility_projections_and_volumes.h"
 
 #include <stdio.h>
+#ifdef OPENH2_NATIVE
+/* port: report invalid section data through the native shell. */
+#include <stdexcept>
+#endif
 
 #include <hkbase/hkBase.h>
 #include <hkcollide2/hkCollide2.h>
@@ -632,12 +636,72 @@ static void render_section_visibility_compute_section_subparts_sphere(short arra
 	}
 }
 
+#ifdef OPENH2_NATIVE
+/* port: check a whole query before publishing any part of its visibility. */
+static void check_visibility_keys(short array_index, geometry_section *section, bool parts, bool optimized,
+	hkArray<hkShapeKey> &hits, hkArray<hkShapeKey> &partial_hits)
+{
+	s_render_visible_section *visible = render_visible_geometry_get_section(array_index);
+	geometry_section_info *info = render_visible_geometry_get_geometry_section_info(array_index,
+		TEST_BIT(visible->flags, _render_visible_section_instanced_geometry_bit));
+	long subpart_count = section->subparts.count;
+	long count = parts ? section->parts.count : subpart_count;
+	if (hits.getSize() < 0 || partial_hits.getSize() < 0 || !visible->subpart_visible_bitvector ||
+		subpart_count < 0 || subpart_count > info->total_subpart_count ||
+		count < 0 || count > SHORT_MAX || (parts && count && !section->parts.address))
+		throw std::runtime_error("Invalid section visibility");
+
+	if (optimized && (hits.getSize() % 2 || !section->mopp_reorder_table.address ||
+		section->mopp_reorder_table.count < 2 * (parts ? subpart_count + count : count)))
+		throw std::runtime_error("Invalid visibility table");
+
+	auto check_index = [=](unsigned long index)
+	{
+		if (index >= (unsigned long)count)
+			throw std::runtime_error("Invalid visibility index");
+		if (parts)
+		{
+			geometry_part *part = TAG_BLOCK_GET_ELEMENT(&section->parts, index, geometry_part);
+			if (part->subpart_count < 0 || (part->subpart_count && (part->first_subpart_index < 0 ||
+				part->subpart_count > subpart_count - part->first_subpart_index)))
+				throw std::runtime_error("Invalid visible part");
+		}
+	};
+
+	for (long i = 0; i < partial_hits.getSize(); i++)
+		check_index(partial_hits[i]);
+	for (long i = 0; i < hits.getSize(); i += optimized ? 2 : 1)
+	{
+		if (!optimized)
+		{
+			check_index(hits[i]);
+			continue;
+		}
+
+		if (hits[i] >= (unsigned long)count || hits[i + 1] >= (unsigned long)count)
+			throw std::runtime_error("Invalid visibility key");
+		auto reorder = parts ? geometry_section_get_mopp_part_reorder_element : geometry_section_get_mopp_subpart_reorder_element;
+		auto order = parts ? geometry_section_get_mopp_part_order_element : geometry_section_get_mopp_subpart_order_element;
+		long first = *reorder(section, (short)hits[i]);
+		long last = *reorder(section, (short)hits[i + 1]);
+		if (first > last || last >= count)
+			throw std::runtime_error("Invalid visibility range");
+		for (long index = first; index <= last; index++)
+			check_index(*order(section, (short)index));
+	}
+}
+#endif
+
 static void convert_subpart_keys_to_subparts(long array_index, bool optimized, hkArray<hkShapeKey> &hits, hkArray<hkShapeKey> &partial_hits)
 {
 	s_render_visible_section *render_visible_section = render_visible_geometry_get_section((short)array_index);
 	geometry_section *geometry_section = render_visible_geometry_get_geometry_section((short)array_index, TEST_BIT(render_visible_section->flags, _render_visible_section_instanced_geometry_bit), false);
 	unsigned long *subpart_visibility_bitvector = render_visible_section->subpart_visible_bitvector;
 
+#ifdef OPENH2_NATIVE
+	/* port: validate the query before setting any visibility bits. */
+	check_visibility_keys((short)array_index, geometry_section, false, optimized, hits, partial_hits);
+#endif
 	match_assert(THIS_FILE, 718, subpart_visibility_bitvector);
 
 	if (hits.getSize() > 0 || partial_hits.getSize() > 0)
@@ -696,6 +760,10 @@ static void convert_part_keys_to_subparts(long array_index, bool optimized, hkAr
 	geometry_section *geometry_section = render_visible_geometry_get_geometry_section((short)array_index, TEST_BIT(render_visible_section->flags, _render_visible_section_instanced_geometry_bit), false);
 	unsigned long *subpart_visibility_bitvector = render_visible_section->subpart_visible_bitvector;
 
+#ifdef OPENH2_NATIVE
+	/* port: validate the query before setting any visibility bits. */
+	check_visibility_keys((short)array_index, geometry_section, true, optimized, hits, partial_hits);
+#endif
 	match_assert(THIS_FILE, 776, subpart_visibility_bitvector);
 
 	if (hits.getSize() > 0 || partial_hits.getSize() > 0)
