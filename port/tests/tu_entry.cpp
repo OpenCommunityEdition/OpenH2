@@ -203,9 +203,18 @@ bool input_initialize(void)
 	return true;
 }
 
+#ifdef OPENH2_TEST_RESTART
+void check_voice_memory(void);
+static bool checked_voice;
+#endif
+
 void main_loop(void)
 {
 	called("main_loop");
+#ifdef OPENH2_TEST_RESTART
+	check_voice_memory();
+	checked_voice = true;
+#endif
 }
 
 void main_halt_and_catch_fire(void)
@@ -318,6 +327,7 @@ static void check_route(long actual, long step, DWORD value)
 	operation++;
 }
 
+#ifndef OPENH2_TEST_RESTART
 static DWORD attribute_word(XALLOC_ATTRIBUTES flags)
 {
 	DWORD word;
@@ -344,6 +354,7 @@ void voice_memory_free(void *address, XALLOC_ATTRIBUTES flags)
 	CHECK(address == &owner);
 	check_route(2, 2, attribute_word(flags));
 }
+#endif
 
 #ifdef DEBUG
 void *XMemAlloc_Internal(unsigned long size, unsigned long flags)
@@ -543,12 +554,15 @@ void system_exit(int code)
 		owner = id == 0x82 ? 1 : (id == 0x89 || id == 0x8a) ? 2 : 0;
 		attributes = 0xa5001234 | (id << 16);
 		operation = 0;
+#ifdef OPENH2_TEST_RESTART
+		/* The restart test exercises both voice IDs while the map pool is live. */
+		if (owner == 2)
+			continue;
+#endif
 		void *pointer = XMemAlloc(17, attributes);
 #ifdef OPENH2_TEST_RESTART
 #ifdef DEBUG
 		if (owner == 1)
-#else
-		if (owner != 2)
 #endif
 		{
 			CHECK(pointer && XMemSize(pointer, attributes) == k_physical_memory_page_size);
@@ -579,7 +593,10 @@ static void launch(char const *mode, char const *title)
 	SDL_Environment *environment = SDL_GetEnvironment();
 	CHECK(SDL_SetEnvironmentVariable(environment, "OPENH2_TEST_ENTRY", mode, true));
 	CHECK(SDL_SetEnvironmentVariable(environment, "OPENH2_LAUNCH_TITLE", title, true));
+	checked_voice = false;
 	CHECK(tu_main() == EXIT_SUCCESS);
+	if (!strcmp(mode, "normal"))
+		CHECK(checked_voice);
 }
 
 static byte *const occupied = (byte *)(0x80061000 + 16 * k_physical_memory_page_size);

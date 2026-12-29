@@ -4,6 +4,19 @@
 
 /* ---------- inline code */
 
+static inline void x87_mask_exceptions(void)
+{
+	unsigned short control;
+	__asm__ volatile("fnstcw %0" : "=m"(control));
+	control |= 0x003F;
+	__asm__ volatile("fldcw %0" : : "m"(control));
+}
+
+static inline void x87_clear_exceptions(void)
+{
+	__asm__ volatile("fnclex");
+}
+
 static inline void x87_reset_precision(void)
 {
 	/* TU real_math_reset_precision selects 53 bits and rounds to nearest.

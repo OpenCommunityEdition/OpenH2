@@ -1,7 +1,13 @@
 /* ---------- headers */
 
 #include <float.h>
+#ifdef OPENH2_NATIVE
+/* port: use the shell's TU allocation word and x87 controls. */
+#include "xbox/tu_shell.h"
+#include "xbox/tu_fpu.h"
+#else
 #include <xtl.h>
+#endif
 #include <xmmintrin.h>
 
 #include "cseries/cseries.h"
@@ -1080,14 +1086,24 @@ void voice_interface_set_voice_repeater(void)
 
 void voice_prepare_fpu(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: only exception masks change while the voice engine runs. */
+	x87_mask_exceptions();
+#else
 	_control87(_MCW_EM | _PC_53, _MCW_EM);
+#endif
 	_MM_SET_EXCEPTION_MASK(_MM_MASK_MASK);
 }
 
 void voice_restore_fpu(void)
 {
 	_MM_SET_EXCEPTION_STATE(0);
+#ifdef OPENH2_NATIVE
+	/* port: clear pending x87 exceptions before restoring game precision. */
+	x87_clear_exceptions();
+#else
 	_clearfp();
+#endif
 	real_math_reset_precision();
 }
 
