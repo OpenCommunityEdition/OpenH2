@@ -134,8 +134,6 @@ static long network_bandwidth_compute_average(long count, long *values)
             section(logic + "life_cycle/life_cycle_handler_matchmaking.cpp",
                     "void c_life_cycle_state_handler_matchmaking::check_join_remote_group()"),
             section(interface, "static void network_session_calculate_peer_connectivity(\n"),
-            r"""
-""",
             section(interface, "enum e_network_session_interface_user_state", "\n};"),
             r"""
 static long publications;
@@ -206,6 +204,12 @@ int main()
 	peer.player_count--;
 	handler.check_join_remote_group();
 	peer.player_count++;
+	roster.player_count--;
+	handler.check_join_remote_group();
+	roster.player_count++;
+	roster.players[k_maximum_players - 1].peer_index = 1;
+	handler.check_join_remote_group();
+	roster.players[k_maximum_players - 1].peer_index = 0;
 	assert(joins == 1);
 	handler.check_join_remote_group();
 	assert(joins == 2);
