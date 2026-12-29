@@ -26,6 +26,7 @@
 #ifdef OPENH2_NATIVE
 /* port: bound the sky inputs by their loaded tag blocks. */
 #include "cache/cache_file_tag_blocks.h"
+#include "models/model_definitions.h"
 #include <stdexcept>
 #endif
 
@@ -72,13 +73,41 @@ bool render_sky_visible(void)
 }
 
 #ifdef OPENH2_NATIVE
+/* port: the matrix builder visits each sky node once, starting at the root. */
+static bool render_sky_nodes_valid(tag_block const &block)
+{
+	if (block.count >= MAXIMUM_NODES_PER_SKY_MODEL || !cache_file_tag_block_valid<render_model_node>(block))
+		return false;
+	if (!block.count)
+		return true;
+
+	render_model_node const *nodes = (render_model_node const *)block.address;
+	render_model_node const *root = &nodes[MODEL_ROOT_NODE_INDEX];
+	if (root->parent_node_index != NONE || root->next_sibling_node_index != NONE)
+		return false;
+
+	short pending[MAXIMUM_NODES_PER_SKY_MODEL];
+	pending[0] = MODEL_ROOT_NODE_INDEX;
+	long count = 1;
+	for (long index = 0; index < count; index++)
+	{
+		short parent = pending[index];
+		for (short child = nodes[parent].first_child_node_index; child != NONE; child = nodes[child].next_sibling_node_index)
+		{
+			if (!VALID_INDEX(child, block.count) || nodes[child].parent_node_index != parent || count >= block.count)
+				return false;
+			pending[count++] = child;
+		}
+	}
+	return count == block.count;
+}
+
 /* port: sky preparation and drawing use different fixed arrays for the same model. */
 static void render_sky_check_model(s_sky_definition const *sky, render_model_definition const *model)
 {
-	if (model->nodes.count >= MAXIMUM_NODES_PER_SKY_MODEL ||
+	if (!render_sky_nodes_valid(model->nodes) ||
 		model->regions.count > MAXIMUM_REGIONS_PER_MODEL ||
 		sky->shader_functions.count > MAXIMUM_SHADER_FUNCTIONS_PER_SKY ||
-		!cache_file_tag_block_valid<render_model_node>(model->nodes) ||
 		!cache_file_tag_block_valid<render_model_region>(model->regions) ||
 		!cache_file_tag_block_valid<s_sky_shader_function>(sky->shader_functions))
 	{

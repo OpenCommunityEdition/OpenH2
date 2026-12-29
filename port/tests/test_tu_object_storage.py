@@ -12,27 +12,30 @@ class TUObjectStorage(unittest.TestCase):
     def test_storage(self):
         cpp = "objects/objects.cpp"
         h = "objects/objects.h"
-        run_probe("\n".join((
+        code = "\n".join((
             r"""
 #include <assert.h>
 #include <initializer_list>
 #include <stdexcept>
 #include <string.h>
 #define OPENH2_NATIVE
-#define match_assert(...) ((void)0)
 #define csmemset memset
 #define FLAG(n) (1L << (n))
 #define DATUM_INDEX_TO_ABSOLUTE_INDEX(i) (i)
 typedef unsigned char byte;
 typedef unsigned short word;
 typedef long e_object_type;
+typedef long string_id;
 enum { NONE = -1, OBJECT_DEFINITION_TAG = 1, MODEL_DEFINITION_TAG, NUMBER_OF_OBJECT_TYPES = 1 };
 """,
             section("cseries/cseries.h", "#define SHORT_MAX ", "\n"),
             section("cseries/cseries.h", "#define MASK(", "\n"),
+            section("models/model_definitions.h", "enum\n{\n\tMODEL_ROOT_NODE_INDEX", "\n};"),
             section("models/render_model_definitions.h", "enum\n{\n\tMAXIMUM_NODES_PER_MODEL", "\n};"),
             section("models/models.h", "struct object_region_information\n", "\n};"),
             section("tag_files/tag_groups.h", "struct tag_block\n", "\n};"),
+            section("models/model_definitions.h", "struct s_model_region\n", "\n};"),
+            section("models/model_definitions.h", "struct s_model_permutation\n", "\n};"),
             section(h, "struct object_header_block_reference\n", "\n};"),
             section(h, "struct s_object_attachment\n", "\n};"),
             section(h, "struct object_damage_section\n", "\n};"),
@@ -54,7 +57,6 @@ static bool memory_pool_block_reallocate(int, void **, long size)
 struct real_matrix4x3 { float values[13]; };
 struct real_rgb_color { float values[3]; };
 struct s_model_node {};
-struct s_model_region {};
 struct object_attachment_definition {};
 struct object_change_color_definition {};
 struct s_model_damage_section {};
@@ -66,6 +68,8 @@ static struct
 {
 	object_definition definition;
 	s_model_definition model;
+	s_model_region regions[MAXIMUM_REGIONS_PER_MODEL];
+	s_model_permutation permutations[MAXIMUM_PERMUTATIONS_PER_MODEL_REGION];
 	s_model_damage_info damage;
 	byte storage[SHORT_MAX];
 } tags;
@@ -101,7 +105,16 @@ int main()
 	global_tag_instances[0].group_tag = 1;
 	object.model.index = 1;
 	tags.model.runtime_nodes = {MAXIMUM_NODES_PER_MODEL, tags.storage};
-	tags.model.runtime_regions = {MAXIMUM_REGIONS_PER_MODEL, tags.storage};
+	tags.model.runtime_regions = {MAXIMUM_REGIONS_PER_MODEL, tags.regions};
+	tag_block &permutations = tags.regions[MAXIMUM_REGIONS_PER_MODEL - 1].permutations;
+	permutations = {MAXIMUM_PERMUTATIONS_PER_MODEL_REGION, tags.permutations};
+	assert(object_definition_blocks_valid(0));
+	permutations.count++;
+	assert(!object_definition_blocks_valid(0));
+	permutations.count--;
+	permutations.address = nullptr;
+	assert(!object_definition_blocks_valid(0));
+	permutations.address = tags.permutations;
 	tags.model.damage_info = {1, &tags.damage};
 	assert(object_definition_blocks_valid(0));
 	for (tag_block *block : {&tags.model.runtime_nodes, &tags.model.runtime_regions})
@@ -144,4 +157,7 @@ int main()
 	assert(count == MAXIMUM_REGIONS_PER_MODEL);
 }
 """,
-        )))
+        ))
+        for checks in ("#define DEBUG\n#define match_assert(f,l,x) assert(x)", "#define match_assert(...) ((void)0)"):
+            with self.subTest(checks=checks):
+                run_probe(checks + "\n" + code)

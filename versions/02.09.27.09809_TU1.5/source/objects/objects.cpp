@@ -1434,6 +1434,14 @@ static bool object_definition_blocks_valid(long definition_index)
 		!cache_file_tag_block_valid<s_model_region>(model->runtime_regions) ||
 		!cache_file_tag_block_valid<s_model_damage_info>(model->damage_info))
 		return false;
+	/* port: initial selection can consider every permutation of a region. */
+	s_model_region const *regions = (s_model_region const *)model->runtime_regions.address;
+	for (long region_index = 0; region_index < model->runtime_regions.count; region_index++)
+	{
+		tag_block const &permutations = regions[region_index].permutations;
+		if (permutations.count > MAXIMUM_PERMUTATIONS_PER_MODEL_REGION || !cache_file_tag_block_valid<s_model_permutation>(permutations))
+			return false;
+	}
 	if (model->damage_info.count)
 	{
 		tag_block const &sections = ((s_model_damage_info const *)model->damage_info.address)->damage_sections;
