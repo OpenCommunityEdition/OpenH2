@@ -424,6 +424,13 @@ def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
         tu_section(CSERIES, "#define THIS_FILE", "\n"),
         "#ifdef DEBUG", tu_section(CSERIES, "void *csmemset(", "\n}"), "#endif",
     ]), encoding="utf-8")
+    loop = "main/main.cpp"
+    (directory / "tu_loop.inc").write_text("\n".join([
+        tu_section(loop, "/* ---------- headers */", "static s_main_globals main_globals = { false };"),
+        *functions(loop, "main_loop main_loop_enter main_loop_body main_loop_exit main_exit_game "
+                   "main_time_halted main_verify_memory", root=TU_SOURCE),
+    ]), encoding="utf-8")
+    check_tu_probe(directory, cpp, "tu_loop")
     check_tu_time(directory, compiled["game/game_time.cpp"], cpp)
     check_tu_audio(directory, cpp)
     check_tu_render(directory, cpp)

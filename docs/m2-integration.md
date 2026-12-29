@@ -69,8 +69,8 @@ game and verify hardening on the final packages.
 3. Inspect `link.unresolved` by exact linker name. Each entry lists the
    compiled callers, a readable label and candidate definitions from the
    TU source. A candidate can be blocked or have a different signature.
-   For example, the game still needs `main_loop`. The first Debug call,
-   [`system_debug_memory_internal`](#tu-debug-memory), now resolves.
+   For example, the entry still needs `rasterizer_preinitialize`. It
+   resolves [`main_loop`](#tu-main-loop) and [`system_debug_memory_internal`](#tu-debug-memory).
    CI rejects newly missing [entry symbols](../port/tests/tu_entry_gaps.txt)
    by exact spelling, a blocked entry, a duplicate symbol or an unexpected
    linker error. Remove recovered names after checking both reports.
@@ -321,10 +321,39 @@ for the next launch to check.
 | Repeat normally after each case | The title, call order, code mapping and memory protections are checked again. Ten launches reach the successful exit observer. |
 
 Only the propagated exception needs manual stage cleanup in this test.
-Debug runs the original [assertion display](../versions/02.09.27.09809_TU1.5/source/cseries/cseries.cpp#L163-L222).
+Debug runs the original [assertion display](../versions/02.09.27.09809_TU1.5/source/cseries/cseries.cpp#L157-L216).
 The test observes most shell services, the halt, the stack dump request and `system_exit`.
 See [fatal startup](m2-physical-memory.md#fatal-startup) for the comparison and
 the outstanding linked-game test.
+
+### TU main loop
+
+The native target compiles the [TU main unit](../versions/02.09.27.09809_TU1.5/source/main/main.cpp)
+including `main_loop` and `main_halt_and_catch_fire`. The exception and
+stack walk headers now leave Xbox register state to the Xbox build.
+The native halt path skips the developer crash upload. Compilation
+exposes further dependencies. Real frame services, stack capture,
+exception handling and termination still need verification.
+
+Run `python port/tests/check_tu_loop.py` locally with the pinned TU
+executable. The [desktop test](../port/tests/tu_loop.cpp) runs under
+`python port/build.py game --report-only --check-release`. Both checks
+observe the calls from startup through one frame and shutdown. The
+desktop test isolates the original loop functions and supplies the
+subsystems they call. Each case requests exit at the end of the frame.
+
+| Case | Expected behaviour |
+| --- | --- |
+| Paused shell | Update input, saves and cache work. Skip the world update and presentation. |
+| Pregame | Update the pregame simulation, send, clear rumble, render and submit sound. |
+| Active simulation | Pass the supplied tick count and elapsed time through controls and game update before sending. |
+| Console halts world time | Pass zero world time while the interface still gets the elapsed shell time. |
+
+The test supplies a shell interval of 0.125 seconds and a distinct game
+time response to check argument routing. Release omits the seven Debug
+memory samples. No device, command service or network peer runs in the
+test. Compare actual tick results, presentation and shutdown in the
+linked game.
 
 ### TU profile records and completion
 

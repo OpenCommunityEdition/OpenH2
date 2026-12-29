@@ -18,16 +18,10 @@
 #include "cseries/allocation.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"
-#ifndef OPENH2_NATIVE
-/* port: the Xbox exception records require a kernel context. */
 #include "cseries/cseries_windows_debug.h"
-#endif
 #include "cseries/debug_memory.h"
 #include "cseries/profile.h"
-#ifndef OPENH2_NATIVE
-/* port: the native stack walker does not accept Xbox contexts. */
 #include "cseries/stack_walk_windows.h"
-#endif
 #include "cseries/threads.h"
 #include "editor/editor_stubs.h"
 #include "math/color_math.h"

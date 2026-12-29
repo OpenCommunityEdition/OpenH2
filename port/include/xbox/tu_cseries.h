@@ -23,15 +23,11 @@ enum : unsigned long
 	XC_GAME_REGION_MANUFACTURING = 0x80000000UL
 };
 
-/* TU cseries_windows_debug.h uses this code to request the current registers. */
-#define STACK_DUMP_EXCEPTION_CODE 'stk'
-
 /* ---------- prototypes */
 
 unsigned long XGetLanguage(void);
 unsigned long XGetGameRegion(void);
 bool XMountSecondaryUtilityDrive(void);
-void stack_walk(short levels_to_ignore);
 void system_stack_dump(unsigned long code);
 
 #endif
