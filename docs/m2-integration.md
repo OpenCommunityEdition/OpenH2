@@ -187,7 +187,21 @@ and CRC objects. The TU shell owns one zeroed, page-aligned `0x23000`-byte
 buffer. An initial three-byte allocation followed by 204 bytes at 16-byte
 alignment consumes 220 bytes. The executable replay confirmed the offsets
 and Debug tracking order with simulated OS calls. Native tests observe the
-tracking calls. Data array and memory pool creation stay outside this check.
+tracking calls.
+
+The sound observer calls [runtime_state_data_new](../versions/02.09.27.09809_TU1.5/source/cseries/runtime_state.cpp)
+with the [TU sound manager](../versions/02.09.27.09809_TU1.5/source/sound/sound_manager.cpp)
+name, count and record size. A local TU executable replay with simulated
+cache and preference services reached playback controller startup with
+384 records of 188 bytes. The first handle was `0xef730000`. Reusing
+the slot after deletion gave `0xef740000`. The desktop test checks both
+handles through the full [data array object](../versions/02.09.27.09809_TU1.5/source/memory/data.cpp).
+Its buffer offsets reflect only the test allocations.
+
+Debug checks readability when creating a datum. [Linux](../port/src/linux/code_pages.cpp)
+reads the current process mappings. Windows supplies the existing API.
+This is a diagnostic snapshot. The caller still owns the memory and its
+lifetime. Memory pools and the complete sound manager need separate checks.
 
 `shell_dispose` normally frees the buffer before `cseries_dispose`.
 Rejection and a returning halt can skip that call. The native entry therefore

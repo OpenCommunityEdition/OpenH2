@@ -448,7 +448,7 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
     subprocess.run([exe], cwd=directory, timeout=15, check=True)
 
     paths.extend([ENTRY, "shell/shell.cpp", CODE_PAGES, TITLE_LAUNCH, "cseries/runtime_state.cpp",
-                  "cseries/runtime_state_windows.cpp", "memory/crc.cpp", "sound/sound_xbox_shell.cpp"])
+                  "cseries/runtime_state_windows.cpp", "memory/crc.cpp", "memory/data.cpp", "sound/sound_xbox_shell.cpp"])
     (directory / "tu_assert.inc").write_text("\n".join([
         tu_section("cseries/cseries_windows_debug.h", "#define STACK_DUMP_EXCEPTION_CODE", "\n"),
         tu_section(CSERIES, "void display_assert("),
@@ -463,6 +463,13 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
         "#ifdef DEBUG", "#undef memcmp", tu_section(CSERIES, "int csmemcmp("),
         tu_section(CSERIES, "void *csmemmove("), "#endif",
         *functions(CSERIES, "csstrnzcpy csnzprintf cvsnzprintf", root=TU_SOURCE),
+    ]), encoding="utf-8")
+    (directory / "tu_data.inc").write_text("\n".join([
+        tu_section(CSERIES, "char temporary[", ";"),
+        tu_section(CSERIES, "static c_no_allocation no_allocation", ";"),
+        tu_section(CSERIES, "c_no_allocation *g_no_allocation", ";"),
+        tu_section(CSERIES, "void *c_no_allocation::ALLOCATE(", "\n}"),
+        tu_section(CSERIES, "void c_no_allocation::DEALLOCATE(", "\n}"),
     ]), encoding="utf-8")
     system = directory / ("tu_system.exe" if WINDOWS else "tu_system")
     system_paths = ["cseries/cseries_windows.cpp", "cseries/cseries_system_memory.cpp", TU_SYSTEM, *TU_MEMORY]
