@@ -60,9 +60,14 @@ struct bsp3d_node
 
 	long get_child_index(bool above) const
 	{
+#ifdef OPENH2_NATIVE
+		/* port: read the signed children without assuming an aligned word. */
+		return above ? above_child_index : below_child_index;
+#else
 		extract_24_from_32 const *child_index = (extract_24_from_32 const *)((byte const *)this + 3 * above + 1);
 
 		return child_index->data;
+#endif
 	}
 };
 

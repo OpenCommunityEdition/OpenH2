@@ -18,6 +18,7 @@ class TUShader(unittest.TestCase):
 #include <stdexcept>
 #include <string.h>
 #define csmemset memset
+#define csmemcpy memcpy
 #define OPENH2_NATIVE
 #define NONE (-1)
 #define NUMBEROF(a) (sizeof(a) / sizeof((a)[0]))
@@ -123,6 +124,11 @@ int main()
 	pass.ps_permutations = {3, tags.permutations};
 	pass.ps_combiners = {9, tags.combiners};
 	s_shader_pass_postprocess_implementation_new impl = {};
+	D3DPIXELSHADERDEF shader = {};
+	shader.PSTextureModes = 11;
+	shader.PSInputTexture = 22;
+	shader.PSDotMapping = 33;
+	memcpy(impl.pixel_shader, &shader, sizeof(shader));
 	impl.ps_fragments = {0, 2};
 	tags.fragments[0] = {NONE, {0, 1}};
 	tags.fragments[1] = {0, {1, 2}};
@@ -133,7 +139,8 @@ int main()
 	values.color = 17;
 	c_shader_submission_interface_new view = {&pass, &impl, &values, &values};
 	view.build_pixel_shader();
-	assert(view.m_pixel_shader.PSCombinerCount == 7);
+	assert(view.m_pixel_shader.PSTextureModes == 11 && view.m_pixel_shader.PSInputTexture == 22);
+	assert(view.m_pixel_shader.PSDotMapping == 33 && view.m_pixel_shader.PSCombinerCount == 7);
 	view.m_switch_externs[0] = 1;
 	view.build_pixel_shader();
 	assert(view.m_pixel_shader.PSCombinerCount == 8 && view.m_pixel_shader.PSFinalCombinerConstant0 == 42);

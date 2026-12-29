@@ -4275,9 +4275,19 @@ void c_shader_submission_interface_new::build_pixel_shader()
 	s_pixel_shader_combiner const *combiners = m_shader_pass_definition->get_ps_combiner(0);
 	bool has_final_combiner = false;
 
+#ifdef OPENH2_NATIVE
+	/* port: the pass stores the pixel shader on a two-byte boundary. */
+	D3DPIXELSHADERDEF pixel_shader;
+	static_assert(sizeof(pixel_shader) <= sizeof(m_shader_pass_implementation->pixel_shader));
+	csmemcpy(&pixel_shader, m_shader_pass_implementation->pixel_shader, sizeof(pixel_shader));
+	m_pixel_shader.PSTextureModes = pixel_shader.PSTextureModes;
+	m_pixel_shader.PSInputTexture = pixel_shader.PSInputTexture;
+	m_pixel_shader.PSDotMapping = pixel_shader.PSDotMapping;
+#else
 	m_pixel_shader.PSTextureModes = ((D3DPIXELSHADERDEF const *)m_shader_pass_implementation->pixel_shader)->PSTextureModes;
 	m_pixel_shader.PSInputTexture = ((D3DPIXELSHADERDEF const *)m_shader_pass_implementation->pixel_shader)->PSInputTexture;
 	m_pixel_shader.PSDotMapping = ((D3DPIXELSHADERDEF const *)m_shader_pass_implementation->pixel_shader)->PSDotMapping;
+#endif
 
 	for (long fragment_index = 0; fragment_index < m_shader_pass_implementation->ps_fragments.count; fragment_index++)
 	{

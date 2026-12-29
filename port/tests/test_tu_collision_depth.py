@@ -16,6 +16,7 @@ class TUCollisionDepth(unittest.TestCase):
         source = "\n".join((
             r"""
 #include <cassert>
+#include <cstring>
 #include <cstdio>
 #define NUMBEROF(a) (sizeof(a)/sizeof(a[0]))
 #include <cmath>
@@ -86,6 +87,13 @@ static void render_debug_string(char const *) { displayed++; }
             r"""
 int main()
 {
+	byte const packed[] = {0x34, 0x12, 0xFF, 0xFF, 0x7F, 0, 0, 0x80};
+	bsp3d_node node;
+	static_assert(sizeof(node) == sizeof(packed));
+	std::memcpy(&node, packed, sizeof(node));
+	assert(node.plane_index == 0x1234);
+	assert(node.get_child_index(false) == 0x7FFFFF && node.get_child_index(true) == -0x800000);
+
 	bsp3d_node nodes[MAXIMUM_BSP3D_DEPTH + 1] = {};
 	real_plane3d plane = {};
 	collision_leaf leaves[2] = {};
