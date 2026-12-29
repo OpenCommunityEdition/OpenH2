@@ -1,6 +1,10 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifdef OPENH2_NATIVE
+/* port: stop invalid inventory changes before applying them. */
+#include <stdexcept>
+#endif
 #include "ai/actors.h"
 #include "ai/ai.h"
 #include "ai/behavior.h"
@@ -1737,12 +1741,39 @@ static void unit_update_illumination(long unit_index)
 	}
 }
 
+#ifdef OPENH2_NATIVE
+/* port: check the full slot number before narrowing it or selecting a weapon. */
+static void unit_check_inventory_index(long inventory_index)
+{
+	if (inventory_index < 0 || inventory_index >= k_maximum_weapons_per_unit)
+		throw std::runtime_error("Invalid weapon slot");
+}
+
+static void unit_check_desired_weapon_set(s_unit_weapon_set const *weapon_set)
+{
+	if (!weapon_set)
+		throw std::runtime_error("Missing weapon set");
+	long primary = weapon_set->weapon_indices[_unit_weapon_set_primary];
+	long secondary = weapon_set->weapon_indices[_unit_weapon_set_secondary];
+	if (primary != NONE)
+		unit_check_inventory_index(primary);
+	if (secondary != NONE)
+		unit_check_inventory_index(secondary);
+	if (primary != NONE && primary == secondary)
+		throw std::runtime_error("Duplicate weapon slot");
+}
+#endif
+
 static long unit_get_weapon(unit_datum *unit, short inventory_index)
 {
 	long weapon_index = NONE;
 
 	if (inventory_index != NONE)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: validate weapon slots before use. */
+		unit_check_inventory_index(inventory_index);
+#endif
 		match_assert(THIS_FILE, 8283, inventory_index>=0 && inventory_index<k_maximum_weapons_per_unit);
 		weapon_index = unit->unit.weapon_object_indices[inventory_index];
 	}
@@ -2087,6 +2118,10 @@ void unit_verify_inventory(long unit_index)
 		{
 			long weapon_inventory_index = unit->unit.current_weapon_set.weapon_indices[weapon_set_index];
 
+#ifdef OPENH2_NATIVE
+			/* port: validate weapon slots before use. */
+			unit_check_inventory_index(weapon_inventory_index);
+#endif
 			SET_BIT(current_weapon_flags, weapon_inventory_index, true);
 			match_assert(THIS_FILE, 10010, weapon_inventory_index>=0 && weapon_inventory_index<k_maximum_weapons_per_unit);
 			match_assert(THIS_FILE, 10011, unit->unit.weapon_object_indices[weapon_inventory_index]!=NONE);
@@ -2094,6 +2129,10 @@ void unit_verify_inventory(long unit_index)
 
 		if (unit->unit.desired_weapon_set.weapon_indices[weapon_set_index] != NONE)
 		{
+#ifdef OPENH2_NATIVE
+			/* port: validate weapon slots before use. */
+			unit_check_inventory_index(unit->unit.desired_weapon_set.weapon_indices[weapon_set_index]);
+#endif
 			match_assert(THIS_FILE, 10016, unit->unit.desired_weapon_set.weapon_indices[weapon_set_index]>=0 && unit->unit.desired_weapon_set.weapon_indices[weapon_set_index]<k_maximum_weapons_per_unit);
 		}
 	}
@@ -2124,6 +2163,10 @@ void unit_set_desired_weapon_set(long unit_index, s_unit_weapon_set const *weapo
 {
 	unit_datum *unit = unit_get(unit_index);
 
+#ifdef OPENH2_NATIVE
+	/* port: validate weapon slots before use. */
+	unit_check_desired_weapon_set(weapon_set);
+#endif
 	match_assert(THIS_FILE, 10057, game_is_distributed());
 	match_assert(THIS_FILE, 10058, game_is_predicted());
 	match_assert(THIS_FILE, 10061, weapon_set);
@@ -2150,6 +2193,10 @@ void unit_set_weapon_state(long unit_index, long inventory_index, long rounds_lo
 	unit_datum *unit = unit_get(unit_index);
 	long weapon_index;
 
+#ifdef OPENH2_NATIVE
+	/* port: validate weapon slots before use. */
+	unit_check_inventory_index(inventory_index);
+#endif
 	match_assert(THIS_FILE, 10293, game_is_distributed());
 	match_assert(THIS_FILE, 10294, game_is_predicted());
 	match_assert(THIS_FILE, 10297, inventory_index>=0 && inventory_index<k_maximum_weapons_per_unit);
@@ -7992,6 +8039,10 @@ void unit_inventory_drop_weapon(long unit_index, short inventory_index, e_unit_d
 	unit_datum *unit = unit_get(unit_index);
 	long weapon_index;
 
+#ifdef OPENH2_NATIVE
+	/* port: validate weapon slots before use. */
+	unit_check_inventory_index(inventory_index);
+#endif
 	match_assert(THIS_FILE, 8526, inventory_index>=0 && inventory_index<k_maximum_weapons_per_unit);
 
 	weapon_index = unit->unit.weapon_object_indices[inventory_index];
@@ -8307,6 +8358,11 @@ void unit_set_weapon_type(long unit_index, long inventory_index, long weapon_def
 	short original_multiplayer_weapon_identifier = NONE;
 	long previous_weapon_count = 0;
 
+#ifdef OPENH2_NATIVE
+	/* port: validate weapon slots before use. */
+	unit_check_inventory_index(inventory_index);
+	unit_check_desired_weapon_set(desired_weapon_set);
+#endif
 	match_assert(THIS_FILE, 10164, game_is_distributed());
 	match_assert(THIS_FILE, 10165, game_is_predicted());
 
