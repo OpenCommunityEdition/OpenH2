@@ -26,6 +26,7 @@ typedef unsigned char byte;
 typedef unsigned short word;
 typedef long e_object_type;
 typedef long string_id;
+typedef float real;
 enum { NONE = -1, OBJECT_DEFINITION_TAG = 1, MODEL_DEFINITION_TAG, NUMBER_OF_OBJECT_TYPES = 1 };
 """,
             section("cseries/cseries.h", "#define SHORT_MAX ", "\n"),
@@ -36,6 +37,9 @@ enum { NONE = -1, OBJECT_DEFINITION_TAG = 1, MODEL_DEFINITION_TAG, NUMBER_OF_OBJ
             section("tag_files/tag_groups.h", "struct tag_block\n", "\n};"),
             section("models/model_definitions.h", "struct s_model_region\n", "\n};"),
             section("models/model_definitions.h", "struct s_model_permutation\n", "\n};"),
+            section("models/model_definitions.h", "struct s_model_target_lock_on_data\n", "\n};"),
+            section("models/model_definitions.h", "struct s_model_target\n", "\n};"),
+            section("objects/damage.cpp", "enum\n{\n\tMAXIMUM_MODEL_TARGETS_PER_MODEL", "\n};"),
             section(h, "struct object_header_block_reference\n", "\n};"),
             section(h, "struct s_object_attachment\n", "\n};"),
             section(h, "struct object_damage_section\n", "\n};"),
@@ -61,7 +65,7 @@ struct object_attachment_definition {};
 struct object_change_color_definition {};
 struct s_model_damage_section {};
 struct s_model_damage_info { tag_block damage_sections; };
-struct s_model_definition { tag_block runtime_regions, runtime_nodes, damage_info; };
+struct s_model_definition { tag_block runtime_regions, runtime_nodes, damage_info, targets; };
 struct _object_definition { short type; tag_block attachments, change_colors; struct { long index; } model; };
 struct object_definition { _object_definition object; };
 static struct
@@ -71,6 +75,7 @@ static struct
 	s_model_region regions[MAXIMUM_REGIONS_PER_MODEL];
 	s_model_permutation permutations[MAXIMUM_PERMUTATIONS_PER_MODEL_REGION];
 	s_model_damage_info damage;
+	s_model_target targets[MAXIMUM_MODEL_TARGETS_PER_MODEL];
 	byte storage[SHORT_MAX];
 } tags;
 static struct cache_file_tag_instance { long group_tag, size; } global_tag_instances[] =
@@ -87,6 +92,7 @@ static auto *cache_files_get_header() { return &header; }
 static auto *cache_file_globals_get_tags_header() { return &tags; }
 """,
             f'#include "{(Path(__file__).resolve().parents[1] / "include/cache/cache_file_tag_blocks.h").as_posix()}"',
+            section("objects/damage.cpp", "bool damage_model_targets_valid("),
             section(cpp, "static bool object_definition_blocks_valid("),
             section(cpp, "bool object_header_block_allocate("),
             section(cpp, "void object_get_region_information("),
@@ -105,6 +111,14 @@ int main()
 	global_tag_instances[0].group_tag = 1;
 	object.model.index = 1;
 	tags.model.runtime_nodes = {MAXIMUM_NODES_PER_MODEL, tags.storage};
+	tags.model.targets = {MAXIMUM_MODEL_TARGETS_PER_MODEL, tags.targets};
+	assert(object_definition_blocks_valid(0));
+	tags.model.targets.count++;
+	assert(!object_definition_blocks_valid(0));
+	tags.model.targets.count--;
+	tags.model.targets.address = nullptr;
+	assert(!object_definition_blocks_valid(0));
+	tags.model.targets.address = tags.targets;
 	tags.model.runtime_regions = {MAXIMUM_REGIONS_PER_MODEL, tags.regions};
 	tag_block &permutations = tags.regions[MAXIMUM_REGIONS_PER_MODEL - 1].permutations;
 	permutations = {MAXIMUM_PERMUTATIONS_PER_MODEL_REGION, tags.permutations};

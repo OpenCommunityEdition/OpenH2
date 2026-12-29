@@ -68,6 +68,10 @@
 #include "units/units.h"
 #include "units/vehicle_definitions.h"
 #include "units/vehicles.h"
+#ifdef OPENH2_NATIVE
+/* port: check the target block against the loaded tags. */
+#include "cache/cache_file_tag_blocks.h"
+#endif
 
 /* ---------- constants */
 
@@ -1462,6 +1466,36 @@ void damage_effect_new_on_object(long object_index, long damage_effect_definitio
 {
 }
 
+#ifdef OPENH2_NATIVE
+/* port: the target indices and weights have the same capacity. */
+bool damage_model_targets_valid(tag_block const &targets)
+{
+	return targets.count <= MAXIMUM_MODEL_TARGETS_PER_MODEL && cache_file_tag_block_valid<s_model_target>(targets);
+}
+
+/* port: collect the complete list before consuming a damage roll. */
+static long damage_get_recipients(s_damage_data const *damage_data, long object_index, long (&indices)[MAXIMUM_OBJECTS_DAMAGED_AT_ONCE])
+{
+	bool single = TEST_BIT(damage_data->flags, _damage_area_of_effect_bit) ||
+		TEST_BIT(damage_data->flags, _damage_kill_instantly_bit) ||
+		TEST_BIT(damage_data->flags, _damage_transferred_bit);
+	long count = 0;
+	while (object_index != NONE)
+	{
+		if (count >= NUMBEROF(indices))
+			return 0;
+		object_datum const *object = (object_datum const *)object_try_and_get_unsafe_and_verify_type(object_index, _object_mask_all);
+		if (!object)
+			return 0;
+		indices[count++] = object_index;
+		if (single)
+			break;
+		object_index = object->object.parent_object_index;
+	}
+	return count;
+}
+#endif
+
 void object_cause_damage_simple(s_damage_data *damage_data, long object_index)
 {
 	match_assert(THIS_FILE, 1800, !game_is_predicted());
@@ -1470,6 +1504,13 @@ void object_cause_damage_simple(s_damage_data *damage_data, long object_index)
 
 void object_cause_damage(s_damage_data *damage_data, long object_index, short node_index, short region_index, short material_index, real_vector3d const *object_normal)
 {
+#ifdef OPENH2_NATIVE
+	/* port: leave the damage event untouched if any recipient is unavailable. */
+	long damaged_object_indices[MAXIMUM_OBJECTS_DAMAGED_AT_ONCE];
+	long damaged_object_count = damage_get_recipients(damage_data, object_index, damaged_object_indices);
+	if (!damaged_object_count)
+		return;
+#endif
 	profile_enter(profile_section_object_cause_damage);
 
 	bool damage_adjusted_for_difficulty = false;
@@ -1500,6 +1541,10 @@ void object_cause_damage(s_damage_data *damage_data, long object_index, short no
 	real available_damage = total_damage;
 	{
 		long damaged_object_num;
+#ifdef OPENH2_NATIVE
+		/* port: the validated list is already in child to parent order. */
+		bool caused_damage = false;
+#else
 		long damaged_object_indices[MAXIMUM_OBJECTS_DAMAGED_AT_ONCE];
 		long damaged_object_count = 0;
 		bool caused_damage = false;
@@ -1521,6 +1566,7 @@ void object_cause_damage(s_damage_data *damage_data, long object_index, short no
 			}
 		}
 
+#endif
 		{
 			s_model_damage_info const *damage_info = object_get_damage_info(object_index);
 			if (damage_info)

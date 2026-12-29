@@ -184,6 +184,10 @@ void object_kill_instantly(long object_index, bool silent, bool no_statistics, b
 void object_cause_fatal_damage_aftermath(long object_index);
 void object_scripting_cannot_die(long object_index, bool cannot_die);
 bool object_scripting_vitality_pinned(long object_index);
+#ifdef OPENH2_NATIVE
+/* port: check the model's targets before placing the object. */
+bool damage_model_targets_valid(struct tag_block const &targets);
+#endif
 void damage_data_new(s_damage_data *damage_data, long definition_index);
 void damage_compute_damage_owner_from_object_index(long object_index, s_damage_owner *damage_owner);
 void object_cause_damage(s_damage_data *damage_data, long object_index, short node_index, short region_index, short material_index, real_vector3d const *object_normal);
