@@ -58,7 +58,7 @@ with no debugger and observe the calls below.
 | --- | --- |
 | Nonfatal warning without a message | Log the version and location. Return without a stack walk, dump or fatal callbacks. |
 | Initial allocation fails | Request a stack walk, call the editor save hook, log assertion 173 and the allocation failure, request fatal callbacks and raise the `stk` stack dump request. |
-| The simulated dump request returns | Pass `NONE` and the original message to `handle_fatal_error`. The desktop checks `system_exit(NONE)`. The local replay follows [system_exit](../versions/02.09.27.09809_TU1.5/source/cseries/cseries_windows.cpp#L61-L64) to the entry of `main_halt_and_catch_fire`. |
+| The simulated dump request returns | Pass `NONE` and the original message to `handle_fatal_error`. The desktop checks `system_exit(NONE)`. The local replay follows [system_exit](../versions/02.09.27.09809_TU1.5/source/cseries/cseries_windows.cpp#L71-L74) to the entry of `main_halt_and_catch_fire`. |
 
 On Windows x86, Clang inserted a frame pointer push before the original
 `popad`. That shifted the register block and crashed the test before the

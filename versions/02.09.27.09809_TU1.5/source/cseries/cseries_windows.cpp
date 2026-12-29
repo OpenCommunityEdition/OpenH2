@@ -7,8 +7,13 @@
 #include "main/main.h"
 #include "memory/static_arrays.h"
 
+#ifdef OPENH2_NATIVE
+/* port: use desktop system services without the Xbox debug monitor. */
+#include "xbox/tu_system.h"
+#else
 #include <xtl.h>
 #include <xbdm.h>
+#endif
 #include <time.h>
 
 /* ---------- macros */
@@ -49,7 +54,12 @@ void display_debug_string(char const *string)
 
 		debug_string.set(string);
 		debug_string.append("\n");
+#ifdef OPENH2_NATIVE
+		/* port: send the TU message to the local debugger. */
+		system_output_debug_string(debug_string.get_string());
+#else
 		OutputDebugString(debug_string.get_string());
+#endif
 	}
 }
 
@@ -80,7 +90,12 @@ bool system_unique_identifiers_equal(system_unique_identifier const *identifier1
 
 unsigned long system_milliseconds(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: keep the wrapping millisecond counter. */
+	return system_tick_count();
+#else
 	return GetTickCount();
+#endif
 }
 
 unsigned long system_seconds(void)
@@ -95,9 +110,15 @@ void system_get_user_name(char *name, short size)
 
 void system_get_date_and_time(char *string, short max_length, bool filename_format)
 {
+#ifdef OPENH2_NATIVE
+	/* port: use the host clock with the original TU formats. */
+	s_system_local_time st;
+	system_get_local_time(&st);
+#else
 	SYSTEMTIME st;
 
 	GetLocalTime(&st);
+#endif
 	if (filename_format)
 	{
 		csnzprintf(string, max_length, "%02d%02d%02d_%02d%02d%02d",
@@ -122,8 +143,22 @@ void system_free_tracked(void *pointer, char const *source_file, long source_lin
 	system_free(pointer);
 }
 
+#ifdef OPENH2_NATIVE
+/* port: the request and its alignment must fit in one x86 allocation. */
+static bool system_aligned_size_valid(unsigned int size, long alignment_bits)
+{
+	return alignment_bits >= 0 && alignment_bits < LONG_BITS - 1 &&
+		size <= UINT_MAX - MAX(1U << alignment_bits, (unsigned int)k_physical_memory_page_size);
+}
+#endif
+
 void *system_malloc_aligned(unsigned int size, long alignment_bits)
 {
+#ifdef OPENH2_NATIVE
+	/* port: check before computing the alignment or adding it to the request. */
+	if (!system_aligned_size_valid(size, alignment_bits))
+		return NULL;
+#endif
 	unsigned long const k_system_malloc_alignment_bits = system_memory_get_alignment_bits();
 	unsigned long const k_system_malloc_alignment = 1 << k_system_malloc_alignment_bits;
 	unsigned long const k_system_malloc_alignment_mask = k_system_malloc_alignment - 1;
@@ -181,6 +216,11 @@ void *system_realloc_aligned(void *old_aligned_pointer, unsigned int new_size, l
 		unsigned long const k_system_malloc_alignment = 1 << k_system_malloc_alignment_bits;
 		unsigned long const k_system_malloc_alignment_mask = k_system_malloc_alignment - 1;
 
+#ifdef OPENH2_NATIVE
+		/* port: leave the original allocation intact if the request cannot fit. */
+		if (!system_aligned_size_valid(new_size, alignment_bits))
+			return NULL;
+#endif
 		if (old_aligned_pointer)
 		{
 			unsigned int old_size = ((s_aligned_allocation_header *)old_aligned_pointer)[-1].size;
@@ -253,6 +293,11 @@ unsigned int system_get_used_memory_size_aligned(void *aligned_pointer)
 
 void system_memory_information_get(s_system_memory_information *information)
 {
+#ifdef OPENH2_NATIVE
+	/* port: fit desktop byte counts into the signed TU fields. */
+	csmemset(information, 0, sizeof(*information));
+	system_memory_status(&information->free, &information->total);
+#else
 	MEMORYSTATUS status;
 
 	csmemset(&status, 0, sizeof(status));
@@ -262,6 +307,7 @@ void system_memory_information_get(s_system_memory_information *information)
 	csmemset(information, 0, sizeof(*information));
 	information->free = status.dwAvailPhys;
 	information->total = status.dwTotalPhys;
+#endif
 	debug_memory_get_tracked_sizes(&information->tracked_heap_size, &information->tracked_nonheap_size);
 }
 
@@ -278,7 +324,12 @@ bool is_debugger_present(void)
 {
 	bool debugger_present = false;
 
+#ifdef OPENH2_NATIVE
+	/* port: retain the TU overrides for a local debugger. */
+	if (!g_set_never_a_debugger_present && (g_set_always_a_debugger_present || system_debugger_present()))
+#else
 	if (!g_set_never_a_debugger_present && (g_set_always_a_debugger_present || DmIsDebuggerPresent()))
+#endif
 	{
 		debugger_present = true;
 	}
