@@ -2083,6 +2083,11 @@ static long hs_object_to_object_list(long object_index)
 
 bool hs_can_cast(short actual_type, short desired_type)
 {
+#ifdef OPENH2_NATIVE
+	/* port: validate both types before looking up a conversion. */
+	if ((actual_type != _hs_passthrough && !hs_type_valid(actual_type)) || !hs_type_valid(desired_type))
+		return false;
+#endif
 	match_assert(THIS_FILE, 1497, actual_type==_hs_passthrough || hs_type_valid(actual_type));
 	match_assert(THIS_FILE, 1498, hs_type_valid(desired_type));
 
@@ -2142,7 +2147,13 @@ long hs_cast(long thread_index, short actual_type, short desired_type, long valu
 {
 	long result = 0;
 
+#ifdef OPENH2_NATIVE
+	/* port: only dispatch conversions accepted by the script compiler. */
+	if (!hs_can_cast(actual_type, desired_type))
+		throw std::runtime_error("Invalid script conversion");
+#else
 	match_script_assert(THIS_FILE, 1549, thread_index, hs_can_cast(actual_type, desired_type), "bad typecast.");
+#endif
 
 	if (actual_type == desired_type || actual_type == _hs_passthrough)
 	{
