@@ -9228,6 +9228,191 @@ void c_network_session::describe_status(char *buffer, long buffer_length) const
 	}
 }
 
+#ifdef OPENH2_NATIVE
+/* port: the two peer maps require a unique address for each slot in both rosters. */
+static bool membership_peers_valid(s_network_session_membership const *membership, long local_peer_index)
+{
+	if (!network_session_membership_players_valid(membership, local_peer_index))
+		return false;
+
+	for (long i = 0; i < membership->peer_count; i++)
+	{
+		for (long j = 0; j < i; j++)
+		{
+			if (transport_secure_address_compare(&membership->peers[i].secure_address, &membership->peers[j].secure_address))
+				return false;
+		}
+	}
+	return true;
+}
+
+/* port: check player ownership in message order without altering the current membership. */
+static bool membership_player_updates_valid(
+	s_network_session_membership const *membership,
+	s_network_message_membership_update const *message,
+	long const *old_to_new_peer_indices,
+	long peer_count)
+{
+	struct s_player_slot
+	{
+		long peer_index;
+		long user_index;
+		s_player_identifier const *identifier;
+	};
+
+	s_player_slot slots[k_network_maximum_players_per_session] = {};
+	if (message->incremental_update_number != NONE)
+	{
+		for (long i = 0; i < k_network_maximum_players_per_session; i++)
+		{
+			if (TEST_BIT(membership->player_valid_flags, i))
+			{
+				s_network_session_player const *player = &membership->players[i];
+				long peer_index = old_to_new_peer_indices[player->peer_index];
+				if (peer_index != NONE)
+				{
+					slots[i].peer_index = peer_index;
+					slots[i].user_index = player->peer_user_index;
+					slots[i].identifier = &player->player_identifier;
+				}
+			}
+		}
+	}
+
+	for (long i = 0; i < message->player_update_count; i++)
+	{
+		s_network_message_membership_update_player const *update = &message->player_updates[i];
+		if (update->player_index < 0 || update->player_index >= k_network_maximum_players_per_session)
+			return false;
+
+		s_player_slot *slot = &slots[update->player_index];
+		if (update->player_update_type == _network_player_update_type_set)
+		{
+			if (slot->identifier || update->peer_index < 0 || update->peer_index >= peer_count ||
+				update->peer_user_index < 0 || update->peer_user_index >= k_number_of_users)
+				return false;
+
+			for (long j = 0; j < k_network_maximum_players_per_session; j++)
+			{
+				if (slots[j].identifier &&
+					((slots[j].peer_index == update->peer_index && slots[j].user_index == update->peer_user_index) ||
+					csmemcmp(slots[j].identifier, &update->player_identifier, sizeof(update->player_identifier)) == 0))
+					return false;
+			}
+
+			slot->peer_index = update->peer_index;
+			slot->user_index = update->peer_user_index;
+			slot->identifier = &update->player_identifier;
+		}
+		else if (!slot->identifier)
+			return false;
+		else if (update->player_update_type == _network_player_update_type_clear)
+			slot->identifier = NULL;
+		else if (update->player_update_type != _network_player_update_type_update)
+			return false;
+	}
+	return true;
+}
+
+/* port: validate the complete mapping before the session changes peers or observer channels. */
+static bool membership_update_valid(
+	s_network_session_membership const *membership,
+	long local_peer_index,
+	long host_peer_index,
+	s_network_message_membership_update const *message)
+{
+	if (!message || !membership_peers_valid(membership, local_peer_index) ||
+		host_peer_index < 0 || host_peer_index >= membership->peer_count || host_peer_index == local_peer_index ||
+		message->update_number < 0 ||
+		message->peer_update_count < 0 || message->peer_update_count >= 2 * k_network_maximum_machines_per_session ||
+		message->player_update_count < 0 || message->player_update_count >= 2 * k_network_maximum_players_per_session)
+		return false;
+
+	bool incremental = message->incremental_update_number != NONE;
+	if ((incremental && (message->incremental_update_number != membership->update_number ||
+		message->update_number <= message->incremental_update_number)) ||
+		(!incremental && !message->leader_updated))
+		return false;
+
+	s_transport_secure_address const *addresses[k_network_maximum_machines_per_session] = {};
+	long old_to_new_peer_indices[k_network_maximum_machines_per_session];
+	dword changed_peers = 0;
+	csmemset(old_to_new_peer_indices, NONE, sizeof(old_to_new_peer_indices));
+
+	for (long i = 0; i < message->peer_update_count; i++)
+	{
+		s_network_message_membership_update_peer const *update = &message->peer_updates[i];
+		long old_index = update->old_peer_index;
+		long new_index = update->new_peer_index;
+		if (old_index != NONE)
+		{
+			if (!incremental || old_index < 0 || old_index >= membership->peer_count ||
+				TEST_BIT(changed_peers, old_index) ||
+				!transport_secure_address_compare(&membership->peers[old_index].secure_address, &update->peer_address))
+				return false;
+			changed_peers |= FLAG(old_index);
+			old_to_new_peer_indices[old_index] = new_index;
+		}
+
+		if (new_index == NONE)
+		{
+			if (old_index == NONE || update->peer_properties_updated)
+				return false;
+		}
+		else
+		{
+			if (new_index < 0 || new_index >= k_network_maximum_machines_per_session || addresses[new_index] ||
+				((old_index == NONE || old_index == new_index) && !update->peer_properties_updated))
+				return false;
+			addresses[new_index] = &update->peer_address;
+		}
+	}
+
+	if (incremental)
+	{
+		for (long i = 0; i < membership->peer_count; i++)
+		{
+			if (!TEST_BIT(changed_peers, i))
+			{
+				if (addresses[i])
+					return false;
+				addresses[i] = &membership->peers[i].secure_address;
+				old_to_new_peer_indices[i] = i;
+			}
+		}
+	}
+
+	long peer_count = 0;
+	for (long i = 0; i < k_network_maximum_machines_per_session; i++)
+	{
+		if (addresses[i])
+		{
+			if (i != peer_count)
+				return false;
+			for (long j = 0; j < i; j++)
+			{
+				if (transport_secure_address_compare(addresses[i], addresses[j]))
+					return false;
+			}
+			if (!incremental)
+			{
+				for (long j = 0; j < membership->peer_count; j++)
+				{
+					if (transport_secure_address_compare(addresses[i], &membership->peers[j].secure_address))
+						old_to_new_peer_indices[j] = i;
+				}
+			}
+			peer_count++;
+		}
+	}
+
+	long leader_peer_index = message->leader_updated ? message->leader_peer_index : membership->leader_peer_index;
+	return old_to_new_peer_indices[local_peer_index] != NONE && old_to_new_peer_indices[host_peer_index] != NONE &&
+		leader_peer_index >= 0 && leader_peer_index < peer_count &&
+		membership_player_updates_valid(membership, message, old_to_new_peer_indices, peer_count);
+}
+#endif
+
 void c_network_session::check_to_send_membership_update()
 {
 	s_network_message_membership_update incremental_update_message;
@@ -9236,6 +9421,14 @@ void c_network_session::check_to_send_membership_update()
 	dword complete_update_flags = 0;
 	long peer_index;
 
+#ifdef OPENH2_NATIVE
+	/* port: require a consistent host roster before building either update. */
+	if (!established() || !is_host() || m_session_membership_invalid ||
+		m_session_membership.update_number < 0 || m_local_peer_index != m_session_host_peer_index ||
+		!membership_peers_valid(&m_session_membership, m_local_peer_index) ||
+		m_session_membership.leader_peer_index < 0 || m_session_membership.leader_peer_index >= m_session_membership.peer_count)
+		return;
+#endif
 	match_assert(THIS_FILE, 11284, established() && is_host());
 
 	if (m_session_membership.update_number != m_session_transmitted_membership.update_number)
@@ -9287,7 +9480,19 @@ void c_network_session::check_to_send_membership_update()
 	}
 	if (incremental_update_flags != 0)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: validate the prior roster in its own peer order. */
+		if (!membership_peers_valid(&m_session_transmitted_membership, m_session_transmitted_membership.leader_peer_index) ||
+			m_session_transmitted_membership.update_number >= m_session_membership.update_number)
+			return;
+#endif
 		build_membership_update(&m_session_membership, &m_session_transmitted_membership, &incremental_update_message);
+#ifdef OPENH2_NATIVE
+		/* port: use a complete update when a change list exceeds the five-bit wire count. */
+		if (incremental_update_message.peer_update_count >= 2 * k_network_maximum_machines_per_session ||
+			incremental_update_message.player_update_count >= 2 * k_network_maximum_players_per_session)
+			build_membership_update(&m_session_membership, NULL, &incremental_update_message);
+#endif
 	}
 
 	for (peer_index = 0; peer_index < m_session_membership.peer_count; peer_index++)
@@ -10412,6 +10617,12 @@ bool c_network_session::handle_membership_update(s_network_message_membership_up
 	s_network_session_membership previous_membership;
 	s_local_session_peer old_local_peers[k_network_maximum_machines_per_session];
 
+#ifdef OPENH2_NATIVE
+	/* port: reject an inconsistent update before changing the current roster. */
+	if ((!established() && !peer_joining()) || is_host() || m_session_membership_invalid ||
+		!membership_update_valid(&m_session_membership, m_local_peer_index, m_session_host_peer_index, message))
+		return false;
+#endif
 	match_assert(THIS_FILE, 4283, (established() || peer_joining()) && !is_host());
 	match_assert(THIS_FILE, 4284, !m_session_membership_invalid);
 
