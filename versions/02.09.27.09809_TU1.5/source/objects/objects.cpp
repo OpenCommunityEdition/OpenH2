@@ -1434,6 +1434,9 @@ static bool object_definition_blocks_valid(long definition_index)
 		!cache_file_tag_block_valid<s_model_region>(model->runtime_regions) ||
 		!cache_file_tag_block_valid<s_model_damage_info>(model->damage_info))
 		return false;
+	/* port: area damage can select every target, including those of child objects. */
+	if (!damage_model_targets_valid(model->targets))
+		return false;
 	/* port: initial selection can consider every permutation of a region. */
 	s_model_region const *regions = (s_model_region const *)model->runtime_regions.address;
 	for (long region_index = 0; region_index < model->runtime_regions.count; region_index++)
