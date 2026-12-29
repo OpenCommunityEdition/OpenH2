@@ -7,6 +7,7 @@
 #ifdef OPENH2_NATIVE
 /* port: use the native page services for the fixed physical reservation. */
 #include "xbox/physical_memory.h"
+#include <stdio.h>
 #else
 #include <xtl.h>
 #endif
@@ -96,6 +97,14 @@ void physical_memory_initialize(void)
 
 	void *initial_physical_allocation = XPhysicalAlloc(size, k_physical_memory_base_address & k_physical_memory_allocation_mask, 0, PAGE_READONLY);
 	match_vassert(THIS_FILE, 173, initial_physical_allocation != NULL, "initial physical allocation failed");
+#ifdef OPENH2_NATIVE
+	/* port: the shell cannot start without the reservation, even with assertions disabled. */
+	if (!initial_physical_allocation)
+	{
+		fputs("OpenH2: initial physical allocation failed\n", stderr);
+		exit(EXIT_FAILURE);
+	}
+#endif
 }
 
 void physical_memory_dispose(void)

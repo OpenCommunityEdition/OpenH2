@@ -2,22 +2,22 @@
 
 ## TU Debug on desktop x86
 
-Run `python port/build.py game --report-only` from the repository root
+Run `python port/build.py game --report-only --check-release` from the repository root
 (`python3` on Linux). The [driver](../port/tools/native_game.py) links a
 [temporary test](../port/tests/tu_physical_memory.cpp) with the same full
 TU allocator and two page service objects it compiled for the game.
-The test isolates TU’s `csmemset` from `cseries.cpp` and catches fatal
-assertions at `system_exit`. These test functions stay outside the game.
+In Debug the test isolates TU’s `csmemset` from `cseries.cpp` and catches
+fatal assertions at `system_exit`. These test functions stay outside the game.
 
 1. [TU startup](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L45-L55)
-   calls [physical_memory_initialize](../versions/02.09.27.09809_TU1.5/source/cache/physical_memory_map.cpp#L86-L99).
+   calls [physical_memory_initialize](../versions/02.09.27.09809_TU1.5/source/cache/physical_memory_map.cpp#L87-L108).
    The [replay](m0-retail.md#observed-on-windows) observed a read-only
    reservation. The old desktop service rejected that request.
    [XPhysicalAlloc](../port/src/xbox/physical_memory.cpp) now passes
    the requested access to [Windows](../port/src/windows/physical_pages.cpp)
    or [Linux](../port/src/linux/physical_pages.cpp) at allocation time.
 2. TU owns the stage bounds and journal. A fixed 4,097-byte tag allocation
-   enables writes on two low pages before TU fills them with `0xbeefbabe`.
+   enables writes on two low pages. Debug fills them with `0xbeefbabe`.
    A write-combined allocation takes a high page. The host records the
    write-combine flag for queries on ordinary RAM. Freeing protects the
    pages again. Popping the level stage restores the parent bounds.
@@ -29,7 +29,7 @@ assertions at `system_exit`. These test functions stay outside the game.
 
 ### Fatal startup
 
-Run the [local TU replay](m0-retail.md#repeat-the-tu-checks) and the
+Run the [local TU replay](m0-retail.md#repeat-the-tu-checks) and the Debug
 [desktop entry test](m2-integration.md#tu-entry-faults-and-restart).
 The replay returns null for the initial allocation in a separate TU instance.
 The desktop test occupies one page first. Both use the original
@@ -47,6 +47,11 @@ On Windows x86, Clang inserted a frame pointer push before the original
 dump request. Keep the manual register save and both restores Xbox-only.
 The desktop compiler owns its stack frame. The native checks establish call
 order and arguments. They cannot establish the contents of a crash dump.
+
+Release omits the TU assertion. If the reservation fails, native startup
+prints the failure and exits before the first stage push. The [entry test](../port/tests/tu_entry.cpp)
+occupies a page and checks its contents at process exit. A fresh process
+then exercises normal startup. This checks early termination in isolation.
 
 **Linked-game check · M2.14.** Repeat the occupied-range case on both desktops
 with actual debug tracking, stack capture and fatal handling. Verify the

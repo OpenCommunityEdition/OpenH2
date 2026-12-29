@@ -429,9 +429,10 @@ def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
     check_tu_variants(directory, cpp, unicode_object)
     shutil.copyfile(runtime, directory / runtime.name)
     check_tu_reads(directory, compiled, cpp, sdl, library, unicode_object)
-    if not {ENTRY, "shell/shell.cpp", "cache/physical_memory_map.cpp"} <= compiled.keys():
-        return
+    check_tu_shell(directory, compiled, cpp, sdl, library, "-DNDEBUG" in cpp)
 
+
+def check_tu_shell(directory, compiled, cpp, sdl, library, release):
     paths = ["cache/physical_memory_map.cpp", *TU_MEMORY]
     exe = directory / ("tu_memory.exe" if WINDOWS else "tu_memory")
     options = ["-Wl,/largeaddressaware"] if WINDOWS else ["-no-pie"]
@@ -448,8 +449,8 @@ def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
     (directory / "tu_strings.inc").write_text("\n".join([
         tu_section(CSERIES, "char *csstrnzcat(", "\n}"),
         tu_section(CSERIES, "unsigned int csstrnlen(", "\n}"),
-        tu_section(CSERIES, "#undef stricmp\n#undef strcmp", "\n}"),
-        tu_section(CSERIES, "char *strncpy_debug(", "\n}"),
+        "#ifdef DEBUG", tu_section(CSERIES, "#undef stricmp\n#undef strcmp", "\n}"),
+        tu_section(CSERIES, "char *strncpy_debug(", "\n}"), "#endif",
     ]), encoding="utf-8")
     exe = directory / ("tu_entry.exe" if WINDOWS else "tu_entry")
     entry_test = [*cpp, "-I", directory, "-I", PORT / "src", "-I", sdl / "include"]
@@ -475,6 +476,13 @@ def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
     subprocess.run([*link_command(), *(compiled[p] for p in paths if p != ENTRY),
                     "restart_entry.o", "restart.o", library, "-o", restart], cwd=directory, check=True)
     check_image(restart, sys.platform)
+    if release:
+        # The real early exit must preserve the occupied page and prevent shell startup.
+        failure = subprocess.run([restart, "occupied"], cwd=directory, timeout=20, capture_output=True, text=True)
+        if (failure.returncode != 1 or failure.stdout.strip() != "TU reservation failure verified" or
+                "initial physical allocation failed" not in failure.stderr):
+            raise ValueError(f"Unexpected TU reservation failure: {failure}")
+        print("Verified Release termination before shell startup with the occupied page intact")
     result = subprocess.run([restart], cwd=directory, timeout=20, check=True, stdout=subprocess.PIPE, text=True)
     if result.stdout.splitlines() != ["TU system_exit verified"] * 10 + ["TU restart verified"]:
         raise ValueError("unexpected TU restart or exit sequence")
@@ -1097,12 +1105,16 @@ def check_release_callers(debug_blocked, sdl, vulkan, library, runtime):
         objects, flags = compile_game(directory, units, files, sdl, vulkan, False, release=True)
         blocked = {path for path, unit in units.items() if "blocked" in unit}
         extra = blocked - debug_blocked
-        known = {ENTRY, "ai/ai_debug.cpp", "game/multiplayer_game_hopper_file.cpp",
+        known = {"ai/ai_debug.cpp", "game/multiplayer_game_hopper_file.cpp",
                  "networking/online/online_message_of_the_day.cpp"}
         print(f"TU Release {TARGET} x86: {len(units) - len(blocked)} compiled, {len(blocked)} blocked")
         print("Additional Release blockers:", sorted(extra))
         if extra - known:
             raise SystemExit(f"New Release compilation failures: {sorted(extra - known)}")
+        _, link = link_game(directory, objects, library)
+        print("TU Release link:", link["status"], len(link["unresolved"]), "unresolved")
+        if link["errors"]:
+            raise SystemExit(f"Unexpected Release link errors: {link['errors'][:4]}")
         print("Isolated callers only. The read-only page assertion is Debug only.")
         check_tu_callers(directory, objects, flags["cpp"], sdl, library, runtime)
 

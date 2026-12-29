@@ -45,4 +45,9 @@ extern "C" void *WINAPI XMemAlloc(SIZE_T dwSize, DWORD dwAllocAttributes);
 extern "C" void WINAPI XMemFree(void *pAddress, DWORD dwAllocAttributes);
 extern "C" SIZE_T WINAPI XMemSize(void *pAddress, DWORD dwAllocAttributes);
 
+/* The TU Release memory macros call the default recipients directly. */
+extern "C" void *WINAPI XMemAllocDefault(SIZE_T size, DWORD attributes);
+extern "C" void WINAPI XMemFreeDefault(void *address, DWORD attributes);
+extern "C" SIZE_T WINAPI XMemSizeDefault(void *address, DWORD attributes);
+
 #endif

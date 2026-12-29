@@ -7,6 +7,7 @@
 /* ---------- globals */
 
 bool g_catch_exceptions = true;
+#ifdef DEBUG
 static bool expect_collision;
 
 /* ---------- code */
@@ -29,11 +30,6 @@ void system_exit(int code)
 	throw code;
 }
 
-void error(e_error_priority, char const *, ...)
-{
-	CHECK(false);
-}
-
 static void check_occupied_range(void)
 {
 	byte *occupied = (byte *)(k_base + 16 * k_page);
@@ -53,6 +49,13 @@ static void check_occupied_range(void)
 	CHECK(physical_pages_free(occupied, k_page));
 }
 
+#endif
+
+void error(e_error_priority, char const *, ...)
+{
+	CHECK(false);
+}
+
 static void check_level(byte *first, byte *end)
 {
 	physical_memory_stage_push(_memory_stage_level_initialize);
@@ -65,8 +68,10 @@ static void check_level(byte *first, byte *end)
 	CHECK(physical_memory_get_remaining() == remaining - 3 * k_page);
 	CHECK(physical_memory_range_writable(tags, 2 * k_page));
 	CHECK(XQueryMemoryProtect(texture) == (PAGE_READWRITE | PAGE_WRITECOMBINE));
+#ifdef DEBUG
 	CHECK(*(dword *)tags == 0xbeefbabe && ((dword *)(tags + 2 * k_page))[-1] == 0xbeefbabe);
 	CHECK(*(dword *)texture == 0xbeefbabe);
+#endif
 	check_read_only(tags + 2 * k_page);
 	check_read_only(texture - 1);
 
@@ -110,9 +115,11 @@ static void check_startup(void)
 
 int main(void)
 {
+#ifdef DEBUG
 	check_occupied_range();
+#endif
 	check_startup();
 	check_startup();
-	puts("Verified TU Debug physical pages, allocation fill, stage rollback and restart");
+	puts("Verified TU physical pages, stage rollback and restart");
 	return 0;
 }

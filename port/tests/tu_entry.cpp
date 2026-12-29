@@ -28,13 +28,15 @@
 bool g_catch_exceptions = true;
 static long next_call;
 static bool halted;
-static bool tracked;
 static bool ready;
 static long fault;
+#ifdef DEBUG
+static bool tracked;
 static bool expect_collision;
 static bool expect_warning;
 static long assert_step;
 static long debug_calls;
+#endif
 
 /* ---------- code */
 
@@ -86,7 +88,9 @@ OBSERVE(cseries_dispose)
 
 bool rasterizer_preinitialize(void)
 {
+#ifdef DEBUG
 	CHECK(tracked && debug_calls == 4);
+#endif
 	char const *mode = SDL_getenv("OPENH2_TEST_ENTRY");
 	ready = strcmp(mode, "reject") != 0;
 	fault = 0;
@@ -124,6 +128,7 @@ void main_halt_and_catch_fire(void)
 	halted = true;
 }
 
+#ifdef DEBUG
 void system_debug_memory_internal(char const *, char const *, long line)
 {
 	if (!debug_calls)
@@ -197,6 +202,9 @@ void handle_fatal_error(unsigned long code, char const *message)
 }
 
 #include "tu_assert.inc"
+#else
+void error(e_error_priority, char const *, ...) { CHECK(false); }
+#endif
 
 void main_time_reset(void) { CHECK(false); }
 
@@ -230,21 +238,33 @@ CHECK_ALLOCATOR(shell_sound_memory, 1)
 CHECK_ALLOCATOR(voice_memory, 2)
 #undef CHECK_ALLOCATOR
 
+#ifdef DEBUG
 void *XMemAlloc_Internal(unsigned long size, unsigned long flags)
+#else
+void *WINAPI XMemAllocDefault(unsigned long size, unsigned long flags)
+#endif
 {
 	CHECK(size == 17);
 	check_route(0, 0, flags);
 	return &owner;
 }
 
+#ifdef DEBUG
 unsigned long XMemSize_Internal(void *address, unsigned long flags)
+#else
+unsigned long WINAPI XMemSizeDefault(void *address, unsigned long flags)
+#endif
 {
 	CHECK(address == &owner);
 	check_route(0, 1, flags);
 	return 17;
 }
 
+#ifdef DEBUG
 void XMemFree_Internal(void *address, unsigned long flags)
+#else
+void WINAPI XMemFreeDefault(void *address, unsigned long flags)
+#endif
 {
 	CHECK(address == &owner);
 	check_route(0, 2, flags);
@@ -276,11 +296,13 @@ static void check_title(void)
 
 void system_exit(int code)
 {
+#ifdef DEBUG
 	if (code == NONE)
 	{
 		CHECK(assert_step == 10 && !expect_collision && !halted && next_call == 1);
 		throw code;
 	}
+#endif
 	CHECK(code == EXIT_SUCCESS && halted == (fault != 0));
 	CHECK(next_call == (!ready ? 13 : fault ? fault : 28));
 	CHECK(!physical_memory_get_remaining() && !XQueryMemoryProtect((void *)0x80061000));
@@ -304,16 +326,31 @@ int tu_main(void);
 
 static void launch(char const *mode, char const *title)
 {
-	next_call = debug_calls = 0;
-	halted = tracked = false;
+	next_call = 0;
+	halted = false;
+#ifdef DEBUG
+	debug_calls = 0;
+	tracked = false;
+#endif
 	SDL_Environment *environment = SDL_GetEnvironment();
 	CHECK(SDL_SetEnvironmentVariable(environment, "OPENH2_TEST_ENTRY", mode, true));
 	CHECK(SDL_SetEnvironmentVariable(environment, "OPENH2_LAUNCH_TITLE", title, true));
 	CHECK(tu_main() == EXIT_SUCCESS);
 }
 
-int main(void)
+static byte *const occupied = (byte *)(0x80061000 + 16 * k_physical_memory_page_size);
+
+#ifndef DEBUG
+static void check_fatal_exit(void)
 {
+	if (next_call == 1 && !halted && !XQueryMemoryProtect(occupied) && *occupied == 37)
+		puts("TU reservation failure verified");
+}
+#endif
+
+int main(int argc, char **argv)
+{
+#ifdef DEBUG
 	/* A warning must return without a stack dump or fatal callbacks. */
 	expect_warning = true;
 	assert_step = 3;
@@ -323,7 +360,6 @@ int main(void)
 	assert_step = 0;
 
 	/* The reservation happens before the TU shell fault boundary. */
-	byte *occupied = (byte *)(0x80061000 + 16 * k_physical_memory_page_size);
 	CHECK(physical_pages_allocate(occupied, k_physical_memory_page_size, true));
 	*occupied = 37;
 	expect_collision = true;
@@ -337,6 +373,16 @@ int main(void)
 		CHECK(code == NONE && !expect_collision && !XQueryMemoryProtect(occupied) && *occupied == 37);
 	}
 	CHECK(physical_pages_free(occupied, k_physical_memory_page_size));
+#else
+	if (argc == 2 && !strcmp(argv[1], "occupied"))
+	{
+		CHECK(physical_pages_allocate(occupied, k_physical_memory_page_size, true));
+		*occupied = 37;
+		CHECK(!atexit(check_fatal_exit));
+		launch("normal", "ordinary");
+		CHECK(false);
+	}
+#endif
 
 	launch("normal", "XDEMOS");
 	launch("reject", "xdemos");
