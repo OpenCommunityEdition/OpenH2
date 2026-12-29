@@ -396,6 +396,15 @@ real simulation_calculate_event_relevance(c_simulation_event_definition *event_d
 	long reference_count = event_definition->number_of_entity_references();
 	long reference_indices[k_simulation_event_maximum_entity_references];
 
+#ifdef OPENH2_NATIVE
+	/* port: only score references held by both the event and the local array. */
+	if (reference_count <= 0 || reference_count > k_event_entity_reference_count || reference_count > (long)NUMBEROF(reference_indices))
+	{
+		if (out_player_in_set)
+			*out_player_in_set = false;
+		return 0.0f;
+	}
+#endif
 	match_assert(THIS_FILE, 495, reference_count>0 && reference_count<=NUMBEROF(reference_indices));
 
 	for (long reference_num = 0; reference_num < reference_count; reference_num++)
