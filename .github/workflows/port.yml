@@ -13,7 +13,7 @@ jobs:
   x86:
     name: ${{ matrix.platform }} x86
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -82,8 +82,8 @@ jobs:
           cygpath -aw "$(dirname "$compiler")" >> "$GITHUB_PATH"
       - name: Test TU Debug cache callers, the retail inventory, comparisons and local network service
         run: ${{ matrix.python }} -m unittest discover -s port/tests -v
-      - name: Compile TU 1.5 Debug for desktop x86 and report the game link
-        run: ${{ matrix.python }} port/build.py game --report-only
+      - name: Check TU callers in Debug and Release and report the Debug game link
+        run: ${{ matrix.python }} port/build.py game --report-only --check-release
       - name: Exercise sep27 file reads, threaded copies and utility drive recovery
         run: ${{ matrix.python }} port/tests/check_file_reads.py
       - name: Verify the sep27 Windows link inventory and entry after device failure

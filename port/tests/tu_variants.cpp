@@ -20,7 +20,9 @@ static_assert(sizeof(s_game_variant_playlist) == 0x15CB8);
 /* ---------- test services */
 
 bool g_catch_exceptions = true;
+#ifdef DEBUG
 bool is_debugger_present(void) { return false; }
+#endif
 void display_assert(char const *, char const *, long, bool) { abort(); }
 void system_exit(int) { abort(); }
 

@@ -69,7 +69,9 @@ long simulation_time_get_maximum_available(bool *match_remote_time)
 unsigned long *get_random_seed_address(void) { return &seed; }
 void random_seed_debug(unsigned long *, char const *, char const *, char const *, unsigned long) {}
 
+#ifdef DEBUG
 bool is_debugger_present(void) { return false; }
+#endif
 void display_assert(char const *, char const *, long, bool) { CHECK(false); }
 void system_exit(int) { CHECK(false); }
 unsigned long system_milliseconds(void) { CHECK(false); return 0; }

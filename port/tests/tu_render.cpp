@@ -39,7 +39,9 @@ static_assert(offsetof(render_parameters, split_screen_lod) == 0x27C);
 
 /* ---------- test services */
 
+#ifdef DEBUG
 bool is_debugger_present(void) { return false; }
+#endif
 void display_assert(char const *, char const *, long, bool) { CHECK(false); }
 void system_exit(int) { CHECK(false); }
 void profile_enter_private(profile_section *) { CHECK(false); }

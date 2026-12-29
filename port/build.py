@@ -77,15 +77,19 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", choices=["host", "memory", "game", "verify-sep27"])
     parser.add_argument("--report-only", action="store_true", help="inventory TU 1.5 compilation and linking without installing a game")
+    parser.add_argument("--check-release", action="store_true", help="also exercise isolated TU callers without assertions")
     parser.add_argument("--previous", type=Path, help="compare with a previous game report")
     parser.add_argument("--test-vulkan", action="store_true", help="require real presentation in the entry check")
     args = parser.parse_args()
+    if args.check_release and (args.target != "game" or not args.report_only):
+        parser.error("--check-release requires game --report-only")
     if args.test_vulkan and args.target != "verify-sep27":
         parser.error("--test-vulkan requires verify-sep27")
     if args.target in ("game", "verify-sep27"):
         from native_game import build_game
         verify = args.target == "verify-sep27"
-        build_game(args.report_only or verify, args.previous, args.test_vulkan, verify_sep27=verify)
+        build_game(args.report_only or verify, args.previous, args.test_vulkan,
+                   verify_sep27=verify, check_release=args.check_release)
     elif args.report_only or args.previous:
         parser.error("report options require the game target")
     elif args.target == "memory":

@@ -68,7 +68,9 @@ void system_exit(int code)
 	throw code;
 }
 
+#ifdef DEBUG
 bool is_debugger_present(void) { return false; }
+#endif
 __int64 c_stop_watch::get_absolute_time() { return SDL_GetPerformanceCounter(); }
 unsigned long system_milliseconds(void) { return (unsigned long)SDL_GetTicks(); }
 
@@ -146,10 +148,16 @@ static void check_read(byte *buffer, char const *path, unsigned long offset, lon
 		_async_priority_blocking_generic) != NONE);
 	async_yield_until_done(&done, false);
 	CHECK(done && bytes == count && completions == 1);
-	CHECK(errors == (path ? 0 : 1) && retries == (size > 0x40000 ? 1 : 0));
+	CHECK(retries == (size > 0x40000 ? 1 : 0));
+#ifdef DEBUG
+	CHECK(errors == (path ? 0 : 1));
+#else
+	CHECK(!errors);
+#endif
 	CHECK(!SDL_memcmp(buffer, expected, sizeof(expected)) && !async_tasks_in_queue());
 }
 
+#ifdef DEBUG
 static void check_protection(byte *buffer)
 {
 	/* The final page of a two-part transfer must be checked before enqueue. */
@@ -168,6 +176,7 @@ static void check_protection(byte *buffer)
 	}
 	CHECK(XPhysicalProtect(buffer + 0x40000, CACHE_FILE_PAGE_SIZE, PAGE_READWRITE));
 }
+#endif
 
 static void check_map(byte *buffer, char const *scenario)
 {
@@ -184,7 +193,9 @@ static void check_map(byte *buffer, char const *scenario)
 		file.handle = CreateFileA(paths[i], GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
 		CHECK(file.handle != INVALID_HANDLE_VALUE);
 	}
+#ifdef DEBUG
 	check_protection(buffer);
+#endif
 	for (unsigned long i = 0; i < NUMBEROF(paths); i++)
 		check_read(buffer, paths[i], i << 30, sizeof(s_cache_file_header), sizeof(s_cache_file_header));
 

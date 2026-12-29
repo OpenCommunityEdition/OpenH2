@@ -196,7 +196,7 @@ def check_tu_time(directory, game_time, cpp):
     (directory / "tu_checkpoints.inc").write_text("\n".join([
         "#undef THIS_FILE",
         tu_section(CSERIES, "#define THIS_FILE", "\n"),
-        tu_section(CSERIES, "void *csmemcpy("),
+        "#ifdef DEBUG", tu_section(CSERIES, "void *csmemcpy("), "#endif",
         "enum { " + tu_section(state, "NUMBER_OF_SAVED_GAME_FILES =", "\n") + " };",
         tu_section(state, "enum _game_state_test_option\n", "\n};"),
         tu_section(state, "struct game_state_header\n", "\n};"),
@@ -294,13 +294,14 @@ def tu_reads():
         *functions("src/files/file_references.cpp", "get_current_file_time file_compare_last_modification_dates",
                    root=PORT),
         tu_section("shell/shell.h", "#define BUILD_NUMBER", "\n"),
+        "#ifdef DEBUG",
         tu_section(CSERIES, "void *csmemcpy("),
         tu_section(CSERIES, "void *csmemmove("),
         # TU defines these two debug wrappers after undoing the C runtime macros.
         '#pragma push_macro("strlen")', "#undef strlen", tu_section(CSERIES, "unsigned int strlen_debug("),
         '#pragma pop_macro("strlen")',
         '#pragma push_macro("strncpy")', "#undef strncpy", tu_section(CSERIES, "char *strncpy_debug("),
-        '#pragma pop_macro("strncpy")',
+        '#pragma pop_macro("strncpy")', "#endif",
         *functions(CSERIES, "csstrnzcpy csstrnlen csstrnzcat csstrnlwr csstrtok csnzprintf cvsnzprintf", root=TU_SOURCE),
         "#undef THIS_FILE",
         tu_section("tag_files/tag_files.cpp", "#define THIS_FILE", "\n"),
@@ -355,11 +356,13 @@ def tu_profile_io():
     return "\n".join([
         tu_section(CSERIES, "#define THIS_FILE", "\n"),
         # TU undefines the Debug comparison macro before defining its wrapper.
+        "#ifdef DEBUG",
         '#pragma push_macro("memcmp")', "#undef memcmp", tu_section(CSERIES, "int csmemcmp("),
-        '#pragma pop_macro("memcmp")', "#undef THIS_FILE",
+        '#pragma pop_macro("memcmp")', "#endif", "#undef THIS_FILE",
         tu_section(files, "#define THIS_FILE", "\n"),
         tu_section(files, "char file_location_volume_names[", ";"),
-        *functions(files, "file_reference_get_info file_reference_create file_reference_create_from_path "
+        "#ifdef DEBUG", tu_section(files, "file_reference_info *file_reference_get_info("), "#endif",
+        *functions(files, "file_reference_create file_reference_create_from_path "
                    "file_reference_set_name file_reference_add_directory file_reference_get_fullpath", root=TU_SOURCE),
         "#undef THIS_FILE",
         tu_section(paths, "#define THIS_FILE", "\n"),
@@ -417,7 +420,7 @@ def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
     (directory / "tu_memset.inc").write_text("\n".join([
         tu_section(CSERIES, "enum\n{\n\tMAXIMUM_MEMCPY_SIZE", "\n};"),
         tu_section(CSERIES, "#define THIS_FILE", "\n"),
-        tu_section(CSERIES, "void *csmemset(", "\n}"),
+        "#ifdef DEBUG", tu_section(CSERIES, "void *csmemset(", "\n}"), "#endif",
     ]), encoding="utf-8")
     check_tu_time(directory, compiled["game/game_time.cpp"], cpp)
     check_tu_audio(directory, cpp)
@@ -491,11 +494,14 @@ def check_tu_zlib(directory, objects):
             raise ValueError(f"Missing TU definition of {name} in {path}")
 
 
-def compile_game(directory, units, files, sdl, vulkan, verify_sep27):
+def compile_game(directory, units, files, sdl, vulkan, verify_sep27, *, release=False):
+    if release and verify_sep27:
+        raise ValueError("Release checks require TU 1.5")
     root = SOURCE if verify_sep27 else TU_SOURCE
     if verify_sep27:
         sep27_includes(directory)
-    common = ["-O1", "-msse2", "-DOPENH2_NATIVE", "-ftrivial-auto-var-init=zero",
+    mode = ["-O2", "-DNDEBUG"] if release else ["-O1"]
+    common = [*mode, "-msse2", "-DOPENH2_NATIVE", "-ftrivial-auto-var-init=zero",
               "-fno-color-diagnostics", "-I", PORT / "include"]
     game = [*common, "-D_XBOX", "-fms-extensions", "-fasm-blocks", "-fshort-wchar", "-ffunction-sections",
             "-fdata-sections", "-Wno-microsoft-enum-forward-reference", "-I", root]
@@ -505,7 +511,9 @@ def compile_game(directory, units, files, sdl, vulkan, verify_sep27):
     enums = [] if WINDOWS else enum_headers(directory / "enums", ENUMS, root)
     cpp = [*compiler(), *enums, *game, "-x", "c++", "-std=c++17", *xbox_cpp_flags()]
     if not verify_sep27:
-        cpp += ["-DDEBUG", "-DASSERTS_ENABLED", "-DHK_DEBUG", "-DCOMPILING_ROCKALL_LIBRARY"]
+        if not release:
+            cpp += ["-DDEBUG", "-DASSERTS_ENABLED", "-DHK_DEBUG"]
+        cpp.append("-DCOMPILING_ROCKALL_LIBRARY")
     if WINDOWS:
         # The UCRT header alone only declares integer abs overloads.
         cpp += ["-include", "cmath"]
@@ -1081,7 +1089,27 @@ def accept_build(report, report_only):
     return True
 
 
-def build_game(report_only, previous, test_vulkan=False, *, verify_sep27=False):
+def check_release_callers(debug_blocked, sdl, vulkan, library, runtime):
+    # Keep the Debug link inventory and its entry requirements independent.
+    units, files = tu_inputs()
+    with tempfile.TemporaryDirectory() as temp:
+        directory = Path(temp)
+        objects, flags = compile_game(directory, units, files, sdl, vulkan, False, release=True)
+        blocked = {path for path, unit in units.items() if "blocked" in unit}
+        extra = blocked - debug_blocked
+        known = {ENTRY, "ai/ai_debug.cpp", "game/multiplayer_game_hopper_file.cpp",
+                 "networking/online/online_message_of_the_day.cpp"}
+        print(f"TU Release {TARGET} x86: {len(units) - len(blocked)} compiled, {len(blocked)} blocked")
+        print("Additional Release blockers:", sorted(extra))
+        if extra - known:
+            raise SystemExit(f"New Release compilation failures: {sorted(extra - known)}")
+        print("Isolated callers only. The read-only page assertion is Debug only.")
+        check_tu_callers(directory, objects, flags["cpp"], sdl, library, runtime)
+
+
+def build_game(report_only, previous, test_vulkan=False, *, verify_sep27=False, check_release=False):
+    if check_release and (verify_sep27 or not report_only):
+        raise ValueError("Release checks require a TU inventory")
     if verify_sep27:
         if not report_only:
             raise SystemExit("Only TU 1.5 Debug can be installed as the game")
@@ -1141,6 +1169,8 @@ def build_game(report_only, previous, test_vulkan=False, *, verify_sep27=False):
         else:
             check_tu_callers(directory, objects, flags["cpp"], sdl, library, runtime)
         if not accept_build(report, report_only):
+            if check_release:
+                check_release_callers(set(blocked), sdl, vulkan, library, runtime)
             print("Inventory only. No game executable installed.")
             return
         shutil.copyfile(runtime, OUTPUT / runtime.name)
