@@ -42,8 +42,6 @@ jobs:
             mesa-vulkan-drivers:i386 libssl-dev:i386 xvfb xauth
       - name: Compile, link, inspect and run the x86 probe
         run: ${{ matrix.python }} port/tools/check_x86.py
-      - name: Exercise sep27 physical memory and the game state buffer on x86
-        run: ${{ matrix.python }} port/build.py memory
       - name: Replay sep27 scoring and random state on x86
         run: ${{ matrix.python }} port/tests/check_sep27_replay.py
       - name: Check sep27 Profile build identifiers and compatibility on x86
@@ -80,6 +78,8 @@ jobs:
           test -f "$compiler"
           "$compiler" --version
           cygpath -aw "$(dirname "$compiler")" >> "$GITHUB_PATH"
+      - name: Exercise sep27 physical memory and the game state buffer on x86
+        run: ${{ matrix.python }} port/build.py memory
       - name: Test TU Debug cache callers, the retail inventory, comparisons and local network service
         run: ${{ matrix.python }} -m unittest discover -s port/tests -v
       - name: Run instrumented TU input checks on desktop x86

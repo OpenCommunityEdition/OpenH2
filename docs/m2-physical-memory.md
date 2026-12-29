@@ -27,6 +27,24 @@ fatal assertions at `system_exit`. These test functions stay outside the game.
    disposal and restart. A collision reaches TU assertion 173 and preserves
    the existing mapping.
 
+### Independent physical allocations
+
+The local TU executable replay of `XMemAllocDefault` reached `XPhysicalAlloc`
+with address `0xffffffff`, 32-byte alignment and writable access for a
+17-byte request with attributes `0xa5821234`. The replay supplied the
+page service. [Native physical memory](../port/src/xbox/physical_memory.cpp)
+keeps these mappings separate from the fixed game reservation. It rounds
+each size to whole pages and retains the original mapping for release
+when the requested alignment exceeds one page. Cache flags are recorded
+on ordinary host RAM. This does not provide GPU cache behaviour or Xbox
+physical addresses.
+
+The [desktop test](../port/tests/tu_physical_memory.cpp) holds the fixed
+range and two other allocations at once. It changes access on the second
+page of one allocation and checks that releasing the other leaves both
+surviving mappings intact. The default allocator still needs connecting
+to these services.
+
 ### System pages
 
 The [TU system allocator](../versions/02.09.27.09809_TU1.5/source/cseries/cseries_system_memory.cpp)
