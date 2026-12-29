@@ -41,7 +41,9 @@ static bool writing;
 
 /* ---------- test services */
 
+#ifdef DEBUG
 bool is_debugger_present(void) { return false; }
+#endif
 void display_assert(char const *, char const *, long, bool) { CHECK(false); }
 void system_exit(int) { CHECK(false); }
 void error(e_error_priority priority, char const *, ...) { CHECK(priority == _error_silent); printf("error "); }

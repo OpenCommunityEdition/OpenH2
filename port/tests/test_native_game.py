@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from boot_symbols import ENTRY, PROFILE, SOURCE, TARGET, enum_headers, inputs, read_symbols
 from check_x86 import compiler
 from native_game import (ENUMS, TU_SOURCE, accept_build, build_game, changes, check_regressions, cseries_definitions,
-                         path_definitions, select_sources, tu_inputs)
+                         check_release_callers, compile_game, path_definitions, select_sources, tu_inputs)
 from native_progress import compiled, tables
 from native_sources import ASYNC, MANIFEST
 
@@ -65,6 +65,37 @@ class NativeGame(unittest.TestCase):
         for old, new in ((before, blocked), (blocked, before), (blocked, blocked)):
             self.assertIsNone(changes(old, new)["unresolved"])
         self.assertEqual(changes(blocked, before)["blocked"]["resolved"], [ENTRY])
+
+    def test_release_checks_require_a_separate_tu_inventory(self):
+        with self.assertRaises(ValueError):
+            build_game(False, None, check_release=True)
+        with self.assertRaises(ValueError):
+            build_game(True, None, verify_sep27=True, check_release=True)
+
+    def test_tu_release_flags(self):
+        with tempfile.TemporaryDirectory() as temp, patch("native_game.check_tu_zlib"):
+            directory = Path(temp)
+            for release in (False, True):
+                _, flags = compile_game(directory, {}, [], directory, directory, False, release=release)
+                for command in flags.values():
+                    self.assertIn("-O2" if release else "-O1", command)
+                    self.assertEqual("-DNDEBUG" in command, release)
+                for define in ("-DDEBUG", "-DASSERTS_ENABLED", "-DHK_DEBUG"):
+                    self.assertEqual(define in flags["cpp"], not release)
+
+    @patch("sys.stdout", new_callable=io.StringIO)
+    def test_release_rejects_new_blockers_by_path(self, output):
+        units = {ENTRY: {"blocked": {}}, "other.cpp": {"blocked": {}}}
+        with patch("native_game.tu_inputs", return_value=(units, [])), \
+                patch("native_game.compile_game", return_value=({}, {"cpp": []})) as compile_units, \
+                patch("native_game.check_tu_callers") as callers:
+            with self.assertRaisesRegex(SystemExit, "other.cpp"):
+                check_release_callers(set(), None, None, None, None)
+            callers.assert_not_called()
+            check_release_callers({"other.cpp"}, None, None, None, None)
+            self.assertTrue(compile_units.call_args.kwargs["release"])
+            callers.assert_called_once()
+            self.assertIn("Isolated callers only", output.getvalue())
 
     def test_tu_must_reach_the_linker(self):
         report = dict(configuration="tu15_debug", units={ENTRY: {"blocked": {}}},

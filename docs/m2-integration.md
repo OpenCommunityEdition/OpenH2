@@ -2,7 +2,7 @@
 
 **Build the desktop game from [TU 1.5 Debug](phase-1.md#establish-the-reference).**
 The [R3 audit](m0-retail.md#r3--tu-behaviour-with-retail-data) exercises the
-TU executable with retail data. Both desktops now compile the
+TU executable with retail data. Both desktops in native Debug compile the
 [entry unit](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L45-L91)
 and run LLD. Missing definitions prevent a game executable. Track the remaining [work packages](phase-1.md#m2-work-packages).
 
@@ -16,8 +16,18 @@ builds pinned SDL3 and checks the x86 ABI. Run from the repository root.
 | Command | Result |
 | --- | --- |
 | `python port/build.py game --report-only` | Compile all 810 TU units for x86 and record diagnostics. Attempt the link only when the original entry compiles. Never install an executable. |
+| `python port/build.py game --report-only --check-release` | Run the Debug inventory, then compile TU again in a fresh directory and run the available Release caller tests. |
 | `python port/build.py game --report-only --previous previous.json` | Compare the same configuration, source list, platform, tools and flags. Save the earlier report separately. |
 | `python port/build.py game` | Require complete compilation, linking and x86 inspection before installing the game beside SDL3. Currently fails with missing definitions. |
+
+CI also checks the same TU sources with `-O2` and `NDEBUG`, without `DEBUG`,
+`ASSERTS_ENABLED` or `HK_DEBUG`. Compare the Release totals and additional
+blockers in the log. Only Debug contributes to `native-game.json`.
+Release exercises timing, checkpoints, audio, render decisions, profiles,
+playlists and queued I/O with synthetic data. A failed seek must leave the
+buffer unchanged in both modes. Only Debug emits the TU diagnostic and
+tests its read-only page assertion. The Release entry is blocked, so shell
+startup, restart and full game verification remain open in that mode.
 
 ### Reading the native report
 
