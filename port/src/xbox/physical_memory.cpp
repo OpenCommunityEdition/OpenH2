@@ -53,9 +53,28 @@ static bool valid_protection(unsigned long protection)
 		protection == (PAGE_READWRITE | PAGE_WRITECOMBINE) || protection == (PAGE_READWRITE | PAGE_NOCACHE);
 }
 
-/* ---------- public code */
+static byte *allocate_low_pages(unsigned long size, unsigned long maximum, bool writable)
+{
+	/* XMem uses the low 16 MiB. Never displace the stage map or any host reservation. */
+	unsigned long offset = 0;
+	while (offset + size <= maximum + 1)
+	{
+		byte *base = (byte *)(offset | k_physical_memory_cached_address_bit);
+		s_physical_allocation *block = find_allocation(base);
+		if (block)
+		{
+			offset = (unsigned long)block->base - k_physical_memory_cached_address_bit + block->size;
+			continue;
+		}
+		if (physical_pages_allocate(base, size, writable))
+			return base;
+		offset += k_physical_memory_page_size;
+	}
+	return NULL;
+}
 
-void *__stdcall XPhysicalAlloc(unsigned long size, unsigned long physical_address, unsigned long alignment, unsigned long protection)
+static void *allocate_physical_memory(unsigned long size, unsigned long physical_address, unsigned long alignment,
+	unsigned long protection, unsigned long maximum)
 {
 	if (!size || !valid_protection(protection))
 		return NULL;
@@ -96,7 +115,10 @@ void *__stdcall XPhysicalAlloc(unsigned long size, unsigned long physical_addres
 		return NULL;
 	}
 	block->mapping_size = size + padding;
-	block->mapping = (byte *)physical_pages_allocate(base, block->mapping_size, protection != PAGE_READONLY);
+	if (maximum == 0xffffffffUL)
+		block->mapping = (byte *)physical_pages_allocate(base, block->mapping_size, protection != PAGE_READONLY);
+	else
+		block->mapping = allocate_low_pages(size, maximum, protection != PAGE_READONLY);
 	if (!block->mapping)
 	{
 		free(block->protection);
@@ -117,6 +139,21 @@ void *__stdcall XPhysicalAlloc(unsigned long size, unsigned long physical_addres
 	if (base)
 		fixed_allocation = block;
 	return block->base;
+}
+
+/* ---------- public code */
+
+void *__stdcall XPhysicalAlloc(unsigned long size, unsigned long physical_address, unsigned long alignment, unsigned long protection)
+{
+	return allocate_physical_memory(size, physical_address, alignment, protection, 0xffffffffUL);
+}
+
+void *__stdcall XPhysicalAllocEx(unsigned long size, unsigned long minimum, unsigned long maximum, unsigned long alignment, unsigned long protection)
+{
+	/* The only constrained request observed in TU XMemAllocDefault. */
+	if (minimum || maximum != 0xffffffUL || size > maximum + 1 || alignment != k_physical_memory_page_size)
+		return NULL;
+	return allocate_physical_memory(size, 0xffffffffUL, alignment, protection, maximum);
 }
 
 unsigned long __stdcall XPhysicalSize(void *address)

@@ -34,6 +34,7 @@ ENUMS = [
 TU_MANIFEST = ROOT / "config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json"
 TU_MEMORY = ["src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp", f"src/{TARGET}/system_pages.cpp"]
 TU_SYSTEM = f"src/{TARGET}/system.cpp"
+XMEM = "src/xbox/xmem.cpp"
 SEP27 = MANIFEST["sep27_verification"]
 OUTPUT = BUILD / TARGET
 PREINITIALIZE = "src/rasterizer/rasterizer_preinitialize.cpp"
@@ -94,7 +95,7 @@ def tu_inputs():
     units = manifest_units(TU_MANIFEST, TU_SOURCE, "tu_object")
     if len(units) != 810 or units.get(ENTRY, {}).get("group") != "executable":
         raise ValueError("Review the TU 1.5 Debug manifest and entry")
-    files = [*HOST, *TU_MEMORY, TU_SYSTEM, CODE_PAGES, TITLE_LAUNCH]
+    files = [*HOST, *TU_MEMORY, TU_SYSTEM, CODE_PAGES, TITLE_LAUNCH, XMEM]
     check_port_sources(files)
     return units, files
 
@@ -492,7 +493,7 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
     subprocess.run([*entry_test, "-DOPENH2_TEST_RESTART",
                     "-c", PORT / "tests/tu_entry.cpp", "-o", directory / "restart.o"], check=True)
     subprocess.run([*link_command(), *(compiled[p] for p in paths if p != ENTRY),
-                    "restart_entry.o", "restart.o", library, "-o", restart], cwd=directory, check=True)
+                    compiled[XMEM], "restart_entry.o", "restart.o", library, "-o", restart], cwd=directory, check=True)
     check_image(restart, sys.platform)
     if release:
         # The real early exit must preserve the occupied page and prevent shell startup.
