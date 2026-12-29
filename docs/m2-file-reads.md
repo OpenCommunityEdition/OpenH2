@@ -24,7 +24,7 @@ The caller waits for completion before checking the bytes or closing a handle.
 | 1,024 bytes requested with 512 left | Report 512 and leave the rest of the buffer untouched. |
 | Closed handle | Report one invalid handle error. The failed seek leaves the count and buffer untouched. |
 
-The [original callback](../versions/02.09.27.09809_TU1.5/source/cseries/async_helpers.cpp#L542-L571)
+The [original callback](../versions/02.09.27.09809_TU1.5/source/cseries/async_helpers.cpp#L549-L578)
 also ran in the pinned TU executable with simulated kernel reads. It checked
 every page before submitting the task. The x86 test repeats after joining
 the worker, freeing the pages and remounting the disc in the same process.
