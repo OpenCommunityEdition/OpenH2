@@ -68,8 +68,13 @@ static void check_allocations(void)
 	}
 }
 
+void check_threads(void);
+
 int main(void)
 {
+	check_threads();
+	check_threads();
+	puts("Verified TU thread identity, locking, events and semaphore counts across restart");
 	check_allocations();
 	char text[64];
 	system_get_user_name(text, sizeof(text));

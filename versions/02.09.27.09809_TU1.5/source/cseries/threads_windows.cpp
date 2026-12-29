@@ -3,7 +3,12 @@
 #include "cseries/cseries.h"
 #include "cseries/threads.h"
 
+#ifdef OPENH2_NATIVE
+/* port: use desktop handles for the original thread and wait calls. */
+#include "xbox/tu_threads.h"
+#else
 #include <xtl.h>
+#endif
 
 /* ---------- macros */
 
@@ -55,6 +60,15 @@ static bool wait_for_single_object_internal(void *handle, unsigned long timeout_
 {
 	unsigned long result = WaitForSingleObject(handle, timeout_in_milliseconds);
 	bool success = false;
+
+#ifdef OPENH2_NATIVE
+	/* port: a failed wait or abandoned lock cannot protect shared state in Release. */
+	if (result != WAIT_OBJECT_0 && (result != WAIT_TIMEOUT || timeout_in_milliseconds == INFINITE))
+	{
+		match_vassert(THIS_FILE, 56, false, "thread wait failed or lock abandoned");
+		abort();
+	}
+#endif
 
 	switch (result)
 	{

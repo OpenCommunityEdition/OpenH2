@@ -222,6 +222,31 @@ The native test counts both calls with a returning observer. The entry test
 keeps its own exit observer to inspect disposal. The real halt, crash capture
 and restart still require [linked startup](m2-physical-memory.md#fatal-startup).
 
+### TU thread services
+
+The [TU thread unit](../versions/02.09.27.09809_TU1.5/source/cseries/threads_windows.cpp)
+uses [desktop services](../port/include/xbox/tu_threads.h) for the same
+calls it makes on Xbox. Windows uses the system APIs directly.
+[Linux](../port/src/linux/threads.cpp) uses recursive pthread mutexes,
+manual-reset events and bounded semaphores. An event wakes all waiting
+threads and stays set until reset. Releasing the semaphore returns the
+previous count under the same lock that updates it. A failed wait or
+abandoned mutex stops the native caller even with assertions disabled.
+The test observes the abandoned result at the service boundary.
+
+The original async caller requests a 16 KiB stack and above-normal priority.
+Linux checks that its default thread stack covers the request and asks
+for a lower nice value. The OS can decline the priority change. A successful
+yield on Linux does not establish that another thread ran.
+
+Run `python port/build.py game --report-only --check-release`. The
+[thread test](../port/tests/tu_threads.cpp) checks main thread identity,
+the 150-task limit, timeouts, recursive locking and two workers across
+two initialisation cycles. It waits for both workers before closing their handles.
+Closing a thread handle alone lets it continue running. The original
+async queue still needs an explicit stop, wake and wait before releasing
+its locks. Repeat under game load with files, tags and storage active.
+
 ### TU runtime state
 
 The entry test links the game’s [runtime state](../versions/02.09.27.09809_TU1.5/source/cseries/runtime_state.cpp),

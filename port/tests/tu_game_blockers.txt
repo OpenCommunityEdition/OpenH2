@@ -19,7 +19,6 @@ both cseries/async_helpers.cpp
 both cseries/cseries_windows_debug.cpp
 both cseries/profile_fastcap.cpp
 both cseries/stack_walk_windows.cpp
-both cseries/threads_windows.cpp
 both cseries/xbox_minidump.cpp
 both cutscene/cinematics.cpp
 both data_mining/data_mining.cpp
