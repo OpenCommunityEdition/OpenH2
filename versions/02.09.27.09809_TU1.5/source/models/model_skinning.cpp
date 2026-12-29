@@ -9,6 +9,11 @@
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
 #include <xmmintrin.h>
+#ifdef OPENH2_NATIVE
+/* port: check model blocks against the loaded tags before allocating matrices. */
+#include "cache/cache_file_tag_blocks.h"
+#include <stdexcept>
+#endif
 
 /* ---------- constants */
 
@@ -23,6 +28,85 @@ static void real_matrix4x3_from_model_skinning_matrix(real_matrix4x3 *result, s_
 
 bool debug_render_model_skinning_disable = false;
 
+#ifdef OPENH2_NATIVE
+/* port: base matrices are also built directly by the object diagnostics. */
+static bool render_model_skinning_nodes_valid(render_model_definition const *model)
+{
+	return model && model->nodes.count <= MAXIMUM_NODES_PER_MODEL &&
+		cache_file_tag_block_valid<render_model_node>(model->nodes);
+}
+
+/* port: forced maps keep the compound nodes in the smaller temporary array. */
+static long render_model_skinning_base_count(render_model_definition const *model, long level_of_detail)
+{
+	if (!render_model_skinning_nodes_valid(model) || !VALID_INDEX(level_of_detail, NUMBER_OF_GEOMETRY_DETAIL_LEVELS) ||
+		model->regions.count > MAXIMUM_REGIONS_PER_MODEL || !cache_file_tag_block_valid<render_model_region>(model->regions) ||
+		!cache_file_tag_block_valid<render_model_section>(model->sections) ||
+		!cache_file_tag_block_valid<render_model_section_group>(model->section_groups))
+		throw std::runtime_error("Invalid skinning model");
+
+	long group_index = model->section_group_indices[level_of_detail];
+	if (!VALID_INDEX(group_index, model->section_groups.count))
+		throw std::runtime_error("Invalid skinning group");
+	render_model_section_group const *group = TAG_BLOCK_GET_ELEMENT(&model->section_groups, group_index, render_model_section_group const);
+	bool forced = TEST_BIT(model->flags, _render_model_force_node_maps_bit);
+	long capacity = forced ? MAXIMUM_NODES_PER_MODEL : k_maximum_skinning_matrices;
+	if ((forced && !model->nodes.count) || group->compound_nodes.count > capacity - model->nodes.count ||
+		!cache_file_tag_block_valid<render_model_compound_node>(group->compound_nodes))
+		throw std::runtime_error("Invalid compound node count");
+
+	for (long i = 0; i < group->compound_nodes.count; i++)
+	{
+		render_model_compound_node const *node = TAG_BLOCK_GET_ELEMENT(&group->compound_nodes, i, render_model_compound_node const);
+		for (long j = 0; j < NUMBEROF(node->node_indices) && node->node_indices[j] != 255; j++)
+			if (node->node_indices[j] >= model->nodes.count)
+				throw std::runtime_error("Invalid compound node");
+	}
+	return model->nodes.count + group->compound_nodes.count;
+}
+
+/* port: a loaded section may live in the geometry cache or in the tag itself. */
+static bool render_model_skinning_map_valid(render_model_section const *section, long base_count)
+{
+	geometry_block_info const &info = section->block_info;
+	bool cached = geometry_cache_in_use();
+	if (section->section_data.count != 1 || !section->section_data.address ||
+		(unsigned long)section->section_data.address % alignof(render_model_section_data))
+		return false;
+	if (cached)
+	{
+		if (!info.runtime_section_data_valid || info.runtime_cache_block_index == NONE ||
+			info.section_data_size < (long)sizeof(render_model_section_data) || info.resource_data_size < 0)
+			return false;
+	}
+	else if (!cache_file_tag_block_valid<render_model_section_data>(section->section_data))
+		return false;
+
+	render_model_section_data const *data = (render_model_section_data const *)section->section_data.address;
+	tag_block const &map = data->node_map;
+	if (map.count != section->section_info.node_map_size || map.count > k_maximum_skinning_nodes_per_section)
+		return false;
+	if (!map.count)
+		return section->section_info.hardware_node_count <= base_count &&
+			section->section_info.hardware_node_count <= k_maximum_skinning_nodes_per_section;
+	if (cached)
+	{
+		unsigned long offset = (unsigned long)map.address - (unsigned long)data;
+		if (!map.address || offset < (unsigned long)info.section_data_size || map.count > info.resource_data_size ||
+			offset - info.section_data_size > (unsigned long)(info.resource_data_size - map.count))
+			return false;
+	}
+	else if (!cache_file_tag_block_valid<byte>(map))
+		return false;
+
+	byte const *indices = (byte const *)map.address;
+	for (long i = 0; i < map.count; i++)
+		if (indices[i] >= base_count)
+			return false;
+	return true;
+}
+#endif
+
 /* ---------- public code */
 
 long render_model_get_skinning_matrix_count(long render_model_index, long level_of_detail, byte const *region_section_indices)
@@ -30,6 +114,12 @@ long render_model_get_skinning_matrix_count(long render_model_index, long level_
 	render_model_definition const *render_model = render_model_definition_get(render_model_index);
 	long result = 0;
 
+#ifdef OPENH2_NATIVE
+	/* port: check all sources before the caller publishes a skinning allocation. */
+	if (!region_section_indices)
+		throw std::runtime_error("Missing skinning sections");
+	long base_count = render_model_skinning_base_count(render_model, level_of_detail);
+#endif
 	match_assert(THIS_FILE, 39, level_of_detail>=0 && level_of_detail<NUMBER_OF_GEOMETRY_DETAIL_LEVELS);
 	match_assert(THIS_FILE, 40, region_section_indices);
 
@@ -53,8 +143,20 @@ long render_model_get_skinning_matrix_count(long render_model_index, long level_
 		if (region_section_indices[region_index] != 255)
 		{
 			long section_index = region_section_indices[region_index];
+#ifdef OPENH2_NATIVE
+			/* port: each visible region names a loaded section. */
+			if (!VALID_INDEX(section_index, render_model->sections.count))
+				throw std::runtime_error("Invalid skinning section");
+#endif
 			render_model_section const *section = TAG_BLOCK_GET_ELEMENT(&render_model->sections, section_index, render_model_section);
 
+#ifdef OPENH2_NATIVE
+			/* port: reserve exactly as many matrices as the loaded node map will write. */
+			if (section->section_info.node_map_size > k_maximum_skinning_matrices - result ||
+				(!section->section_info.node_map_size && TEST_BIT(render_model->flags, _render_model_force_node_maps_bit)) ||
+				!render_model_skinning_map_valid(section, base_count))
+				throw std::runtime_error("Invalid skinning node map");
+#endif
 			match_assert(THIS_FILE, 72, section->section_info.node_map_size>0 || !TEST_BIT(render_model->flags, _render_model_force_node_maps_bit));
 
 			result += section->section_info.node_map_size;
@@ -83,6 +185,11 @@ long render_model_build_skinning_for_base_nodes(long render_model_index, real_ma
 {
 	render_model_definition const *render_model = render_model_definition_get(render_model_index);
 
+#ifdef OPENH2_NATIVE
+	/* port: this entry also accepts a model outside the normal draw path. */
+	if (!render_model_skinning_nodes_valid(render_model) || !object_node_matrices || !base_node_matrices)
+		throw std::runtime_error("Invalid base skinning matrices");
+#endif
 	match_assert(THIS_FILE, 104, object_node_matrices);
 	match_assert(THIS_FILE, 105, base_node_matrices);
 
@@ -125,6 +232,12 @@ void render_model_build_skinning(long object_index, long render_model_index, rea
 	__declspec(align(16)) s_model_skinning_matrix base_node_matrix_storage[MAXIMUM_NODES_PER_MODEL];
 	s_model_skinning_matrix *base_node_matrices = base_node_matrix_storage;
 	render_model_definition const *render_model = render_model_definition_get(render_model_index);
+#ifdef OPENH2_NATIVE
+	/* port: a draw must still fit the allocation made for these sections. */
+	if (!skinning || !input_object_node_matrices ||
+		expected_total_matrix_count != render_model_get_skinning_matrix_count(render_model_index, level_of_detail, region_section_indices))
+		throw std::runtime_error("Invalid skinning allocation");
+#endif
 	long section_group_index = render_model->section_group_indices[level_of_detail];
 	long base_node_matrix_count = 0;
 
