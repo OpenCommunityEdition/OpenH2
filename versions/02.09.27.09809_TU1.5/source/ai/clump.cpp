@@ -79,7 +79,12 @@ real score_clump(actor_datum *actor, clump_datum *clump);
 void cull_dead_clumps(void);
 long new_clump(real_point3d *origin, short team_index);
 void clump_delete(long clump_index);
+#ifdef OPENH2_NATIVE
+/* port: leave the actor in its current clump if the transfer does not fit. */
+bool clump_absorb_memory(long to_index, long from_index);
+#else
 void clump_absorb_memory(long to_index, long from_index);
+#endif
 void clump_update_perception(long clump_index);
 static int __cdecl clump_qsort_compare_temp_props(void const *p1, void const *p2);
 static void recursive_clump_consider_object(long object_index, clump_datum *clump, temp_prop *prop_list, short *prop_list_count);
@@ -390,7 +395,13 @@ void clumps_update_actor_membership(void)
 			{
 				if (actor->meta.clump_index != NONE)
 				{
+#ifdef OPENH2_NATIVE
+					/* port: commit membership only after the memory transfer. */
+					if (!clump_absorb_memory(best_index, actor->meta.clump_index))
+						continue;
+#else
 					clump_absorb_memory(best_index, actor->meta.clump_index);
+#endif
 					clump_remove_actor(actor->meta.clump_index, a_iterator.index);
 				}
 				clump_add_actor(best_index, a_iterator.index);
@@ -398,6 +409,11 @@ void clumps_update_actor_membership(void)
 		}
 		else
 		{
+#ifdef OPENH2_NATIVE
+			/* port: new_clump may reclaim an existing clump before returning. */
+			if (actor->meta.clump_index != NONE && clump_num_props(actor->meta.clump_index) > MAX_PROPS_PER_CLUMP)
+				continue;
+#endif
 			long nclump = new_clump(&actor->input.position.body_position, actor->meta.team_index);
 			if (nclump != NONE)
 			{
@@ -405,7 +421,16 @@ void clumps_update_actor_membership(void)
 				{
 					clump_datum *newclump = clump_get(nclump);
 					newclump->position = actor->input.position.body_position;
+#ifdef OPENH2_NATIVE
+					/* port: return the unused clump if the transfer fails. */
+					if (!clump_absorb_memory(nclump, actor->meta.clump_index))
+					{
+						clump_delete(nclump);
+						continue;
+					}
+#else
 					clump_absorb_memory(nclump, actor->meta.clump_index);
+#endif
 					clump_remove_actor(actor->meta.clump_index, a_iterator.index);
 				}
 				clump_add_actor(nclump, a_iterator.index);
@@ -723,17 +748,35 @@ void clump_remove_actor(long clump_index, long actor_index)
 	}
 }
 
+#ifdef OPENH2_NATIVE
+/* port: leave the actor in its current clump if the transfer does not fit. */
+bool clump_absorb_memory(long to_index, long from_index)
+#else
 void clump_absorb_memory(long to_index, long from_index)
+#endif
 {
 	clump_prop_iterator cp_iterator;
 	clump_datum *to = clump_get(to_index);
 	clump_datum *from = clump_get(from_index);
 	prop_datum *prop;
 
+#ifdef OPENH2_NATIVE
+	/* port: reserve space only for live objects not already known to this clump. */
+	long available = MAX_PROPS_PER_CLUMP;
+#endif
 	object_marker_begin();
 	clump_prop_iterator_new(&cp_iterator, to_index);
 	while ((prop = clump_prop_iterator_next(&cp_iterator)) != NULL)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: existing props occupy slots even when their objects are gone. */
+		if (!available)
+		{
+			object_marker_end();
+			return false;
+		}
+		available--;
+#endif
 		long obj_index = prop->object_index;
 		object_datum *object = object_try_and_get(obj_index);
 		if (object != NULL)
@@ -771,10 +814,43 @@ void clump_absorb_memory(long to_index, long from_index)
 		clump_prop_iterator_new(&cp_iterator, from_index);
 		while ((prop = clump_prop_iterator_next(&cp_iterator)) != NULL)
 		{
+#ifdef OPENH2_NATIVE
+			/* port: validate the complete snapshot before creating any props. */
+			if (num_props >= MAX_PROPS_PER_CLUMP)
+			{
+				object_marker_end();
+				return false;
+			}
+#endif
 			match_assert(THIS_FILE, 889, num_props < MAX_PROPS_PER_CLUMP);
 			prop_indices[num_props++] = cp_iterator.index;
 		}
 
+#ifdef OPENH2_NATIVE
+		/* port: preserve TU marking and allocation order, including duplicate and swarm filtering. */
+		if (num_props > available)
+		{
+			for (c = 0; c < num_props; c++)
+			{
+				prop = PROP_GET(prop_indices[c]);
+				if (prop->importance < to->importance_threshold || !object_try_and_get(prop->object_index) || !object_unmarked(prop->object_index))
+					continue;
+
+				short i;
+				for (i = 0; i < c; i++)
+				{
+					prop_datum *previous = PROP_GET(prop_indices[i]);
+					if (previous->object_index == prop->object_index && previous->importance >= to->importance_threshold)
+						break;
+				}
+				if (i == c && --available < 0)
+				{
+					object_marker_end();
+					return false;
+				}
+			}
+		}
+#endif
 		for (c = 0; c < num_props; c++)
 		{
 			prop = PROP_TRY_AND_GET(prop_indices[c]);
@@ -808,6 +884,10 @@ void clump_absorb_memory(long to_index, long from_index)
 		to->behavior_state = from->behavior_state;
 		to->behavior_state_timer = from->behavior_state_timer;
 	}
+#ifdef OPENH2_NATIVE
+	/* port: the caller can now move the actor. */
+	return true;
+#endif
 }
 
 void clump_update_perception(long clump_index)
