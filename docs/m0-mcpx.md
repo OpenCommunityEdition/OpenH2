@@ -20,7 +20,8 @@ Run `python port/build.py game --report-only` on desktop x86. The
 [isolated test](../port/tests/tu_audio.cpp) uses TU listener and location
 layouts, the original [matrix transform](../versions/02.09.27.09809_TU1.5/source/math/matrix_math.cpp#L546)
 and [Doppler calculation](../versions/02.09.27.09809_TU1.5/source/sound/sound_manager.cpp#L3367-L3383).
-The full sound manager still needs Xbox platform declarations. Run
+The [startup check](m2-integration.md#tu-sound-manager-startup) exercises channel setup.
+The complete manager still needs platform sound services. Run
 `python port/tests/check_tu_audio.py` locally with the [pinned TU
 executable and Unicorn](m0-retail.md#repeat-the-tu-checks) to repeat
 the [13 motion cases](../port/tests/check_tu_audio.py) and trace device setup.
