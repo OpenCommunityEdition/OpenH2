@@ -112,6 +112,9 @@ def scores():
     yield "player", "one win", bytes(data), 100
     player(2, 0, 0, 49)
     player(3, -1, 0)
+    for guest in (2, 3):
+        player(4, 2, 0, guest=guest)
+        yield "player", f"exclude guest {guest}", bytes(data), 100
     player(4, 2, 0, guest=1)
     player(5, 3, 0, hopper=2)
     player(6, 4, 0, -1)
@@ -223,7 +226,9 @@ static_assert(sizeof(s_logic_leaderboard_configuration) == 2316);
 #define __int64 long long
 #endif
 #define THIS_FILE __FILE__
-#define SET_FLAG(mask, index, value) ((mask) |= 1ULL << (index))
+#define OPENH2_NATIVE
+#define csmemcpy memcpy
+#define SIZEOF_BITS(value) (8 * sizeof(value))
 #define NETWORK_EVENT(level, message) ((void)0)
 typedef long e_map_id;
 struct s_game_variant { byte data[304]; };
@@ -318,6 +323,7 @@ struct s_game_results
 	s_game_results_team_data teams[k_maximum_teams];
 };
 static_assert(sizeof(s_game_results_player_data) == 164);
+static_assert(__builtin_offsetof(s_game_results_player_data, identifier) == 2);
 static_assert(sizeof(s_game_results_team_data) == 24);
 static_assert(sizeof(s_game_results) == 0xDC4 + 16 * 24);
 """,

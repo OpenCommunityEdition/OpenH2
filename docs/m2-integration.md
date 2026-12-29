@@ -39,8 +39,8 @@ active in these probes. The [shared TU assertion stand-in](../port/tests/tu_prob
 checks its arguments during the ordinary run. The instrumented run omits
 that check outside Debug so the fixture can verify the same result without
 it. Fixtures with explicit assertion modes retain those modes.
-The ranking replay runs separately in the normal
-suite and has no sanitizer sign-off. Repeat failures locally for diagnostics.
+Both runs include the [ranking replay](m0-network-services.md#tu-debug-ranking-and-playlists).
+Repeat failures locally for diagnostics.
 These tests exercise isolated operations. Repeat the checks on the linked
 game and verify hardening on the final packages.
 
