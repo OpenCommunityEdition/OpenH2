@@ -856,8 +856,8 @@ namespace network_team_picker
 		long player_teams[k_maximum_player_count];
 
 #ifdef OPENH2_NATIVE
-		/* port: require storage for the computed imbalance. */
-		if (!out_minimum_team_imbalance)
+		/* port: check the trial roster and its result before the debug assertions. */
+		if (in_player_count < 0 || in_player_count > k_maximum_player_count || !out_minimum_team_imbalance)
 			return false;
 #endif
 		match_assert(THIS_FILE, 1188, in_player_count<=k_maximum_player_count);
@@ -917,7 +917,10 @@ namespace network_team_picker
 		if (!team_sizes_valid(in_team_count, in_maximum_team_size) ||
 			in_player_count < 0 || in_player_count > k_maximum_player_count ||
 			(in_player_count && !in_player_squads) || in_squad_size_to_add <= 0 ||
-			in_squad_size_to_add > in_team_count * in_maximum_team_size - in_player_count)
+			in_squad_size_to_add > in_team_count * in_maximum_team_size - in_player_count ||
+			in_maximum_allowable_team_imbalance < 0 || in_maximum_allowable_team_imbalance > k_maximum_player_count ||
+			(in_big_squad_restrictions_enabled &&
+				(in_minimum_big_squad_size < 0 || in_minimum_big_squad_size > in_maximum_big_squad_size)))
 			return false;
 #endif
 		match_assert(THIS_FILE, 1250, in_team_count>0&&in_team_count<=k_maximum_team_count);

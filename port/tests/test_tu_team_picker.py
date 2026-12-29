@@ -11,14 +11,13 @@ from check_x86 import run_probe, tu_section as section
 class TUTeamPicker(unittest.TestCase):
     def test_selection(self):
         picker = "networking/network_team_picker"
-        run_probe("\n".join((
+        source = "\n".join((
             r"""
 #include <cassert>
 #include <cstdio>
 #include <cstring>
 #define OPENH2_NATIVE
 #define printf(...) ((void)0)
-#define match_assert(...) ((void)0)
 #define NONE (-1)
 #define MIN(a,b) ((a)<(b)?(a):(b))
 #define MAX(a,b) ((a)>(b)?(a):(b))
@@ -53,6 +52,8 @@ int main()
 	assert(!can_pick_teams(4, 4, false, 0, 0, true, 17, squads, &imbalance));
 	assert(!can_add_squad(3, 4, 4, false, 0, 0, true, 0, 14, squads));
 	assert(!can_add_squad(1, 4, 4, false, 0, 0, true, 0, -1, squads));
+	assert(!can_add_squad(2, 4, 4, true, 4, 3, true, 0, 14, squads));
+	assert(!can_add_squad(2, 4, 4, false, 0, 0, true, -1, 14, squads));
 	squads[13] = 15;
 	assert(!can_add_squad(2, 4, 4, false, 0, 0, true, 0, 14, squads));
 	squads[13] = 16;
@@ -67,4 +68,7 @@ int main()
 	assert(!memcmp(teams, expected, sizeof(teams)));
 }
 """,
-        )))
+        ))
+        for check in ("assert(expression)", "((void)0)"):
+            with self.subTest(check=check):
+                run_probe(f"#define match_assert(file, line, expression) {check}\n" + source)
