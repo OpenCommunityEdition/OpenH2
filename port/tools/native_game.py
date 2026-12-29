@@ -32,8 +32,8 @@ ENUMS = [
     ("e_sound_class_ducker", "sound/sound_classes.h"),
 ]
 TU_MANIFEST = ROOT / "config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json"
-SYSTEM_PAGES = f"src/{TARGET}/system_pages.cpp"
-TU_MEMORY = ["src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp", SYSTEM_PAGES]
+TU_MEMORY = ["src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp",
+             "src/xbox/system_pages.cpp", f"src/{TARGET}/system_pages.cpp"]
 TU_SYSTEM = f"src/{TARGET}/system.cpp"
 XMEM = "src/xbox/xmem.cpp"
 SEP27 = MANIFEST["sep27_verification"]
@@ -483,12 +483,8 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
 
     runtime_paths = [CODE_PAGES, "cseries/runtime_state.cpp",
                      "cseries/runtime_state_windows.cpp", "memory/crc.cpp", "memory/data.cpp"]
-    paths.extend([ENTRY, "shell/shell.cpp", TITLE_LAUNCH, "sound/sound_xbox_shell.cpp",
-                  *runtime_paths])
-    (directory / "tu_assert.inc").write_text("\n".join([
-        tu_section("cseries/cseries_windows_debug.h", "#define STACK_DUMP_EXCEPTION_CODE", "\n"),
-        tu_section(CSERIES, "void display_assert("),
-    ]), encoding="utf-8")
+    paths.extend([ENTRY, "shell/shell.cpp", CSERIES, "cseries/cseries_system_memory.cpp", TITLE_LAUNCH,
+                  "sound/sound_xbox_shell.cpp", *runtime_paths])
     (directory / "tu_strings.inc").write_text("\n".join([
         tu_section(CSERIES, "char *csstrnzcat(", "\n}"),
         tu_section(CSERIES, "unsigned int csstrnlen(", "\n}"),
@@ -510,7 +506,7 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
     (directory / "tu_sound_startup.inc").write_text(tu_sound_startup(), encoding="utf-8")
     sound = directory / ("tu_sound_startup.exe" if WINDOWS else "tu_sound_startup")
     subprocess.run([*cpp, "-I", directory, PORT / "tests/tu_sound_startup.cpp", "-x", "none",
-                    compiled[SYSTEM_PAGES], *(compiled[p] for p in runtime_paths),
+                    *(compiled[p] for p in [*TU_MEMORY, *runtime_paths]),
                     compiled["sound/sound_preferences.cpp"], "-fuse-ld=lld", *options, "-o", sound], check=True)
     check_image(sound, sys.platform)
     subprocess.run([sound], cwd=directory, timeout=15, check=True)

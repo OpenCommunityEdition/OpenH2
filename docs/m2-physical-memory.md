@@ -50,9 +50,20 @@ repeats page allocation through the TU sound path and native default allocator.
 The [TU system allocator](../versions/02.09.27.09809_TU1.5/source/cseries/cseries_system_memory.cpp)
 serves [debug memory](../versions/02.09.27.09809_TU1.5/source/cseries/debug_memory.cpp#L187-L192)
 independently of the fixed reservation. The [host](../port/include/xbox/system_pages.h)
-returns zeroed pages. Windows queries the writable region. [Linux](../port/src/linux/system_pages.cpp) records
-each mapping length by its first page because neighbouring mappings can merge.
-Its 32-bit page table reserves 4 MiB of virtual address space.
+returns zeroed pages. [System pages](../port/src/xbox/system_pages.cpp)
+record the owning allocation of each page in a 4 MiB table on x86. A
+permission change can split one region, and Linux can merge neighbours.
+Neither changes the allocation size or ownership.
+
+A TU executable replay called `memory_set_protection` with simulated OS
+services. Both no-access and read-only requests selected read-only pages.
+A zero size caused no call. The high address bit distinguished physical
+memory on Xbox. On desktop a system allocation can also have that bit set.
+The native service checks ownership, keeps changes inside the usable
+pages and sends physical requests through `XPhysicalProtect`. The
+[page test](../port/tests/tu_physical_memory.cpp) changes the middle of
+a three-page allocation, checks host access and rejects ranges that
+include a guard or leave the allocation.
 
 For a 4,097-byte request the TU executable requested 16 KiB and protected
 the first and last pages read-only. It reported 8 KiB usable. A repeated
@@ -69,7 +80,7 @@ Run the [local TU replay](m0-retail.md#repeat-the-tu-checks) and the Debug
 [desktop entry test](m2-integration.md#tu-entry-faults-and-restart).
 The replay returns null for the initial allocation in a separate TU instance.
 The desktop test occupies one page first. Both use the original
-[display_assert](../versions/02.09.27.09809_TU1.5/source/cseries/cseries.cpp#L149-L203)
+[display_assert](../versions/02.09.27.09809_TU1.5/source/cseries/cseries.cpp#L163-L222)
 with no debugger and observe the calls below.
 
 | Input | Result |

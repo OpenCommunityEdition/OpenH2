@@ -12,6 +12,7 @@
 #include "xbox/physical_memory.h"
 #include "xbox/physical_pages.h"
 #include "xbox/tu_shell.h"
+#include "xbox/tu_cseries.h"
 #include "tu_runtime_state.h"
 
 /* ---------- constants */
@@ -26,8 +27,8 @@ enum
 
 /* ---------- globals */
 
-bool g_catch_exceptions = true;
 static long next_call;
+static long cseries_step;
 static bool halted;
 static bool ready;
 static long fault;
@@ -62,7 +63,6 @@ static void called(char const *name)
 }
 
 #define OBSERVE(name) void name(void) { called(#name); }
-OBSERVE(cseries_initialize)
 OBSERVE(real_math_initialize)
 OBSERVE(async_initialize)
 OBSERVE(global_preferences_initialize)
@@ -92,8 +92,93 @@ static void check_runtime_disposed(void)
 #endif
 }
 
+/* Observe the services called by the original cseries functions. */
+#ifdef DEBUG
+void debug_memory_manager_initialize(void)
+{
+	CHECK(next_call == 1 && cseries_step++ == 0);
+}
+
+void debug_memory_free_for_exit(void)
+{
+	CHECK(next_call == 25 && cseries_step++ == 4);
+}
+
+void *debug_malloc(unsigned int, long, char const *, long, char const *, char const *, char const *) { abort(); }
+void debug_free(void *, char const *, long) { abort(); }
+void *system_malloc_tracked(unsigned int, char const *, long, char const *, char const *, char const *) { abort(); }
+void system_free_tracked(void *, char const *, long) { abort(); }
+#endif
+
+void threads_initialize(void)
+{
+	CHECK(cseries_step++ == 1);
+	called("cseries_initialize");
+}
+
+void profile_initialize(void)
+{
+	CHECK(next_call == 2 && cseries_step++ == 2);
+	profile_global_enable = true;
+}
+
+bool XMountSecondaryUtilityDrive(void)
+{
+	CHECK(next_call == 2 && cseries_step++ == 3 && !profile_global_enable);
+	return false;
+}
+
+unsigned long XGetLanguage(void) { return XC_LANGUAGE_JAPANESE; }
+unsigned long XGetGameRegion(void) { return XC_GAME_REGION_JAPAN; }
+
+static int format_string(char *buffer, unsigned int size, char const *format, ...)
+{
+	va_list args;
+	va_start(args, format);
+	int result = cvsnzprintf(buffer, size, format, args);
+	va_end(args);
+	return result;
+}
+
+static void check_cseries(void)
+{
+	CHECK(get_current_language() == _language_japanese && !strcmp(get_current_language_suffix(), "jpn"));
+	CHECK(get_current_region() == _region_japan && get_xbox_region_from_e_region(_region_japan) == 2);
+#ifndef DEBUG
+	char untouched = 'x';
+	CHECK(format_string(&untouched, 0, "%d", 12345) == NONE && untouched == 'x');
+#endif
+	for (unsigned int size = 1; size <= 7; size++)
+	{
+		char text[8];
+		memset(text, 'x', sizeof(text));
+		CHECK(format_string(text, size, "%d", 12345) == (size < 6 ? NONE : 5));
+		CHECK(!strncmp(text, "12345", size - 1) && !text[size - 1] && text[size] == 'x');
+	}
+
+	byte *data = (byte *)system_malloc(3 * k_physical_memory_page_size);
+	CHECK(data && !XQueryMemoryProtect(data));
+	byte *middle = data + k_physical_memory_page_size;
+	*middle = 71;
+	memory_set_protection(middle, 0, _memory_protection_noaccess);
+	memory_set_protection(middle, k_physical_memory_page_size, _memory_protection_noaccess);
+	CHECK(*middle == 71 && system_get_used_memory_size(data) == 3 * k_physical_memory_page_size);
+	memory_set_protection(middle, k_physical_memory_page_size, _memory_protection_readwrite);
+	*middle = 73;
+	system_free(data);
+
+	void *page = XPhysicalAlloc(k_physical_memory_page_size, 0xffffffff, 0, PAGE_READWRITE);
+	CHECK(page);
+	memory_set_protection(page, k_physical_memory_page_size, _memory_protection_readonly);
+	CHECK(XQueryMemoryProtect(page) == PAGE_READONLY);
+	memory_set_protection(page, k_physical_memory_page_size, _memory_protection_readwrite);
+	CHECK(XQueryMemoryProtect(page) == PAGE_READWRITE && XPhysicalFree(page));
+}
+
 void errors_initialize(void)
 {
+	CHECK(cseries_step == 4);
+	check_cseries();
 	long size;
 	byte const *base = (byte const *)runtime_state_get_buffer_address(&size);
 	CHECK(base && !size && !((unsigned long)base & k_physical_memory_page_mask));
@@ -109,8 +194,13 @@ void errors_initialize(void)
 	called("errors_initialize");
 }
 
-void cseries_dispose(void)
+void threads_dispose(void)
 {
+#ifdef DEBUG
+	CHECK(cseries_step == 5);
+#else
+	CHECK(cseries_step == 4);
+#endif
 	check_runtime_disposed();
 	called("cseries_dispose");
 }
@@ -119,6 +209,9 @@ bool rasterizer_preinitialize(void)
 {
 #ifdef DEBUG
 	CHECK(tracked && debug_calls == 4);
+	cseries_step = 0;
+#else
+	cseries_step = 1;
 #endif
 	char const *mode = SDL_getenv("OPENH2_TEST_ENTRY");
 	ready = strcmp(mode, "reject") != 0;
@@ -232,9 +325,9 @@ void editor_save_progress(void) { CHECK(assert_step++ == 2); }
 void call_fatal_error_callbacks(void) { CHECK(assert_step++ == 7); }
 
 /* Observe a returning stack dump request without raising an OS exception. */
-static void RaiseException(unsigned long code, unsigned long flags, unsigned long count, void const *arguments)
+void system_stack_dump(unsigned long code)
 {
-	CHECK(assert_step++ == 8 && code == 0x73746B && !flags && !count && !arguments);
+	CHECK(assert_step++ == 8 && code == 0x73746B);
 }
 
 void handle_fatal_error(unsigned long code, char const *message)
@@ -244,7 +337,6 @@ void handle_fatal_error(unsigned long code, char const *message)
 	expect_collision = false;
 }
 
-#include "tu_assert.inc"
 #else
 void error(e_error_priority, char const *, ...) { CHECK(false); }
 #endif

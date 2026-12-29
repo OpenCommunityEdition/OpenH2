@@ -112,9 +112,6 @@ void system_debug_memory_internal(char const *, char const *file, long line)
 	CHECK(line == 323 && SDL_strstr(file, "cache_files_windows.cpp"));
 }
 
-#ifndef _WIN32
-#define _vsnprintf vsnprintf
-#endif
 #include "tu_memset.inc"
 #include "tu_reads.inc"
 #include "tu_storage.inc"

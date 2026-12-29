@@ -10,14 +10,6 @@
 #include "memory/memory_pool.h"
 #include <stdarg.h>
 #include <stdio.h>
-#ifndef _WIN32
-#define _vsnprintf vsnprintf
-#endif
-#include "tu_memset.inc"
-#include "tu_memcpy.inc"
-#include "tu_strings.inc"
-#include "tu_system.inc"
-#include "tu_data.inc"
 
 /* ---------- macros */
 
@@ -30,7 +22,6 @@ struct profile_section;
 bool profile_global_enable = false;
 void profile_enter_private(profile_section *) { abort(); }
 void profile_exit_private(profile_section *) { abort(); }
-void memory_set_protection(void *, long, e_memory_protection) { abort(); }
 
 /* No runtime pool is created by this caller. */
 long memory_pool_allocation_size(long) { abort(); }

@@ -6,9 +6,6 @@
 
 #include <stdarg.h>
 #include <stdio.h>
-#ifndef _WIN32
-#define _vsnprintf vsnprintf
-#endif
 #include "tu_memset.inc"
 #include "tu_memcpy.inc"
 #include "tu_strings.inc"

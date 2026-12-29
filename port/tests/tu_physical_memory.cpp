@@ -1,6 +1,7 @@
 /* ---------- headers */
 
 #include "physical_memory_checks.h"
+#include "xbox/system_pages.h"
 #include "cseries/cseries_system_memory.h"
 #ifndef _WIN32
 #include <sys/mman.h>
@@ -112,6 +113,30 @@ static void check_released(byte *base)
 #endif
 }
 
+static void check_array_pages(void)
+{
+	byte *data = (byte *)system_malloc(3 * k_page);
+	CHECK(data && !XQueryMemoryProtect(data));
+	data[k_page] = 31;
+	CHECK(system_pages_protect(data + k_page, k_page, false));
+	check_host_read_only(data + k_page);
+	CHECK(system_get_used_memory_size(data) == 3 * k_page);
+	CHECK(!system_pages_protect(data + 1, k_page, true));
+	CHECK(!system_pages_protect(data, k_page - 1, true));
+	CHECK(!system_pages_protect(data + 2 * k_page, 2 * k_page, true));
+#ifdef DEBUG
+	CHECK(!system_pages_protect(data - k_page, k_page, true));
+	CHECK(!system_pages_protect(data + 3 * k_page, k_page, true));
+	check_host_read_only(data - k_page);
+	check_host_read_only(data + 3 * k_page);
+#endif
+	CHECK(system_pages_protect(data + k_page, k_page, true));
+	CHECK(data[k_page] == 31);
+	data[k_page] = 32;
+	system_free(data);
+	CHECK(!system_pages_protect(data, k_page, false));
+}
+
 static void check_system_pages(void)
 {
 	static unsigned int const sizes[] = { 1, k_page - 1, k_page, k_page + 1, 3 * k_page };
@@ -198,6 +223,7 @@ static void check_startup(void)
 	byte *first = (byte *)physical_memory_map_physical_address(0x61000);
 	CHECK(first == (byte *)k_base && physical_memory_get_remaining() == k_size);
 	check_system_pages();
+	check_array_pages();
 	check_physical_allocations(first);
 	check_read_only(first);
 	check_read_only(first + k_size - 1);

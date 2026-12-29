@@ -25,7 +25,8 @@ class NativeGame(unittest.TestCase):
         self.assertTrue(all(set(unit) == {"group", "tu_object"} for unit in units.values()))
         self.assertEqual(host, MANIFEST["host"] + MANIFEST["files"] +
                          ["src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp",
-                          f"src/{TARGET}/system_pages.cpp", f"src/{TARGET}/system.cpp",
+                          "src/xbox/system_pages.cpp", f"src/{TARGET}/system_pages.cpp",
+                          f"src/{TARGET}/system.cpp",
                           f"src/{TARGET}/code_pages.cpp", "src/xbox/title_launch.cpp", "src/xbox/xmem.cpp"])
         with patch("native_game.TU_MANIFEST", PROFILE), self.assertRaises(ValueError):
             tu_inputs()
