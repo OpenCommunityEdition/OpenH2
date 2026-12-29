@@ -65,12 +65,14 @@ def compiler():
     raise SystemExit("Run on Windows or Linux")
 
 
-def run_probe(code, *args, sources=(), includes=()):
+def run_probe(code, *args, sources=(), includes=(), ms_extensions=False):
     with tempfile.TemporaryDirectory() as directory:
         source = Path(directory) / "probe.cpp"
         source.write_text(code, encoding="utf-8")
         exe = source.with_suffix(".exe" if sys.platform == "win32" else "")
         flags = [f"-I{path}" for path in includes]
+        if ms_extensions:
+            flags.append("-fms-extensions")
         subprocess.run([*compiler(), "-std=c++17", "-fuse-ld=lld", *flags, source, *sources, "-o", exe],
                        check=True)
         with contextlib.redirect_stdout(sys.stderr):

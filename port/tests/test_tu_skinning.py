@@ -194,4 +194,5 @@ int main()
         ))
         for checks in ("#define DEBUG\n#define match_assert(f,l,x) assert(x)", "#define match_assert(...) ((void)0)"):
             with self.subTest(checks=checks):
-                run_probe(checks + "\n" + source, includes=[Path(__file__).resolve().parents[1] / "include"])
+                run_probe(checks + "\n" + source, includes=[Path(__file__).resolve().parents[1] / "include"],
+                          ms_extensions=True)
