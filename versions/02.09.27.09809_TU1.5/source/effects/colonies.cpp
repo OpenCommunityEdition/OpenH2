@@ -1426,6 +1426,21 @@ static void colony_grow(long colony_index)
 	growth_action action;
 	real action_score;
 
+#ifdef OPENH2_NATIVE
+	/* port: check the whole list before spending growth or evaluating any spores. */
+	if (colony->spore_count < 0 || colony->spore_count > k_maximum_spores_per_colony)
+		return;
+	long next_spore_index = colony->first_spore_index;
+	for (long index = 0; index < colony->spore_count; index++)
+	{
+		spore_datum const *spore = (spore_datum const *)datum_try_and_get_unsafe(colony_globals->spores, next_spore_index);
+		if (!spore)
+			return;
+		next_spore_index = spore->colony_next_spore_index;
+	}
+	if (next_spore_index != NONE)
+		return;
+#endif
 	match_assert(THIS_FILE, 1820, colony->growth_amount>=1.0f);
 
 	colony->growth_amount = MIN(colony->growth_amount - 1.0f, 1.0f);
