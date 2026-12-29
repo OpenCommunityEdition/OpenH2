@@ -215,6 +215,27 @@ asks `runtime_state_shell_dispose` to release any remaining buffer before
 popping the game stage. The original routine checks for an existing buffer.
 With exception propagation enabled, the caller keeps cleanup responsibility.
 
+### TU sound manager startup
+
+The native [DirectSound header](../versions/02.09.27.09809_TU1.5/source/sound/sound_dsound_xbox.h)
+uses the existing forward declaration for callers that only pass a pointer.
+The [startup test](../port/tests/tu_sound_startup.cpp) isolates the TU
+[manager's original startup and disposal functions](../versions/02.09.27.09809_TU1.5/source/sound/sound_manager.cpp#L228-L344).
+Run `python port/build.py game --report-only --check-release` for both builds.
+
+In a TU executable replay with an empty runtime buffer, the manager and
+its channels and sound sources used 77,448 bytes. The playback controller,
+looping sound, effect and voice arrays and the default controller brought
+the total to 112,572 bytes. The [default preferences](../versions/02.09.27.09809_TU1.5/source/sound/sound_preferences.cpp)
+give 36 mono, 36 stereo and one codec channel with 51 voices. A failed
+platform start leaves both counts at zero. Both outcomes take a reference.
+After two starts, only the second release tears down the arrays.
+
+The test compares these cases using the original TU initializers and
+native runtime storage. Both runs simulate cache and platform sound calls
+and supply a seed. The entry test still observes sound calls. Repeat
+with the real cache, clock and device before accepting [audio output](m0-mcpx.md#tu-debug-audio-decisions).
+
 ### TU entry faults and restart
 
 Run `python port/build.py game --report-only --check-release` to exercise both modes.

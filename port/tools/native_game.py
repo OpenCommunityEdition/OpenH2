@@ -32,7 +32,8 @@ ENUMS = [
     ("e_sound_class_ducker", "sound/sound_classes.h"),
 ]
 TU_MANIFEST = ROOT / "config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json"
-TU_MEMORY = ["src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp", f"src/{TARGET}/system_pages.cpp"]
+SYSTEM_PAGES = f"src/{TARGET}/system_pages.cpp"
+TU_MEMORY = ["src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp", SYSTEM_PAGES]
 TU_SYSTEM = f"src/{TARGET}/system.cpp"
 XMEM = "src/xbox/xmem.cpp"
 SEP27 = MANIFEST["sep27_verification"]
@@ -211,8 +212,8 @@ def check_tu_time(directory, game_time, cpp):
 
 
 def check_tu_audio(directory, cpp):
-    # The sound manager still depends on Xbox audio declarations. Keep
-    # its pitch calculation and the matrix operation together in the test.
+    # The complete manager still needs the platform sound implementation.
+    # Keep its pitch calculation and the matrix operation together in the test.
     (directory / "tu_audio.inc").write_text("\n".join([
         tu_section("sound/sound_manager_internals.h", "static real const k_speed_of_sound =", ";"),
         tu_section("math/matrix_math.cpp", "real_vector3d *matrix4x3_transform_vector("),
@@ -434,6 +435,39 @@ def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
     check_tu_shell(directory, compiled, cpp, sdl, library, "-DNDEBUG" in cpp)
 
 
+def tu_sound_startup():
+    # Keep the TU allocation and release chain together, up to the device call.
+    manager = "sound/sound_manager.cpp"
+    playback = "sound/sound_playback_controller.cpp"
+    loops = "sound/looping_sound_manager.cpp"
+    effects = "sound/sound_effect_manager.cpp"
+    voices = "sound/sound_voice_manager.cpp"
+    return "\n".join([
+        *functions("shell/shell.cpp", "shell_application_type", root=TU_SOURCE),
+        tu_section(manager, "#define THIS_FILE", "\n"),
+        tu_section(manager, "static long g_sound_manager_reference_count",
+                   "s_sound_manager_globals *g_sound_manager_globals = NULL;"),
+        *functions(manager, "channel_get sound_initialize sound_dispose sound_manager_get_flip_flop", root=TU_SOURCE),
+        "#undef THIS_FILE",
+        tu_section(playback, "#define THIS_FILE", "\n"),
+        tu_section(playback, "s_data_array *g_sound_playback_controller_data =",
+                   "c_sound_playback_controller *g_default_playback_controller = NULL;"),
+        *functions(playback, "c_sound_playback_controller::initialize c_sound_playback_controller::get_identifier "
+                   "sound_playback_controllers_initialize sound_playback_controllers_dispose", root=TU_SOURCE),
+        "#undef THIS_FILE",
+        tu_section(loops, "/* ---------- headers */", "bool can_play_details() const;\n};"),
+        tu_section(loops, "s_data_array *g_looping_sound_data;", ";"),
+        *functions(loops, "looping_sound_initialize looping_sound_dispose", root=TU_SOURCE),
+        "#undef THIS_FILE",
+        tu_section(effects, "/* ---------- headers */", "s_sound_effect_definition const *sound_effect_definition;\n};"),
+        tu_section(effects, "s_data_array *g_sound_effect_data;", ";"),
+        *functions(effects, "sound_effect_manager_initialize sound_effect_manager_dispose", root=TU_SOURCE),
+        "#undef THIS_FILE",
+        tu_section(voices, "/* ---------- headers */", "s_data_array *g_voice_data;"),
+        *functions(voices, "sound_voice_manager_initialize sound_voice_manager_dispose", root=TU_SOURCE),
+    ])
+
+
 def check_tu_shell(directory, compiled, cpp, sdl, library, release):
     paths = ["cache/physical_memory_map.cpp", *TU_MEMORY]
     (directory / "tu_memcpy.inc").write_text("\n".join([
@@ -447,8 +481,10 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
     check_image(exe, sys.platform)
     subprocess.run([exe], cwd=directory, timeout=15, check=True)
 
-    paths.extend([ENTRY, "shell/shell.cpp", CODE_PAGES, TITLE_LAUNCH, "cseries/runtime_state.cpp",
-                  "cseries/runtime_state_windows.cpp", "memory/crc.cpp", "memory/data.cpp", "sound/sound_xbox_shell.cpp"])
+    runtime_paths = [CODE_PAGES, "cseries/runtime_state.cpp",
+                     "cseries/runtime_state_windows.cpp", "memory/crc.cpp", "memory/data.cpp"]
+    paths.extend([ENTRY, "shell/shell.cpp", TITLE_LAUNCH, "sound/sound_xbox_shell.cpp",
+                  *runtime_paths])
     (directory / "tu_assert.inc").write_text("\n".join([
         tu_section("cseries/cseries_windows_debug.h", "#define STACK_DUMP_EXCEPTION_CODE", "\n"),
         tu_section(CSERIES, "void display_assert("),
@@ -471,6 +507,14 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
         tu_section(CSERIES, "void *c_no_allocation::ALLOCATE(", "\n}"),
         tu_section(CSERIES, "void c_no_allocation::DEALLOCATE(", "\n}"),
     ]), encoding="utf-8")
+    (directory / "tu_sound_startup.inc").write_text(tu_sound_startup(), encoding="utf-8")
+    sound = directory / ("tu_sound_startup.exe" if WINDOWS else "tu_sound_startup")
+    subprocess.run([*cpp, "-I", directory, PORT / "tests/tu_sound_startup.cpp", "-x", "none",
+                    compiled[SYSTEM_PAGES], *(compiled[p] for p in runtime_paths),
+                    compiled["sound/sound_preferences.cpp"], "-fuse-ld=lld", *options, "-o", sound], check=True)
+    check_image(sound, sys.platform)
+    subprocess.run([sound], cwd=directory, timeout=15, check=True)
+
     system = directory / ("tu_system.exe" if WINDOWS else "tu_system")
     system_paths = ["cseries/cseries_windows.cpp", "cseries/cseries_system_memory.cpp", TU_SYSTEM, *TU_MEMORY]
     subprocess.run([*cpp, "-I", directory, PORT / "tests/tu_system.cpp", "-x", "none",

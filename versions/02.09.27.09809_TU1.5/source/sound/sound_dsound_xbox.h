@@ -4,7 +4,10 @@
 
 /* ---------- headers */
 
+#ifndef OPENH2_NATIVE
+/* port: native callers need only the IDirectSound forward declaration below. */
 #include <xtl.h>
+#endif
 #include "cseries/cseries.h"
 
 /* ---------- constants */
