@@ -1,6 +1,10 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifdef OPENH2_NATIVE
+/* port: structure diagnostics use the current BSP transfer. */
+#include "cache/cache_files.h"
+#endif
 #include "math/color_math.h"
 #include "math/real_math.h"
 #include "render/old_render_debug.h"
@@ -107,12 +111,59 @@ static s_render_debug_structure_color const k_render_debug_structure_color_white
 
 /* ---------- public code */
 
+#ifdef OPENH2_NATIVE
+/* port: check optional debug blocks only when drawing the overlay. */
+template<typename T>
+static bool render_debug_structure_block_valid(long tag_index, tag_block const &block)
+{
+	return !block.count || ((unsigned long)block.address % alignof(T) == 0 &&
+		cache_file_tag_contains(tag_index, block.address, block.count, sizeof(T)));
+}
+
+static bool render_debug_structure_fog_valid(structure_bsp const *structure)
+{
+	if (!structure->debug_info.count)
+		return true;
+	if (!global_scenario || !VALID_INDEX(global_structure_bsp_index_get(), global_scenario->structure_bsp_references.count))
+		return false;
+
+	long tag_index = global_structure_bsp_tag_index_get();
+	if (!render_debug_structure_block_valid<s_structure_debug_info>(tag_index, structure->debug_info))
+		return false;
+
+	/* Each distinct index contributes at most once to its corresponding list. */
+	s_structure_debug_info const *info = TAG_BLOCK_GET_ELEMENT(&structure->debug_info, 0, s_structure_debug_info const);
+	if (info->clusters.count != structure->clusters.count ||
+		info->clusters.count > MAXIMUM_CLUSTERS_PER_STRUCTURE ||
+		info->fog_planes.count > MAXIMUM_FOG_PLANES_PER_STRUCTURE ||
+		info->fog_zones.count > MAXIMUM_FOG_PLANES_PER_STRUCTURE ||
+		!render_debug_structure_block_valid<s_structure_cluster_debug_info>(tag_index, info->clusters) ||
+		!render_debug_structure_block_valid<s_structure_fog_plane_debug_info>(tag_index, info->fog_planes) ||
+		!render_debug_structure_block_valid<s_structure_fog_zone_debug_info>(tag_index, info->fog_zones))
+		return false;
+	for (long i = 0; i < info->clusters.count; i++)
+	{
+		s_structure_cluster_debug_info const *cluster = TAG_BLOCK_GET_ELEMENT(&info->clusters, i, s_structure_cluster_debug_info const);
+		if (!render_debug_structure_block_valid<long>(tag_index, cluster->containing_fog_zone_indices) ||
+			!render_debug_structure_block_valid<long>(tag_index, cluster->fog_plane_indices) ||
+			!render_debug_structure_block_valid<long>(tag_index, cluster->visible_fog_plane_indices))
+			return false;
+	}
+	return true;
+}
+#endif
+
 void render_debug_structure_draw(void)
 {
 	long mode = render_debug_structure_globals.mode;
 
 	if (global_structure_bsp != NULL && global_structure_bsp->fog_planes.count > 0 && mode != _render_debug_structure_mode_off)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: leave the draw settings untouched when optional data is incomplete. */
+		if (!render_debug_structure_fog_valid(global_structure_bsp))
+			return;
+#endif
 		long cluster_index = render_debug_get_cluster_index();
 		long cluster_fog_plane_index = NONE;
 		long cluster_fog_zone_index = NONE;
@@ -163,6 +214,11 @@ void render_debug_structure_draw(void)
 				for (long fog_plane_num = 0; fog_plane_num < cluster_debug_info->fog_plane_indices.count; fog_plane_num++)
 				{
 					long fog_plane_index = *TAG_BLOCK_GET_ELEMENT(&cluster_debug_info->fog_plane_indices, fog_plane_num, long);
+#ifdef OPENH2_NATIVE
+					/* port: check the index before consulting the plane or its visibility bit. */
+					if (fog_plane_index < 0 || fog_plane_index >= debug_info->fog_planes.count)
+						return;
+#endif
 					s_structure_fog_plane_debug_info const *fog_plane_debug_info = TAG_BLOCK_GET_ELEMENT(&debug_info->fog_planes, fog_plane_index, s_structure_fog_plane_debug_info);
 
 					if (fog_plane_num == 0)
@@ -191,9 +247,19 @@ void render_debug_structure_draw(void)
 						associated_fog_zone_indices[associated_fog_zone_count++] = fog_plane_debug_info->fog_zone_index;
 					}
 				}
+#ifdef OPENH2_NATIVE
+				/* port: the detail display also uses the zone selected by the first plane. */
+				if (cluster_fog_zone_index != NONE && !VALID_INDEX(cluster_fog_zone_index, debug_info->fog_zones.count))
+					return;
+#endif
 				for (long visible_fog_plane_num = 0; visible_fog_plane_num < cluster_debug_info->visible_fog_plane_indices.count; visible_fog_plane_num++)
 				{
 					long fog_plane_index = *TAG_BLOCK_GET_ELEMENT(&cluster_debug_info->visible_fog_plane_indices, visible_fog_plane_num, long);
+#ifdef OPENH2_NATIVE
+					/* port: check the index before consulting the plane or its visibility bit. */
+					if (fog_plane_index < 0 || fog_plane_index >= debug_info->fog_planes.count)
+						return;
+#endif
 
 					if (!BIT_VECTOR_TEST_FLAG(associated_visible_fog_plane_bit_vector, fog_plane_index))
 					{
