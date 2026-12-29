@@ -132,7 +132,8 @@ in Debug. The game still needs the default allocator implementation.
 
 ### TU entry faults and restart
 
-The same command builds one extra [entry test](../port/tests/tu_entry.cpp).
+Run `python port/build.py game --report-only --check-release` to exercise both modes.
+The driver builds one extra [entry test](../port/tests/tu_entry.cpp) per mode.
 Only the extra copy of [the TU entry](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L45-L91)
 has a callable name. Debug runs 12 launches in one process. Release runs
 the occupied-page case in a separate process before the other 11 launches.
