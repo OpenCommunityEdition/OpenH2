@@ -161,12 +161,44 @@ static void check_system_pages(void)
 	check_released(other);
 }
 
+static void check_physical_allocations(byte *first)
+{
+	/* TU XMemAllocDefault asks for 32-byte alignment for 0xa5821234. */
+	byte *sound = (byte *)XPhysicalAlloc(17, 0xffffffff, 32, PAGE_READWRITE);
+	CHECK(sound && !((unsigned long)sound & 31) && XPhysicalSize(sound) == k_page);
+	CHECK(!*sound);
+	*sound = 37;
+	byte *other = (byte *)XPhysicalAlloc(k_page + 1, 0xffffffff, 32768, PAGE_READONLY);
+	CHECK(other && !((unsigned long)other & 32767) && XPhysicalSize(other) == 2 * k_page);
+	check_read_only(other);
+	check_read_only(other + k_page);
+	CHECK(XPhysicalProtect(other + k_page, 1, PAGE_READWRITE | PAGE_NOCACHE));
+	CHECK(XQueryMemoryProtect(other + k_page) == (PAGE_READWRITE | PAGE_NOCACHE));
+	other[k_page] = 29;
+	CHECK(!XPhysicalProtect(other + k_page, k_page + 1, PAGE_READONLY));
+	CHECK(!XPhysicalFree(other + k_page));
+	CHECK(!XPhysicalAlloc(1, 0xffffffff, 3, PAGE_READWRITE));
+	CHECK(!XPhysicalAlloc(ULONG_MAX, 0xffffffff, 16, PAGE_READWRITE));
+	CHECK(!XPhysicalAlloc(ULONG_MAX - k_page + 1, 0xffffffff, 32768, PAGE_READWRITE));
+	CHECK(!XPhysicalAlloc(k_page, 0x61000, 0, PAGE_READWRITE));
+	CHECK(*sound == 37 && XPhysicalFree(sound));
+	CHECK(!XPhysicalSize(sound) && !XQueryMemoryProtect(sound));
+	check_released(sound);
+	CHECK(other[k_page] == 29);
+	check_read_only(other);
+	CHECK(XPhysicalFree(other));
+	check_released(other);
+	check_read_only(first);
+	CHECK(XPhysicalSize(first) == k_size);
+}
+
 static void check_startup(void)
 {
 	physical_memory_initialize();
 	byte *first = (byte *)physical_memory_map_physical_address(0x61000);
 	CHECK(first == (byte *)k_base && physical_memory_get_remaining() == k_size);
 	check_system_pages();
+	check_physical_allocations(first);
 	check_read_only(first);
 	check_read_only(first + k_size - 1);
 	CHECK(!physical_memory_range_writable(first, 1));
@@ -185,8 +217,14 @@ int main(void)
 #ifdef DEBUG
 	check_occupied_range();
 #endif
+	byte *other = (byte *)XPhysicalAlloc(k_page, 0xffffffff, 16, PAGE_READWRITE | PAGE_WRITECOMBINE);
+	CHECK(other);
+	*other = 51;
 	check_startup();
 	check_startup();
+	CHECK(*other == 51 && XQueryMemoryProtect(other) == (PAGE_READWRITE | PAGE_WRITECOMBINE));
+	CHECK(XPhysicalFree(other));
+	check_released(other);
 	puts("Verified TU system and physical pages, stage rollback and restart");
 	return 0;
 }

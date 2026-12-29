@@ -8,19 +8,20 @@
 
 /* ---------- public code */
 
-bool physical_pages_allocate(void *base, unsigned long size, bool writable)
+void *physical_pages_allocate(void *base, unsigned long size, bool writable)
 {
 	if (sysconf(_SC_PAGESIZE) != k_physical_memory_page_size)
-		return false;
+		return NULL;
 
 	/* A hint can be declined. Never replace an existing mapping. */
 	int protection = writable ? PROT_READ | PROT_WRITE : PROT_READ;
 	void *block = mmap(base, size, protection, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-	if (block == base)
-		return true;
-	if (block != MAP_FAILED)
-		munmap(block, size);
-	return false;
+	if (block == MAP_FAILED)
+		return NULL;
+	if (block && (!base || block == base))
+		return block;
+	munmap(block, size);
+	return NULL;
 }
 
 bool physical_pages_free(void *base, unsigned long size)
