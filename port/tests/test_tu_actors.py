@@ -20,7 +20,7 @@ class TUActorPlacement(unittest.TestCase):
 #define NONE (-1)
 #define SHORT_MAX SHRT_MAX
 #define csmemset memset
-#define match_assert(file, line, expression) assert(expression)
+#include "tu_probe_assert.h"
 typedef long string_id;
 enum { _string_id_empty_string = 0 };
 """,
@@ -91,7 +91,7 @@ int main()
             r"""
 #include <assert.h>
 #define OPENH2_NATIVE
-#define match_assert(file, line, expression) assert(expression)
+#include "tu_probe_assert.h"
 """,
             section("units/units.h", "enum\n{\n\t_unit_grenade_human_fragmentation", "\n};"),
             r"""

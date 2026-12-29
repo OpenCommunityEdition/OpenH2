@@ -17,7 +17,7 @@ class TUFlightHints(unittest.TestCase):
 #include <assert.h>
 #include <stdexcept>
 #define OPENH2_NATIVE
-#define match_assert(file, line, expression) assert(expression)
+#include "tu_probe_assert.h"
 #define TEST_FLAG(x, bit) ((x) & (1 << (bit)))
 #define error(...) ((void)0)
 typedef unsigned char byte;

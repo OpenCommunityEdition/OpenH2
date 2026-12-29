@@ -328,7 +328,12 @@ inline long pointer_difference(void const *a, void const *b)
 
 inline unsigned long align_up(unsigned long value, long alignment_bits)
 {
+#ifdef OPENH2_NATIVE
+	/* port: shift the unsigned alignment mask when rounding transfer sizes. */
+	return (value + FLAG(alignment_bits) - 1) & ((unsigned long)NONE << alignment_bits);
+#else
 	return (value + FLAG(alignment_bits) - 1) & (NONE << alignment_bits);
+#endif
 }
 
 inline bool address_is_aligned(unsigned int address, long alignment_bits)

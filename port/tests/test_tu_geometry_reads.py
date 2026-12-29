@@ -47,6 +47,9 @@ static struct { bool cache, cache_base_address; long cache_size; } xbox_geometry
             r"""
 int main()
 {
+	assert(align_up(0, k_geometry_cache_page_size_bits) == 0);
+	assert(align_up(k_geometry_cache_page_size, k_geometry_cache_page_size_bits) == k_geometry_cache_page_size);
+	assert(align_up(k_geometry_cache_page_size + 1, k_geometry_cache_page_size_bits) == 2 * k_geometry_cache_page_size);
 	geometry_block_info info = {};
 	auto fits = [&](long size)
 	{

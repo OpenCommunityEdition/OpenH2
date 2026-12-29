@@ -283,7 +283,7 @@ int main()
             section("models/model_definitions.h", "struct s_model_region\n", "\n\tbyte pad07;\n};"),
             section("physics/collision_models.h", "struct collision_model_bsp_iterator\n", "\n};"),
             r"""
-#define match_assert(file, line, condition) assert(condition)
+#include "tu_probe_assert.h"
 #define csmemset memset
 #define csmemcpy memcpy
 #define MIN(x, y) ((x) < (y) ? (x) : (y))

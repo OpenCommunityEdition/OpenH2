@@ -25,7 +25,7 @@ class TUShader(unittest.TestCase):
 #define TEST_FLAG(a, b) ((a) & (1UL << (b)))
 #define SET_FLAG(a, b, c) ((a) |= 1UL << (b))
 #define SET_MASKED_BITS(a, b, c) ((a) = ((a) & ~(b)) | ((c) & (b)))
-#define match_assert(file, line, expression) assert(expression)
+#include "tu_probe_assert.h"
 #define PS_COMBINERINPUTS(...) 0
 #define PS_COMBINERCOUNT(count, flags) (count)
 #define FLOOR(x, y) ((x) > (y) ? (x) : (y))

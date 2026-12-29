@@ -38,7 +38,7 @@ def header_source():
 #define NONE (-1)
 #define NUMBEROF(a) (sizeof(a)/sizeof((a)[0]))
 #define match_halt(file, line) assert(false)
-#define match_assert(file, line, test) assert(test)
+#include "tu_probe_assert.h"
 #define match_vassert(file, line, test, message) assert(test)
 typedef unsigned char byte;
 

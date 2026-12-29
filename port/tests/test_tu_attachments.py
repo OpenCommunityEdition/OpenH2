@@ -22,7 +22,7 @@ class TUAttachments(unittest.TestCase):
 #define NUMBEROF(a) (sizeof(a) / sizeof((a)[0]))
 #define TEST_BIT(x, bit) ((x) & (1UL << (bit)))
 #define FLAG(bit) (1UL << (bit))
-#define match_assert(file, line, condition) assert(condition)
+#include "tu_probe_assert.h"
 enum { LONG_BITS = 32, LONG_BITS_BITS = 5, k_cloth_new_iterations = 5 };
 typedef long string_id;
 typedef float real;

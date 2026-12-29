@@ -2,6 +2,7 @@
 """Build and run the asset-free x86 probe with the native port toolchain."""
 
 import contextlib
+import os
 import struct
 import subprocess
 import sys
@@ -65,12 +66,25 @@ def compiler():
     raise SystemExit("Run on Windows or Linux")
 
 
+def sanitizer_flags():
+    # Keep the probe's own assertions active, including its calls into TU.
+    flags = ["-O2", "-fno-omit-frame-pointer"]
+    if sys.platform == "win32":
+        # The Windows LLVM archive has no i686 sanitizer runtime.
+        return [*flags, "-fsanitize=undefined", "-fsanitize-trap=undefined"]
+    return [*flags, "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+
+
 def run_probe(code, *args, sources=(), includes=(), ms_extensions=False):
     with tempfile.TemporaryDirectory() as directory:
         source = Path(directory) / "probe.cpp"
         source.write_text(code, encoding="utf-8")
         exe = source.with_suffix(".exe" if sys.platform == "win32" else "")
         flags = [f"-I{path}" for path in includes]
+        flags.extend(["-iquote", Path(__file__).resolve().parents[1] / "tests"])
+        if os.environ.get("OPENH2_TEST_SANITIZERS") == "1":
+            flags.extend(sanitizer_flags())
+            flags.append("-DOPENH2_TEST_NO_ASSERTS")
         if ms_extensions:
             flags.append("-fms-extensions")
         subprocess.run([*compiler(), "-std=c++17", "-fuse-ld=lld", *flags, source, *sources, "-o", exe],

@@ -16,7 +16,7 @@ class TUSubparts(unittest.TestCase):
 #include <limits.h>
 #include <string.h>
 #define OPENH2_NATIVE
-#define match_assert(file, line, condition) assert(condition)
+#include "tu_probe_assert.h"
 #define error(...) ((void)0)
 #define csmemset memset
 """,

@@ -17,7 +17,7 @@ class TUCatchup(unittest.TestCase):
 #include <assert.h>
 #include <string.h>
 #define OPENH2_NATIVE
-#define match_assert(file, line, expression) assert(expression)
+#include "tu_probe_assert.h"
 #define match_unreachable(file, line) assert(false)
 #define NETWORK_EVENT(level, message) ((void)0)
 #define NONE (-1)

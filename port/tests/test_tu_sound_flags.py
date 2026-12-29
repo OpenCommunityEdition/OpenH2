@@ -18,7 +18,7 @@ class TUSoundFlags(unittest.TestCase):
 #include <stdexcept>
 #include <string.h>
 #define OPENH2_NATIVE
-#define match_assert(file, line, expression) assert(expression)
+#include "tu_probe_assert.h"
 #define NONE (-1)
 #define FLAG(bit) (1UL << (bit))
 #define csmemcpy memcpy

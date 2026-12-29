@@ -19,7 +19,7 @@ class TUClusterSound(unittest.TestCase):
 #define OPENH2_NATIVE
 #define NONE (-1)
 #define TEST_BIT(value, bit) ((value) & (1 << (bit)))
-#define match_assert(file, line, expression) assert(expression)
+#include "tu_probe_assert.h"
 #define IN_RANGE(x, a, b) ((x) >= (a) && (x) <= (b))
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))

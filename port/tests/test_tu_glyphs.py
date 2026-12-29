@@ -19,7 +19,7 @@ class TUGlyphs(unittest.TestCase):
 #include <string.h>
 #define OPENH2_NATIVE
 #define NONE (-1)
-#define match_assert(file, line, expression) assert(expression)
+#include "tu_probe_assert.h"
 #define match_unreachable(file, line) assert(false)
 #define csmemset memset
 typedef unsigned short word;

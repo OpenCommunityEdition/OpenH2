@@ -18,7 +18,7 @@ class TUInterpolators(unittest.TestCase):
 #define OPENH2_NATIVE
 #define NONE (-1)
 #define _string_id_empty_string 0
-#define match_assert(file, line, expression) assert(expression)
+#include "tu_probe_assert.h"
 #define NUMBEROF(a) (sizeof(a) / sizeof((a)[0]))
 #define IN_RANGE(x, a, b) ((x) >= (a) && (x) <= (b))
 #define FLOOR(x, a) ((x) < (a) ? (a) : (x))

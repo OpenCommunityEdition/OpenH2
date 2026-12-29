@@ -16,7 +16,7 @@ class TUPlaylist(unittest.TestCase):
 #include <string.h>
 #define OPENH2_NATIVE
 #define NONE (-1)
-#define match_assert(file, line, expression) assert(expression)
+#include "tu_probe_assert.h"
 #define NUMBEROF(a) (sizeof(a)/sizeof((a)[0]))
 #define SIZEOF_BITS(value) (8 * sizeof(value))
 #define NETWORK_EVENT(level, message) ((void)0)

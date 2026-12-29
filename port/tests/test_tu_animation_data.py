@@ -19,7 +19,7 @@ class TUAnimationData(unittest.TestCase):
 #include <string.h>
 #define OPENH2_NATIVE
 #define NONE (-1)
-#define match_assert(file, line, expression) assert(expression)
+#include "tu_probe_assert.h"
 #define TEST_FLAG(flags, bit) ((flags) & (1 << (bit)))
 typedef unsigned char byte;
 typedef float real;
