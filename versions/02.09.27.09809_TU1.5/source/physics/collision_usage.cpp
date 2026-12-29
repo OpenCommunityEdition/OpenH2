@@ -19,6 +19,10 @@
 #include "text/font_group.h"
 
 #include <stdlib.h>
+#ifdef OPENH2_NATIVE
+/* port: reject a period that cannot be tracked. */
+#include <stdexcept>
+#endif
 
 /* ---------- constants */
 
@@ -153,6 +157,11 @@ collision_period collision_usage_last_frame_buffer[k_collision_period_total + 1]
 
 void collision_log_initialize(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: the native shell can initialise the game again. */
+	global_current_collision_user_depth = 0;
+	global_collision_period_depth = 0;
+#endif
 	csmemset(collision_usage_this_frame_buffer, 0, sizeof(collision_usage_this_frame_buffer));
 	csmemset(collision_usage_last_frame_buffer, 0, sizeof(collision_usage_last_frame_buffer));
 
@@ -163,6 +172,14 @@ void collision_log_initialize(void)
 
 void collision_log_dispose(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: discard any open period and pending switch on shutdown. */
+	global_collision_log_enable = false;
+	global_collision_log_switch_pending = false;
+	global_current_collision_user_depth = 0;
+	global_collision_period_depth = 0;
+	csmemset(&collision_usage_current, 0, sizeof(collision_usage_current));
+#endif
 }
 
 bool collision_log_is_enabled(void)
@@ -178,6 +195,15 @@ void collision_log_enable(bool enable)
 
 void collision_log_begin_frame(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: periods belong to one frame. Discard an interrupted sample. */
+	if (global_collision_period_depth)
+	{
+		global_collision_period_depth = 0;
+		csmemset(&collision_usage_current, 0, sizeof(collision_usage_current));
+		csmemset(collision_usage_this_frame_buffer, 0, sizeof(collision_usage_this_frame_buffer));
+	}
+#endif
 	if (global_collision_log_switch_pending)
 	{
 		global_collision_log_enable = global_collision_log_switch_pending_value;
@@ -199,6 +225,17 @@ void collision_log_end_frame(void)
 
 void collision_log_begin_period(short time_period)
 {
+#ifdef OPENH2_NATIVE
+	/* port: validate before committing the previous sample. */
+	if (!VALID_INDEX(time_period, NUMBER_OF_COLLISION_TIME_PERIODS) ||
+		!VALID_INDEX(global_collision_period_depth, MAXIMUM_COLLISION_PERIOD_STACK_DEPTH))
+		throw std::runtime_error("Invalid collision log period");
+	if (collision_log_get_current_period() == time_period)
+	{
+		global_collision_periods[global_collision_period_depth++] = time_period;
+		return;
+	}
+#endif
 	short current_period = collision_log_get_current_period();
 
 	if (current_period != time_period)
@@ -214,6 +251,17 @@ void collision_log_begin_period(short time_period)
 
 void collision_log_end_period(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: nested calls for the same period share a single sample. */
+	if (global_collision_period_depth <= 0 || global_collision_period_depth > MAXIMUM_COLLISION_PERIOD_STACK_DEPTH)
+		throw std::runtime_error("No active collision log period");
+	if (global_collision_period_depth > 1 &&
+		global_collision_periods[global_collision_period_depth - 2] == collision_log_get_current_period())
+	{
+		global_collision_period_depth--;
+		return;
+	}
+#endif
 	short current_period = collision_log_get_current_period();
 
 	match_assert(THIS_FILE, 265, (current_period >= 0) && (current_period < NUMBER_OF_COLLISION_TIME_PERIODS));

@@ -405,12 +405,17 @@ void ai_debug_update(void)
 			{
 				collision_result collision;
 				ai_profile.meters[_ai_meter_collision_vector].current_count += 1;
+#ifdef OPENH2_NATIVE
+				/* port: scope the collision user to this query. */
+				c_collision_log_user collision_user(_collision_user_debugging);
+#else
 				if (global_collision_log_enable)
 				{
 					match_assert(THIS_FILE, 512, global_current_collision_user_depth < MAXIMUM_COLLISION_USER_STACK_DEPTH);
 					global_current_collision_users[global_current_collision_user_depth] = _collision_user_debugging;
 					global_current_collision_user_depth++;
 				}
+#endif
 
 				real_vector3d collision_vector;
 				scale_vector3d(global_down3d, 1000.0f, &collision_vector);
@@ -424,11 +429,16 @@ void ai_debug_update(void)
 					ai_debug.path_destination.target_radius = 0.0f;
 				}
 
+#ifdef OPENH2_NATIVE
+				/* port: restore the previous collision user. */
+				collision_user.finish();
+#else
 				if (global_collision_log_enable)
 				{
 					match_assert(THIS_FILE, 544, global_current_collision_user_depth > 1);
 					global_current_collision_user_depth--;
 				}
+#endif
 			}
 		}
 
@@ -3776,12 +3786,17 @@ long ai_debug_get_this_actor(void)
 
 		real_vector3d v;
 		scale_vector3d(&camera->forward, 50.0f, &v);
+#ifdef OPENH2_NATIVE
+		/* port: scope the collision user to this query. */
+		c_collision_log_user collision_user(_collision_user_debugging);
+#else
 		if (global_collision_log_enable)
 		{
 			match_assert(THIS_FILE, 4421, global_current_collision_user_depth < MAXIMUM_COLLISION_USER_STACK_DEPTH);
 			global_current_collision_users[global_current_collision_user_depth] = _collision_user_debugging;
 			global_current_collision_user_depth++;
 		}
+#endif
 
 		if (collision_test_vector(FLAG(_collision_test_objects_bit) | FLAG(_collision_test_front_facing_surfaces_bit), &camera->position, &v, ignore_object_index, NONE, &collision)
 			&& collision.type == _collision_result_object)
@@ -3789,11 +3804,16 @@ long ai_debug_get_this_actor(void)
 			object_index = collision.object_index;
 		}
 
+#ifdef OPENH2_NATIVE
+		/* port: restore the previous collision user. */
+		collision_user.finish();
+#else
 		if (global_collision_log_enable)
 		{
 			match_assert(THIS_FILE, 4429, global_current_collision_user_depth > 1);
 			global_current_collision_user_depth--;
 		}
+#endif
 
 		if (object_index != NONE)
 		{

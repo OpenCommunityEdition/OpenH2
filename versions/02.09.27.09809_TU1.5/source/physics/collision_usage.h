@@ -77,6 +77,11 @@ enum
 
 /* ---------- macros */
 
+#ifdef OPENH2_NATIVE
+/* port: retain the original scope boundaries even if a query stops early. */
+#define collision_log_begin_user(file, line, user) c_collision_log_user collision_user(user)
+#define collision_log_end_user(file, line) collision_user.finish()
+#else
 #define collision_log_begin_user(file, line, user) \
 	if (global_collision_log_enable) \
 	{ \
@@ -89,6 +94,8 @@ enum
 		match_assert(file, line, global_current_collision_user_depth > 1); \
 		global_current_collision_user_depth--; \
 	}
+
+#endif
 
 #define collision_log_begin_function(function) \
 	do \
@@ -144,5 +151,39 @@ extern bool collision_log_extended;
 extern bool collision_log_render_enable;
 extern bool collision_log_time;
 extern bool collision_log_totals_only;
+
+#ifdef OPENH2_NATIVE
+/* port: an untracked query must not remove the caller's entry. */
+class c_collision_log_user
+{
+public:
+	explicit c_collision_log_user(short user) : m_depth(NONE)
+	{
+		if (global_collision_log_enable && VALID_INDEX(user, NUMBER_OF_COLLISION_USER_TYPES) &&
+			global_current_collision_user_depth > 0 && global_current_collision_user_depth < MAXIMUM_COLLISION_USER_STACK_DEPTH)
+		{
+			m_depth = global_current_collision_user_depth;
+			global_current_collision_users[global_current_collision_user_depth++] = user;
+		}
+	}
+
+	void finish()
+	{
+		if (m_depth != NONE)
+		{
+			global_current_collision_user_depth = m_depth;
+			m_depth = NONE;
+		}
+	}
+
+	~c_collision_log_user()
+	{
+		finish();
+	}
+
+private:
+	short m_depth;
+};
+#endif
 
 #endif // __COLLISION_USAGE_H__
