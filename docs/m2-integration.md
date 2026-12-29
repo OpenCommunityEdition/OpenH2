@@ -69,8 +69,8 @@ game and verify hardening on the final packages.
 3. Inspect `link.unresolved` by exact linker name. Each entry lists the
    compiled callers, a readable label and candidate definitions from the
    TU source. A candidate can be blocked or have a different signature.
-   For example, the first call in `main` is `system_debug_memory_internal`
-   from [debug memory](../versions/02.09.27.09809_TU1.5/source/cseries/debug_memory.cpp#L1062).
+   For example, the game still needs `main_loop`. The first Debug call,
+   [`system_debug_memory_internal`](#tu-debug-memory), now resolves.
    CI rejects newly missing [entry symbols](../port/tests/tu_entry_gaps.txt)
    by exact spelling, a blocked entry, a duplicate symbol or an unexpected
    linker error. Remove recovered names after checking both reports.
@@ -137,7 +137,7 @@ this allocation and disposal inside the sound observer. Reusing the block
 for a 17-byte request clears all 204 bytes only when requested. Other
 objects go to the default allocator.
 
-In Release, [debug_memory.h](../versions/02.09.27.09809_TU1.5/source/cseries/debug_memory.h#L39-L41)
+In Release, [debug_memory.h](../versions/02.09.27.09809_TU1.5/source/cseries/debug_memory.h#L40-L42)
 routes the default calls directly to `XMemAllocDefault`, `XMemFreeDefault`
 and `XMemSizeDefault`. Their TU map symbols end in `@8` for two four-byte
 arguments. The Debug test still observes the tracking calls. DirectSound
@@ -161,6 +161,33 @@ map live. It verifies release and rejection when the full 16 MiB cannot
 fit. With bit 30 set, the TU executable cleared the requested bytes
 on a simulated physical allocation. Fresh host mappings already supply
 zeroed pages, including for read-only access. Physical device access and Xbox kernel placement remain unverified.
+
+### TU debug memory
+
+The [Debug test](../port/tests/tu_debug_memory.cpp) in
+`python port/build.py game --report-only --check-release` links the full
+[TU tracker](../versions/02.09.27.09809_TU1.5/source/cseries/debug_memory.cpp#L1134),
+constant pool, hash table, runtime state and native allocation services.
+It supplies the clock and OS byte counts and observes thread startup and
+profiling. Release callers keep the original macros and skip tracking.
+
+In the TU executable replay, available memory fell from 4,096 to 3,072
+bytes. The engine had already counted 128 on the heap and 256 outside it.
+Only the remaining 640 became an exit record. The desktop test produces
+those totals with `debug_malloc` and `XMemAlloc_Internal`. A worker allocates
+and frees another block without entering the main thread’s totals. A TU
+replay of all 256 IDs identified the named allocators at 0x80 through 0x8D.
+
+The test checks two reports in a temporary private utility directory.
+The [file service](../port/src/files/utility_drive.cpp) opens only
+`heap_dump.txt` for this request. Without a mount it returns no file.
+Native builds keep reports local and exclude them from upload.
+
+After client allocations are freed, `cseries_dispose` drops the exit
+record. The test then calls `debug_memory_manager_dispose` to release
+the tracking table, strings and reserve before starting again. The TU
+shell does not call that last function. Verify final cleanup with real
+clients, faults and restart in the linked game.
 
 ### TU system services
 

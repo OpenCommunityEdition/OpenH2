@@ -1,16 +1,9 @@
-windows ?XMemAlloc_Internal@@YAPAXKK@Z
-windows ?XMemFree_Internal@@YAXPAXK@Z
-windows ?XMemSize_Internal@@YAKPAXK@Z
-windows ?debug_track_nonheap_alloc@@YAXPBXIW4debug_memory_type@@PBDJ222@Z
 windows ?main_halt_and_catch_fire@@YAXXZ
 windows ?main_loop@@YAXXZ
 windows ?rasterizer_preinitialize@@YA_NXZ
-windows ?system_debug_memory_internal@@YAXPBD0J@Z
 windows ?voice_memory_allocate@@YAPAXKU_XALLOC_ATTRIBUTES@@@Z
 windows ?voice_memory_free@@YAXPAXU_XALLOC_ATTRIBUTES@@@Z
 windows ?voice_memory_size@@YAKPAXU_XALLOC_ATTRIBUTES@@@Z
 linux _Z24main_halt_and_catch_firev
 linux _Z24rasterizer_preinitializev
-linux _Z25debug_track_nonheap_allocPKvj17debug_memory_typePKclS3_S3_S3_
-linux _Z28system_debug_memory_internalPKcS0_l
 linux _Z9main_loopv

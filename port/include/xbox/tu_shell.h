@@ -10,9 +10,21 @@ enum
 {
 	ERROR_SUCCESS = 0,
 	LDT_TITLE = 0,
+	/* TU xbox_allocator_type names for bits 16..23. */
+	eXALLOCAllocatorId_D3D8 = 0x80,
+	eXALLOCAllocatorId_D3DX8 = 0x81,
 	eXALLOCAllocatorId_DSOUND = 0x82,
+	eXALLOCAllocatorId_XAPI = 0x83,
+	eXALLOCAllocatorId_XACT = 0x84,
+	eXALLOCAllocatorId_XBOXKERNEL = 0x85,
+	eXALLOCAllocatorId_XBDM = 0x86,
+	eXALLOCAllocatorId_XGRAPHICS = 0x87,
+	eXALLOCAllocatorId_XONLINE = 0x88,
 	eXALLOCAllocatorId_XVOICE = 0x89,
 	eXALLOCAllocatorId_XHV = 0x8a,
+	eXALLOCAllocatorId_USB = 0x8b,
+	eXALLOCAllocatorId_XMV = 0x8c,
+	eXALLOCAllocatorId_SHADERCOMPILER = 0x8d,
 	XALLOC_ALIGNMENT_16 = 4
 };
 
