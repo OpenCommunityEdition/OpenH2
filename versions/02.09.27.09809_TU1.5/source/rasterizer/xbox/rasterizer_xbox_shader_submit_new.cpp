@@ -2261,6 +2261,15 @@ static s_shader_postprocess_implementation const *shader_level_of_detail_get_imp
 	return TAG_BLOCK_GET_ELEMENT(&shader_level_of_detail->implementations, pass->implementations.start_index + implementation_index, s_shader_postprocess_implementation);
 }
 
+#ifdef OPENH2_NATIVE
+/* port: the pass stores the pixel shader on a two-byte boundary. */
+static void copy_pixel_shader(D3DPIXELSHADERDEF *shader, s_shader_pass_postprocess_implementation_new const *implementation)
+{
+	static_assert(sizeof(*shader) <= sizeof(implementation->pixel_shader));
+	csmemcpy(shader, implementation->pixel_shader, sizeof(*shader));
+}
+#endif
+
 void c_shader_submission_interface_new::submit(long shader_index, long level_of_detail, long layer_index, long pass_index, long implementation_index, real lod_screen_pixels)
 {
 	s_shader_pass_postprocess_definition_new const *pass_definition = shader_get_pass_postprocess_definition(shader_index, level_of_detail, layer_index, pass_index);
@@ -2344,7 +2353,12 @@ void c_shader_submission_interface_new::submit(long shader_index, long level_of_
 
 		if (m_shader_pass_implementation->ps_fragments.count == 0)
 		{
+#ifdef OPENH2_NATIVE
+			/* port: copy the complete shader from the packed pass. */
+			copy_pixel_shader(&m_pixel_shader, m_shader_pass_implementation);
+#else
 			m_pixel_shader = *(D3DPIXELSHADERDEF const *)&m_shader_pass_implementation->pixel_shader;
+#endif
 		}
 		else
 		{
@@ -4276,10 +4290,9 @@ void c_shader_submission_interface_new::build_pixel_shader()
 	bool has_final_combiner = false;
 
 #ifdef OPENH2_NATIVE
-	/* port: the pass stores the pixel shader on a two-byte boundary. */
+	/* port: read only the shared settings from the packed pass. */
 	D3DPIXELSHADERDEF pixel_shader;
-	static_assert(sizeof(pixel_shader) <= sizeof(m_shader_pass_implementation->pixel_shader));
-	csmemcpy(&pixel_shader, m_shader_pass_implementation->pixel_shader, sizeof(pixel_shader));
+	copy_pixel_shader(&pixel_shader, m_shader_pass_implementation);
 	m_pixel_shader.PSTextureModes = pixel_shader.PSTextureModes;
 	m_pixel_shader.PSInputTexture = pixel_shader.PSInputTexture;
 	m_pixel_shader.PSDotMapping = pixel_shader.PSDotMapping;

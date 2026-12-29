@@ -95,10 +95,15 @@ struct c_shader_submission_interface_new
 		restored++;
 	}
 	void build_pixel_shader();
-	void submit(long, long, long, long, long, float) { build_pixel_shader(); }
+	void submit(long, long, long, long, long, float);
 	void submit_pixel_constants(s_tag_block_index const &);
 };
 """,
+            section(submit, "static void copy_pixel_shader("),
+            "void c_shader_submission_interface_new::submit(long, long, long, long, long, float) {",
+            section(submit, "\t\tif (m_shader_pass_implementation->ps_fragments.count == 0)",
+                    "\n\t\t\tbuild_pixel_shader();\n\t\t}"),
+            "}",
             section(submit, "inline void c_shader_submission_interface_new::reset()"),
             section(submit, "static void check_pixel_shader("),
             section(submit, "static void check_pixel_constant_stage("),
@@ -128,6 +133,7 @@ int main()
 	shader.PSTextureModes = 11;
 	shader.PSInputTexture = 22;
 	shader.PSDotMapping = 33;
+	shader.PSFinalCombinerConstant1 = 44;
 	memcpy(impl.pixel_shader, &shader, sizeof(shader));
 	impl.ps_fragments = {0, 2};
 	tags.fragments[0] = {NONE, {0, 1}};
@@ -141,6 +147,7 @@ int main()
 	view.build_pixel_shader();
 	assert(view.m_pixel_shader.PSTextureModes == 11 && view.m_pixel_shader.PSInputTexture == 22);
 	assert(view.m_pixel_shader.PSDotMapping == 33 && view.m_pixel_shader.PSCombinerCount == 7);
+	assert(view.m_pixel_shader.PSFinalCombinerConstant1 == 0);
 	view.m_switch_externs[0] = 1;
 	view.build_pixel_shader();
 	assert(view.m_pixel_shader.PSCombinerCount == 8 && view.m_pixel_shader.PSFinalCombinerConstant0 == 42);
@@ -175,6 +182,8 @@ int main()
 	gpu.reset();
 	assert(restored == 1 && !gpu.m_shader_pass_implementation);
 	impl.ps_fragments.count = 0;
+	view.submit(0, 0, 0, 0, 0, 0);
+	assert(!memcmp(&view.m_pixel_shader, &shader, sizeof(shader)));
 	mapping.combiner_stage_index = 0;
 	view.submit_pixel_constants({0, 1});
 	assert(view.m_pixel_shader.PSConstant0[0] == 17);
