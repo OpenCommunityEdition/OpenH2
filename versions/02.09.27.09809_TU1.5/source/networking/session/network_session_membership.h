@@ -104,6 +104,45 @@ struct s_network_session_membership
 
 /* ---------- code */
 
+#ifdef OPENH2_NATIVE
+/* port: verify the peer and player tables agree before using an established roster. */
+inline bool network_session_membership_players_valid(s_network_session_membership const *membership, long local_peer_index)
+{
+	if (!membership || membership->peer_count <= 0 || membership->peer_count > k_network_maximum_machines_per_session ||
+		local_peer_index < 0 || local_peer_index >= membership->peer_count)
+		return false;
+
+	long player_count = 0;
+	dword player_valid_flags = 0;
+	for (long peer_index = 0; peer_index < membership->peer_count; peer_index++)
+	{
+		s_network_session_peer const *peer = &membership->peers[peer_index];
+		long peer_player_count = 0;
+		for (long user_index = 0; user_index < k_number_of_users; user_index++)
+		{
+			long player_index = peer->user_player_indices[user_index];
+			if (player_index != NONE)
+			{
+				if (player_index < 0 || player_index >= k_network_maximum_players_per_session ||
+					!TEST_BIT(membership->player_valid_flags, player_index))
+					return false;
+
+				s_network_session_player const *player = &membership->players[player_index];
+				if (player->peer_index != peer_index || player->peer_user_index != user_index)
+					return false;
+
+				player_valid_flags |= FLAG(player_index);
+				peer_player_count++;
+			}
+		}
+		if (peer_player_count != peer->player_count)
+			return false;
+		player_count += peer_player_count;
+	}
+	return player_count == membership->player_count && player_valid_flags == membership->player_valid_flags;
+}
+#endif
+
 /* Xbox Live carries host-ban status in the high bit of the upstream estimate. */
 inline bool network_session_peer_get_host_banned(long estimated_upstream_bandwidth_bps)
 {

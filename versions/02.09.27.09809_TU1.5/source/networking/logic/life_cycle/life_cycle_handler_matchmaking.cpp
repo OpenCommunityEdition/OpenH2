@@ -1514,11 +1514,25 @@ void c_life_cycle_state_handler_matchmaking::check_join_remote_group()
 				long local_player_experience[k_number_of_users];
 				s_transport_secure_nonce party_nonce;
 
+#ifdef OPENH2_NATIVE
+				/* port: use the current squad roster for all three join arrays. */
+				if (!network_session_membership_players_valid(squad_membership, local_peer_index))
+					return;
+#endif
 				for (long player_index = 0; player_index < k_maximum_players; player_index++)
 				{
 					if (TEST_BIT(squad_membership->player_valid_flags, player_index) &&
 						squad_membership->players[player_index].peer_index == local_peer_index)
 					{
+#ifdef OPENH2_NATIVE
+						/* port: wait for membership to catch up after sign-out or a user change. */
+						s_player_identifier identifier;
+						s_network_session_player const *player = &squad_membership->players[player_index];
+						if (local_player_count >= k_number_of_users ||
+							!network_session_interface_get_local_user_identifier(player->peer_user_index, &identifier) ||
+							csmemcmp(&identifier, &player->player_identifier, sizeof(identifier)) != 0)
+							return;
+#endif
 						match_assert(THIS_FILE, 1794, local_player_count<k_number_of_users);
 						local_player_ids[local_player_count] = squad_membership->players[player_index].player_identifier;
 						local_player_skill_levels[local_player_count] = NONE;

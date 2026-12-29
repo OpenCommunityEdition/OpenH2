@@ -1958,6 +1958,11 @@ void network_session_update_properties(
 		long local_peer_index;
 		s_network_session_membership const *membership = session->get_session_membership(&local_peer_index, NULL);
 
+#ifdef OPENH2_NATIVE
+		/* port: only sample connectivity and update users for a consistent session. */
+		if (!network_session_membership_players_valid(membership, local_peer_index))
+			return;
+#endif
 		match_assert(THIS_FILE, 2242, membership);
 		match_assert(THIS_FILE, 2243, local_peer_index>=0 && local_peer_index<membership->peer_count);
 
