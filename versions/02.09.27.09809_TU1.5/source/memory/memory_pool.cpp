@@ -188,7 +188,8 @@ void memory_pool_initialize(s_memory_pool *pool, char const *name, long size, c_
 	pool->last_block = NULL;
 	pool->doesnt_track_references = false;
 	pool->can_allocate_from_anywhere_in_the_pool = false;
-#ifdef DEBUG
+#if defined(DEBUG) || defined(OPENH2_NATIVE)
+	/* port: TU includes the extra header in block addresses, sizes and pool capacity. */
 	pool->debug = true;
 
 	csmemset(pool->base_address, k_uninitialized_pool_fill, pool->size);
@@ -335,7 +336,8 @@ void memory_pool_block_free(s_memory_pool *pool, void **reference)
 		pool->last_block = block->previous_block;
 	}
 
-#ifdef DEBUG
+#if defined(DEBUG) || defined(OPENH2_NATIVE)
+	/* port: preserve TU's freed block contents across native builds. */
 	csmemset(memory_pool_block_get_base(pool, block), k_freed_block_fill, block->size);
 #endif
 
@@ -665,7 +667,8 @@ static s_memory_pool_block *memory_pool_block_initialize(s_memory_pool *pool, vo
 		next_block->previous_block = new_block;
 	}
 
-#ifdef DEBUG
+#if defined(DEBUG) || defined(OPENH2_NATIVE)
+	/* port: new native blocks must start with the same bytes as TU. */
 	csmemset(&new_block[1], k_allocated_block_fill, new_block->size - memory_pool_block_sizeof(pool));
 #endif
 
