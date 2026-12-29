@@ -13,19 +13,33 @@
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "shell/shell.h"
 #include "shell/shell_xbox.h"
+#include "sound/sound_manager_internals.h"
 #include "sound/sound_xbox_shell.h"
 #include "xbox/physical_memory.h"
 #include "xbox/physical_pages.h"
 #include "xbox/tu_shell.h"
-#include "tu_memset.inc"
-#include "tu_strings.inc"
-
 #include <stdarg.h>
 #include <stdio.h>
+#ifndef _WIN32
+#define _vsnprintf vsnprintf
+#endif
+#include "tu_memset.inc"
+#include "tu_memcpy.inc"
+#include "tu_strings.inc"
+#include "tu_system.inc"
+#include "tu_data.inc"
 
 /* ---------- constants */
 
 #define CHECK(test) do { if (!(test)) { fprintf(stderr, "line %d failed: %s\n", __LINE__, #test); exit(1); } } while (0)
+
+/* The array has a 76-byte header and twelve in-use words after the records. */
+enum
+{
+	k_sound_array_end = 220 + 76 + 384 * 188 + 12 * 4,
+	k_sound_memory_offset = (k_sound_array_end + 15) & ~15,
+	k_sound_memory_end = k_sound_memory_offset + 204
+};
 
 /* ---------- globals */
 
@@ -86,10 +100,14 @@ OBSERVE(font_dispose)
 OBSERVE(async_dispose)
 #undef OBSERVE
 
-/* The complete runtime state object also defines two factories outside this test. */
-c_no_allocation *g_no_allocation;
-long data_allocation_size(long, long, long) { abort(); }
-void data_initialize(s_data_array *, char const *, long, long, long, c_allocation_base *) { abort(); }
+/* Runtime sound arrays are unprotected and profiling is off during startup. */
+struct profile_section;
+bool profile_global_enable = false;
+void profile_enter_private(profile_section *) { abort(); }
+void profile_exit_private(profile_section *) { abort(); }
+void memory_set_protection(void *, long, e_memory_protection) { abort(); }
+
+/* No runtime pool is created by this caller. */
 long memory_pool_allocation_size(long) { abort(); }
 void memory_pool_initialize(s_memory_pool *, char const *, long, c_allocation_base *) { abort(); }
 
@@ -407,14 +425,29 @@ void sound_initialize(void)
 	long size;
 	byte const *base = (byte const *)runtime_state_get_buffer_address(&size);
 	CHECK(base && size == 220);
+	s_data_array *sources = runtime_state_data_new("sound sources", MAXIMUM_SOUNDS_PER_MAP, sizeof(sound_datum));
+	CHECK((byte *)sources == base + 220 && sources->allocation == g_no_allocation);
+	CHECK(sources->maximum_count == 384 && sources->size == 188 && !sources->valid);
+	CHECK(sources->data == (byte *)sources + 76);
+	CHECK((byte *)sources->in_use_bit_vector == (byte *)sources->data + 384 * 188);
+	data_make_valid(sources);
+	long index = datum_new(sources);
+	CHECK((unsigned long)index == 0xef730000UL && datum_get(sources, index) == sources->data);
+	datum_delete(sources, index);
+	index = datum_new(sources);
+	CHECK((unsigned long)index == 0xef740000UL && sources->actual_count == 1);
+	datum_delete(sources, index);
+	data_make_invalid(sources);
+	CHECK(!sources->valid && !sources->actual_count);
+	CHECK(runtime_state_get_buffer_address(&size) == base && size == k_sound_array_end);
 	shell_sound_memory_initialize();
 #ifdef OPENH2_TEST_RESTART
 	check_default_allocations();
 #endif
-	CHECK(runtime_state_get_buffer_address(&size) == base && size == 428);
+	CHECK(runtime_state_get_buffer_address(&size) == base && size == k_sound_memory_end);
 	DWORD flags = 0x04820001;
 	byte *block = (byte *)XMemAlloc(204, flags);
-	CHECK(block == base + 224 && XMemSize(block, flags) == 204);
+	CHECK(block == base + k_sound_memory_offset && XMemSize(block, flags) == 204);
 	memset(block, 37, 204);
 #ifndef DEBUG
 	CHECK(!XMemAlloc(17, flags | 0x40000000));
@@ -545,6 +578,10 @@ int main(int argc, char **argv)
 	/* The reservation happens before the TU shell fault boundary. */
 	CHECK(physical_pages_allocate(occupied, k_physical_memory_page_size, true));
 	*occupied = 37;
+#ifdef __linux__
+	CHECK(!IsBadReadPtr(occupied, k_physical_memory_page_size));
+	CHECK(IsBadReadPtr(occupied, UINT_MAX));
+#endif
 	expect_collision = true;
 	try
 	{
@@ -556,6 +593,9 @@ int main(int argc, char **argv)
 		CHECK(code == NONE && !expect_collision && !XQueryMemoryProtect(occupied) && *occupied == 37);
 	}
 	CHECK(physical_pages_free(occupied, k_physical_memory_page_size));
+#ifdef __linux__
+	CHECK(IsBadReadPtr(occupied, k_physical_memory_page_size));
+#endif
 #else
 	if (argc == 2 && !strcmp(argv[1], "occupied"))
 	{
@@ -588,7 +628,7 @@ int main(int argc, char **argv)
 	{
 		CHECK(value == 1 && !halted && next_call == 15);
 		long size;
-		CHECK(runtime_state_get_buffer_address(&size) && size == 428);
+		CHECK(runtime_state_get_buffer_address(&size) && size == k_sound_memory_end);
 		runtime_state_shell_dispose();
 		check_runtime_disposed();
 		CHECK(physical_memory_get_remaining() && XQueryMemoryProtect((void *)0x80061000) == PAGE_READONLY);

@@ -342,6 +342,12 @@ and 1/1 standalone. The downstream `input/input_abstraction.cpp` counts
 `input_abstraction_update` references the local [one_over_short_max](../versions/02.09.27.09809/source/input/input_abstraction.cpp#L89)
 instead of `__real@38000100`. The local constant has bits `0x38000100`.
 
+At `620d4bc3`, the [TU sound manager](../versions/02.09.27.09809_TU1.5/source/sound/sound_manager.cpp)
+matched 211/211 in the project report and 204/211 standalone. All seven
+standalone differences refer to [k_valid_real_epsilon](../versions/02.09.27.09809_TU1.5/source/math/real_math.h#L43)
+instead of `__real@3a83126f`. The compiled constant has bits `0x3a83126f`.
+Keep the standalone result separate from the strict TU executable check.
+
 ### Reproduce the complete check
 
 Follow the [Phase 1 requirements](phase-1.md#matching-dependencies-and-native-builds).

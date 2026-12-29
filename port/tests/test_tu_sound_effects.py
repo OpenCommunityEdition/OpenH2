@@ -25,8 +25,8 @@ typedef unsigned char byte;
 typedef unsigned long dword;
 typedef float real;
 typedef long string_id;
-typedef int _DSFX_EFFECT_TYPE;
 """,
+            section(types, "enum _DSFX_EFFECT_TYPE : int", ";"),
             section("cseries/cseries.h", "#define ENUM_PREFIX_INCREMENT(", "\n\n"),
             section("cseries/cseries.h", "inline unsigned long align_up(unsigned long value, long alignment_bits)\n{"),
             section("tag_files/tag_groups.h", "struct tag_block\n", "\n};"),
@@ -40,6 +40,8 @@ typedef int _DSFX_EFFECT_TYPE;
             section(sound, "unsigned long c_platform_sound_dsp_effect_iterator::get_sound_effect_size("),
             section(sound, "void c_platform_sound_dsp_effect_iterator::next("),
             r"""
+static_assert(sizeof(s_dsound_effect_high_level_definition) == 0x34);
+static_assert(offsetof(s_dsound_effect_high_level_definition, parameters) == 4);
 inline ENUM_PREFIX_INCREMENT(e_platform_sound_effect_speaker_type)
 static struct
 {
