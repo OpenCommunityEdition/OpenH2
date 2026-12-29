@@ -23,6 +23,7 @@
 #include "xbox/tu_shell.h"
 #include "xbox/tu_system.h"
 #include "xbox/memory_dump.h"
+#include <stdexcept>
 #define GetCurrentThreadId system_thread_id
 #define OutputDebugStringA system_output_debug_string
 #else
@@ -163,7 +164,12 @@ static char const *xbox_allocator_type(unsigned long allocator_id, unsigned long
 
 /* ---------- globals */
 
+#ifdef OPENH2_NATIVE
+/* port: a returning launch needs the same initial state as a new process. */
+static s_debug_memory_globals const k_initial_debug_memory_globals =
+#else
 static s_debug_memory_globals debug_memory_globals =
+#endif
 {
 	DEBUG_MEMORY_GLOBALS_SIGNATURE,
 	0,
@@ -181,6 +187,12 @@ static s_debug_memory_globals debug_memory_globals =
 	NULL,
 	DEBUG_MEMORY_GLOBALS_SIGNATURE
 };
+
+#ifdef OPENH2_NATIVE
+/* port: the first sample belongs to the current launch. */
+static s_debug_memory_globals debug_memory_globals = k_initial_debug_memory_globals;
+static __int64 initial_time = NONE;
+#endif
 
 static s_constant_pool *g_debug_memory_constant_strings = NULL;
 static c_hash_table<s_pointer_header *, void> g_nonheap_table;
@@ -213,6 +225,13 @@ void debug_memory_manager_initialize(void)
 
 void debug_memory_manager_dispose(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: a rejected or interrupted shell can skip cseries_dispose.
+	   Live clients still need the strings and the resource table. */
+	debug_memory_free_for_exit();
+	if (debug_memory_globals.header_queue)
+		throw std::logic_error("debug memory still has live clients");
+#endif
 	constant_pool_dispose(g_debug_memory_constant_strings);
 #ifdef OPENH2_NATIVE
 	/* port: the desktop process can start the manager again before static destruction. */
@@ -221,6 +240,12 @@ void debug_memory_manager_dispose(void)
 		g_nonheap_table.dispose(THIS_FILE, __LINE__);
 #endif
 	debug_memory_free_emergency_reserve();
+#ifdef OPENH2_NATIVE
+	/* port: clear the diagnostic counters and consumer after the last free. */
+	debug_memory_globals = k_initial_debug_memory_globals;
+	xbox_memory_consumer_end();
+	initial_time = NONE;
+#endif
 }
 
 static void debug_memory_free_emergency_reserve(void)
@@ -1133,7 +1158,10 @@ void check_memory_status(memory_status *status, char const *string)
 
 void system_debug_memory_internal(char const *place, char const *source_file, long source_line)
 {
+#ifndef OPENH2_NATIVE
+	/* port: desktop disposal resets the first sample before another launch. */
 	static __int64 initial_time = NONE;
+#endif
 	static FILE *stream = NULL;
 	static s_system_memory_information start_memory;
 	bool write_to_file = false;

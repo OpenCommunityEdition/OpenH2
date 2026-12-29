@@ -3,7 +3,7 @@
 **Build the desktop game from [TU 1.5 Debug](phase-1.md#establish-the-reference).**
 The [R3 audit](m0-retail.md#r3--tu-behaviour-with-retail-data) exercises the
 TU executable with retail data. Both desktops in native Debug compile the
-[entry unit](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L47-L98)
+[entry unit](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L47-L102)
 and run LLD. Missing definitions prevent a game executable. Track the remaining [work packages](phase-1.md#m2-work-packages).
 
 ## Native game target
@@ -166,7 +166,7 @@ zeroed pages, including for read-only access. Physical device access and Xbox ke
 
 The [Debug test](../port/tests/tu_debug_memory.cpp) in
 `python port/build.py game --report-only --check-release` links the full
-[TU tracker](../versions/02.09.27.09809_TU1.5/source/cseries/debug_memory.cpp#L1134),
+[TU tracker](../versions/02.09.27.09809_TU1.5/source/cseries/debug_memory.cpp#L1159),
 constant pool, hash table, runtime state and native allocation services.
 It supplies the clock and OS byte counts and observes thread startup and
 profiling. Release callers keep the original macros and skip tracking.
@@ -184,10 +184,21 @@ The [file service](../port/src/files/utility_drive.cpp) opens only
 Native builds keep reports local and exclude them from upload.
 
 After client allocations are freed, `cseries_dispose` drops the exit
-record. The test then calls `debug_memory_manager_dispose` to release
-the tracking table, strings and reserve before starting again. The TU
-shell does not call that last function. Verify final cleanup with real
-clients, faults and restart in the linked game.
+record on a normal shutdown. A rejected or interrupted shell can skip
+that call. On desktop, when `system_exit` returns, the Debug entry calls
+`debug_memory_manager_dispose` to release any remaining exit records,
+the tracking table, strings and reserve. It refuses to release the table
+while a client still owns a block. A new launch samples the clock and
+memory again.
+
+The same test links the callable TU entry and shell for seven launches.
+It checks the executable and runtime buffer totals through normal exit,
+readiness rejection and three caught faults. The [shared call order](../port/tests/tu_shell_calls.h)
+selects faults during sound startup, the loop and sound disposal. A
+propagated loop exception leaves cleanup to the caller before a final
+normal launch. The test observes halt calls and supplies device and
+loop callbacks. Verify cleanup with active workers and real halt
+handling in the linked game.
 
 ### TU system services
 
@@ -293,7 +304,7 @@ Platform locale selection and other format conversions need separate checks.
 
 Run `python port/build.py game --report-only --check-release` to exercise both modes.
 The driver builds one extra [entry test](../port/tests/tu_entry.cpp) per mode.
-Only the extra copy of [the TU entry](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L47-L98)
+Only the extra copy of [the TU entry](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L47-L102)
 has a callable name. Debug runs 12 launches in one process. Release runs
 the occupied-page case in a separate process before the other 11 launches.
 The game inventory and the four standalone launches still use the original
@@ -1100,7 +1111,7 @@ establish crash recovery on Xbox hardware.
 
 ### Remaining checks
 
-Follow the [TU entry point](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L47-L98),
+Follow the [TU entry point](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L47-L102),
 [shell](../versions/02.09.27.09809_TU1.5/source/shell/shell.cpp#L47-L107)
 and [main loop](../versions/02.09.27.09809_TU1.5/source/main/main.cpp#L135).
 Use the [TU startup replay](m0-retail.md#repeat-the-tu-checks)
