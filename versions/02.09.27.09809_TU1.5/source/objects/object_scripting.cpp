@@ -148,6 +148,12 @@ static bool object_scripting_get_function_variable(long object_index, string_id 
 
 void object_scripting_set_function_variable(long object_index, string_id function_variable_string, real value, real interpolation_time_in_ticks)
 {
+#ifdef OPENH2_NATIVE
+	/* port: the script's object must still belong to this map. */
+	if (!g_object_scripting_state || !g_object_scripting_state->map_initialized ||
+		!object_try_and_get_unsafe_and_verify_type(object_index, _object_mask_all))
+		return;
+#endif
 	match_assert(THIS_FILE, 169, g_object_scripting_state!=NULL);
 	match_assert(THIS_FILE, 170, g_object_scripting_state->map_initialized);
 
@@ -182,6 +188,11 @@ void object_scripting_set_function_variable(long object_index, string_id functio
 
 			if (working_variable_index == NONE)
 			{
+#ifdef OPENH2_NATIVE
+				/* port: keep the current owners if there is no replacement slot. */
+				if (oldest_variable_index == NONE)
+					return;
+#endif
 				working_variable_index = oldest_variable_index;
 				error(_error_category_objects, _error_silent, "ran out of object scripting function variables.  Had to throw one out to make room for vairiable for object %s", object_describe(object_index));
 			}
