@@ -76,14 +76,27 @@ struct c_network_session
 	s_local_session_peer peers[k_network_maximum_machines_per_session];
 	struct { long update_number; } m_session_parameters;
 	long m_local_state, m_local_peer_index, m_session_host_peer_index, m_session_id, m_session_host_transition_peer_index;
-	long sent, retained;
+	long sent, retained, leaves;
 	bool established() { return true; }
 	bool is_host() { return true; }
 	s_local_session_peer *get_local_peer(long index) { return &peers[index]; }
 	void send_message_to_all_peers(long, long, long, void *) { sent++; }
 	void send_message_to_peer(long, long, long, long, void *) { assert(false); }
-	void change_local_state_host_established() { retained++; }
-	void initiate_leave_protocol(bool) { assert(false); }
+	void change_local_state_host_established()
+	{
+		m_local_state_data = {};
+		m_local_state = NONE;
+		retained++;
+	}
+	void initiate_leave_protocol(bool leave) { assert(leave && m_local_state == NONE); leaves++; }
+	void begin_handoff(bool leaving, dword eligible)
+	{
+		m_local_state = _network_session_state_host_handoff;
+		m_local_state_data = {};
+		m_local_state_data.host_handoff.host_leaving = leaving;
+		m_local_state_data.host_handoff.handoff_eligable_peer_mask = eligible;
+		m_local_state_data.host_handoff.handoff_peer_index = NONE;
+	}
 	void handoff_remove_peer_from_consideration(long) { assert(false); }
 	void idle_host_handoff();
 };
@@ -102,31 +115,30 @@ int main()
 		peer.properties.connectivity.connectivity_mask = MASK(k_network_maximum_machines_per_session);
 	}
 	roster.peer_count = k_network_maximum_machines_per_session;
-	handoff.handoff_peer_index = NONE;
-	handoff.handoff_eligable_peer_mask = MASK(roster.peer_count) & ~FLAG(0);
-	handoff.handoff_randomize_selection = true;
+	session.begin_handoff(false, MASK(roster.peer_count) & ~FLAG(0));
 	roster.peer_count++;
 	session.idle_host_handoff();
+	assert(!session.sent && !session.retained && !session.leaves);
+
 	roster.peer_count -= 2;
 	session.idle_host_handoff();
+	assert(session.retained == 1 && !session.leaves && !session.sent);
+	session.begin_handoff(true, 0);
 	handoff.handoff_peer_index = roster.peer_count;
-	handoff.handoff_eligable_peer_mask = 0;
 	session.idle_host_handoff();
-	assert(!session.sent && !tied && !session.retained);
+	assert(session.retained == 2 && session.leaves == 1 && !session.sent);
 
 	roster.peer_count++;
-	handoff.handoff_peer_index = NONE;
-	handoff.handoff_eligable_peer_mask = MASK(roster.peer_count) & ~FLAG(0);
+	session.begin_handoff(false, MASK(roster.peer_count) & ~FLAG(0));
+	handoff.handoff_randomize_selection = true;
 	session.idle_host_handoff();
 	assert(tied == roster.peer_count && session.sent == 1 && handoff.handoff_peer_index == tied - 1);
 
-	handoff = {};
-	handoff.handoff_peer_index = NONE;
-	handoff.handoff_eligable_peer_mask = FLAG(2) | FLAG(5);
+	session.begin_handoff(false, FLAG(2) | FLAG(5));
 	session.idle_host_handoff();
-	assert(session.retained == 1 && session.sent == 1);
+	assert(session.retained == 3 && session.sent == 1 && session.leaves == 1);
 
-	handoff.host_leaving = true;
+	session.begin_handoff(true, FLAG(2) | FLAG(5));
 	session.idle_host_handoff();
 	assert(handoff.handoff_peer_index == 2 && session.sent == 2);
 }

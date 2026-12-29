@@ -8161,15 +8161,23 @@ void c_network_session::idle_host_handoff()
 	/* port: each current peer can contribute at most one candidate to the handoff. */
 	if (m_local_state != _network_session_state_host_handoff || !established() || !is_host() ||
 		!network_session_membership_players_valid(&m_session_membership, m_local_peer_index) ||
-		m_session_membership.peer_count <= 1 || m_session_host_peer_index != m_local_peer_index ||
-		(state_data->handoff_eligable_peer_mask & ~MASK(m_session_membership.peer_count)) ||
-		TEST_BIT(state_data->handoff_eligable_peer_mask, m_local_peer_index))
+		m_session_host_peer_index != m_local_peer_index)
 		return;
 
-	if (state_data->handoff_peer_index != NONE &&
-		(state_data->handoff_peer_index < 0 || state_data->handoff_peer_index >= m_session_membership.peer_count ||
-			state_data->handoff_peer_index == m_local_peer_index))
+	/* port: membership is locked, so abort a stale selection and honour a pending leave. */
+	long selected_peer_index = state_data->handoff_peer_index;
+	if (m_session_membership.peer_count <= 1 ||
+		(state_data->handoff_eligable_peer_mask & ~MASK(m_session_membership.peer_count)) ||
+		TEST_BIT(state_data->handoff_eligable_peer_mask, m_local_peer_index) ||
+		(selected_peer_index != NONE && (selected_peer_index < 0 ||
+			selected_peer_index >= m_session_membership.peer_count || selected_peer_index == m_local_peer_index)))
+	{
+		bool host_leaving = state_data->host_leaving;
+		change_local_state_host_established();
+		if (host_leaving)
+			initiate_leave_protocol(true);
 		return;
+	}
 #endif
 	match_assert(THIS_FILE, 10413, m_local_state==_network_session_state_host_handoff);
 	match_assert(THIS_FILE, 10416, is_host() && established());
