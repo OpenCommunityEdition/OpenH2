@@ -225,6 +225,12 @@ void visibility_build_region_from_projections(long projection_count, visibility_
 	region->cluster_count = 0;
 	region->volume_count = 0;
 
+#ifdef OPENH2_NATIVE
+	/* port: the camera supplies the seed. Portal destinations were checked on load. */
+	if (!global_structure_bsp || global_structure_bsp->clusters.count > MAXIMUM_CLUSTERS_PER_STRUCTURE ||
+		!VALID_INDEX(initial_cluster_index, global_structure_bsp->clusters.count))
+		initial_cluster_index = NONE;
+#endif
 	if (initial_cluster_index != NONE)
 	{
 		structure_bsp const *structure = global_structure_bsp_get();

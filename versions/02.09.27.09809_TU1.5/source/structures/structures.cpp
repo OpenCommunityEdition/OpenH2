@@ -159,6 +159,23 @@ short structure_clusters_in_bitvector(unsigned long const *cluster_bitvector, sh
 	return intersected_count;
 }
 
+#ifdef OPENH2_NATIVE
+/* port: a query may start outside the active BSP. Its portal links were checked on load. */
+static bool structure_cluster_index_valid(short cluster_index)
+{
+	return global_structure_bsp && global_structure_bsp->clusters.count <= MAXIMUM_CLUSTERS_PER_STRUCTURE &&
+		VALID_INDEX(cluster_index, global_structure_bsp->clusters.count);
+}
+
+/* port: collision and visibility share the current instance markers. */
+static bool structure_instanced_geometry_index_valid(short instanced_geometry_index)
+{
+	return global_structure_bsp &&
+		global_structure_bsp->instanced_geometry_instances.count <= k_maximum_instance_geometry_instances_per_structure_bsp &&
+		VALID_INDEX(instanced_geometry_index, global_structure_bsp->instanced_geometry_instances.count);
+}
+#endif
+
 short structure_clusters_in_sphere(short cluster_index, real_point3d const *position, real radius, short maximum_count, short *intersected_indices, short *out_actual_cluster_count)
 {
 	short intersected_count = 0;
@@ -167,6 +184,12 @@ short structure_clusters_in_sphere(short cluster_index, real_point3d const *posi
 	match_assert(THIS_FILE, 187, radius>=0.f);
 	match_assert(THIS_FILE, 188, maximum_count>0);
 	match_assert(THIS_FILE, 189, intersected_indices);
+
+#ifdef OPENH2_NATIVE
+	/* port: follow the empty query path for a missing cluster. */
+	if (!structure_cluster_index_valid(cluster_index))
+		cluster_index = NONE;
+#endif
 
 	if (cluster_index != NONE)
 	{
@@ -235,6 +258,15 @@ short structure_clusters_in_cone(short position_cluster_index, real_point3d cons
 {
 	short cluster_count = 0;
 
+#ifdef OPENH2_NATIVE
+	/* port: only mark and push a seed in this structure. */
+	if (!structure_cluster_index_valid(position_cluster_index))
+	{
+		if (out_actual_cluster_count)
+			*out_actual_cluster_count = 0;
+		return 0;
+	}
+#endif
 	structure_cluster_marker_begin();
 
 	{
@@ -298,6 +330,11 @@ void structure_cluster_marker_begin(void)
 
 bool structure_cluster_unmarked(short cluster_index)
 {
+#ifdef OPENH2_NATIVE
+	/* port: reject a marker outside the current structure. */
+	if (!structure_cluster_index_valid(cluster_index))
+		return false;
+#endif
 	match_assert(THIS_FILE, 337, structure_globals.cluster_marker_initialized);
 	match_assert(THIS_FILE, 338, cluster_index>=0 && cluster_index<MAXIMUM_CLUSTERS_PER_STRUCTURE);
 
@@ -313,6 +350,11 @@ bool structure_cluster_unmarked(short cluster_index)
 
 bool structure_cluster_mark(short cluster_index)
 {
+#ifdef OPENH2_NATIVE
+	/* port: reject a marker outside the current structure. */
+	if (!structure_cluster_index_valid(cluster_index))
+		return false;
+#endif
 	match_assert(THIS_FILE, 353, structure_globals.cluster_marker_initialized);
 	match_assert(THIS_FILE, 354, cluster_index>=0 && cluster_index<MAXIMUM_CLUSTERS_PER_STRUCTURE);
 
@@ -344,6 +386,11 @@ void structure_instanced_geometry_marker_begin(void)
 
 bool structure_instanced_geometry_unmarked(short instanced_geometry_index)
 {
+#ifdef OPENH2_NATIVE
+	/* port: reject a marker outside the current structure. */
+	if (!structure_instanced_geometry_index_valid(instanced_geometry_index))
+		return false;
+#endif
 	match_assert(THIS_FILE, 392, structure_globals.instanced_geometry_marker_initialized);
 	match_assert(THIS_FILE, 393, instanced_geometry_index>=0 && instanced_geometry_index<k_maximum_instance_geometry_instances_per_structure_bsp);
 
@@ -359,6 +406,11 @@ bool structure_instanced_geometry_unmarked(short instanced_geometry_index)
 
 bool structure_instanced_geometry_mark(short instanced_geometry_index)
 {
+#ifdef OPENH2_NATIVE
+	/* port: reject a marker outside the current structure. */
+	if (!structure_instanced_geometry_index_valid(instanced_geometry_index))
+		return false;
+#endif
 	match_assert(THIS_FILE, 408, structure_globals.instanced_geometry_marker_initialized);
 	match_assert(THIS_FILE, 409, instanced_geometry_index>=0 && instanced_geometry_index<k_maximum_instance_geometry_instances_per_structure_bsp);
 
