@@ -9,6 +9,11 @@
 #include "sound/sound_manager_internals.h"
 #include "sound/sound_playback_controller.h"
 #include "sound/sound_voice_manager.h"
+#include "tu_memset.inc"
+#include "tu_memcpy.inc"
+#include "tu_strings.inc"
+#include "tu_system.inc"
+#include "tu_data.inc"
 #undef THIS_FILE
 #include "tu_sound_startup.inc"
 
@@ -48,6 +53,8 @@ void system_debug_memory_internal(char const *, char const *, long line)
 	platform_ready = true;
 }
 #endif
+
+void memory_set_protection(void *, long, e_memory_protection) { abort(); }
 
 void system_exit(int) { CHECK(false); }
 void error(e_error_priority, char const *, ...) { CHECK(false); }

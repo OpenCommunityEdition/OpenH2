@@ -1,6 +1,14 @@
 /* ---------- headers */
 
+#ifdef OPENH2_NATIVE
+/* port: desktop services supply the console settings and page protection. */
+#include "xbox/system_pages.h"
+#include "xbox/tu_cseries.h"
+#include <stdexcept>
+#include <wctype.h>
+#else
 #include <xtl.h>
+#endif
 #include <ctype.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -10,10 +18,16 @@
 #include "cseries/allocation.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"
+#ifndef OPENH2_NATIVE
+/* port: the Xbox exception records require a kernel context. */
 #include "cseries/cseries_windows_debug.h"
+#endif
 #include "cseries/debug_memory.h"
 #include "cseries/profile.h"
+#ifndef OPENH2_NATIVE
+/* port: the native stack walker does not accept Xbox contexts. */
 #include "cseries/stack_walk_windows.h"
+#endif
 #include "cseries/threads.h"
 #include "editor/editor_stubs.h"
 #include "math/color_math.h"
@@ -190,7 +204,12 @@ void display_assert(char const *information, char const *file, long line, bool f
 		__asm popad
 #endif
 
+#ifdef OPENH2_NATIVE
+		/* port: capture the stack without raising an unhandled host exception. */
+		system_stack_dump(STACK_DUMP_EXCEPTION_CODE);
+#else
 		RaiseException(STACK_DUMP_EXCEPTION_CODE, 0, 0, NULL);
+#endif
 		handle_fatal_error(NONE, information);
 	}
 #ifndef OPENH2_NATIVE
@@ -499,7 +518,19 @@ int __cdecl cvsnzprintf(char *buffer, unsigned int size, char const *format, cha
 	match_assert(THIS_FILE, 651, format);
 	match_assert(THIS_FILE, 652, size > 0);
 
+#ifdef OPENH2_NATIVE
+	/* port: reject missing storage before reserving the terminator. */
+	if (!buffer || !format || !size)
+		return NONE;
+#endif
+#if defined(OPENH2_NATIVE) && defined(__linux__)
+	/* port: POSIX counts the terminator in the capacity and reports the full length on truncation. */
+	int chars_written = vsnprintf(buffer, size, format, arglist);
+	if (chars_written >= 0 && (unsigned int)chars_written >= size)
+		chars_written = NONE;
+#else
 	int chars_written = _vsnprintf(buffer, size - 1, format, arglist);
+#endif
 	buffer[size - 1] = '\0';
 
 	return chars_written;
@@ -590,7 +621,10 @@ char *strtok_debug(char *s, char const *delimiters)
 
 void memory_set_protection(void *address, long size, e_memory_protection protection)
 {
+#ifndef OPENH2_NATIVE
+	/* port: both kinds of desktop allocation can have the high bit set. */
 	bool physical = ((dword)address & PHYSICAL_ADDRESS_BIT) == PHYSICAL_ADDRESS_BIT;
+#endif
 
 	match_assert(THIS_FILE, 862, size >= 0);
 
@@ -602,6 +636,13 @@ void memory_set_protection(void *address, long size, e_memory_protection protect
 	match_assert(THIS_FILE, 869, (((long) address) & k_physical_memory_page_mask) == 0);
 	match_assert(THIS_FILE, 870, (size & k_physical_memory_page_mask) == 0);
 
+#ifdef OPENH2_NATIVE
+	/* port: TU requests read-only pages for both noaccess and readonly. */
+	if ((protection != _memory_protection_noaccess && protection != _memory_protection_readonly &&
+		protection != _memory_protection_readwrite) ||
+		!system_pages_protect(address, size, protection == _memory_protection_readwrite))
+		throw std::runtime_error("memory_set_protection failed");
+#else
 	if (physical)
 	{
 		dword physical_protection;
@@ -640,6 +681,7 @@ void memory_set_protection(void *address, long size, e_memory_protection protect
 		BOOL success = VirtualProtect(address, size, virtual_protection, &old_protection);
 		match_vassert(THIS_FILE, 911, success, "VirtualProtect failed");
 	}
+#endif
 }
 
 void *c_system_allocation::ALLOCATE(unsigned int size, char const *file, long line, char const *type, char const *subtype, char const *name)

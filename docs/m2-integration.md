@@ -103,7 +103,12 @@ The game link runs first. Test observers never resolve game dependencies.
   `OPENH2_LAUNCH_TITLE`. Only the exact `XDEMOS` title selects `xdemo `.
   A title of 3,071 bytes fits with a terminator. A 3,072-byte title fails.
   The next platform initialization clears the previous command line.
-  The test isolates TU Debug’s string and memory helpers from `cseries.cpp`.
+  The entry links the complete [TU cseries object](../versions/02.09.27.09809_TU1.5/source/cseries/cseries.cpp).
+  This includes the original string helpers, assertion display in Debug,
+  page protection, startup and disposal. The test observes threads,
+  profiling, memory tracking and the secondary drive mount. It supplies
+  console language and region inputs and observes the stack dump request.
+  The native game still needs those platform settings and diagnostics.
 - The test records startup and disposal order. Failed rasterizer readiness
   skips the loop. A C++ exception in the test loop enters a returning halt
   callback when `g_catch_exceptions` is true. Hardware faults stay with
@@ -236,6 +241,27 @@ native runtime storage. Both runs simulate cache and platform sound calls
 and supply a seed. The entry test still observes sound calls. Repeat
 with the real cache, clock and device before accepting [audio output](m0-mcpx.md#tu-debug-audio-decisions).
 
+### TU cseries checks
+
+Run `python port/build.py game --report-only --check-release`. The
+[entry test](../port/tests/tu_entry.cpp) uses the original `cseries_initialize`
+to request threads, initialize profiling, turn off profiling and request
+the secondary drive. The test supplies a failed mount and checks that
+startup continues. On a normal shutdown `cseries_dispose` releases
+exit-only tracking in Debug and stops the threads after runtime disposal.
+
+The [console constants](../port/include/xbox/tu_cseries.h) follow a local
+TU replay. Language inputs 1 through 8 select English through Traditional
+Chinese. Input 9 and the default select English. Region inputs 1, 2, 4
+and `0x80000000` round-trip through the four TU regions. The test supplies
+Japanese and Japan to check the original lookup and suffix.
+
+In the same replay, formatting five digits into five bytes returned
+`NONE` and kept four digits and a terminator. Six bytes held all five
+digits and the terminator. Linux adapts the host formatter’s length
+result to the TU convention. The test checks capacities 1 through 7.
+Platform locale selection and other format conversions need separate checks.
+
 ### TU entry faults and restart
 
 Run `python port/build.py game --report-only --check-release` to exercise both modes.
@@ -257,7 +283,7 @@ for the next launch to check.
 | Repeat normally after each case | The title, call order, code mapping and memory protections are checked again. Ten launches reach the successful exit observer. |
 
 Only the propagated exception needs manual stage cleanup in this test.
-Debug runs the original [assertion display](../versions/02.09.27.09809_TU1.5/source/cseries/cseries.cpp#L149-L203).
+Debug runs the original [assertion display](../versions/02.09.27.09809_TU1.5/source/cseries/cseries.cpp#L163-L222).
 The test observes most shell services, the halt, the stack dump request and `system_exit`.
 See [fatal startup](m2-physical-memory.md#fatal-startup) for the comparison and
 the outstanding linked-game test.
