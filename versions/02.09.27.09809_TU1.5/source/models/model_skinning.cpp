@@ -84,10 +84,11 @@ static bool render_model_skinning_map_valid(render_model_section const *section,
 
 	render_model_section_data const *data = (render_model_section_data const *)section->section_data.address;
 	tag_block const &map = data->node_map;
-	if (map.count != section->section_info.node_map_size)
+	if (map.count != section->section_info.node_map_size || map.count > k_maximum_skinning_nodes_per_section)
 		return false;
 	if (!map.count)
-		return section->section_info.hardware_node_count <= base_count;
+		return section->section_info.hardware_node_count <= base_count &&
+			section->section_info.hardware_node_count <= k_maximum_skinning_nodes_per_section;
 	if (cached)
 	{
 		unsigned long offset = (unsigned long)map.address - (unsigned long)data;
