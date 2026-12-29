@@ -144,7 +144,15 @@ void rumble_update(real dt)
 
 			if (player_index != NONE)
 			{
+#ifdef OPENH2_NATIVE
+				/* port: only send feedback while the user and controller still belong to this player. */
+				player_datum *player = (player_datum *)datum_try_and_get_unsafe(player_data, player_index);
+				if (!player || player->user_index != user_index || !VALID_INDEX(player->controller_index, k_number_of_controllers) ||
+					player_index_from_controller_index(player->controller_index) != player_index)
+					continue;
+#else
 				player_datum *player = player_get(player_index);
+#endif
 
 				if (player->controller_index != NONE && user_interface_controller_get_rumble_enabled(player->controller_index))
 				{
