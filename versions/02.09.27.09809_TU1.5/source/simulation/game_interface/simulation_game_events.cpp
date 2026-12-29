@@ -28,6 +28,12 @@ void simulation_event_generate(long event_type, long object_reference_count, lon
 		c_simulation_event_handler *event_handler = world->get_event_handler();
 		long reference_entity_indices[k_simulation_event_maximum_entity_references];
 
+#ifdef OPENH2_NATIVE
+		/* port: check the reference list before resolving any objects. */
+		if (object_reference_count < 0 || object_reference_count > k_simulation_event_maximum_entity_references ||
+			(object_reference_count && !object_reference_indices))
+			return;
+#endif
 		match_assert(THIS_FILE, 38, object_reference_count<=k_simulation_event_maximum_entity_references);
 		for (long reference_index = 0; reference_index < object_reference_count; reference_index++)
 		{
@@ -96,6 +102,12 @@ void simulation_event_generate_exclusive(long event_type, long object_reference_
 		c_simulation_event_handler *event_handler = world->get_event_handler();
 		long reference_entity_indices[k_simulation_event_maximum_entity_references];
 
+#ifdef OPENH2_NATIVE
+		/* port: check the reference list before resolving any objects. */
+		if (object_reference_count < 0 || object_reference_count > k_simulation_event_maximum_entity_references ||
+			(object_reference_count && !object_reference_indices))
+			return;
+#endif
 		match_assert(THIS_FILE, 145, object_reference_count<=k_simulation_event_maximum_entity_references);
 		for (long reference_index = 0; reference_index < object_reference_count; reference_index++)
 		{
