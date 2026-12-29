@@ -5,8 +5,8 @@
 Run `python port/build.py game --report-only --check-release` from the repository root
 (`python3` on Linux). The [driver](../port/tools/native_game.py) links a
 [temporary test](../port/tests/tu_physical_memory.cpp) with the same full
-TU allocator and two page service objects it compiled for the game.
-In Debug the test isolates TU’s `csmemset` from `cseries.cpp` and catches
+TU physical and system allocators and page service objects it compiled for the game.
+In Debug the test isolates TU’s `csmemset` and `csmemcpy` from `cseries.cpp` and catches
 fatal assertions at `system_exit`. These test functions stay outside the game.
 
 1. [TU startup](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L45-L55)
@@ -26,6 +26,24 @@ fatal assertions at `system_exit`. These test functions stay outside the game.
    range, the Debug fill, adjacent pages, minidump selection, repeated levels,
    disposal and restart. A collision reaches TU assertion 173 and preserves
    the existing mapping.
+
+### System pages
+
+The [TU system allocator](../versions/02.09.27.09809_TU1.5/source/cseries/cseries_system_memory.cpp)
+serves [debug memory](../versions/02.09.27.09809_TU1.5/source/cseries/debug_memory.cpp#L187-L192)
+independently of the fixed reservation. The [host](../port/include/xbox/system_pages.h)
+returns zeroed pages. Windows queries the writable region. [Linux](../port/src/linux/system_pages.cpp) records
+each mapping length by its first page because neighbouring mappings can merge.
+Its 32-bit page table reserves 4 MiB of virtual address space.
+
+For a 4,097-byte request the TU executable requested 16 KiB and protected
+the first and last pages read-only. It reported 8 KiB usable. A repeated
+request allocated a new block because TU compared the total with the first
+4 KiB guard. This local replay supplied the OS calls. Native Release omits
+guards and reuses the block only if the request equals its usable size
+in bytes. Both builds check growth, shrinkage, failed resize and freeing
+on a zero-size request with the physical reservation active. The debug
+memory manager and its callers still need linked startup verification.
 
 ### Fatal startup
 

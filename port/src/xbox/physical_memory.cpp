@@ -2,6 +2,7 @@
 
 #include "cseries/cseries.h"
 #include "xbox/physical_memory.h"
+#include "xbox/system_pages.h"
 #include "physical_pages.h"
 
 /* ---------- constants */
@@ -91,4 +92,11 @@ unsigned long __stdcall XQueryMemoryProtect(void const *address)
 	if (offset >= physical_memory_size)
 		return 0;
 	return physical_memory_protection[offset / k_physical_memory_page_size];
+}
+
+bool system_pages_guard(void *base, unsigned int size)
+{
+	unsigned int page = k_physical_memory_page_size;
+	return physical_pages_protect(base, page, false) &&
+		physical_pages_protect((byte *)base + size - page, page, false);
 }

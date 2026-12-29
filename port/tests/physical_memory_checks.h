@@ -31,9 +31,8 @@ enum
 
 /* ---------- code */
 
-static void check_read_only(byte *address)
+static void check_host_read_only(byte *address)
 {
-	CHECK(XQueryMemoryProtect(address) == PAGE_READONLY);
 #ifdef _WIN32
 	MEMORY_BASIC_INFORMATION info;
 	CHECK(VirtualQuery(address, &info, sizeof(info)) == sizeof(info));
@@ -49,6 +48,12 @@ static void check_read_only(byte *address)
 	close(descriptors[1]);
 	CHECK(*address == value);
 #endif
+}
+
+static void check_read_only(byte *address)
+{
+	CHECK(XQueryMemoryProtect(address) == PAGE_READONLY);
+	check_host_read_only(address);
 }
 
 #endif
