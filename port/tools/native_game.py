@@ -179,16 +179,10 @@ def sep27_includes(directory):
     (directory / "unicode.inc").write_text(unicode_strings(), encoding="utf-8")
 
 
-def check_tu_time(directory, game_time, cpp):
-    # main_time.cpp needs xtl.h. Keep the clock object intact and isolate
-    # the vblank conversion and the campaign seed pulse in the test.
-    main = "main/main_time.cpp"
+def check_tu_time(directory, compiled, cpp):
     game = "game/game.cpp"
     (directory / "tu_time.inc").write_text("\n".join([
         tu_section("game/game_time.cpp", "struct game_time_globals_definition\n", "\n};"),
-        "enum { " + tu_section(main, "k_main_time_default_vblank_rate =", ",") + " };",
-        tu_section(main, "long main_time_get_vblank_rate(void)\n{"),
-        tu_section(main, "long main_time_get_native_tick_rate(void)\n{"),
         tu_section(game, "#define THIS_FILE", "\n"),
         tu_section(game, "bool game_is_campaign(void)\n{"),
         tu_section(game, "static void game_tick_pulse_random_seed_deterministic("
@@ -208,7 +202,7 @@ def check_tu_time(directory, game_time, cpp):
         tu_section(state, "void game_state_save(void)\n{"),
         tu_section(state, "void game_state_prepare_for_revert(void)\n{"),
     ]), encoding="utf-8")
-    check_tu_probe(directory, cpp, "tu_time", game_time)
+    check_tu_probe(directory, cpp, "tu_time", compiled["main/main_time.cpp"], compiled["game/game_time.cpp"])
 
 
 def check_tu_audio(directory, cpp):
@@ -431,7 +425,7 @@ def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
                    "main_time_halted main_verify_memory", root=TU_SOURCE),
     ]), encoding="utf-8")
     check_tu_probe(directory, cpp, "tu_loop")
-    check_tu_time(directory, compiled["game/game_time.cpp"], cpp)
+    check_tu_time(directory, compiled, cpp)
     check_tu_audio(directory, cpp)
     check_tu_render(directory, cpp)
     unicode_object = check_tu_profiles(directory, cpp)

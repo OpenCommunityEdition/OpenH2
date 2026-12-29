@@ -143,7 +143,7 @@ select a new game tick rate.
 
 The [Xbox video mode](../versions/02.09.27.09809_TU1.5/source/rasterizer/xbox/rasterizer_xbox_main.cpp#L278-L293)
 sets the vertical blank rate. [New game options](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L665-L674)
-use [half that rate](../versions/02.09.27.09809_TU1.5/source/main/main_time.cpp#L317-L332).
+use [half that rate](../versions/02.09.27.09809_TU1.5/source/main/main_time.cpp#L327-L342).
 This gives the original NTSC and PAL60 rate of 30 ticks/s. TU also falls back
 to 60 Hz when the video rate is unavailable. Keep the original PAL50 result
 of 25 ticks/s for Xbox reference tests only. A 50 Hz desktop must never
@@ -663,7 +663,7 @@ each jump. Check that no stale pose crosses a load, failed load or recovery.
 output, caps below 30 FPS, caps of 30, 50, 60, 90, 120, 144, 165 and 240 FPS,
 and uncapped rendering. Verify the guest clock against ten seconds of
 monotonic time. In a steady, unpaused local replay at normal speed, sample
-[`main_time_get_absolute()`](../versions/02.09.27.09809_TU1.5/source/main/main_time.cpp#L279-L315)
+[`main_time_get_absolute()`](../versions/02.09.27.09809_TU1.5/source/main/main_time.cpp#L289-L320)
 and `game_time_get()` together after each game update. Start with no fractional
 carry. Require 300 completed ticks over 600 guest blanks at every presentation
 rate. Record the callback count separately because the target blank can lead it.

@@ -20,6 +20,11 @@ unsigned long system_tick_count(void)
 	return GetTickCount();
 }
 
+void system_sleep(unsigned long milliseconds)
+{
+	Sleep(milliseconds);
+}
+
 unsigned long system_thread_id(void)
 {
 	return GetCurrentThreadId();

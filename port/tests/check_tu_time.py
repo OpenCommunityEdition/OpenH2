@@ -54,6 +54,8 @@ def single(value):
 
 
 def native(exe):
+    subprocess.run([exe, "frame"], timeout=5, check=True)
+    print("Verified TU frame clock, throttle, blank timeout and system time fallback")
     rows = []
     for hz in RATES:
         for index, (frame, *_) in enumerate(FRAMES):

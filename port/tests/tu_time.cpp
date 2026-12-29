@@ -1,13 +1,23 @@
 /* ---------- headers */
 
+#include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"
+#include "cseries/profile.h"
 #include "game/game.h"
 #include "game/game_options.h"
 #include "game/game_time.h"
+#include "main/main_time.h"
+#include "math/color_math.h"
 #include "math/random_math.h"
+#include "rasterizer/rasterizer_globals.h"
+#include "rasterizer/rasterizer_text.h"
+#include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "simulation/simulation_update.h"
+#include "text/draw_string.h"
+#include "xbox/tu_system.h"
 #include "tu_memset.inc"
 #undef THIS_FILE
+#undef strcmp
 
 #include <stddef.h>
 #include <stdio.h>
@@ -26,12 +36,19 @@
 bool g_catch_exceptions = true;
 static game_options options;
 static unsigned long seed;
-static long vblank_rate;
+s_rasterizer_globals rasterizer_globals;
+static bool testing_frame_clock;
+static unsigned long milliseconds;
+static unsigned long slept;
+static long wait_reads;
+static long warnings;
 static bool cinematic;
 static long available;
 static bool match_remote;
 
-static long rasterizer_get_vblank_rate(void) { return vblank_rate; }
+static_assert(offsetof(s_rasterizer_globals, vblank_index) == 0x28);
+static_assert(offsetof(s_rasterizer_globals, vblank_rate) == 0x38);
+static_assert(offsetof(s_rasterizer_globals, device_parameters) == 0x40);
 #include "tu_time.inc"
 
 static game_time_globals_definition clock_state;
@@ -74,7 +91,58 @@ bool is_debugger_present(void) { return false; }
 #endif
 void display_assert(char const *, char const *, long, bool) { CHECK(false); }
 void system_exit(int) { CHECK(false); }
-unsigned long system_milliseconds(void) { CHECK(false); return 0; }
+unsigned long system_milliseconds(void)
+{
+	CHECK(testing_frame_clock);
+	if (wait_reads)
+	{
+		CHECK(wait_reads <= 3);
+		if (wait_reads == 2)
+			milliseconds += 1000;
+		if (wait_reads == 3)
+			milliseconds++;
+		wait_reads++;
+	}
+	return milliseconds;
+}
+
+void system_sleep(unsigned long delay)
+{
+	CHECK(testing_frame_clock);
+	slept += delay;
+	milliseconds += delay;
+}
+
+bool game_is_ui_shell(void) { return false; }
+bool user_interface_should_render_fancy(void) { abort(); }
+real movie_recording_timestep(void) { abort(); }
+long rasterizer_get_vblank_rate(void) { return rasterizer_globals.vblank_rate; }
+void rasterizer_set_vblank_callback(rasterizer_vblank_proc proc) { CHECK(proc); }
+void rasterizer_set_wait_callback(rasterizer_wait_proc proc) { CHECK(proc); }
+
+/* Device callbacks are registered but no device runs in this test. */
+long rasterizer_vblank_callback(void const *) { abort(); }
+bool rasterizer_wait_complete(void) { abort(); }
+void rasterizer_profile_wait_begin(unsigned long) { abort(); }
+void rasterizer_profile_wait_end(void) { abort(); }
+void error(e_error_priority, char const *, ...) { abort(); }
+void main_halt_and_catch_fire(void) { abort(); }
+bool profile_global_enable;
+void profile_enter_private(profile_section *) { abort(); }
+void profile_exit_private(profile_section *) { abort(); }
+void profile_attribute_enter_private(long, long) {}
+void profile_attribute_exit_private(long, long) {}
+char *csstrnzcpy(char *, char const *, unsigned int) { abort(); }
+char *csnzappendf(char *, unsigned int, char const *, ...) { abort(); }
+char *csnzprintf(char *, unsigned int, char const *, ...) { abort(); }
+real_argb_color const *global_real_argb_green;
+real_argb_color const *global_real_argb_red;
+void rasterizer_get_screen_bounds(rectangle2d *) { abort(); }
+void rasterizer_get_frame_bounds(rectangle2d *) { abort(); }
+void rasterizer_draw_string(rectangle2d const *, rectangle2d const *, point2d *, short, char const *) { abort(); }
+void draw_string_set_format(e_text_style, e_text_justification, unsigned long) { abort(); }
+void draw_string_set_color(real_argb_color const *) { abort(); }
+void draw_string_set_font(e_font_id) { abort(); }
 void system_get_date_and_time(char *, short, bool) { CHECK(false); }
 char const *tag_name_strip_path(char const *) { CHECK(false); return NULL; }
 
@@ -85,15 +153,22 @@ static short written_slot;
 static bool const debug_game_save = false;
 
 void console_printf(char const *, ...) { CHECK(false); }
-void console_warning(char const *, ...) { CHECK(false); }
+void console_warning(char const *, ...)
+{
+	CHECK(wait_reads || debug_frame_rate);
+	warnings++;
+}
 void game_state_call_before_save_procs(long flags) { CHECK(!flags && save_step++ == 0); }
 void game_state_write_to_file(short index)
 {
 	CHECK(save_step++ == 1);
 	written_slot = index;
 }
-void game_state_call_after_save_procs(long flags) { CHECK(!flags && save_step++ == 2); }
-void main_time_reset(void) { CHECK(save_step++ == 3); }
+void game_state_call_after_save_procs(long flags)
+{
+	CHECK(!flags && save_step++ == 2);
+	rasterizer_globals.vblank_index++;
+}
 
 #include "tu_checkpoints.inc"
 static_assert(sizeof(game_state_header) == 0x1288);
@@ -121,7 +196,8 @@ static void check_checkpoints(short rate)
 		{
 			memset(&header, (int)fill, sizeof(header));
 			game_state_save();
-			CHECK(save_step == 4 && written_slot == state.current_saved_game_index);
+			CHECK(save_step == 3 && written_slot == state.current_saved_game_index);
+			CHECK(main_time_get_absolute() == rasterizer_globals.vblank_index);
 		}
 		else
 		{
@@ -153,9 +229,83 @@ static unsigned int bits(real value)
 	return result;
 }
 
+static void check_frame_clock(void)
+{
+	testing_frame_clock = true;
+	milliseconds = 0xFFFFFFF0;
+	main_time_initialize();
+	available = -1;
+	rasterizer_globals.device_parameters.vblank_interval = 1;
+	static short const rates[] = { 60, 50, 0 };
+	for (short rate : rates)
+	{
+		rasterizer_globals.vblank_rate = rate;
+		long hz = rate ? rate : 60;
+		CHECK(main_time_get_absolute_rate() == hz);
+		options.game_tick_rate = (short)main_time_get_native_tick_rate();
+		game_time_initialize_for_new_map();
+
+		static long const advances[] = { 0, 1, 2, 3, 5, 720 };
+		for (long advance : advances)
+		{
+			rasterizer_globals.vblank_index = 100;
+			main_time_reset();
+			rasterizer_globals.vblank_index += advance;
+			real dt = main_time_update();
+			long blanks = MAX(advance, 2);
+			CHECK(main_time_get_absolute() == 100 + blanks);
+			CHECK(dt == MIN((real)blanks / hz, 10.0f));
+			if (!advance)
+			{
+				real seconds;
+				long ticks;
+				game_time_update(dt, &seconds, &ticks);
+				CHECK(ticks == 1 && seconds == dt);
+			}
+		}
+		game_time_dispose_from_old_map();
+	}
+
+	game_time_initialize_for_new_map();
+	rasterizer_globals.vblank_index = 100;
+	main_time_reset();
+	main_time_set_temporary_throttle(false);
+	CHECK(main_time_update() == 0.0f && main_time_get_absolute() == 100);
+	main_time_remove_temporary_throttle();
+	CHECK(main_time_update() == 2.0f / 60 && main_time_get_absolute() == 102);
+
+	/* No blank arrives. The wait crosses the wrapping millisecond counter. */
+	wait_reads = 1;
+	main_time_throttle();
+	CHECK(wait_reads == 4 && warnings == 1 && debug_frame_rate_based_on_system_time);
+	wait_reads = 0;
+	milliseconds = 0x410;
+	CHECK(main_time_update() == 1.056f && !slept);
+	CHECK(main_time_update() == 0.033f && slept == 33);
+
+	debug_frame_rate = true;
+	for (int frame = 0; frame < 8; frame++)
+	{
+		milliseconds += 50;
+		CHECK(main_time_update() == 0.05f);
+		main_time_frame_rate_debug();
+		CHECK(warnings == (frame < 7 ? 1 : 2));
+	}
+	debug_frame_rate = false;
+	main_time_frame_rate_debug();
+	game_time_dispose_from_old_map();
+	testing_frame_clock = false;
+}
+
 int main(int argc, char **argv)
 {
 	game_time_initialize();
+	if (argc == 2 && !strcmp(argv[1], "frame"))
+	{
+		check_frame_clock();
+		game_time_dispose();
+		return 0;
+	}
 	if (argc == 2)
 	{
 		short rate = (short)atoi(argv[1]);
@@ -170,7 +320,7 @@ int main(int argc, char **argv)
 		if (rate >= 0)
 		{
 			game_time_dispose_from_old_map();
-			vblank_rate = rate;
+			rasterizer_globals.vblank_rate = (short)rate;
 			options.game_tick_rate = (short)main_time_get_native_tick_rate();
 			seed = 42;
 			game_time_initialize_for_new_map();
