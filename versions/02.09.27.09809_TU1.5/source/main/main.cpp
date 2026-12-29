@@ -737,12 +737,15 @@ void main_halt_and_catch_fire(void)
 		progress_set_default_callbacks(NULL);
 		console_close();
 
+#ifndef OPENH2_NATIVE
+		/* port: keep crash diagnostics local on desktop. */
 		if (game_state_debug_server_file_uploading_enabled())
 		{
 			data_mine_insert_game_crash();
 			uploading_debug = upload_debug_start();
 			uploading_user_crash_input = true;
 		}
+#endif
 
 		while (!is_debugger_present())
 		{

@@ -6,7 +6,10 @@
 
 #include "cseries/cseries.h"
 
+#ifndef OPENH2_NATIVE
+/* port: desktop callers do not use an Xbox exception context. */
 #include <xtl.h>
+#endif
 
 /* ---------- constants */
 
@@ -20,6 +23,11 @@ enum
 
 /* ---------- types */
 
+#ifdef OPENH2_NATIVE
+/* port: keep the kernel record opaque outside the Xbox implementation. */
+struct s_exception_information;
+struct _EXCEPTION_POINTERS;
+#else
 struct s_exception_information
 {
 	bool ready;
@@ -30,6 +38,7 @@ struct s_exception_information
 	unsigned long NumberParameters;
 	unsigned long ExceptionInformation[k_exception_information_parameter_count];
 };
+#endif
 
 /* ---------- prototypes */
 

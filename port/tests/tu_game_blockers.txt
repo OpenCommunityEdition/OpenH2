@@ -16,12 +16,10 @@ both cache/xbox_texture_cache.cpp
 both creatures/creatures.cpp
 both cseries/async.cpp
 both cseries/async_helpers.cpp
-both cseries/cseries_errors.cpp
 both cseries/cseries_windows_debug.cpp
 both cseries/profile_fastcap.cpp
 both cseries/stack_walk_windows.cpp
 both cseries/threads_windows.cpp
-both cseries/upload_debug.cpp
 both cseries/xbox_minidump.cpp
 both cutscene/cinematics.cpp
 both data_mining/data_mining.cpp
@@ -70,7 +68,6 @@ both libtiff/tif_packbits.c
 linux libtiff/tif_write.c
 linux main/level_definitions.cpp
 both main/loading.cpp
-both main/main.cpp
 both main/main_time.cpp
 both math/color_math.cpp
 linux math/periodic_functions.cpp

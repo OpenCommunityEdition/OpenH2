@@ -1,9 +1,5 @@
-windows ?main_halt_and_catch_fire@@YAXXZ
-windows ?main_loop@@YAXXZ
 windows ?rasterizer_preinitialize@@YA_NXZ
 windows ?voice_memory_allocate@@YAPAXKU_XALLOC_ATTRIBUTES@@@Z
 windows ?voice_memory_free@@YAXPAXU_XALLOC_ATTRIBUTES@@@Z
 windows ?voice_memory_size@@YAKPAXU_XALLOC_ATTRIBUTES@@@Z
-linux _Z24main_halt_and_catch_firev
 linux _Z24rasterizer_preinitializev
-linux _Z9main_loopv

@@ -111,10 +111,12 @@ unverified.
 
 **R3 sign-off is blocked by the native game link.** The
 [link reports](m2-integration.md#reading-the-native-report) for both desktops
-still lack `main_halt_and_catch_fire` and `main_loop`. The first Debug call,
-[`system_debug_memory_internal`](m2-integration.md#tu-debug-memory), now
-has a native definition and a separate accounting check. [System services](m2-integration.md#tu-system-services)
-now reach the halt call in isolation. The [entry test](m2-physical-memory.md#fatal-startup)
+now resolve `main_loop` and `main_halt_and_catch_fire`. The entry still
+needs `rasterizer_preinitialize`. The [one-frame check](m2-integration.md#tu-main-loop)
+compares the original order of calls with simulated services.
+[Debug memory](m2-integration.md#tu-debug-memory) and
+[system services](m2-integration.md#tu-system-services) reach a halt
+observer in isolation. The [entry test](m2-physical-memory.md#fatal-startup)
 intercepts Debug exit and observes Release termination after an allocation
 failure. Both cases still require the linked game with real services.
 

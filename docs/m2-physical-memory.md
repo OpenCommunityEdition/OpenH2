@@ -80,7 +80,7 @@ Run the [local TU replay](m0-retail.md#repeat-the-tu-checks) and the Debug
 [desktop entry test](m2-integration.md#tu-entry-faults-and-restart).
 The replay returns null for the initial allocation in a separate TU instance.
 The desktop test occupies one page first. Both use the original
-[display_assert](../versions/02.09.27.09809_TU1.5/source/cseries/cseries.cpp#L163-L222)
+[display_assert](../versions/02.09.27.09809_TU1.5/source/cseries/cseries.cpp#L157-L216)
 with no debugger and observe the calls below.
 
 | Input | Result |
