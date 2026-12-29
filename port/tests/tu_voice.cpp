@@ -153,8 +153,14 @@ void check_voice_memory(void)
 	voice_prepare_fpu();
 	__asm__ volatile("fnstcw %0" : "=m"(control));
 	CHECK((control & 0x1F3F) == 0x073F && _mm_getcsr() == 0x5F80);
+	/* Leave an invalid operation pending on x87 while the mask is active. */
+	unsigned short status;
+	__asm__ volatile("fld1; fchs; fsqrt; fstp %%st(0); fnstsw %0" : "=m"(status) : : "st");
+	CHECK(status & 1);
 	_mm_setcsr(0x5FA0);
 	voice_restore_fpu();
+	__asm__ volatile("fnstsw %0" : "=m"(status));
+	CHECK(!(status & 0x3F));
 	__asm__ volatile("fnstcw %0" : "=m"(control));
 #ifdef DEBUG
 	CHECK((control & 0x1F3F) == 0x0232 && _mm_getcsr() == 0x5900);
