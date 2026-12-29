@@ -33,6 +33,7 @@ ENUMS = [
 ]
 TU_MANIFEST = ROOT / "config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json"
 TU_MEMORY = ["src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp", f"src/{TARGET}/system_pages.cpp"]
+TU_SYSTEM = f"src/{TARGET}/system.cpp"
 SEP27 = MANIFEST["sep27_verification"]
 OUTPUT = BUILD / TARGET
 PREINITIALIZE = "src/rasterizer/rasterizer_preinitialize.cpp"
@@ -93,7 +94,7 @@ def tu_inputs():
     units = manifest_units(TU_MANIFEST, TU_SOURCE, "tu_object")
     if len(units) != 810 or units.get(ENTRY, {}).get("group") != "executable":
         raise ValueError("Review the TU 1.5 Debug manifest and entry")
-    files = [*HOST, *TU_MEMORY, CODE_PAGES, TITLE_LAUNCH]
+    files = [*HOST, *TU_MEMORY, TU_SYSTEM, CODE_PAGES, TITLE_LAUNCH]
     check_port_sources(files)
     return units, files
 
@@ -456,6 +457,18 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
         "#ifdef DEBUG", tu_section(CSERIES, "#undef stricmp\n#undef strcmp", "\n}"),
         tu_section(CSERIES, "char *strncpy_debug(", "\n}"), "#endif",
     ]), encoding="utf-8")
+    (directory / "tu_system.inc").write_text("\n".join([
+        "#ifdef DEBUG", "#undef memcmp", tu_section(CSERIES, "int csmemcmp("),
+        tu_section(CSERIES, "void *csmemmove("), "#endif",
+        *functions(CSERIES, "csstrnzcpy csnzprintf cvsnzprintf", root=TU_SOURCE),
+    ]), encoding="utf-8")
+    system = directory / ("tu_system.exe" if WINDOWS else "tu_system")
+    system_paths = ["cseries/cseries_windows.cpp", "cseries/cseries_system_memory.cpp", TU_SYSTEM, *TU_MEMORY]
+    subprocess.run([*cpp, "-I", directory, PORT / "tests/tu_system.cpp", "-x", "none",
+                    *(compiled[p] for p in system_paths), "-fuse-ld=lld", *options, "-o", system], check=True)
+    check_image(system, sys.platform)
+    subprocess.run([system], cwd=directory, timeout=15, check=True)
+
     exe = directory / ("tu_entry.exe" if WINDOWS else "tu_entry")
     entry_test = [*cpp, "-I", directory, "-I", PORT / "src", "-I", sdl / "include"]
     subprocess.run([*entry_test, "-c", PORT / "tests/tu_entry.cpp",

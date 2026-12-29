@@ -110,7 +110,7 @@ The game link runs first. Test observers never resolve game dependencies.
   the OS. TU crash reporting, minidumps, the real halt and loop, and a
   full restart with live services remain unverified. The test checks
   disposal in a `system_exit` observer and requires its completion message.
-  The [TU implementation](../versions/02.09.27.09809_TU1.5/source/cseries/cseries_windows.cpp#L61-L64)
+  The [TU implementation](../versions/02.09.27.09809_TU1.5/source/cseries/cseries_windows.cpp#L71-L74)
   calls `main_halt_and_catch_fire` even on a successful exit.
 - The original `XMemAlloc`, `XMemSize` and `XMemFree` switches route all
   256 allocator IDs to test recipients. They check the entire attribute
@@ -129,6 +129,28 @@ routes the default calls directly to `XMemAllocDefault`, `XMemFreeDefault`
 and `XMemSizeDefault`. Their TU map symbols end in `@8` for two four-byte
 arguments. The test observes those calls in Release and the tracking calls
 in Debug. The game still needs the default allocator implementation.
+
+### TU system services
+
+The [system test](../port/tests/tu_system.cpp) uses the same TU system and
+[memory](m2-physical-memory.md#system-pages) objects as the game link.
+Run `python port/build.py game --report-only --check-release`. It exercises
+tracked and aligned allocations, both date formats, the original user name,
+memory counters and exit. For example, a 4,097-byte allocation with four
+alignment bits uses 12 KiB of writable pages including alignment space.
+The local TU executable replay confirmed this size with simulated OS calls.
+
+[Windows](../port/src/windows/system.cpp) and [Linux](../port/src/linux/system.cpp)
+supply a wrapping millisecond clock, local time and local debug output.
+The desktop memory counters saturate at the signed 32-bit limit. Changes
+above that limit are invisible to the TU memory tracker. The test supplies
+the tracked byte counts in Debug. Actual tracking still needs the memory
+manager. Release leaves these counters zero.
+
+The TU executable reached `main_halt_and_catch_fire` for success and error.
+The native test counts both calls with a returning observer. The entry test
+keeps its own exit observer to inspect disposal. The real halt, crash capture
+and restart still require [linked startup](m2-physical-memory.md#fatal-startup).
 
 ### TU entry faults and restart
 

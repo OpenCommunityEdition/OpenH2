@@ -18,7 +18,6 @@ both cseries/async.cpp
 both cseries/async_helpers.cpp
 both cseries/cseries.cpp
 both cseries/cseries_errors.cpp
-both cseries/cseries_windows.cpp
 both cseries/cseries_windows_debug.cpp
 both cseries/debug_memory.cpp
 both cseries/profile_fastcap.cpp
