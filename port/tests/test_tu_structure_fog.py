@@ -46,6 +46,7 @@ static struct
 	s_structure_cluster_debug_info cluster;
 	s_structure_fog_plane_debug_info planes[limit];
 	s_structure_fog_zone_debug_info zones[limit+1];
+	long zone;
 	long indices[limit+1];
 } data;
 static auto *global_structure_bsp = &data.bsp;
@@ -58,7 +59,7 @@ static bool cache_file_tag_contains(long tag, void const *address, long count, u
 	unsigned long offset = (unsigned long)address - (unsigned long)&data;
 	return tag == 9 && count > 0 && offset < sizeof(data) && (unsigned long)count <= (sizeof(data)-offset)/size;
 }
-static long draws;
+static long draws, expected_zone;
 """,
             section(path, "static s_structure_debug_info const *render_debug_structure_get_debug_info(void)\n{"),
             section(path, "template<typename T>\nstatic bool render_debug_structure_block_valid"),
@@ -66,10 +67,13 @@ static long draws;
             draw[:draw.rindex("\t\tif (mode ==")],
             r"""
 		assert(associated_fog_plane_count == limit && associated_visible_fog_plane_count == limit);
-		assert(associated_fog_zone_count == limit && cluster_fog_plane_index == 0 && cluster_fog_zone_index == 0);
+		assert(cluster_fog_plane_index == 0 && cluster_fog_zone_index == expected_zone);
+		long first = expected_zone == NONE ? 1 : 0;
+		assert(associated_fog_zone_count == limit-first);
+		for (long i = 0; i < associated_fog_zone_count; i++)
+			assert(associated_fog_zone_indices[i] == i+first);
 		for (long i = 0; i < limit; i++)
-			assert(associated_fog_plane_indices[i] == i && associated_visible_fog_plane_indices[i] == i &&
-				associated_fog_zone_indices[i] == i);
+			assert(associated_fog_plane_indices[i] == i && associated_visible_fog_plane_indices[i] == i);
 		draws++;
 	}
 }
@@ -113,6 +117,18 @@ int main()
 	data.cluster.visible_fog_plane_indices.count--;
 	render_debug_structure_draw();
 	assert(draws == 2);
+	data.cluster.containing_fog_zone_indices = {1, &data.zone};
+	data.zone = limit;
+	render_debug_structure_draw();
+	data.zone = NONE;
+	data.planes[0].fog_zone_index = -2;
+	render_debug_structure_draw();
+	assert(draws == 2);
+	data.planes[0].fog_zone_index = expected_zone = NONE;
+	render_debug_structure_draw();
+	data.planes[0].fog_zone_index = expected_zone = 0;
+	render_debug_structure_draw();
+	assert(draws == 4);
 }
 """,
         ))

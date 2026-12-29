@@ -247,6 +247,11 @@ void render_debug_structure_draw(void)
 						associated_fog_zone_indices[associated_fog_zone_count++] = fog_plane_debug_info->fog_zone_index;
 					}
 				}
+#ifdef OPENH2_NATIVE
+				/* port: the detail display also uses the zone selected by the first plane. */
+				if (cluster_fog_zone_index != NONE && !VALID_INDEX(cluster_fog_zone_index, debug_info->fog_zones.count))
+					return;
+#endif
 				for (long visible_fog_plane_num = 0; visible_fog_plane_num < cluster_debug_info->visible_fog_plane_indices.count; visible_fog_plane_num++)
 				{
 					long fog_plane_index = *TAG_BLOCK_GET_ELEMENT(&cluster_debug_info->visible_fog_plane_indices, visible_fog_plane_num, long);
