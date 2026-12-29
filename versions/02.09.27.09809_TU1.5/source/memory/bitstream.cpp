@@ -9,6 +9,10 @@
 
 #include <ctype.h>
 #include <stdarg.h>
+#ifdef OPENH2_NATIVE
+/* port: stop the current operation on unbalanced bitstream use. */
+#include <stdexcept>
+#endif
 
 /* ---------- constants */
 
@@ -138,8 +142,24 @@ void c_bitstream::set_data(byte *data, long data_length)
 	reset(_bitstream_state_none);
 }
 
+#ifdef OPENH2_NATIVE
+/* port: stack operations have no return value. Do not let the caller continue with the wrong position. */
+static void bitstream_check_stack(long depth, long capacity, bool push, bool &data_error)
+{
+	if (depth < 0 || depth > capacity || (push ? depth == capacity : depth == 0))
+	{
+		data_error = true;
+		throw std::runtime_error("Invalid bitstream nesting");
+	}
+}
+#endif
+
 void c_bitstream::push_position()
 {
+#ifdef OPENH2_NATIVE
+	/* port: reserve a position before recording the current state. */
+	bitstream_check_stack(m_position_stack_depth, k_bitstream_maximum_position_stack_size, true, m_data_error_detected);
+#endif
 	match_assert(THIS_FILE, 193, reading() || writing());
 	match_assert(THIS_FILE, 196, m_position_stack_depth<k_bitstream_maximum_position_stack_size);
 
@@ -156,6 +176,10 @@ void c_bitstream::push_position()
 
 void c_bitstream::pop_position(bool reset_to_pushed_state)
 {
+#ifdef OPENH2_NATIVE
+	/* port: require a saved position even when the caller discards it. */
+	bitstream_check_stack(m_position_stack_depth, k_bitstream_maximum_position_stack_size, false, m_data_error_detected);
+#endif
 	long stored_bit_position;
 	long stored_structure_description_position;
 	long stored_structure_stack_position;
@@ -1298,6 +1322,10 @@ void c_bitstream::reset(long state)
 
 	m_current_bit_position = 0;
 	m_position_stack_depth = 0;
+#ifdef OPENH2_NATIVE
+	/* port: a new read must not inherit an interrupted description scope. */
+	m_structure_stack_depth = 0;
+#endif
 	m_data_error_detected = false;
 
 	if (writing())
@@ -1650,6 +1678,11 @@ void c_bitstream::append(c_bitstream const *stream)
 void c_bitstream::push_structure_internal(char const *block_name, long instance, unsigned long attributes, e_bitstream_value_type value_type)
 {
 	match_assert(THIS_FILE, 2347, m_structure_descriptions_enabled);
+#ifdef OPENH2_NATIVE
+	/* port: a reader without captured descriptions does not use this stack. */
+	if (writing() || (reading() && m_structure_descriptions_available))
+		bitstream_check_stack(m_structure_stack_depth, k_bitstream_maximum_structure_stack_size, true, m_data_error_detected);
+#endif
 
 	if (writing())
 	{
@@ -1747,6 +1780,11 @@ void c_bitstream::push_structure_internal(char const *block_name, long instance,
 void c_bitstream::pop_structure_internal(char const *block_name, long instance, e_bitstream_value_type value_type)
 {
 	match_assert(THIS_FILE, 2460, m_structure_descriptions_enabled);
+#ifdef OPENH2_NATIVE
+	/* port: match the push conditions before releasing a description. */
+	if (writing() || (reading() && m_structure_descriptions_available))
+		bitstream_check_stack(m_structure_stack_depth, k_bitstream_maximum_structure_stack_size, false, m_data_error_detected);
+#endif
 
 	if (writing())
 	{
