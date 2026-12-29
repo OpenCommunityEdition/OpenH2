@@ -7,6 +7,7 @@
 #include "cseries/debug_memory.h"
 #include "cseries/profile.h"
 #include "cseries/runtime_state.h"
+#include "data_mining/data_mining.h"
 #include "tag_files/files.h"
 #include "xbox/tu_cseries.h"
 #include "xbox/tu_shell.h"
@@ -52,7 +53,6 @@ unsigned long XGetLanguage(void) { abort(); }
 unsigned long XGetGameRegion(void) { abort(); }
 char const *shell_get_version(void) { abort(); }
 void error(e_error_priority, char const *, ...) { abort(); }
-enum e_data_mine_event;
 bool data_mine_tracking_event(e_data_mine_event) { abort(); }
 void data_mine_upload_file(char const *, char const *) { abort(); }
 
