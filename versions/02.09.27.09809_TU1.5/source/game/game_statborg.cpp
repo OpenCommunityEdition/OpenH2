@@ -20,6 +20,10 @@
 #include "simulation/game_interface/simulation_game_statborg.h"
 #include "text/unicode.h"
 #include "units/units.h"
+#ifdef OPENH2_NATIVE
+/* port: stop invalid stat changes before posting simulation updates. */
+#include <stdexcept>
+#endif
 
 /* ---------- constants */
 
@@ -225,10 +229,36 @@ bool c_game_statborg::apply_statborg_update(unsigned long update_mask, long stat
 	return true;
 }
 
+#ifdef OPENH2_NATIVE
+/* port: check the complete stat destination before publishing a change. */
+static void statborg_check_stat(long index, long count, long statistic, long game_results_statistic)
+{
+	if (index < 0 || index >= count || statistic < 0 || statistic >= k_statborg_entry_total_stat_count ||
+		(game_results_statistic != NONE && (game_results_statistic < 0 || game_results_statistic >= k_game_results_statistic_count)))
+		throw std::runtime_error("Invalid statistic");
+}
+
+static long statborg_get_team(long absolute_player_index, bool propagate_to_teams)
+{
+	if (!propagate_to_teams || !current_game_engine() || !game_engine_has_teams())
+		return NONE;
+
+	player_datum *player = (player_datum *)datum_try_and_get_absolute(player_data, absolute_player_index);
+	long team_index = player ? player->configuration.team_index : NONE;
+	if (team_index != NONE && (team_index < 0 || team_index >= k_multiplayer_team_count))
+		throw std::runtime_error("Invalid statistic team");
+	return team_index;
+}
+#endif
+
 void c_game_statborg::reset_player_stat(long player_index, long statistic)
 {
 	long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
+#ifdef OPENH2_NATIVE
+	/* port: validate indices in both native builds. */
+	statborg_check_stat(absolute_player_index, k_maximum_multiplayer_players, statistic, NONE);
+#endif
 	match_assert(THIS_FILE, 289, absolute_player_index>=0 && absolute_player_index<k_maximum_multiplayer_players);
 	match_assert(THIS_FILE, 290, statistic>=0 && statistic<k_statborg_entry_total_stat_count);
 
@@ -240,6 +270,11 @@ void c_game_statborg::player_stat_max_candidate(long player_index, long statisti
 {
 	long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
+#ifdef OPENH2_NATIVE
+	/* port: validate indices in both native builds. */
+	statborg_check_stat(absolute_player_index, k_maximum_multiplayer_players, statistic, NONE);
+	long team_index = statborg_get_team(absolute_player_index, propagate_to_teams);
+#endif
 	match_assert(THIS_FILE, 304, absolute_player_index>=0 && absolute_player_index<k_maximum_multiplayer_players);
 	match_assert(THIS_FILE, 305, statistic>=0 && statistic<k_statborg_entry_total_stat_count);
 
@@ -250,6 +285,11 @@ void c_game_statborg::player_stat_max_candidate(long player_index, long statisti
 		simulation_action_game_statborg_update(FLAG(absolute_player_index + _simulation_game_statborg_update_first_player_bit));
 	}
 
+#ifdef OPENH2_NATIVE
+	/* port: use the team checked before the player update. */
+	if (team_index != NONE)
+		team_stat_max_candidate(team_index, statistic, new_max);
+#else
 	if (propagate_to_teams && current_game_engine() && game_engine_has_teams())
 	{
 		player_datum *player = (player_datum *)datum_try_and_get_absolute(player_data, absolute_player_index);
@@ -259,12 +299,18 @@ void c_game_statborg::player_stat_max_candidate(long player_index, long statisti
 			team_stat_max_candidate(player->configuration.team_index, statistic, new_max);
 		}
 	}
+#endif
 }
 
 void c_game_statborg::adjust_player_stat(long player_index, long statistic, short adjustment, long game_results_statistic, bool propagate_to_teams)
 {
 	long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
+#ifdef OPENH2_NATIVE
+	/* port: validate indices in both native builds. */
+	statborg_check_stat(absolute_player_index, k_maximum_multiplayer_players, statistic, game_results_statistic);
+	long team_index = statborg_get_team(absolute_player_index, propagate_to_teams);
+#endif
 	match_assert(THIS_FILE, 340, absolute_player_index>=0 && absolute_player_index<k_maximum_multiplayer_players);
 	match_assert(THIS_FILE, 341, statistic>=0 && statistic<k_statborg_entry_total_stat_count);
 
@@ -276,6 +322,11 @@ void c_game_statborg::adjust_player_stat(long player_index, long statistic, shor
 		game_results_statistic_set(absolute_player_index, NONE, (e_game_results_statistic)game_results_statistic, m_player_stats[absolute_player_index].stats[statistic]);
 	}
 
+#ifdef OPENH2_NATIVE
+	/* port: use the team checked before the player update. */
+	if (team_index != NONE)
+		adjust_team_stat(team_index, statistic, adjustment, game_results_statistic);
+#else
 	if (propagate_to_teams && current_game_engine() && game_engine_has_teams())
 	{
 		player_datum *player = (player_datum *)datum_try_and_get_absolute(player_data, absolute_player_index);
@@ -285,12 +336,17 @@ void c_game_statborg::adjust_player_stat(long player_index, long statistic, shor
 			adjust_team_stat(player->configuration.team_index, statistic, adjustment, game_results_statistic);
 		}
 	}
+#endif
 }
 
 short c_game_statborg::get_player_stat(long player_index, long statistic)
 {
 	long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
+#ifdef OPENH2_NATIVE
+	/* port: validate indices in both native builds. */
+	statborg_check_stat(absolute_player_index, k_maximum_multiplayer_players, statistic, NONE);
+#endif
 	match_assert(THIS_FILE, 373, absolute_player_index>=0 && absolute_player_index<k_maximum_multiplayer_players);
 	match_assert(THIS_FILE, 374, statistic>=0 && statistic<k_statborg_entry_total_stat_count);
 
@@ -299,6 +355,10 @@ short c_game_statborg::get_player_stat(long player_index, long statistic)
 
 void c_game_statborg::reset_team_stat(long team_index, long statistic)
 {
+#ifdef OPENH2_NATIVE
+	/* port: validate indices in both native builds. */
+	statborg_check_stat(team_index, k_multiplayer_team_count, statistic, NONE);
+#endif
 	match_assert(THIS_FILE, 383, team_index>=0 && team_index<k_multiplayer_team_count);
 	match_assert(THIS_FILE, 384, statistic>=0 && statistic<k_statborg_entry_total_stat_count);
 
@@ -308,6 +368,10 @@ void c_game_statborg::reset_team_stat(long team_index, long statistic)
 
 void c_game_statborg::team_stat_max_candidate(long team_index, long statistic, short new_max)
 {
+#ifdef OPENH2_NATIVE
+	/* port: validate indices in both native builds. */
+	statborg_check_stat(team_index, k_multiplayer_team_count, statistic, NONE);
+#endif
 	match_assert(THIS_FILE, 395, team_index>=0 && team_index<k_multiplayer_team_count);
 	match_assert(THIS_FILE, 396, statistic>=0 && statistic<k_statborg_entry_total_stat_count);
 
@@ -321,6 +385,10 @@ void c_game_statborg::team_stat_max_candidate(long team_index, long statistic, s
 
 void c_game_statborg::adjust_team_stat(long team_index, long statistic, short adjustment, long game_results_statistic)
 {
+#ifdef OPENH2_NATIVE
+	/* port: validate indices in both native builds. */
+	statborg_check_stat(team_index, k_multiplayer_team_count, statistic, game_results_statistic);
+#endif
 	match_assert(THIS_FILE, 416, team_index>=0 && team_index<k_multiplayer_team_count);
 	match_assert(THIS_FILE, 417, statistic>=0 && statistic<k_statborg_entry_total_stat_count);
 
@@ -335,6 +403,10 @@ void c_game_statborg::adjust_team_stat(long team_index, long statistic, short ad
 
 short c_game_statborg::get_team_stat(long team_index, long statistic)
 {
+#ifdef OPENH2_NATIVE
+	/* port: validate indices in both native builds. */
+	statborg_check_stat(team_index, k_multiplayer_team_count, statistic, NONE);
+#endif
 	match_assert(THIS_FILE, 435, team_index>=0 && team_index<k_multiplayer_team_count);
 	match_assert(THIS_FILE, 436, statistic>=0 && statistic<k_statborg_entry_total_stat_count);
 
