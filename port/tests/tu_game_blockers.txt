@@ -215,7 +215,6 @@ linux sound/sound_effect_manager.cpp
 both sound/sound_manager.cpp
 both sound/sound_playback_controller.cpp
 linux sound/sound_voice_manager.cpp
-both sound/sound_xbox_shell.cpp
 both structures/structure_bsp_definitions.cpp
 both structures/structure_lightmap_definitions.cpp
 both tag_files/files_windows.cpp
