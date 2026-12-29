@@ -12,7 +12,9 @@ disc hash before reading the 15 campaign and 12 multiplayer maps.
 The [x86 test](../port/tests/tu_reads.cpp) supplies four open DVD handles to
 [TU `cache_file_read_ex`](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L309-L343).
 It compares the active, menu, multiplayer shared and campaign shared headers
-with direct reads. The TU queue runs on the [SDL worker](../port/src/cseries/async_io.cpp).
+with direct reads. The [SDL worker](../port/src/cseries/async_io.cpp)
+uses the TU queue routines and the same complete [file callbacks](../versions/02.09.27.09809_TU1.5/source/cseries/async_helpers.cpp)
+as the game target.
 The caller waits for completion before checking the bytes or closing a handle.
 
 | Case | Expected result |
@@ -66,15 +68,22 @@ establish that dependent resources load successfully during play.
 With `OPENH2_TEST_ISO` set, the same command now repeats the
 [local scenario replay](m0-retail.md#repeat-the-tu-checks) using the x86 worker
 for reads past the header. The TU executable owns the loader, chooses the file
-and offset and checks completion. For each request the
-[test driver](../port/tests/check_tu_reads.py) puts just that range in the
-temporary slot. It updates the cached path and header when a slot changes maps.
+and offset and checks completion. The [test driver](../port/tests/check_tu_reads.py)
+supplies cached headers and updates the paths when a slot changes maps.
 
-A fresh [x86 process](../port/tests/tu_reads.cpp) reopens the slots and queues
-the original `async_read_position` on the native worker. The driver compares
-every returned byte against the disc before delivering it to the TU caller.
-The short read tests truncate the result at this boundary. The generated image
-uses the same private pipe for one distinct 512-byte transfer per slot.
+A fresh [x86 process](../port/tests/tu_reads.cpp) reopens the slots. For
+each requested range the worker opens the source on the read-only disc,
+calls `async_copy_position`, flushes the temporary slot and closes the source.
+The test clears the buffer before `async_read_position` reads the slot back.
+The driver checks the disk header, stored bytes and returned bytes against
+independent expectations before delivering the result to the TU caller.
+The loader's short read tests truncate the result at this boundary.
+
+The generated disc exercises all six slots. One transfer spans 256 KiB
+and a final 2,048 bytes. The TU callback alternates reads and writes.
+If the last read returns only 1,536 bytes, the copy stops after three
+callbacks. Only the first 256 KiB count as copied. The final sector stays
+unchanged. A complete retry takes four callbacks and replaces that sector.
 
 On Windows the TU replay loaded and unloaded the menu, 15 campaign and
 12 multiplayer scenarios with 158,749 tag entries. This checks the worker

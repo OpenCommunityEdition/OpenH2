@@ -307,20 +307,10 @@ def tu_reads():
         tu_section("tag_files/tag_files.cpp", "#define THIS_FILE", "\n"),
         tu_section("tag_files/tag_files.cpp", "char const *tag_name_strip_path("),
         "#undef THIS_FILE",
-        tu_section(ASYNC_HELPERS, "#define THIS_FILE", "\n"),
-        tu_section(ASYNC_HELPERS, "enum\n{\n\tk_copy_file_buffer_size", "\n};"),
-        *(tu_section(ASYNC_HELPERS, "struct s_" + task + "_task", "\n};")
-          for task in ("create_file", "get_file_size", "set_file_size", "close_file", "write_position")),
-        tu_section(ASYNC_HELPERS, "struct s_read_position_task", "unsigned long next_entry;\n};"),
-        tu_section(ASYNC_HELPERS, "unsigned long k_maximum_async_read_size",
-                   "static s_async_read_history_globals g_async_read_history_globals;"),
-        *functions(ASYNC_HELPERS, "set_file_position verify_writeable_memory async_read_history_clear_overlapping_copies "
-                   "async_read_history_record report_io_error async_read_position_callback async_read_position "
-                   "async_compare_tasks_start async_compare_tasks async_create_file_callback async_create_file "
-                   "get_file_size_callback async_get_file_size set_file_size_callback async_set_file_size "
-                   "async_write_position_callback async_write_position_ex async_write_position "
-                   "close_file_callback async_close_file", root=TU_SOURCE),
-        "#undef THIS_FILE",
+        # Only the layout checks need the private task types. Link their actual callbacks.
+        tu_section(ASYNC_HELPERS, "struct s_read_position_task", "\n};"),
+        tu_section(ASYNC_HELPERS, "enum e_copy_position_state", "\n};"),
+        tu_section(ASYNC_HELPERS, "struct s_copy_position_task", "\n};"),
         tu_section(maps, "#define THIS_FILE", "inline ENUM_POSTFIX_INCREMENT(e_map_file_index)"),
         tu_section(maps, "long cache_file_get_maximum_size("),
         "#undef THIS_FILE",
@@ -363,16 +353,13 @@ def tu_profile_io():
         tu_section(files, "char file_location_volume_names[", ";"),
         "#ifdef DEBUG", tu_section(files, "file_reference_info *file_reference_get_info("), "#endif",
         *functions(files, "file_reference_create file_reference_create_from_path "
-                   "file_reference_set_name file_reference_add_directory file_reference_get_fullpath", root=TU_SOURCE),
+                   "file_reference_set_name file_reference_add_directory file_reference_get_fullpath "
+                   "file_reference_get_name", root=TU_SOURCE),
         "#undef THIS_FILE",
         tu_section(paths, "#define THIS_FILE", "\n"),
         tu_section(paths, "enum\n{\n\tDIRECTORY_SEPARATOR", "\n};"),
         *functions(paths, "string_is_absolute_path file_location_get_full_path file_path_add_name "
-                   "file_path_remove_name", root=TU_SOURCE),
-        "#undef THIS_FILE",
-        tu_section(ASYNC_HELPERS, "#define THIS_FILE", "\n"),
-        tu_section(ASYNC_HELPERS, "struct s_async_simple_callback_task", "\n};"),
-        *functions(ASYNC_HELPERS, "async_simple_callback_task_callback async_queue_simple_callback", root=TU_SOURCE),
+                   "file_path_remove_name file_path_add_extension file_path_split", root=TU_SOURCE),
         "#undef THIS_FILE",
         tu_section(saves, "#define THIS_FILE", "\n"),
         tu_section(saves, "wchar_t const *k_dashboard_separator_string =", "\n"),
@@ -387,7 +374,7 @@ def check_tu_reads(directory, compiled, cpp, sdl, library, unicode_object):
     (directory / "tu_reads.inc").write_text(tu_reads(), encoding="utf-8")
     (directory / "async_queue.inc").write_text(queue(tu=True), encoding="utf-8")
     exe = directory / ("tu_reads.exe" if WINDOWS else "tu_reads")
-    paths = [*TU_MEMORY, *MANIFEST["files"], "cseries/async_task_buffer.cpp",
+    paths = [*TU_MEMORY, *MANIFEST["files"], ASYNC_HELPERS, "cseries/async_task_buffer.cpp",
              "memory/data_compress.cpp", "memory/memory_pool.cpp", "zlib/blam_zlib_memory.cpp"]
     paths.extend(path for path in compiled if path.startswith("zlib/") and path.endswith(".c") and path != "zlib/zip.c")
     objects = [compiled[path] for path in paths]

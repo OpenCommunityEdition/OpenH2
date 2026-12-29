@@ -7,7 +7,14 @@
 #include "cseries/profile.h"
 #include "tag_files/files.h"
 
+#ifdef OPENH2_NATIVE
+/* port: the task callbacks use mounted files and the native page map. */
+#include "xbox/files.h"
+#include "xbox/physical_memory.h"
+using namespace xbox;
+#else
 #include <xtl.h>
+#endif
 
 /* ---------- constants */
 

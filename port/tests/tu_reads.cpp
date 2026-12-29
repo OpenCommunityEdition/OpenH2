@@ -46,6 +46,7 @@ using namespace xbox;
 bool g_catch_exceptions = true;
 bool profile_global_enable = false;
 static bool expect_protection_fault;
+static bool expect_short_copy;
 static SDL_ThreadID main_thread;
 static long retries;
 static long completions;
@@ -77,7 +78,7 @@ unsigned long system_milliseconds(void) { return (unsigned long)SDL_GetTicks(); 
 
 void error(e_error_priority priority, char const *, ...)
 {
-	CHECK(priority == _error_silent && GetLastError() == ERROR_INVALID_HANDLE);
+	CHECK(priority == _error_silent && (expect_short_copy || GetLastError() == ERROR_INVALID_HANDLE));
 	errors++;
 }
 
@@ -92,9 +93,6 @@ void async_io_observe(e_async_completion result, long)
 		completions++;
 	}
 }
-
-/* TU Debug tests these bits and reports the negative seek error by name. */
-enum { PAGE_NOACCESS = 1, PAGE_GUARD = 0x100, ERROR_NEGATIVE_SEEK = 131 };
 
 /* Fixed pools do not use the general allocator or submit diagnostic files. */
 c_normal_allocation *g_normal_allocation;
@@ -127,6 +125,7 @@ static_assert(offsetof(scenario_structure_bsp_reference, structure_lightmap) == 
 static_assert(offsetof(tag_reference, index) == 4);
 
 static_assert(sizeof(s_read_position_task) == sizeof(s_async_task));
+static_assert(sizeof(s_copy_position_task) == sizeof(s_async_task));
 static_assert(CACHE_FILE_PAGE_SIZE == 512 && sizeof(s_cache_file_header) == 2048);
 
 enum { k_transfer_size = 0x40000 + CACHE_FILE_PAGE_SIZE };
@@ -212,6 +211,48 @@ static void check_map(byte *buffer, char const *scenario)
 	cache_file_globals.open_map_file_index = k_no_cached_map_file_index;
 }
 
+/* Copy a range through the same TU callbacks used by the cache state machine. */
+static void copy_block(s_cached_map_file *file, void *buffer, long offset, long size, bool short_read)
+{
+	e_async_category const category = _async_category_background_copy;
+	e_async_priority const priority = _async_priority_background_loading;
+	s_file_handle source;
+	bool volatile done;
+	CHECK(async_create_file(file->header.path.get_string(), FLAG(_permission_read_bit), _open_disposition_open_existing,
+		FLAG(_file_flag_no_buffering_bit), category, priority, &source, &done) != NONE);
+	async_yield_until_done(&done, false);
+	CHECK(done && file_handle_is_valid(source) && !errors);
+
+	/* The short fixture leaves only 1,536 bytes of the final 2,048 in the source. */
+	long const chunk = 0x40000;
+	long source_offset = offset;
+	if (short_read)
+	{
+		CHECK(size == chunk + 4 * CACHE_FILE_PAGE_SIZE);
+		CHECK(GetFileSize(source.handle, NULL) == offset + size);
+		source_offset += CACHE_FILE_PAGE_SIZE;
+	}
+
+	long volatile copied = NONE;
+	retries = completions = 0;
+	expect_short_copy = short_read;
+	CHECK(async_copy_position(source, file->handle, buffer, size, source_offset, offset, category, priority,
+		&copied, &done) != NONE);
+	async_yield_until_done(&done, false);
+	expect_short_copy = false;
+	CHECK(done && completions == 1 && copied == (short_read ? chunk : size));
+	CHECK(retries == (short_read ? 2 : 2 * ((size - 1) / chunk) + 1));
+#ifdef DEBUG
+	CHECK(errors == (short_read ? 1 : 0));
+	errors = 0;
+#endif
+
+	async_flush_file_blocking(file->handle, category);
+	CHECK(async_close_file(source, category, priority, &done) != NONE);
+	async_yield_until_done(&done, false);
+	CHECK(done && completions == 3 && !errors && !async_tasks_in_queue());
+}
+
 static void read_block(void)
 {
 	/* Binary pipes stay local to the replay and its child process. */
@@ -219,7 +260,7 @@ static void read_block(void)
 	CHECK(_setmode(_fileno(stdin), _O_BINARY) != NONE);
 	CHECK(_setmode(_fileno(stdout), _O_BINARY) != NONE);
 #endif
-	long request[3];
+	long request[4];
 	CHECK(fread(request, sizeof(request), 1, stdin) == 1);
 	CHECK(request[0] >= 0 && request[0] < k_cached_map_files_count);
 	e_map_file_index slot = (e_map_file_index)request[0];
@@ -229,9 +270,13 @@ static void read_block(void)
 	CHECK(offset >= (long)sizeof(s_cache_file_header) && size > 0 && size <= file->header.size);
 	CHECK(offset <= file->header.size - size && !(offset % CACHE_FILE_PAGE_SIZE) && !(size % CACHE_FILE_PAGE_SIZE));
 
-	unsigned long allocation = (size + k_physical_memory_page_mask) & ~k_physical_memory_page_mask;
+	CHECK(request[3] == 0 || request[3] == 1);
+	CHECK(file->header.size <= cached_map_file_get_size(slot));
+	unsigned long allocation = ((unsigned long)size + k_physical_memory_page_mask) & ~k_physical_memory_page_mask;
 	void *buffer = XPhysicalAlloc(allocation, 0x61000, 0, PAGE_READWRITE);
 	CHECK(buffer);
+	copy_block(file, buffer, offset, size, request[3] != 0);
+	SDL_memset(buffer, 0xCD, size);
 	long volatile bytes = NONE;
 	bool volatile done = true;
 	CHECK(async_read_position(file->handle, buffer, size, offset, _async_category_cache_misc,
