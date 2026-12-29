@@ -16,18 +16,20 @@ builds pinned SDL3 and checks the x86 ABI. Run from the repository root.
 | Command | Result |
 | --- | --- |
 | `python port/build.py game --report-only` | Compile all 810 TU units for x86 and record diagnostics. Attempt the link only when the original entry compiles. Never install an executable. |
-| `python port/build.py game --report-only --check-release` | Run the Debug inventory, then compile TU again in a fresh directory and run the available Release caller tests. |
+| `python port/build.py game --report-only --check-release` | Run the Debug inventory, then compile TU and attempt the Release link in a fresh directory. Run the isolated caller tests in both modes. |
 | `python port/build.py game --report-only --previous previous.json` | Compare the same configuration, source list, platform, tools and flags. Save the earlier report separately. |
 | `python port/build.py game` | Require complete compilation, linking and x86 inspection before installing the game beside SDL3. Currently fails with missing definitions. |
 
 CI also checks the same TU sources with `-O2` and `NDEBUG`, without `DEBUG`,
 `ASSERTS_ENABLED` or `HK_DEBUG`. Compare the Release totals and additional
-blockers in the log. Only Debug contributes to `native-game.json`.
+blockers in the log. The Release link reports unresolved symbols separately
+and fails the check on unexpected linker errors. Only Debug contributes to
+`native-game.json`.
 Release exercises timing, checkpoints, audio, render decisions, profiles,
 playlists and queued I/O with synthetic data. A failed seek must leave the
 buffer unchanged in both modes. Only Debug emits the TU diagnostic and
-tests its read-only page assertion. The Release entry is blocked, so shell
-startup, restart and full game verification remain open in that mode.
+tests its read-only page assertion. Both builds exercise the [entry and
+restart](#tu-entry-faults-and-restart) in isolation. Neither links the full game.
 
 Run `python port/tests/check_tu_sanitizers.py` for the separate optimized
 x86 input checks. Linux uses AddressSanitizer and UndefinedBehaviorSanitizer
@@ -122,11 +124,19 @@ Repeat with `--asm XMemAlloc` for bits 16–23 and `-u cseries/debug_memory.cpp 
 for the ID table. DirectSound uses `0x82`, XVoice `0x89` and XHV `0x8A`.
 The remaining bits pass through without interpretation.
 
+In Release, [debug_memory.h](../versions/02.09.27.09809_TU1.5/source/cseries/debug_memory.h#L39-L41)
+routes the default calls directly to `XMemAllocDefault`, `XMemFreeDefault`
+and `XMemSizeDefault`. Their TU map symbols end in `@8` for two four-byte
+arguments. The test observes those calls in Release and the tracking calls
+in Debug. The game still needs the default allocator implementation.
+
 ### TU entry faults and restart
 
-The same command builds one extra [entry test](../port/tests/tu_entry.cpp).
+Run `python port/build.py game --report-only --check-release` to exercise both modes.
+The driver builds one extra [entry test](../port/tests/tu_entry.cpp) per mode.
 Only the extra copy of [the TU entry](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L45-L91)
-has a callable name so the driver can launch it 12 times in one process.
+has a callable name. Debug runs 12 launches in one process. Release runs
+the occupied-page case in a separate process before the other 11 launches.
 The game inventory and the four standalone launches still use the original
 entry object. Between launches the driver resets its observations and changes
 the launch title. It leaves the game's command line and memory state intact
@@ -134,15 +144,15 @@ for the next launch to check.
 
 | Input | Observed result |
 | --- | --- |
-| A page already occupies the reservation | Assertion 173 precedes the shell exception handler. The test catches the exit request, checks the original byte and releases its own page. |
+| A page already occupies the reservation | Debug catches the exit request from assertion 173 and checks the original byte. Release terminates before shell startup. The parent checks the exit status, diagnostic and confirmation that the page is intact. |
 | Readiness rejected | No input, sound, loop or normal shell teardown. The caller releases the reservation. |
 | Throw in `sound_initialize`, `main_loop` or `sound_dispose` | The halt observer sees the exact last call. A returning halt skips any remaining shell disposal. The entry releases the reservation. |
 | Throw in the loop with `g_catch_exceptions` off | The exception propagates without a halt, stage pop, release or exit. The test releases the outstanding stage and reservation before launching again. |
 | Repeat normally after each case | The title, call order, code mapping and memory protections are checked again. Ten launches reach the successful exit observer. |
 
 Only the propagated exception needs manual stage cleanup in this test.
-The test runs the original [assertion display](../versions/02.09.27.09809_TU1.5/source/cseries/cseries.cpp#L149-L203).
-Most shell services, the halt, the stack dump request and exit are observers.
+Debug runs the original [assertion display](../versions/02.09.27.09809_TU1.5/source/cseries/cseries.cpp#L149-L203).
+The test observes most shell services, the halt, the stack dump request and `system_exit`.
 See [fatal startup](m2-physical-memory.md#fatal-startup) for the comparison and
 the outstanding linked-game test.
 

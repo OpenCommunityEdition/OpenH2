@@ -88,10 +88,22 @@ class NativeGame(unittest.TestCase):
         units = {ENTRY: {"blocked": {}}, "other.cpp": {"blocked": {}}}
         with patch("native_game.tu_inputs", return_value=(units, [])), \
                 patch("native_game.compile_game", return_value=({}, {"cpp": []})) as compile_units, \
+                patch("native_game.link_game") as link, \
                 patch("native_game.check_tu_callers") as callers:
             with self.assertRaisesRegex(SystemExit, "other.cpp"):
                 check_release_callers(set(), None, None, None, None)
             callers.assert_not_called()
+            with self.assertRaisesRegex(SystemExit, ENTRY):
+                check_release_callers({"other.cpp"}, None, None, None, None)
+            callers.assert_not_called()
+            link.assert_not_called()
+            del units[ENTRY]["blocked"]
+            result = dict(status="failed", unresolved=["missing"], errors=["duplicate"])
+            link.return_value = None, result
+            with self.assertRaisesRegex(SystemExit, "duplicate"):
+                check_release_callers({"other.cpp"}, None, None, None, None)
+            callers.assert_not_called()
+            result["errors"].clear()
             check_release_callers({"other.cpp"}, None, None, None, None)
             self.assertTrue(compile_units.call_args.kwargs["release"])
             callers.assert_called_once()
