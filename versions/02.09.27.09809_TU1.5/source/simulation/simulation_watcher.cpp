@@ -73,6 +73,37 @@ void c_simulation_watcher::reset_tracking_arrays()
 	m_changes_pending_acknowledgement = true;
 }
 
+#ifdef OPENH2_NATIVE
+/* port: each machine must have a distinct identifier before the watcher assigns slots. */
+static bool simulation_peer_machines_valid(
+	long peer_count,
+	s_network_session_peer const *peers,
+	s_machine_identifier const *previous_identifiers)
+{
+	if (!peers || peer_count <= 0 || peer_count > k_network_maximum_machines_per_session || peer_count > k_maximum_machines)
+		return false;
+
+	s_transport_unique_identifier identifiers[k_maximum_machines];
+	for (long i = 0; i < peer_count; i++)
+	{
+		transport_secure_address_extract_identifier(&peers[i].secure_address, &identifiers[i]);
+		if (previous_identifiers)
+		{
+			if (csmemcmp(&identifiers[i], &previous_identifiers[i], sizeof(identifiers[i])) != 0)
+				return false;
+			continue;
+		}
+
+		for (long j = 0; j < i; j++)
+		{
+			if (csmemcmp(&identifiers[i], &identifiers[j], sizeof(identifiers[i])) == 0)
+				return false;
+		}
+	}
+	return true;
+}
+#endif
+
 void c_simulation_watcher::setup_connection()
 {
 	match_assert(THIS_FILE, 95, m_session==NULL);
@@ -95,6 +126,16 @@ void c_simulation_watcher::setup_connection()
 		match_assert(THIS_FILE, 118, m_world!=NULL);
 
 		s_network_session_membership const *membership = m_session->get_session_membership_unsafe(&local_peer_index, &host_peer_index);
+#ifdef OPENH2_NATIVE
+		/* port: refuse an inconsistent roster before registering the observer. */
+		if (!network_session_membership_players_valid(membership, local_peer_index) ||
+			host_peer_index < 0 || host_peer_index >= membership->peer_count ||
+			!simulation_peer_machines_valid(membership->peer_count, membership->peers, NULL))
+		{
+			m_session = NULL;
+			return;
+		}
+#endif
 		match_assert(THIS_FILE, 123, membership!=NULL);
 
 		network_life_cycle_get_observer(&observer);
@@ -211,6 +252,12 @@ bool c_simulation_watcher::maintain_connection()
 						long local_peer_index;
 						long host_peer_index;
 						s_network_session_membership const *membership = m_session->get_session_membership(&local_peer_index, &host_peer_index);
+#ifdef OPENH2_NATIVE
+						/* port: check both session slots before resolving the host address. */
+						if (!network_session_membership_players_valid(membership, local_peer_index) ||
+							host_peer_index < 0 || host_peer_index >= membership->peer_count)
+							return false;
+#endif
 						match_assert(THIS_FILE, 281, host_peer_index>=0 && host_peer_index<membership->peer_count);
 						s_transport_secure_address const *host_address = &membership->peers[host_peer_index].secure_address;
 
@@ -420,6 +467,11 @@ void c_simulation_watcher::generate_player_updates(long *player_update_count, lo
 	{
 		long host_peer_index;
 		s_network_session_membership const *membership = m_session->get_session_membership(NULL, &host_peer_index);
+#ifdef OPENH2_NATIVE
+		/* port: player updates use the current host and each player's owning machine. */
+		if (!network_session_membership_players_valid(membership, host_peer_index))
+			return;
+#endif
 		match_assert(THIS_FILE, 610, host_peer_index>=0 && host_peer_index<membership->peer_count);
 
 		if (m_player_last_local_membership_update_number != m_session->get_local_session_membership_update_number())
@@ -1164,6 +1216,51 @@ bool c_simulation_watcher::update_machines(s_transport_secure_address const *ses
 	bool success = true;
 	bool updated = false;
 
+#ifdef OPENH2_NATIVE
+	/* port: verify both machine sets before moving the world or removing any views. */
+	bool same_membership = m_machine_last_local_membership_update_number == session_local_update_number;
+	if (!m_world || !session_host_address || session_local_update_number == NONE ||
+		!simulation_peer_machines_valid(session_peer_count, session_peers, same_membership ? m_machine_identifiers : NULL) ||
+		session_peer_index < 0 || session_peer_index >= session_peer_count ||
+		m_local_machine_index < 0 || m_local_machine_index >= k_maximum_machines ||
+		m_world->get_machine_index() != m_local_machine_index ||
+		!TEST_BIT(m_machine_valid_mask, m_local_machine_index))
+		return false;
+
+	s_machine_identifier local_identifier;
+	m_world->get_machine_identifier(&local_identifier);
+	if (csmemcmp(&local_identifier, &m_machine_identifiers[m_local_machine_index], sizeof(local_identifier)) != 0)
+		return false;
+
+	if (same_membership)
+	{
+		if (m_machine_last_membership_update_number != session_update_number ||
+			m_machine_valid_mask != MASK(session_peer_count) || m_local_machine_index != session_peer_index)
+			return false;
+	}
+	else
+	{
+		s_transport_unique_identifier identifier;
+		transport_secure_address_extract_identifier(&session_peers[session_peer_index].secure_address, &identifier);
+		if (csmemcmp(&identifier, &local_identifier, sizeof(identifier)) != 0)
+			return false;
+	}
+
+	s_simulation_world_view_iterator iterator;
+	c_simulation_view *view;
+	m_world->iterator_begin(&iterator, ULONG_MAX);
+	while (m_world->iterator_next(&iterator, &view))
+	{
+		long index = view->get_machine_index();
+		if (index < 0 || index >= k_maximum_machines || index == m_local_machine_index || !TEST_BIT(m_machine_valid_mask, index))
+			return false;
+
+		s_machine_identifier identifier;
+		view->get_machine_identifier(&identifier);
+		if (csmemcmp(&identifier, &m_machine_identifiers[index], sizeof(identifier)) != 0)
+			return false;
+	}
+#endif
 	match_assert(THIS_FILE, 1636, session_host_address);
 	match_assert(THIS_FILE, 1637, session_local_update_number!=NONE);
 
