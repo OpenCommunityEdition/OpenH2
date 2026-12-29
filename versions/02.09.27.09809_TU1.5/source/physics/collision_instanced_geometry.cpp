@@ -215,6 +215,11 @@ void c_instanced_geometry_ray_hit_collector::addRayHit(hkCdBody const &body, hkS
 {
 	long instance_index = instance_index_from_key(body.getShapeKey());
 
+#ifdef OPENH2_NATIVE
+	/* port: check the shape key before narrowing it to the marker index. */
+	if (!VALID_INDEX(instance_index, k_maximum_instance_geometry_instances_per_structure_bsp))
+		return;
+#endif
 	if (structure_instanced_geometry_mark(instance_index))
 	{
 		collision_log_begin_function(_collision_function_vector_bounds_instance);
