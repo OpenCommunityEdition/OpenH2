@@ -11,9 +11,7 @@ from check_x86 import run_probe
 
 def main():
     tests = Path(__file__).resolve().parent
-    # The ranking replay has a separate reference contract. It remains in
-    # the ordinary test run, outside the input checks exercised here.
-    probes = sorted(p.stem for p in tests.glob("test_tu_*.py") if p.stem != "test_tu_matchmaking")
+    probes = sorted(p.stem for p in tests.glob("test_tu_*.py"))
     if not probes:
         raise SystemExit("Missing TU input checks")
     checks = "UBSan" if sys.platform == "win32" else "ASan and UBSan"

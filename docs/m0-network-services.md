@@ -67,14 +67,17 @@ for the port. The first promotion threshold that differs is index 3
 | [Hopper construction](../versions/02.09.27.09809_TU1.5/source/game/multiplayer_game_hopper_file.cpp#L819-L966) | Slots 0–6 were valid. Slots 7–15 were empty. Compared all 16 records including skill limits and start delays without UI tags. |
 | [Playlist selection](../versions/02.09.27.09809_TU1.5/source/game/multiplayer_game_hopper.cpp#L514-L581) | The seven lists held 14, 24, 6, 12, 24, 12 and 24 entries in order. Compared all 116 map IDs, preferences and built-in variant choices. |
 | [Party skill](../versions/02.09.27.09809_TU1.5/source/networking/session/network_session.cpp#L1003-L1045) | Two squads across the seven active configurations, 28 results. With skills 0, 20 and `NONE` together and 49 in the other squad, the first player stays at 0 in slot 0 and reaches 14 in slots 1–6. Other skills stay unchanged. This tests adjustment only. |
-| [Player](../versions/02.09.27.09809_TU1.5/source/networking/logic/network_leaderboard.cpp#L1542-L1641) and [clan](../versions/02.09.27.09809_TU1.5/source/networking/logic/network_leaderboard.cpp#L1435-L1496) XP | 16 final standings cover guests, observers, teammates, other hoppers, unranked players, team scores, ties, last-slot opponents and XP limits. A loss of 75 and one of 52 average to a loss of 63. |
+| [Player](../versions/02.09.27.09809_TU1.5/source/networking/logic/network_leaderboard.cpp#L1542-L1641) and [clan](../versions/02.09.27.09809_TU1.5/source/networking/logic/network_leaderboard.cpp#L1435-L1496) XP | 18 final standings cover all three guest slots, observers, teammates, other hoppers, unranked players, team scores, ties, last-slot opponents and XP limits. A loss of 75 and one of 52 average to a loss of 63. |
 | [Weighted picks](../versions/02.09.27.09809_TU1.5/source/game/multiplayer_game_hopper.cpp#L334-L414) | The TU picker matched 941 decisions and final seeds. With the same inputs, the x86 probe reached all 116 entries. |
 | [Candidate order](../versions/02.09.27.09809_TU1.5/source/networking/logic/logic_matchmaking_seeker.cpp#L1024-L1068) | Compared all 36 ordered pairs. Higher desirability wins. Only the first candidate's completed default QoS test enables the lower ping comparison. Then prefer a smaller skill gap and fewer players needed. Reversing mixed completion flags can change which fields decide. |
 
 Run `python -m unittest discover -s port/tests -p test_tu_matchmaking.py -v`
 with the desktop compiler. The [probe](../port/tests/test_tu_matchmaking.py)
 compiles the TU initializers, decision functions and playlist table selection
-in isolation. The separate [variant test](#tu-built-in-variants) builds the complete entries.
+in isolation. Each player record has a 12-byte identifier at byte offset 2.
+The native [guest check](../versions/02.09.27.09809_TU1.5/source/game/players.cpp#L5784)
+copies it into an aligned XUID before applying the TU guest mask.
+The separate [variant test](#tu-built-in-variants) builds the complete entries.
 
 Run `python port/tests/check_tu_matchmaking.py` locally with the [same TU
 files and Unicorn](m0-retail.md#repeat-the-tu-checks). The [executable replay](../port/tests/check_tu_matchmaking.py)

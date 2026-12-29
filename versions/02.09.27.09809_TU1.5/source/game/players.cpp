@@ -5783,7 +5783,15 @@ char const *player_identifier_get_string(s_player_identifier const *player_id)
 
 bool player_identifier_is_guest(s_player_identifier const *player_id)
 {
+#ifdef OPENH2_NATIVE
+	/* port: a player identifier can start at a byte boundary in game results. */
+	s_xuid xuid;
+	static_assert(sizeof(xuid) == sizeof(*player_id));
+	csmemcpy(&xuid, player_id, sizeof(xuid));
+	return online_xuid_is_guest(&xuid);
+#else
 	return online_xuid_is_guest((s_xuid const *)player_id);
+#endif
 }
 
 void player_identifier_build_fake(s_player_identifier *player_id, long fake_index)
