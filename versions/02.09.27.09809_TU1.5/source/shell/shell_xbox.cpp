@@ -5,6 +5,8 @@
 #ifdef OPENH2_NATIVE
 /* port: the desktop supplies launch data and executable mappings. */
 #include "xbox/tu_shell.h"
+/* port: release runtime state after an interrupted shell. */
+#include "cseries/runtime_state.h"
 #else
 #include "cseries/cseries_windows_debug.h"
 #endif
@@ -83,6 +85,11 @@ int main(void)
 		main_halt_and_catch_fire();
 	}
 
+#ifdef OPENH2_NATIVE
+	/* port: rejection or a returning halt can skip shell_dispose.
+	   This releases only a buffer still owned by the shell. */
+	runtime_state_shell_dispose();
+#endif
 	physical_memory_stage_pop(_memory_stage_game_initialize);
 	physical_memory_dispose();
 	system_exit(EXIT_SUCCESS);
