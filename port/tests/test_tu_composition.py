@@ -13,6 +13,19 @@ class TUComposition(unittest.TestCase):
         session = "networking/session/network_session.cpp"
         group = "networking/network_game_definitions.cpp"
         header = "networking/logic/logic_matchmaking_composition.h"
+        def reader(kind, tail):
+            code = section("networking/messages/network_messages_session_parameters.cpp",
+                           f"bool c_network_message_parameters_{kind}::decode(")
+            first = code.index("message->matchmaking_composition_valid =")
+            last = code.index(";", code.index(f"message->{tail}_valid =", first))
+            return f"""
+static bool {kind}(c_bitstream *packet, parameters *message)
+{{
+    {code[first:last+1]}
+    return true;
+}}
+"""
+
         run_probe("\n".join((
             r"""
 #include <cassert>
@@ -38,6 +51,8 @@ public:
 	std::vector<field> fields;
 	size_t cursor = 0;
 	bool error = false;
+	char const *closed = nullptr;
+	void pop_structure(char const *name, long instance) { assert(!closed && instance == NONE); closed = name; }
 	bool error_occurred() const { return error; }
 	void write_integer(char const *name, unsigned long value, long bits)
 	{
@@ -82,16 +97,22 @@ public:
             section("networking/network_constants.h", "enum\n{\n\tk_network_maximum_machines_per_session", "\n};"),
             "enum { " + section("networking/network_game_definitions.h", "k_network_maximum_squads_per_group_session =", ",") + " };",
             r"""
-struct s_network_squad_composition { long count; };
 static bool accepts(c_network_matchmaking_composition const *matchmaking_composition)
 {
-	s_network_squad_composition result;
-	auto *composition = &result;
 """,
             section(group, "/* port: check the session composition", "\n#endif").split("#endif")[0],
             r"""
 	return true;
 }
+struct parameters
+{
+	bool matchmaking_composition_valid, matchmaking_composition_exists, round_id_valid, map_valid;
+	c_network_matchmaking_composition matchmaking_composition;
+};
+""",
+            reader("update", "round_id"),
+            reader("request", "map"),
+            r"""
 int main()
 {
 	c_network_matchmaking_composition source = {}, current = {};
@@ -112,6 +133,23 @@ int main()
 	assert(source.valid() && accepts(&source));
 	c_bitstream fields;
 	source.encode(&fields);
+	for (auto decode : {update, request})
+	{
+		bool updating = decode == update;
+		parameters message = {};
+		c_bitstream packet;
+		packet.write_bool("matchmaking-composition-valid", true);
+		packet.write_bool("matchmaking-composition-exists", true);
+		source.encode(&packet);
+		packet.write_bool(updating ? "round-id-valid" : "map-valid", true);
+		auto invalid = packet;
+		invalid.fields[2].value++;
+		assert(!decode(&invalid, &message));
+		assert(invalid.cursor == 3 && invalid.closed);
+		assert(!strcmp(invalid.closed, updating ? "parameters-update" : "parameters-request"));
+		assert(decode(&packet, &message) && !packet.closed && packet.cursor == packet.fields.size());
+		assert(updating ? message.round_id_valid : message.map_valid);
+	}
 	current.m_squad_count = 1;
 	current.m_squad_nonces[0] = 77;
 	auto reject = [&](c_bitstream input) {
