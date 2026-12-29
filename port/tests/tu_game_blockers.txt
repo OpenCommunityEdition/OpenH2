@@ -85,7 +85,6 @@ both networking/online/online_storage_xbox.cpp
 both networking/online/online_task_xbox.cpp
 both networking/online/voice_engine_xbox.cpp
 both networking/online/voice_observer.cpp
-both networking/online/voice_xbox.cpp
 linux networking/tools/http_client.cpp
 linux networking/tools/network_debug_dump.cpp
 linux networking/tools/network_webstats.cpp

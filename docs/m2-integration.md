@@ -121,8 +121,8 @@ The game link runs first. Test observers never resolve game dependencies.
   256 allocator IDs. The entry test links the [TU shell sound allocator](../versions/02.09.27.09809_TU1.5/source/sound/sound_xbox_shell.cpp)
   and observes the voice and default recipients. It checks the entire
   attribute word, pointer and byte count. The restart test links the
-  [native default allocator](../port/src/xbox/xmem.cpp) instead. Voice
-  and playback still need integration.
+  [native default allocator](../port/src/xbox/xmem.cpp) and checks the
+  [TU voice pools](#tu-voice-memory) while the map stage is live.
 
 The [native declarations](../port/include/xbox/tu_shell.h) follow the
 TU callers. Run `python tools/match.py -v tu15_debug -u shell/shell_xbox.cpp --asm shell_platform_initialize`
@@ -346,6 +346,34 @@ compares the offsets, sizes, initial contents, exhaustion and recovery
 with tracking enabled and with the voice pool settings. It then runs
 the compression checks. This does not exercise every pool owner. Repeat
 with the live owners through map changes and shutdown.
+
+### TU voice memory
+
+The desktop game build compiles the complete [TU voice unit](../versions/02.09.27.09809_TU1.5/source/networking/online/voice_xbox.cpp).
+Both voice allocator IDs now resolve. The [restart test](../port/tests/tu_voice.cpp)
+isolates the original voice memory functions and map configuration tests.
+It links the TU shell, physical memory, pool and texture allocator objects.
+It supplies an initialised voice interface, observes engine requests and
+backs texture cache requests with test pages. The chat pool uses its
+original map allocation.
+
+| Map configuration | Observed allocation |
+| --- | --- |
+| Offline campaign or co-op | No voice pool. |
+| Multiplayer | 491,520 bytes for chat. |
+| Online campaign or co-op | 399,360 bytes for voice mail when the Y menu opens. |
+
+Run `python port/build.py game --report-only --check-release`. The test
+fails a menu allocation, closes and reopens the menu, then returns to
+multiplayer. A zero-byte voice request becomes 512 bytes. The pool reports
+544 bytes including the TU header and block record. Freeing the blocks
+restores capacity. Each map stage must release its pages before returning.
+
+Voice processing masks floating-point exceptions. On return, TU clears
+exception state and restores [game precision](#tu-math-precision).
+The test checks the control words around these calls. Actual devices,
+mixing, chat, texture cache eviction and transitions in the linked game
+still need verification.
 
 ### TU math precision
 

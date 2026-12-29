@@ -503,6 +503,25 @@ def check_tu_debug_memory(directory, compiled, cpp, sdl, library):
             raise ValueError("unexpected TU memory report")
 
 
+def tu_voice_memory():
+    voice = "networking/online/voice_xbox.cpp"
+    game = "main/main_game.cpp"
+    return "\n".join([
+        tu_section(game, "#define THIS_FILE", "\n"),
+        *functions(game, "map_memory_configuration_is_campaign map_memory_configuration_is_online_campaign",
+                   root=TU_SOURCE),
+        "#undef THIS_FILE",
+        tu_section(voice, "#define THIS_FILE", "\n};"),
+        tu_section(voice, "struct s_voice_interface_globals\n", "\n};"),
+        tu_section(voice, "s_voice_interface_globals g_voice_interface_globals;", "\n"),
+        tu_section(voice, "static c_physical_memory_allocation g_voice_memory_pool_allocation", ";"),
+        *functions(voice, "voice_memory_allocate voice_memory_size voice_memory_free voice_memory_initialize "
+                   "voice_memory_dispose voice_memory_initialize_y_menu voice_memory_dispose_y_menu "
+                   "voice_initialize_voice_engine voice_dispose_voice_engine voice_prepare_fpu voice_restore_fpu",
+                   root=TU_SOURCE),
+    ])
+
+
 def check_tu_shell(directory, compiled, cpp, sdl, library, release):
     paths = ["cache/physical_memory_map.cpp", *TU_MEMORY]
     (directory / "tu_memcpy.inc").write_text("\n".join([
@@ -576,8 +595,12 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
         check_tu_debug_memory(directory, compiled, cpp, sdl, library)
     subprocess.run([*entry_test, "-DOPENH2_TEST_RESTART",
                     "-c", PORT / "tests/tu_entry.cpp", "-o", directory / "restart.o"], check=True)
+    (directory / "tu_voice.inc").write_text(tu_voice_memory(), encoding="utf-8")
+    subprocess.run([*cpp, "-I", directory, "-c", PORT / "tests/tu_voice.cpp",
+                    "-o", directory / "voice.o"], check=True)
+    paths.extend([XMEM, "memory/memory_pool.cpp", "cache/texture_cache.cpp"])
     subprocess.run([*link_command(), *(compiled[p] for p in paths if p != ENTRY),
-                    compiled[XMEM], "restart_entry.o", "restart.o", library, "-o", restart], cwd=directory, check=True)
+                    "voice.o", "restart_entry.o", "restart.o", library, "-o", restart], cwd=directory, check=True)
     check_image(restart, sys.platform)
     if release:
         # The real early exit must preserve the occupied page and prevent shell startup.
@@ -589,6 +612,7 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
     result = subprocess.run([restart], cwd=directory, timeout=20, check=True, stdout=subprocess.PIPE, text=True)
     if result.stdout.splitlines() != ["TU system_exit verified"] * 10 + ["TU restart verified"]:
         raise ValueError("unexpected TU restart or exit sequence")
+    print("Verified TU voice memory and floating-point state across map modes")
     print("Verified TU restart after rejection, startup, loop and disposal faults and propagated exception")
 
 

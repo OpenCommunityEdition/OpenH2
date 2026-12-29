@@ -23,6 +23,8 @@ bool profile_global_enable = false;
 void profile_enter_private(profile_section *) { abort(); }
 void profile_exit_private(profile_section *) { abort(); }
 
-/* No runtime pool is created by this caller. */
+#ifndef OPENH2_TEST_RESTART
+/* Only the restart test links the TU memory pool for voice. */
 long memory_pool_allocation_size(long) { abort(); }
 void memory_pool_initialize(s_memory_pool *, char const *, long, c_allocation_base *) { abort(); }
+#endif
