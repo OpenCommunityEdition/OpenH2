@@ -28,7 +28,6 @@ static void called(char const *name)
 }
 
 #define OBSERVE(name) void name(void) { called(#name); }
-OBSERVE(real_math_initialize)
 OBSERVE(async_initialize)
 OBSERVE(global_preferences_initialize)
 OBSERVE(font_initialize)
@@ -41,9 +40,26 @@ OBSERVE(sound_dispose)
 OBSERVE(input_dispose)
 OBSERVE(rasterizer_dispose)
 OBSERVE(animation_cache_delete)
-OBSERVE(real_math_dispose)
 OBSERVE(tag_files_close)
 OBSERVE(errors_dispose)
 OBSERVE(font_dispose)
 OBSERVE(async_dispose)
 #undef OBSERVE
+
+/* TU calls these at the end of real_math_initialize and from real_math_dispose. */
+void periodic_functions_initialize(void)
+{
+	unsigned short control;
+	__asm__ volatile("fnstcw %0" : "=m"(control));
+#ifdef DEBUG
+	CHECK((control & 0x1F3F) == 0x0232);
+#else
+	CHECK((control & 0x1F3F) == 0x023F);
+#endif
+	called("real_math_initialize");
+}
+
+void periodic_functions_dispose(void)
+{
+	called("real_math_dispose");
+}

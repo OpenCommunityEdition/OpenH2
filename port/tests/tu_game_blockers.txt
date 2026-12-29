@@ -69,8 +69,6 @@ linux libtiff/tif_write.c
 linux main/level_definitions.cpp
 both main/loading.cpp
 both math/color_math.cpp
-linux math/periodic_functions.cpp
-linux math/real_math.cpp
 linux memory/lruv_cache.cpp
 both memory/rockall_heap.cpp
 both memory/secure_signature.cpp

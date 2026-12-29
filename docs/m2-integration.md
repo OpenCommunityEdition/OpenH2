@@ -326,6 +326,29 @@ The test observes most shell services, the halt, the stack dump request and `sys
 See [fatal startup](m2-physical-memory.md#fatal-startup) for the comparison and
 the outstanding linked-game test.
 
+### TU math precision
+
+The [shell](../versions/02.09.27.09809_TU1.5/source/shell/shell.cpp#L57-L62)
+calls [real_math_initialize](../versions/02.09.27.09809_TU1.5/source/math/real_math.cpp#L141-L173)
+between errors and async startup. The [entry and restart checks](../port/tests/tu_shell_calls.h)
+run the TU math object. They inspect x87 at the call to
+`periodic_functions_initialize` and observe disposal at
+`periodic_functions_dispose`. The [clock test](../port/tests/tu_time.cpp)
+links the periodic functions too. Both tests link the TU matrix routines.
+
+In the pinned TU executable, five initial control states gave 53-bit
+precision and round-to-nearest on x87. SSE kept its own rounding mode.
+The [desktop reset](../port/include/xbox/tu_fpu.h) writes only x87
+because a desktop runtime can also change SSE settings. Debug unmasks
+invalid operations, division by zero and overflow on x87 and SSE.
+Release masks x87 exceptions and leaves the incoming SSE state alone.
+
+Run `python port/build.py game --report-only --check-release`. The
+clock test starts x87 rounding down, SSE rounding up and a pending SSE
+precision flag. Only Debug clears that flag. It restores the usual SSE
+rounding before exercising the clocks. This checks startup and reset.
+Check precision again around live simulation, voice and physics calls.
+
 ### TU main loop
 
 The native target compiles the [TU main unit](../versions/02.09.27.09809_TU1.5/source/main/main.cpp)

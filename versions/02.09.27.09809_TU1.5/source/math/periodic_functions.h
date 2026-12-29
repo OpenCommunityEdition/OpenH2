@@ -5,6 +5,10 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifdef OPENH2_NATIVE
+/* port: the host CRT owns FILE for byte_table_writer. */
+#include <stdio.h>
+#endif
 
 /* ---------- constants */
 
@@ -45,7 +49,10 @@ enum
 
 /* ---------- types */
 
+#ifndef OPENH2_NATIVE
+/* port: FILE is not an _iobuf on every desktop. */
 typedef struct _iobuf FILE;
+#endif
 
 /* ---------- prototypes */
 

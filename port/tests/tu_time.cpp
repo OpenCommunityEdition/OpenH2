@@ -19,6 +19,7 @@
 #undef THIS_FILE
 #undef strcmp
 
+#include <xmmintrin.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,6 +34,7 @@
 
 /* ---------- globals */
 
+char temporary[256];
 bool g_catch_exceptions = true;
 static game_options options;
 static unsigned long seed;
@@ -229,6 +231,23 @@ static unsigned int bits(real value)
 	return result;
 }
 
+static void check_precision(void)
+{
+	/* Begin with independent rounding modes and a pending SSE precision flag. */
+	unsigned short control = 0x077F;
+	__asm__ volatile("fldcw %0" : : "m"(control));
+	_mm_setcsr(0x5FA0);
+	real_math_initialize();
+	__asm__ volatile("fnstcw %0" : "=m"(control));
+#ifdef DEBUG
+	CHECK((control & 0x1F3F) == 0x0232 && _mm_getcsr() == 0x5900);
+#else
+	CHECK((control & 0x1F3F) == 0x023F && _mm_getcsr() == 0x5FA0);
+#endif
+	_mm_setcsr(0x1F80);
+	real_math_reset_precision();
+}
+
 static void check_frame_clock(void)
 {
 	testing_frame_clock = true;
@@ -297,23 +316,8 @@ static void check_frame_clock(void)
 	testing_frame_clock = false;
 }
 
-int main(int argc, char **argv)
+static void check_ticks(void)
 {
-	game_time_initialize();
-	if (argc == 2 && !strcmp(argv[1], "frame"))
-	{
-		check_frame_clock();
-		game_time_dispose();
-		return 0;
-	}
-	if (argc == 2)
-	{
-		short rate = (short)atoi(argv[1]);
-		CHECK(rate == 25 || rate == 30);
-		check_checkpoints(rate);
-		game_time_dispose();
-		return 0;
-	}
 	long rate;
 	while (READ_VALUES("%ld", &rate) == 1)
 	{
@@ -358,6 +362,23 @@ int main(int argc, char **argv)
 	CHECK(feof(stdin));
 	game_time_dispose_from_old_map();
 	CHECK(!clock_state.initialized);
+}
+
+int main(int argc, char **argv)
+{
+	check_precision();
+	game_time_initialize();
+	if (argc == 1)
+		check_ticks();
+	else if (!strcmp(argv[1], "frame"))
+		check_frame_clock();
+	else
+	{
+		short rate = (short)atoi(argv[1]);
+		CHECK(rate == 25 || rate == 30);
+		check_checkpoints(rate);
+	}
 	game_time_dispose();
+	real_math_dispose();
 	return 0;
 }
