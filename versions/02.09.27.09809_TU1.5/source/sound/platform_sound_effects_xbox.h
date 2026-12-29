@@ -41,7 +41,10 @@ enum e_dsound_mixbin
 
 /* ---------- forward declarations */
 
+#ifndef OPENH2_NATIVE
+/* port: keep the native width from platform_sound_effect_definitions.h. */
 enum _DSFX_EFFECT_TYPE;
+#endif
 enum string_id;
 struct IDirectSound;
 struct _DSEFFECTIMAGEDESC;

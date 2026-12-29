@@ -198,6 +198,12 @@ the slot after deletion gave `0xef740000`. The desktop test checks both
 handles through the full [data array object](../versions/02.09.27.09809_TU1.5/source/memory/data.cpp).
 Its buffer offsets reflect only the test allocations.
 
+The sound record includes the [platform effect declarations](../versions/02.09.27.09809_TU1.5/source/sound/platform_sound_effect_definitions.h).
+Linux needs the effect type's width before it can compile the record.
+The native declaration reserves four bytes before the twelve parameters
+in the [TU effect layout](../versions/02.09.27.09809_TU1.5/source/sound/platform_sound_effect_postprocess_xbox.cpp#L33-L44).
+It assigns no effect values.
+
 Debug checks readability when creating a datum. [Linux](../port/src/linux/code_pages.cpp)
 reads the current process mappings. Windows supplies the existing API.
 This is a diagnostic snapshot. The caller still owns the memory and its
