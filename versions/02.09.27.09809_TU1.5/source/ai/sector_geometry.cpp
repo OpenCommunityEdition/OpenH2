@@ -684,19 +684,29 @@ long sector_index_from_point(
 	point_from_line3d(point, normal, k_sector_raycast_offset, &collision_origin);
 	scale_vector3d(normal, -4.0f, &collision_vector);
 
+#ifdef OPENH2_NATIVE
+	/* port: scope the collision user to this query. */
+	c_collision_log_user collision_user(_collision_user_ai_path);
+#else
 	if (global_collision_log_enable)
 	{
 		match_assert(THIS_FILE, 727, global_current_collision_user_depth < MAXIMUM_COLLISION_USER_STACK_DEPTH);
 		global_current_collision_users[global_current_collision_user_depth++] = _collision_user_ai_path;
 	}
+#endif
 
 	success = collision_test_vector(_collision_test_pathfinding_flags, &collision_origin, &collision_vector, NONE, NONE, &result);
 
+#ifdef OPENH2_NATIVE
+	/* port: restore the previous collision user. */
+	collision_user.finish();
+#else
 	if (global_collision_log_enable)
 	{
 		match_assert(THIS_FILE, 735, global_current_collision_user_depth > 1);
 		global_current_collision_user_depth--;
 	}
+#endif
 
 	if (success)
 	{
