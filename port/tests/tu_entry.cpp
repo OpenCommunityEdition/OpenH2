@@ -4,6 +4,10 @@
 #include "cache/physical_memory_map.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/debug_memory.h"
+#include "cseries/runtime_state.h"
+#include "cseries/allocation.h"
+#include "memory/data.h"
+#include "memory/memory_pool.h"
 #include "main/main.h"
 #include "networking/online/voice_xbox.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
@@ -32,6 +36,7 @@ static bool ready;
 static long fault;
 #ifdef DEBUG
 static bool tracked;
+static void const *tracked_runtime;
 static bool expect_collision;
 static bool expect_warning;
 static long assert_step;
@@ -45,13 +50,13 @@ static void called(char const *name)
 {
 	static char const *const calls[] =
 	{
-		"rasterizer_preinitialize", "cseries_initialize", "runtime_state_shell_initialize",
+		"rasterizer_preinitialize", "cseries_initialize",
 		"errors_initialize", "real_math_initialize", "async_initialize", "global_preferences_initialize",
 		"font_initialize", "tag_files_open", "animation_cache_new", "game_state_initialize",
 		"rasterizer_initialize", "rasterizer_is_initialized", "input_initialize", "sound_initialize",
 		"main_loop", "game_state_dispose", "sound_dispose", "input_dispose", "rasterizer_dispose",
 		"animation_cache_delete", "real_math_dispose", "tag_files_close", "errors_dispose",
-		"font_dispose", "async_dispose", "runtime_state_shell_dispose", "cseries_dispose"
+		"font_dispose", "async_dispose", "cseries_dispose"
 	};
 	CHECK(next_call < NUMBEROF(calls) && !strcmp(name, calls[next_call]));
 	next_call++;
@@ -61,8 +66,6 @@ static void called(char const *name)
 
 #define OBSERVE(name) void name(void) { called(#name); }
 OBSERVE(cseries_initialize)
-OBSERVE(runtime_state_shell_initialize)
-OBSERVE(errors_initialize)
 OBSERVE(real_math_initialize)
 OBSERVE(async_initialize)
 OBSERVE(global_preferences_initialize)
@@ -82,9 +85,46 @@ OBSERVE(tag_files_close)
 OBSERVE(errors_dispose)
 OBSERVE(font_dispose)
 OBSERVE(async_dispose)
-OBSERVE(runtime_state_shell_dispose)
-OBSERVE(cseries_dispose)
 #undef OBSERVE
+
+/* The complete runtime state object also defines two factories outside this test. */
+c_no_allocation *g_no_allocation;
+long data_allocation_size(long, long, long) { abort(); }
+void data_initialize(s_data_array *, char const *, long, long, long, c_allocation_base *) { abort(); }
+long memory_pool_allocation_size(long) { abort(); }
+void memory_pool_initialize(s_memory_pool *, char const *, long, c_allocation_base *) { abort(); }
+
+static void check_runtime_disposed(void)
+{
+	long size;
+	CHECK(!runtime_state_get_buffer_address(&size) && !size);
+#ifdef DEBUG
+	CHECK(!tracked_runtime);
+#endif
+}
+
+void errors_initialize(void)
+{
+	long size;
+	byte const *base = (byte const *)runtime_state_get_buffer_address(&size);
+	CHECK(base && !size && !((unsigned long)base & k_physical_memory_page_mask));
+#ifdef DEBUG
+	CHECK(tracked_runtime == base);
+#endif
+	CHECK(!base[0] && !base[k_runtime_state_size - 1]);
+	byte *first = (byte *)runtime_state_malloc("test", NULL, 3);
+	CHECK(first == base);
+	first[0] = 37;
+	CHECK(runtime_state_malloc_aligned("test", NULL, 204, 4) == base + 16);
+	CHECK(runtime_state_get_buffer_address(&size) == base && size == 220);
+	called("errors_initialize");
+}
+
+void cseries_dispose(void)
+{
+	check_runtime_disposed();
+	called("cseries_dispose");
+}
 
 bool rasterizer_preinitialize(void)
 {
@@ -95,11 +135,11 @@ bool rasterizer_preinitialize(void)
 	ready = strcmp(mode, "reject") != 0;
 	fault = 0;
 	if (!strcmp(mode, "startup"))
-		fault = 15; /* sound_initialize */
+		fault = 14; /* sound_initialize */
 	else if (!strcmp(mode, "fault"))
-		fault = 16; /* main_loop */
+		fault = 15; /* main_loop */
 	else if (!strcmp(mode, "shutdown"))
-		fault = 18; /* sound_dispose */
+		fault = 17; /* sound_dispose */
 	called("rasterizer_preinitialize");
 	return true;
 }
@@ -139,12 +179,26 @@ void system_debug_memory_internal(char const *, char const *, long line)
 void debug_track_nonheap_alloc(void const *base, unsigned int size, debug_memory_type type,
 	char const *, long line, char const *name, char const *, char const *)
 {
+	if (line == 49)
+	{
+		CHECK(tracked && !tracked_runtime && next_call == 2);
+		CHECK(base && size == k_runtime_state_size && type == _debug_memory_type_normal);
+		CHECK(!strcmp(name, "runtime state buffer"));
+		tracked_runtime = base;
+		return;
+	}
 	CHECK(!tracked && debug_calls == 2 && type == _debug_memory_type_normal && line == 253);
 	CHECK(!strcmp(name, "code") && (unsigned long)main_loop - (unsigned long)base < size);
 	void const *data;
 	unsigned long length;
 	CHECK(!shell_get_code_module(&tracked, &data, &length));
 	tracked = true;
+}
+
+void debug_track_nonheap_free(void const *base, char const *, long line)
+{
+	CHECK(base && base == tracked_runtime && line == 61);
+	tracked_runtime = NULL;
 }
 
 bool is_debugger_present(void) { return false; }
@@ -304,7 +358,8 @@ void system_exit(int code)
 	}
 #endif
 	CHECK(code == EXIT_SUCCESS && halted == (fault != 0));
-	CHECK(next_call == (!ready ? 13 : fault ? fault : 28));
+	CHECK(next_call == (!ready ? 12 : fault ? fault : 26));
+	check_runtime_disposed();
 	CHECK(!physical_memory_get_remaining() && !XQueryMemoryProtect((void *)0x80061000));
 	check_title();
 
@@ -403,7 +458,11 @@ int main(int argc, char **argv)
 	}
 	catch (int value)
 	{
-		CHECK(value == 1 && !halted && next_call == 16);
+		CHECK(value == 1 && !halted && next_call == 15);
+		long size;
+		CHECK(runtime_state_get_buffer_address(&size) && size == 220);
+		runtime_state_shell_dispose();
+		check_runtime_disposed();
 		CHECK(physical_memory_get_remaining() && XQueryMemoryProtect((void *)0x80061000) == PAGE_READONLY);
 		physical_memory_stage_pop(_memory_stage_game_initialize);
 		physical_memory_dispose();

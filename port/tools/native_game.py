@@ -446,7 +446,8 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
     check_image(exe, sys.platform)
     subprocess.run([exe], cwd=directory, timeout=15, check=True)
 
-    paths.extend([ENTRY, "shell/shell.cpp", CODE_PAGES, TITLE_LAUNCH])
+    paths.extend([ENTRY, "shell/shell.cpp", CODE_PAGES, TITLE_LAUNCH, "cseries/runtime_state.cpp",
+                  "cseries/runtime_state_windows.cpp", "memory/crc.cpp"])
     (directory / "tu_assert.inc").write_text("\n".join([
         tu_section("cseries/cseries_windows_debug.h", "#define STACK_DUMP_EXCEPTION_CODE", "\n"),
         tu_section(CSERIES, "void display_assert("),
@@ -481,7 +482,7 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
         result = subprocess.run([exe], env=env, cwd=directory, timeout=15, check=True, stdout=subprocess.PIPE, text=True)
         if result.stdout.strip() != "TU system_exit verified":
             raise ValueError(f"TU {mode} launch did not verify disposal")
-    print("Verified TU shell order, title launch, allocator routing, readiness, fault and disposal")
+    print("Verified TU shell order, runtime state, title launch, allocator routing, readiness, fault and disposal")
 
     # Give only this test copy of the entry a callable name. Keep the original
     # game object and the four process launches above unchanged.

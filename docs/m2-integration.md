@@ -3,7 +3,7 @@
 **Build the desktop game from [TU 1.5 Debug](phase-1.md#establish-the-reference).**
 The [R3 audit](m0-retail.md#r3--tu-behaviour-with-retail-data) exercises the
 TU executable with retail data. Both desktops in native Debug compile the
-[entry unit](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L45-L91)
+[entry unit](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L47-L98)
 and run LLD. Missing definitions prevent a game executable. Track the remaining [work packages](phase-1.md#m2-work-packages).
 
 ## Native game target
@@ -152,11 +152,27 @@ The native test counts both calls with a returning observer. The entry test
 keeps its own exit observer to inspect disposal. The real halt, crash capture
 and restart still require [linked startup](m2-physical-memory.md#fatal-startup).
 
+### TU runtime state
+
+The entry test links the game’s [runtime state](../versions/02.09.27.09809_TU1.5/source/cseries/runtime_state.cpp),
+[buffer provider](../versions/02.09.27.09809_TU1.5/source/cseries/runtime_state_windows.cpp)
+and CRC objects. The TU shell owns one zeroed, page-aligned `0x23000`-byte
+buffer. An initial three-byte allocation followed by 204 bytes at 16-byte
+alignment consumes 220 bytes. The executable replay confirmed the offsets
+and Debug tracking order with simulated OS calls. Native tests observe the
+tracking calls. Data array and memory pool creation stay outside this check.
+
+`shell_dispose` normally frees the buffer before `cseries_dispose`.
+Rejection and a returning halt can skip that call. The native entry therefore
+asks `runtime_state_shell_dispose` to release any remaining buffer before
+popping the game stage. The original routine checks for an existing buffer.
+With exception propagation enabled, the caller keeps cleanup responsibility.
+
 ### TU entry faults and restart
 
 Run `python port/build.py game --report-only --check-release` to exercise both modes.
 The driver builds one extra [entry test](../port/tests/tu_entry.cpp) per mode.
-Only the extra copy of [the TU entry](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L45-L91)
+Only the extra copy of [the TU entry](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L47-L98)
 has a callable name. Debug runs 12 launches in one process. Release runs
 the occupied-page case in a separate process before the other 11 launches.
 The game inventory and the four standalone launches still use the original
@@ -167,9 +183,9 @@ for the next launch to check.
 | Input | Observed result |
 | --- | --- |
 | A page already occupies the reservation | Debug catches the exit request from assertion 173 and checks the original byte. Release terminates before shell startup. The parent checks the exit status, diagnostic and confirmation that the page is intact. |
-| Readiness rejected | No input, sound, loop or normal shell teardown. The caller releases the reservation. |
-| Throw in `sound_initialize`, `main_loop` or `sound_dispose` | The halt observer sees the exact last call. A returning halt skips any remaining shell disposal. The entry releases the reservation. |
-| Throw in the loop with `g_catch_exceptions` off | The exception propagates without a halt, stage pop, release or exit. The test releases the outstanding stage and reservation before launching again. |
+| Readiness rejected | No input, sound, loop or normal shell teardown. The entry releases runtime state and the reservation. |
+| Throw in `sound_initialize`, `main_loop` or `sound_dispose` | The halt observer sees the exact last call. A returning halt skips any remaining shell disposal. The entry releases runtime state and the reservation. |
+| Throw in the loop with `g_catch_exceptions` off | The exception propagates without a halt, stage pop, release or exit. The test releases runtime state, the outstanding stage and the reservation before launching again. |
 | Repeat normally after each case | The title, call order, code mapping and memory protections are checked again. Ten launches reach the successful exit observer. |
 
 Only the propagated exception needs manual stage cleanup in this test.
@@ -963,7 +979,7 @@ establish crash recovery on Xbox hardware.
 
 ### Remaining checks
 
-Follow the [TU entry point](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L45-L91),
+Follow the [TU entry point](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L47-L98),
 [shell](../versions/02.09.27.09809_TU1.5/source/shell/shell.cpp#L47-L107)
 and [main loop](../versions/02.09.27.09809_TU1.5/source/main/main.cpp#L135).
 Use the [TU startup replay](m0-retail.md#repeat-the-tu-checks)
