@@ -471,7 +471,8 @@ def check_tu_debug_memory(directory, compiled, cpp, sdl, library):
     sys.path.insert(0, str(PORT / "tests"))
     from test_retail_inventory import fixture
 
-    paths = [CSERIES, "cseries/debug_memory.cpp", "cseries/cseries_system_memory.cpp",
+    paths = ["shell/shell.cpp", "sound/sound_xbox_shell.cpp", TITLE_LAUNCH,
+             CSERIES, "cseries/debug_memory.cpp", "cseries/cseries_system_memory.cpp",
              "cseries/runtime_state.cpp", "cseries/runtime_state_windows.cpp", "cache/physical_memory_map.cpp",
              "memory/constant_pool.cpp", "memory/hashtable.cpp", "memory/memory_pool.cpp", "memory/data.cpp",
              "memory/crc.cpp", CODE_PAGES, TU_SYSTEM, XMEM, *TU_MEMORY, *MANIFEST["files"]]
@@ -483,7 +484,8 @@ def check_tu_debug_memory(directory, compiled, cpp, sdl, library):
     test = directory / "tu_debug_memory.o"
     subprocess.run([*cpp, "-I", PORT / "src", "-I", sdl / "include", "-c",
                     PORT / "tests/tu_debug_memory.cpp", "-o", test], check=True)
-    subprocess.run([*link_command(), *(compiled[p] for p in paths), system, test, library, "-o", exe], check=True)
+    subprocess.run([*link_command(), *(compiled[p] for p in paths), directory / "restart_entry.o",
+                    system, test, library, "-o", exe], check=True)
     check_image(exe, sys.platform)
     with tempfile.TemporaryDirectory() as temp:
         image = Path(temp) / "fixture.iso"
@@ -548,9 +550,6 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
     check_image(system, sys.platform)
     subprocess.run([system], cwd=directory, timeout=15, check=True)
 
-    if not release:
-        check_tu_debug_memory(directory, compiled, cpp, sdl, library)
-
     exe = directory / ("tu_entry.exe" if WINDOWS else "tu_entry")
     entry_test = [*cpp, "-I", directory, "-I", PORT / "src", "-I", sdl / "include"]
     subprocess.run([*entry_test, "-c", PORT / "tests/tu_entry.cpp",
@@ -570,6 +569,8 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
     restart = directory / ("tu_restart.exe" if WINDOWS else "tu_restart")
     subprocess.run([*cpp, "-Dmain=tu_main", "-c", TU_SOURCE / ENTRY,
                     "-o", directory / "restart_entry.o"], check=True)
+    if not release:
+        check_tu_debug_memory(directory, compiled, cpp, sdl, library)
     subprocess.run([*entry_test, "-DOPENH2_TEST_RESTART",
                     "-c", PORT / "tests/tu_entry.cpp", "-o", directory / "restart.o"], check=True)
     subprocess.run([*link_command(), *(compiled[p] for p in paths if p != ENTRY),

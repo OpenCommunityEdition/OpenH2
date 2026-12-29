@@ -93,6 +93,10 @@ int main(void)
 	physical_memory_stage_pop(_memory_stage_game_initialize);
 	physical_memory_dispose();
 	system_exit(EXIT_SUCCESS);
+#if defined(OPENH2_NATIVE) && defined(DEBUG)
+	/* port: keep tracking available to the halt path until it returns. */
+	debug_memory_manager_dispose();
+#endif
 
 	return EXIT_SUCCESS;
 }
