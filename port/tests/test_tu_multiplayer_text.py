@@ -18,7 +18,7 @@ class TUMultiplayerText(unittest.TestCase):
 #define OPENH2_NATIVE
 #define MIN(a,b) ((a) < (b) ? (a) : (b))
 #define MAX(a,b) ((a) > (b) ? (a) : (b))
-#define match_assert(file, line, expression) assert(expression)
+#include "tu_probe_assert.h"
 #define ustrlen wcslen
 #define ustrchr wcschr
 #define ustrncpy wmemcpy

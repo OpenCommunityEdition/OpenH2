@@ -26,7 +26,7 @@ class TUFog(unittest.TestCase):
 #define OPENH2_NATIVE
 #define NONE (-1)
 #define NUMBEROF(a) (sizeof(a) / sizeof((a)[0]))
-#define match_assert(file, line, condition) assert(condition)
+#include "tu_probe_assert.h"
 #define match_vassert(file, line, condition, message) assert(condition)
 #define IN_RANGE(x, a, b) ((x) >= (a) && (x) <= (b))
 #define PIN(x, a, b) ((x) < (a) ? (a) : MIN(x, b))

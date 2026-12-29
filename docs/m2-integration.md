@@ -29,6 +29,19 @@ buffer unchanged in both modes. Only Debug emits the TU diagnostic and
 tests its read-only page assertion. The Release entry is blocked, so shell
 startup, restart and full game verification remain open in that mode.
 
+Run `python port/tests/check_tu_sanitizers.py` for the separate optimized
+x86 input checks. Linux uses AddressSanitizer and UndefinedBehaviorSanitizer
+with the Clang runtime for i386. The Windows CI toolchain uses UBSan traps
+because its LLVM archive lacks the i686 runtimes. Keep test assertions
+active in these probes. The [shared TU assertion stand-in](../port/tests/tu_probe_assert.h)
+checks its arguments during the ordinary run. The instrumented run omits
+that check outside Debug so the fixture can verify the same result without
+it. Fixtures with explicit assertion modes retain those modes.
+The ranking replay runs separately in the normal
+suite and has no sanitizer sign-off. Repeat failures locally for diagnostics.
+These tests exercise isolated operations. Repeat the checks on the linked
+game and verify hardening on the final packages.
+
 ### Reading the native report
 
 1. Open `build/port/windows/native-game.json` or `build/port/linux/native-game.json`.

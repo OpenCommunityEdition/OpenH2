@@ -68,7 +68,7 @@ def probe_source():
 #include <assert.h>
 #include <stddef.h>
 #include <stdio.h>
-#define match_assert(file, line, test) assert(test)
+#include "tu_probe_assert.h"
 #define NONE (-1)
 #define NETWORK_EVENT(level, message) ((void)0)
 typedef unsigned char byte;

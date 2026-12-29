@@ -18,7 +18,7 @@ class TUModelRegions(unittest.TestCase):
 #include <string.h>
 #define OPENH2_NATIVE
 #define NONE (-1)
-#define match_assert(file, line, expression) assert(expression)
+#include "tu_probe_assert.h"
 #define csmemset memset
 typedef unsigned char byte;
 typedef long string_id;

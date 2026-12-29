@@ -49,7 +49,7 @@ int main()
 #include <assert.h>
 #include <string.h>
 #define OPENH2_NATIVE
-#define match_assert(file, line, condition) assert(condition)
+#include "tu_probe_assert.h"
 #define TEST_BIT(value, bit) ((value) & (1 << (bit)))
 static char *strncpy_debug(char *destination, char const *source, unsigned int size)
 {

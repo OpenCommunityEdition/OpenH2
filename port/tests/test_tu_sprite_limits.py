@@ -19,7 +19,7 @@ class TUSprites(unittest.TestCase):
 #include <math.h>
 #include <stdexcept>
 #define OPENH2_NATIVE
-#define match_assert(file, line, condition) assert(condition)
+#include "tu_probe_assert.h"
 #define IN_RANGE(x, a, b) ((x) >= (a) && (x) <= (b))
 typedef float real;
 typedef unsigned short word;

@@ -19,7 +19,7 @@ class TUFontFiles(unittest.TestCase):
 #include <string.h>
 #include <wctype.h>
 #define OPENH2_NATIVE
-#define match_assert(file, line, expression) assert(expression)
+#include "tu_probe_assert.h"
 #define BIT_VECTOR_SIZE_IN_LONGS(bits) (((bits) + 31) / 32)
 #define NUMBEROF(a) (sizeof(a) / sizeof((a)[0]))
 #define NONE (-1)

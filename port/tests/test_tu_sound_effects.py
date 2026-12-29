@@ -19,7 +19,7 @@ class TUSoundEffects(unittest.TestCase):
 #define OPENH2_NATIVE
 #define FLAG(bit) (1UL << (bit))
 #define NONE (-1)
-#define match_assert(file, line, expression) assert(expression)
+#include "tu_probe_assert.h"
 #define TEST_BIT(value, bit) ((value) & (1UL << (bit)))
 typedef unsigned char byte;
 typedef unsigned long dword;
