@@ -13,6 +13,10 @@
 #include "tag_files/tag_groups.h"
 
 #include <xmmintrin.h>
+#ifdef OPENH2_NATIVE
+/* port: stop a query that cannot finish within the traversal limit. */
+#include <stdexcept>
+#endif
 
 /* ---------- constants */
 
@@ -30,6 +34,35 @@ enum
 
 /* ---------- types */
 
+#ifdef OPENH2_NATIVE
+/* port: a node can recurse without pushing a plane. Count every node on
+   the current path and restore both depths on an early hit or failure. */
+struct s_bsp3d_test_node
+{
+	long &node_depth;
+	long &stack_depth;
+	long saved_depth;
+
+	template<typename T>
+	explicit s_bsp3d_test_node(T &data) :
+		node_depth(data.node_depth), stack_depth(data.stack_depth), saved_depth(data.stack_depth)
+	{
+		if (node_depth >= MAXIMUM_BSP3D_DEPTH)
+		{
+			*data.result = {};
+			throw std::runtime_error("Collision tree exceeds maximum depth");
+		}
+		node_depth++;
+	}
+
+	~s_bsp3d_test_node()
+	{
+		node_depth--;
+		stack_depth = saved_depth;
+	}
+};
+#endif
+
 struct test_sphere_data
 {
 	collision_bsp const *bsp;
@@ -39,6 +72,10 @@ struct test_sphere_data
 	real radius;
 	collision_bsp_test_sphere_result *result;
 	long stack_depth;
+#ifdef OPENH2_NATIVE
+	/* port: local to this query, including one-sided branches. */
+	long node_depth = 0;
+#endif
 	long plane_stack[MAXIMUM_BSP3D_DEPTH];
 	short projection_axis;
 	bool projection_sign;
@@ -68,6 +105,10 @@ struct test_pill_data
 	real radius;
 	collision_bsp_test_pill_result *result;
 	long stack_depth;
+#ifdef OPENH2_NATIVE
+	/* port: local to this query, including one-sided branches. */
+	long node_depth = 0;
+#endif
 	long plane_stack[MAXIMUM_BSP3D_DEPTH];
 	short projection_axis;
 	bool projection_sign;
@@ -522,6 +563,10 @@ static void bsp3d_test_sphere_recursive(
 
 	if (!(child_index & k_bsp3d_leaf_flag))
 	{
+#ifdef OPENH2_NATIVE
+		/* port: check the path before visiting either child. */
+		s_bsp3d_test_node path(*data);
+#endif
 		bsp3d_node const *node = TAG_BLOCK_GET_ELEMENT(&bsp->bsp3d.nodes, child_index, bsp3d_node);
 		long below_index = node->get_child_index(false);
 		long above_index = node->get_child_index(true);
@@ -1091,6 +1136,10 @@ static bool bsp3d_test_pill_recursive(
 
 	if (!(child_index & k_bsp3d_leaf_flag))
 	{
+#ifdef OPENH2_NATIVE
+		/* port: check the path before visiting either child. */
+		s_bsp3d_test_node path(*data);
+#endif
 		bsp3d_node const *node = TAG_BLOCK_GET_ELEMENT(&data->bsp->bsp3d.nodes, child_index & k_bsp3d_child_index_mask, bsp3d_node);
 		real_plane3d const *plane = TAG_BLOCK_GET_ELEMENT(&data->bsp->bsp3d.planes, node->plane_index, real_plane3d);
 		real pn_d = plane3d_distance_to_point(plane, data->point);

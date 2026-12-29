@@ -416,6 +416,11 @@ static void render_debug_bsp(void)
 
 			do
 			{
+#ifdef OPENH2_NATIVE
+				/* port: only display a complete path through the tree. */
+				if (plane_count >= NUMBEROF(plane_indices))
+					return;
+#endif
 				bsp3d_node const *node = TAG_BLOCK_GET_ELEMENT(&bsp->nodes, child_index & k_bsp3d_child_index_mask, bsp3d_node);
 				real_plane3d const *plane = TAG_BLOCK_GET_ELEMENT(&bsp->planes, node->plane_index, real_plane3d);
 				bool above = plane3d_distance_to_point(plane, &render.camera.position) >= 0.0f;
