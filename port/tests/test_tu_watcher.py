@@ -12,6 +12,7 @@ class TUWatcher(unittest.TestCase):
     def test_machines(self):
         membership = "networking/session/network_session_membership.h"
         watcher = "simulation/simulation_watcher.cpp"
+        view = "simulation/simulation_view.h"
         source = "\n".join((
             r"""
 #include <cassert>
@@ -48,18 +49,21 @@ struct s_player_configuration {};
 struct s_simulation_world_view_iterator { long next; };
 struct c_simulation_view
 {
-	long index;
-	s_machine_identifier id;
+	long m_remote_machine_index;
+	s_machine_identifier m_remote_machine_identifier;
 	bool removed;
-	void get_machine_identifier(s_machine_identifier *out) { *out = id; }
-	long get_machine_index() { return index; }
-	void set_machine_index(long value) { index = value; }
+	bool exists() const { return !removed; }
+""",
+            section(view, "void get_machine_identifier(", "\n\t}"),
+            section(view, "long get_machine_index() const", "\n\t}"),
+            section(view, "void set_machine_index(", "\n\t}"),
+            r"""
 };
 static void simulation_remove_view_from_world(c_simulation_view *view) { view->removed = true; }
 struct c_simulation_world : c_simulation_view
 {
 	c_simulation_view views[2];
-	void set_machine_identifier(s_machine_identifier const *value) { id = *value; }
+	void set_machine_identifier(s_machine_identifier const *value) { m_remote_machine_identifier = *value; }
 	bool is_authority() { return true; }
 	bool player_is_active(long) { return false; }
 	void get_player_machine(long, s_machine_identifier *) { assert(false); }
@@ -154,7 +158,7 @@ int main()
 	assert(!observer.registrations && !watcher.m_session);
 	peers[2].secure_address = 3;
 	watcher.setup_connection();
-	assert(observer.registrations == 1 && world.index == 0 && world.id.identifier[0] == 1);
+	assert(observer.registrations == 1 && world.get_machine_index() == 0 && world.m_remote_machine_identifier.identifier[0] == 1);
 	for (long i = 0; i < 2; i++)
 		world.views[i] = {i + 1, watcher.m_machine_identifiers[i + 1], false};
 	auto update = [&](long number, long local, long count) {
@@ -166,12 +170,16 @@ int main()
 	peers[0].secure_address = 3;
 	peers[1].secure_address = 1;
 	assert(!update(0, 0, 3) && !update(1, 0, 2));
-	world.views[1].index = NONE;
+#ifndef DEBUG
+	world.views[1].m_remote_machine_index = NONE;
 	assert(!update(1, 1, 2));
-	assert(!watcher.m_machine_update_pending && !world.index && !world.views[0].removed);
-	world.views[1].index = 2;
+#endif
+	world.views[1].m_remote_machine_index = k_maximum_machines;
+	assert(!update(1, 1, 2));
+	assert(!watcher.m_machine_update_pending && world.get_machine_index() == 0 && !world.views[0].removed);
+	world.views[1].m_remote_machine_index = 2;
 	assert(update(1, 1, 2));
-	assert(world.index == 1 && world.views[0].removed && world.views[1].index == 0);
+	assert(world.get_machine_index() == 1 && world.views[0].removed && world.views[1].get_machine_index() == 0);
 	assert(watcher.m_machine_update_pending && watcher.m_machine_valid_mask == MASK(2));
 	peers[2].secure_address = 2;
 	assert(update(2, 1, 3) && watcher.m_machine_identifiers[2].identifier[0] == 2);
