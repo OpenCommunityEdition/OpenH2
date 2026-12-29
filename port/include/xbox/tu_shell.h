@@ -12,7 +12,8 @@ enum
 	LDT_TITLE = 0,
 	eXALLOCAllocatorId_DSOUND = 0x82,
 	eXALLOCAllocatorId_XVOICE = 0x89,
-	eXALLOCAllocatorId_XHV = 0x8a
+	eXALLOCAllocatorId_XHV = 0x8a,
+	XALLOC_ALIGNMENT_16 = 4
 };
 
 /* ---------- types */
@@ -30,9 +31,15 @@ struct LAUNCH_DATA
 /* TU XMemAlloc dispatches on bits 16..23. Preserve the whole word for the recipient. */
 struct alignas(4) __attribute__((may_alias)) _XALLOC_ATTRIBUTES
 {
-	unsigned short low;
+	/* TU shell_sound_memory_allocate checks bits 0..12, 24..27 and 30.
+	   Keep the other fields intact when forwarding the entire word. */
+	unsigned short dwObjectType : 13;
+	unsigned short low_flags : 3;
 	unsigned char dwAllocatorId;
-	unsigned char high;
+	unsigned char dwAlignment : 4;
+	unsigned char high_flags : 2;
+	unsigned char dwZeroInitialize : 1;
+	unsigned char high_bit : 1;
 };
 
 typedef _XALLOC_ATTRIBUTES XALLOC_ATTRIBUTES;

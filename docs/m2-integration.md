@@ -113,16 +113,23 @@ The game link runs first. Test observers never resolve game dependencies.
   The [TU implementation](../versions/02.09.27.09809_TU1.5/source/cseries/cseries_windows.cpp#L71-L74)
   calls `main_halt_and_catch_fire` even on a successful exit.
 - The original `XMemAlloc`, `XMemSize` and `XMemFree` switches route all
-  256 allocator IDs to test recipients. They check the entire attribute
-  word, pointer and byte count. This does not exercise sound playback or
-  a real heap.
+  256 allocator IDs. The entry test links the [TU shell sound allocator](../versions/02.09.27.09809_TU1.5/source/sound/sound_xbox_shell.cpp)
+  and observes the voice and default recipients. It checks the entire
+  attribute word, pointer and byte count. Playback and the default heap
+  still need integration.
 
 The [native declarations](../port/include/xbox/tu_shell.h) follow the
 TU callers. Run `python tools/match.py -v tu15_debug -u shell/shell_xbox.cpp --asm shell_platform_initialize`
 to check the 0xC00-byte launch buffer and zero success and title values.
 Repeat with `--asm XMemAlloc` for bits 16–23 and `-u cseries/debug_memory.cpp --asm xbox_allocator_type`
 for the ID table. DirectSound uses `0x82`, XVoice `0x89` and XHV `0x8A`.
-The remaining bits pass through without interpretation.
+The shell forwards the whole word. The TU sound allocator reads object
+type in bits 0–12, alignment in bits 24–27 and the zero-fill flag in bit 30.
+The local executable replay verified that DirectSound object 1 uses 204 bytes
+of [runtime state](#tu-runtime-state) at 16-byte alignment. The test runs
+this allocation and disposal inside the sound observer. Reusing the block
+for a 17-byte request clears all 204 bytes only when requested. Other
+objects go to the default allocator.
 
 In Release, [debug_memory.h](../versions/02.09.27.09809_TU1.5/source/cseries/debug_memory.h#L39-L41)
 routes the default calls directly to `XMemAllocDefault`, `XMemFreeDefault`

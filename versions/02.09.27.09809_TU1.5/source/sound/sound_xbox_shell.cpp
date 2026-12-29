@@ -4,7 +4,12 @@
 #include "cseries/runtime_state.h"
 #include "sound/sound_xbox_shell.h"
 
+#ifdef OPENH2_NATIVE
+/* port: use the same allocation word as the TU shell. */
+#include "xbox/tu_shell.h"
+#else
 #include <xtl.h>
+#endif
 
 /* ---------- constants */
 
@@ -49,6 +54,12 @@ void *shell_sound_memory_allocate(unsigned long size, _XALLOC_ATTRIBUTES attribu
 		match_assert(THIS_FILE, 49, size<=k_magic_xbox_sound_memory_size);
 		match_assert(THIS_FILE, 50, attributes.dwAlignment==XALLOC_ALIGNMENT_16);
 
+#ifdef OPENH2_NATIVE
+		/* port: the reserved object is unavailable until startup and cannot grow. */
+		if (!g_shell_sound_memory || g_shell_sound_memory_in_use ||
+			size > k_magic_xbox_sound_memory_size || attributes.dwAlignment != XALLOC_ALIGNMENT_16)
+			return NULL;
+#endif
 		g_shell_sound_memory_in_use = true;
 		if (attributes.dwZeroInitialize)
 		{

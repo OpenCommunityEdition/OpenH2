@@ -7,9 +7,6 @@ windows ?g_catch_exceptions@@3_NA
 windows ?main_halt_and_catch_fire@@YAXXZ
 windows ?main_loop@@YAXXZ
 windows ?rasterizer_preinitialize@@YA_NXZ
-windows ?shell_sound_memory_allocate@@YAPAXKU_XALLOC_ATTRIBUTES@@@Z
-windows ?shell_sound_memory_free@@YAXPAXU_XALLOC_ATTRIBUTES@@@Z
-windows ?shell_sound_memory_size@@YAKPAXU_XALLOC_ATTRIBUTES@@@Z
 windows ?system_debug_memory_internal@@YAXPBD0J@Z
 windows ?voice_memory_allocate@@YAPAXKU_XALLOC_ATTRIBUTES@@@Z
 windows ?voice_memory_free@@YAXPAXU_XALLOC_ATTRIBUTES@@@Z

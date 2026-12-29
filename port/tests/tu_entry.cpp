@@ -74,7 +74,6 @@ OBSERVE(tag_files_open)
 OBSERVE(animation_cache_new)
 OBSERVE(game_state_initialize)
 OBSERVE(rasterizer_initialize)
-OBSERVE(sound_initialize)
 OBSERVE(game_state_dispose)
 OBSERVE(sound_dispose)
 OBSERVE(input_dispose)
@@ -262,7 +261,7 @@ void error(e_error_priority, char const *, ...) { CHECK(false); }
 
 void main_time_reset(void) { CHECK(false); }
 
-/* Check the original allocation switches without allocating sound or voice data. */
+/* Observe the voice and default recipients of the original allocation switches. */
 static DWORD attributes;
 static long owner;
 static long operation;
@@ -280,48 +279,109 @@ static DWORD attribute_word(XALLOC_ATTRIBUTES flags)
 	return word;
 }
 
-#define CHECK_ALLOCATOR(prefix, id) \
-	void *prefix##_allocate(unsigned long size, XALLOC_ATTRIBUTES flags) \
-	{ CHECK(size == 17); check_route(id, 0, attribute_word(flags)); return &owner; } \
-	unsigned long prefix##_size(void *address, XALLOC_ATTRIBUTES flags) \
-	{ CHECK(address == &owner); check_route(id, 1, attribute_word(flags)); return 17; } \
-	void prefix##_free(void *address, XALLOC_ATTRIBUTES flags) \
-	{ CHECK(address == &owner); check_route(id, 2, attribute_word(flags)); }
+void *voice_memory_allocate(unsigned long size, XALLOC_ATTRIBUTES flags)
+{
+	CHECK(size == 17);
+	check_route(2, 0, attribute_word(flags));
+	return &owner;
+}
 
-CHECK_ALLOCATOR(shell_sound_memory, 1)
-CHECK_ALLOCATOR(voice_memory, 2)
-#undef CHECK_ALLOCATOR
+unsigned long voice_memory_size(void *address, XALLOC_ATTRIBUTES flags)
+{
+	CHECK(address == &owner);
+	check_route(2, 1, attribute_word(flags));
+	return 17;
+}
+
+void voice_memory_free(void *address, XALLOC_ATTRIBUTES flags)
+{
+	CHECK(address == &owner);
+	check_route(2, 2, attribute_word(flags));
+}
 
 #ifdef DEBUG
 void *XMemAlloc_Internal(unsigned long size, unsigned long flags)
-#else
-void *WINAPI XMemAllocDefault(unsigned long size, unsigned long flags)
-#endif
 {
 	CHECK(size == 17);
 	check_route(0, 0, flags);
 	return &owner;
 }
 
-#ifdef DEBUG
 unsigned long XMemSize_Internal(void *address, unsigned long flags)
-#else
-unsigned long WINAPI XMemSizeDefault(void *address, unsigned long flags)
-#endif
 {
 	CHECK(address == &owner);
 	check_route(0, 1, flags);
 	return 17;
 }
 
-#ifdef DEBUG
 void XMemFree_Internal(void *address, unsigned long flags)
-#else
-void WINAPI XMemFreeDefault(void *address, unsigned long flags)
-#endif
 {
 	CHECK(address == &owner);
 	check_route(0, 2, flags);
+}
+#endif
+
+static long default_owner(DWORD flags)
+{
+#ifdef DEBUG
+	return 1;
+#else
+	return ((flags >> 16) & 255) == eXALLOCAllocatorId_DSOUND ? 1 : 0;
+#endif
+}
+
+void *WINAPI XMemAllocDefault(unsigned long size, unsigned long flags)
+{
+	CHECK(size == 17);
+	check_route(default_owner(flags), 0, flags);
+	return &owner;
+}
+
+unsigned long WINAPI XMemSizeDefault(void *address, unsigned long flags)
+{
+	CHECK(address == &owner);
+	check_route(default_owner(flags), 1, flags);
+	return 17;
+}
+
+void WINAPI XMemFreeDefault(void *address, unsigned long flags)
+{
+	CHECK(address == &owner);
+	check_route(default_owner(flags), 2, flags);
+}
+
+void sound_initialize(void)
+{
+	/* Exercise only the shell allocation lifetime, without a sound device. */
+	long size;
+	byte const *base = (byte const *)runtime_state_get_buffer_address(&size);
+	CHECK(base && size == 220);
+	shell_sound_memory_initialize();
+	CHECK(runtime_state_get_buffer_address(&size) == base && size == 428);
+	DWORD flags = 0x04820001;
+	byte *block = (byte *)XMemAlloc(204, flags);
+	CHECK(block == base + 224 && XMemSize(block, flags) == 204);
+	memset(block, 37, 204);
+#ifndef DEBUG
+	CHECK(!XMemAlloc(17, flags | 0x40000000));
+#endif
+	XMemFree(block, flags);
+	CHECK(XMemAlloc(17, flags) == block && block[0] == 37 && block[203] == 37);
+	XMemFree(block, flags);
+	flags |= 0x40000000;
+	CHECK(XMemAlloc(17, flags) == block && XMemSize(block, flags) == 204);
+	for (int i = 0; i < 204; i++)
+		CHECK(!block[i]);
+	XMemFree(block, flags);
+#ifndef DEBUG
+	CHECK(!XMemAlloc(205, flags));
+	CHECK(!XMemAlloc(17, flags ^ 0x01000000));
+#endif
+	shell_sound_memory_dispose();
+#ifndef DEBUG
+	CHECK(!XMemAlloc(17, flags));
+#endif
+	called("sound_initialize");
 }
 
 static void check_title(void)
@@ -460,7 +520,7 @@ int main(int argc, char **argv)
 	{
 		CHECK(value == 1 && !halted && next_call == 15);
 		long size;
-		CHECK(runtime_state_get_buffer_address(&size) && size == 220);
+		CHECK(runtime_state_get_buffer_address(&size) && size == 428);
 		runtime_state_shell_dispose();
 		check_runtime_disposed();
 		CHECK(physical_memory_get_remaining() && XQueryMemoryProtect((void *)0x80061000) == PAGE_READONLY);
