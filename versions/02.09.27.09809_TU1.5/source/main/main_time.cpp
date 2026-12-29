@@ -24,7 +24,12 @@
 #include "text/draw_string.h"
 
 #include <stdio.h>
+#ifdef OPENH2_NATIVE
+/* port: use the desktop millisecond wait in the fallback clock. */
+#include "xbox/tu_system.h"
+#else
 #include <xtl.h>
+#endif
 
 /* ---------- constants */
 
@@ -271,7 +276,12 @@ real main_time_update(void)
 
 			if (frame_delta_ms > milliseconds_elapsed)
 			{
+#ifdef OPENH2_NATIVE
+				/* port: keep the Xbox truncation to whole milliseconds. */
+				system_sleep((unsigned long)(frame_delta_ms - milliseconds_elapsed));
+#else
 				Sleep(frame_delta_ms - milliseconds_elapsed);
+#endif
 			}
 		}
 	}
@@ -603,6 +613,10 @@ void main_time_frame_rate_debug(void)
 		}
 		else if (bad_frame_flags == MASK(NUMBER_OF_FRAME_SAMPLES))
 		{
+#ifdef OPENH2_NATIVE
+			/* port: report slow frames locally without generating a devkit core and startup script. */
+			console_warning("slow frames detected");
+#else
 			char const *map_name = tag_name_strip_path(tag_get_name(global_scenario_index));
 			char core_name[256];
 			SYSTEMTIME time;
@@ -633,6 +647,7 @@ void main_time_frame_rate_debug(void)
 				fflush(f);
 				fclose(f);
 			}
+#endif
 
 			wait_for_good_framerate = true;
 		}

@@ -1416,11 +1416,33 @@ the callers that produce those inputs on Windows and Linux x86. Verify that
 new game options select 30 ticks/s from the 60 Hz guest clock even when the
 desktop starts at 50 Hz. Check the rate again after a map change and restore.
 
+### Desktop frame clock
+
+The [clock test](../port/tests/tu_time.cpp) links the TU frame and game
+clocks in the same executable. Run `python port/build.py game --report-only --check-release`
+to check both modes. The test supplies vertical blanks and milliseconds,
+initialises the game clock for a new map and passes it the first frame
+interval. It does not load a map. Two blanks
+produce one tick at the corresponding guest rate. The checkpoint test
+also checks that saving resets the frame clock to the current blank.
+
+With no blank callback, TU still waits at 1,000 ms and changes to system
+time at 1,001 ms. This check starts just before the 32-bit counter wraps.
+The next update sees 1,056 ms since the previous frame. An immediate
+update then requests a 33 ms wait. The test advances a simulated timer
+by the requested delay. The separate system test calls the desktop wait.
+Neither measures presentation pacing.
+
+With `debug_frame_rate` enabled, eight consecutive slow samples trigger a
+local warning on desktop. The Xbox developer path writes a core and a
+startup script. The native build skips those writes. This diagnostic
+does not select the frame rate.
+
 ### Trace one Xbox frame
 
 1. Record the guest blank index, swap count and milliseconds before and after
-   [main_time_update](../versions/02.09.27.09809_TU1.5/source/main/main_time.cpp#L107-L305).
-   Compare the target with the observed blank. Trace the [wait before present](../versions/02.09.27.09809_TU1.5/source/main/main_time.cpp#L385-L423)
+   [main_time_update](../versions/02.09.27.09809_TU1.5/source/main/main_time.cpp#L112-L315).
+   Compare the target with the observed blank. Trace the [wait before present](../versions/02.09.27.09809_TU1.5/source/main/main_time.cpp#L395-L433)
    and the [vertical blank callback](../versions/02.09.27.09809_TU1.5/source/rasterizer/xbox/rasterizer_xbox_main.cpp#L1569-L1582).
    The callback increments the blank index even when the swap count is unchanged.
    Include late and missing callbacks, the timeout fallback and temporary

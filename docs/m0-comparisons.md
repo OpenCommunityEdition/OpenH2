@@ -141,15 +141,17 @@ can consume a different number of draws depending on player actions.
 
 Run `python port/build.py game --report-only` with the [desktop
 toolchain](m2-integration.md#native-game-target). The [clock test](../port/tests/tu_time.cpp)
-links the complete TU [game time object](../versions/02.09.27.09809_TU1.5/source/game/game_time.cpp#L70-L314)
-from the game build in a separate executable. It supplies the frame inputs,
-a private clock allocation, game options, network availability and seed storage.
-The [driver](../port/tools/native_game.py) isolates two [vblank functions](../versions/02.09.27.09809_TU1.5/source/main/main_time.cpp#L316-L332)
-and the [campaign seed pulse](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L1770-L1807)
-from their original sources. No test services enter the game link.
+links the complete TU [frame clock](../versions/02.09.27.09809_TU1.5/source/main/main_time.cpp#L97-L342)
+and [game clock](../versions/02.09.27.09809_TU1.5/source/game/game_time.cpp#L70-L314)
+objects in a separate executable. It supplies the frame inputs, a private
+clock allocation, game options, network availability and seed storage.
+The [driver](../port/tools/native_game.py) isolates the
+[campaign seed pulse](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L1770-L1807).
+The [desktop frame tests](m2-integration.md#desktop-frame-clock) run
+separately from the seed cases. No test services enter the game link.
 
 Run `python port/tests/check_tu_time.py` locally with [the pinned executable
-and Unicorn](m0-retail.md#repeat-the-tu-checks). The [same cases](../port/tests/check_tu_time.py)
+and Unicorn](m0-retail.md#repeat-the-tu-checks). The [seed cases](../port/tests/check_tu_time.py)
 use the original clock and random state routines. The harness supplies the
 vblank rate, options, memory and network calls. Each run starts the simulation
 seed at 42. Only the separate local seed uses simulated system time and `rand`.

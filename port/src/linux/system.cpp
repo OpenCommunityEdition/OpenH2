@@ -2,7 +2,9 @@
 
 #include "xbox/tu_system.h"
 
+#include <errno.h>
 #include <limits.h>
+#include <sched.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -28,6 +30,20 @@ unsigned long system_tick_count(void)
 		abort();
 
 	return (unsigned long)now.tv_sec * 1000UL + now.tv_nsec / 1000000;
+}
+
+void system_sleep(unsigned long milliseconds)
+{
+	if (!milliseconds)
+	{
+		sched_yield();
+		return;
+	}
+
+	timespec delay = { (long)(milliseconds / 1000), (long)(milliseconds % 1000) * 1000000 };
+	while (nanosleep(&delay, &delay) && errno == EINTR)
+	{
+	}
 }
 
 unsigned long system_thread_id(void)

@@ -3,6 +3,7 @@
 #include "cseries/cseries_windows.h"
 #include "cseries/debug_memory.h"
 #include "main/main.h"
+#include "xbox/tu_system.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -80,6 +81,8 @@ int main(void)
 	CHECK(strlen(text) == 13 && text[6] == '_');
 	CHECK(system_seconds() > 0);
 	unsigned long start = system_milliseconds();
+	system_sleep(0);
+	system_sleep(1);
 	CHECK(system_milliseconds() - start < 0x80000000UL);
 
 	s_system_memory_information info;
