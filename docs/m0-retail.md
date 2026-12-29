@@ -120,7 +120,7 @@ observer in isolation. The [entry test](m2-physical-memory.md#fatal-startup)
 intercepts Debug exit and observes Release termination after an allocation
 failure. Both cases still require the linked game with real services.
 
-The [Windows worker run](m2-file-reads.md#tu-tag-reads-through-the-worker) repeats the tag loads with native reads from temporary slots. The replay still supplies header callbacks and waits synchronously for each transfer.
+The [Windows worker run](m2-file-reads.md#tu-tag-reads-through-the-worker) repeats the tag loads with native copies from the disc into temporary slots and reads the ranges back. The replay still supplies header callbacks and waits synchronously for each transfer.
 No native game loop, original hardware, complete disc integrity decision,
 rendering or gameplay was exercised.
 

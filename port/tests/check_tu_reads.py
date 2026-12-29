@@ -105,6 +105,10 @@ def slot_fixture():
         # Use the disc's creation dates in UI, multiplayer, campaign order.
         struct.pack_into("<3B", data, start + 0x174, i >= 1, i >= 2, i == 5)
         struct.pack_into("<4Q", data, start + 0x178, i + 1, 1, 2, 3)
+    # Extend the final map across the TU transfer boundary.
+    data[start + SECTOR:] = PAYLOAD[:0x40800]
+    struct.pack_into("<I", data, 34 * SECTOR + i * 64 + 8, len(data) - start)
+    struct.pack_into("<I", data, start + 8, len(data) - start)
     return data
 
 
@@ -148,25 +152,33 @@ def check_slots(exe, image, scenarios, replay_tags=None):
         inspect("111111", headers)
         print("Verified TU startup and recovery after six independent slot checksum changes")
 
-        def worker(requested, slot, offset, size):
-            # Stage only the requested range. The replay still owns map selection.
+        def worker(requested, slot, offset, size, short_read=False):
+            # The replay owns map selection and header publication.
             for i, path in enumerate(requested):
                 if paths[i] != path:
-                    with slots[i].open("r+b") as cache:
-                        cache.write(cached_header(path, read_at(stream, files[path][0], SECTOR)))
+                    headers[i] = cached_header(path, read_at(stream, files[path][0], SECTOR))
+                    put(i, headers[i])
                     paths[i] = path
             base, length = files[requested[slot]]
             if offset < SECTOR or not 0 < size <= length - offset:
                 raise ValueError("Transfer outside map data")
-            expected = read_at(stream, base + offset, size)
-            with slots[slot].open("r+b") as cache:
-                cache.seek(offset)
-                cache.write(expected)
+            if short_read:
+                # A short read must leave the final sector untouched.
+                copied = read_at(stream, base + offset + 512, 0x40000)
+                expected = copied + b"\xcc" * SECTOR
+                with slots[slot].open("r+b") as cache:
+                    cache.seek(offset)
+                    cache.write(b"\xcc" * size)
+            else:
+                expected = read_at(stream, base + offset, size)
 
-            # Return the actual worker bytes through a private pipe.
-            request = struct.pack("<iii", slot, offset, size)
+            # Only the native worker transfers the requested data into the slot.
+            request = struct.pack("<iiii", slot, offset, size, short_read)
             result = subprocess.run([exe, image, "--read", temp], input=request,
                                     stdout=subprocess.PIPE, check=True, timeout=30)
+            with slots[slot].open("rb") as cache:
+                if read_at(cache, offset, size) != expected or read_at(cache, 0, SECTOR) != headers[slot]:
+                    raise ValueError("Unexpected cached range or header after TU copy")
             if result.stdout != expected:
                 raise ValueError(f"Worker returned different data for {requested[slot]} at {offset}")
             return result.stdout
@@ -176,7 +188,9 @@ def check_slots(exe, image, scenarios, replay_tags=None):
         else:
             for slot in range(len(slots)):
                 worker(paths, slot, SECTOR, 512)
-            print("Verified six native slot transfers")
+            worker(paths, 5, SECTOR, 0x40800, short_read=True)
+            worker(paths, 5, SECTOR, 0x40800)
+            print("Verified six TU slot copies and reads, including retry and short copy")
 
 
 def check_profile_io(exe, image):
