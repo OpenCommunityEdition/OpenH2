@@ -24,6 +24,7 @@
 #include "cseries/allocation.h"
 #include "data_mining/data_mining.h"
 #include "memory/data_compress.h"
+#include "memory/memory_pool.h"
 
 #include <new>
 #include <stddef.h>
@@ -337,6 +338,41 @@ static void check_profile(char const *path, char const *operation)
 	CHECK(!async_tasks_in_queue() && !retries && !errors);
 }
 
+static void check_memory_pool(bool track_references)
+{
+	alignas(16) byte storage[208] = {};
+	CHECK(memory_pool_allocation_size(128) == sizeof(storage));
+	s_memory_pool *pool = fixed_memory_pool_new("test", storage, sizeof(storage));
+	CHECK(pool && memory_pool_get_free_size(pool) == 128);
+	if (!track_references)
+	{
+		memory_pool_toggle_reference_tracking(pool, false);
+		memory_pool_toggle_allocation_from_anywhere_in_pool(pool, true);
+		memory_pool_toggle_verification(pool, false);
+	}
+
+	void *blocks[2] = {};
+	for (long i = 0; i < 2; i++)
+	{
+		byte *data = storage + 96 + 64 * i;
+		CHECK(data[0] == 0xFE);
+		CHECK(memory_pool_block_allocate(pool, &blocks[i], 17));
+		CHECK(blocks[i] == data && memory_pool_get_block_size(pool, &blocks[i]) == 64);
+		CHECK(data[0] == 0xCD && data[31] == 0xCD);
+		CHECK(memory_pool_get_free_size(pool) == 64 * (1 - i));
+	}
+	void *extra = NULL;
+	CHECK(!memory_pool_block_allocate(pool, &extra, 1) && !extra);
+	for (long i = 1; i >= 0; i--)
+	{
+		memory_pool_block_free(pool, &blocks[i]);
+		CHECK(storage[96 + 64 * i] == 0xDD);
+		CHECK(memory_pool_get_free_size(pool) == 128 - 64 * i);
+	}
+	CHECK(!memory_pool_get_number_of_blocks(pool));
+	fixed_memory_pool_free(pool);
+}
+
 static void check_data_compression(void)
 {
 	static byte const original[] = "Test data";
@@ -402,6 +438,8 @@ int main(int argc, char **argv)
 		dvd_close();
 		return 0;
 	}
+	check_memory_pool(true);
+	check_memory_pool(false);
 	check_data_compression();
 	for (long pass = 0; pass < 2; pass++)
 	{

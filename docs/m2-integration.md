@@ -326,6 +326,27 @@ The test observes most shell services, the halt, the stack dump request and `sys
 See [fatal startup](m2-physical-memory.md#fatal-startup) for the comparison and
 the outstanding linked-game test.
 
+### TU memory pools
+
+Both desktop builds keep the TU [pool layout](../versions/02.09.27.09809_TU1.5/source/memory/memory_pool.cpp).
+The 16-byte block header precedes the 16-byte block record.
+`memory_pool_get_block_size` includes both in the reported size. A
+17-byte request therefore costs 64 bytes after alignment. Dropping the
+header in Release changed the charge to 48 bytes and moved the next block.
+
+This affects the space available to objects, constant pools, UI,
+voice and compression. Runtime state and game state can also supply pool
+storage. The original allocation and free fills stay in both desktop
+builds. Release keeps its own assertion policy.
+
+Run `python port/build.py game --report-only --check-release`. The
+[read test](../port/tests/tu_reads.cpp) supplies an aligned 208-byte
+buffer. TU places the two payloads at offsets 96 and 160. The test
+compares the offsets, sizes, initial contents, exhaustion and recovery
+with tracking enabled and with the voice pool settings. It then runs
+the compression checks. This does not exercise every pool owner. Repeat
+with the live owners through map changes and shutdown.
+
 ### TU math precision
 
 The [shell](../versions/02.09.27.09809_TU1.5/source/shell/shell.cpp#L57-L62)
