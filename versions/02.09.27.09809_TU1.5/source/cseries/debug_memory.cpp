@@ -1,5 +1,10 @@
 /* ---------- headers */
 
+#ifdef OPENH2_NATIVE
+/* port: compile the tracker itself without changing the Release callers. */
+#define OPENH2_DEBUG_MEMORY_IMPLEMENTATION
+#endif
+
 #include "cseries/cseries.h"
 #include "cache/physical_memory_map.h"
 #include "cseries/allocation.h"
@@ -13,7 +18,16 @@
 #include "memory/hashtable.h"
 #include "tag_files/files.h"
 
+#ifdef OPENH2_NATIVE
+/* port: use host thread identities and local diagnostics. */
+#include "xbox/tu_shell.h"
+#include "xbox/tu_system.h"
+#include "xbox/memory_dump.h"
+#define GetCurrentThreadId system_thread_id
+#define OutputDebugStringA system_output_debug_string
+#else
 #include <xtl.h>
+#endif
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,8 +35,13 @@
 
 /* ---------- constants */
 
+#ifdef OPENH2_NATIVE
+/* port: the private utility directory owns the dump. */
+#define HEAP_DUMP_FILENAME "heap_dump.txt"
+#else
 #define HEAP_DUMP_FILENAME "d:\\heap_dump.txt"
 #define MEMORY_USAGE_FILENAME "d:\\memusage.txt"
+#endif
 
 enum
 {
@@ -195,6 +214,12 @@ void debug_memory_manager_initialize(void)
 void debug_memory_manager_dispose(void)
 {
 	constant_pool_dispose(g_debug_memory_constant_strings);
+#ifdef OPENH2_NATIVE
+	/* port: the desktop process can start the manager again before static destruction. */
+	g_debug_memory_constant_strings = NULL;
+	if (g_nonheap_table.created())
+		g_nonheap_table.dispose(THIS_FILE, __LINE__);
+#endif
 	debug_memory_free_emergency_reserve();
 }
 
@@ -862,8 +887,15 @@ void debug_dump_memory_for_file(char const *source_file_substring)
 
 				if (!dump_file)
 				{
+#ifdef OPENH2_NATIVE
+					/* port: append only to the private heap dump. */
+					dump_file = utility_heap_dump_open(true);
+					if (dump_file)
+						system_output_debug_string("Writing memory report to the utility directory.\n");
+#else
 					OutputDebugStringA("\r\n### MEMORY LEAKS DETECTED ###. Check root folder for heap_dump.txt!\r\n");
 					dump_file = fopen(HEAP_DUMP_FILENAME, "a+b");
+#endif
 
 					if (!dump_file)
 					{
@@ -886,7 +918,13 @@ void debug_dump_memory_for_file(char const *source_file_substring)
 					csnzprintf(typebuf, sizeof(typebuf), "%s/%s", header->type, header->subtype);
 				}
 
-				fprintf(dump_file, "%-55s %5d %8d bytes %-35s %40s %c%10d\r\n", header->source_file, header->source_line, header->size, typebuf, !header->name ? "" : header->name, !header->nonheap_resource ? 'h' : 'n', header->identifier);
+#ifdef OPENH2_NATIVE
+				/* port: match the desktop variadic argument types. */
+				fprintf(dump_file, "%-55s %5ld %8u bytes %-35s %40s %c%10ld\r\n",
+#else
+				fprintf(dump_file, "%-55s %5d %8d bytes %-35s %40s %c%10d\r\n",
+#endif
+					header->source_file, header->source_line, header->size, typebuf, !header->name ? "" : header->name, !header->nonheap_resource ? 'h' : 'n', header->identifier);
 
 				if (source_file_substring)
 				{
@@ -916,7 +954,12 @@ void debug_dump_memory_for_file(char const *source_file_substring)
 
 static void debug_dump_memory_erase_file(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: start a fresh report in the utility directory. */
+	FILE *dump_file = utility_heap_dump_open(false);
+#else
 	FILE *dump_file = fopen(HEAP_DUMP_FILENAME, "w");
+#endif
 
 	if (dump_file)
 	{
@@ -999,7 +1042,12 @@ void debug_dump_memory_by_file(void)
 
 	if (file_count)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: keep the summary with the individual allocations. */
+		FILE *dump_file = utility_heap_dump_open(true);
+#else
 		FILE *dump_file = fopen(HEAP_DUMP_FILENAME, "a+b");
+#endif
 		s_system_memory_information memory;
 		short file_index;
 
@@ -1010,14 +1058,38 @@ void debug_dump_memory_by_file(void)
 
 			for (file_index = 0; file_index < file_count; file_index++)
 			{
-				fprintf(dump_file, "%-55s %12d %12d %6d %12d %6d %8d %8d %10.1f\r\n", files[file_index].name, files[file_index].total_size, files[file_index].heap_size, files[file_index].heap_count, files[file_index].nonheap_size, files[file_index].nonheap_count, files[file_index].minimum_size, files[file_index].maximum_size, (real)files[file_index].total_size / files[file_index].total_count);
+#ifdef OPENH2_NATIVE
+				/* port: match the desktop variadic argument types. */
+				fprintf(dump_file, "%-55s %12ld %12ld %6ld %12ld %6ld %8lu %8lu %10.1f\r\n",
+#else
+				fprintf(dump_file, "%-55s %12d %12d %6d %12d %6d %8d %8d %10.1f\r\n",
+#endif
+					files[file_index].name, files[file_index].total_size, files[file_index].heap_size, files[file_index].heap_count, files[file_index].nonheap_size, files[file_index].nonheap_count, files[file_index].minimum_size, files[file_index].maximum_size, (real)files[file_index].total_size / files[file_index].total_count);
 			}
 
 			system_memory_information_get(&memory);
 			fprintf(dump_file, "\r\n");
-			fprintf(dump_file, "largest sizes: heap %d bytes, nonheap %d bytes\r\n", debug_memory_globals.largest_heap_size, debug_memory_globals.largest_nonheap_size);
-			fprintf(dump_file, "current sizes: %d bytes (heap %d in %d blocks, nonheap %d in %d blocks)\r\n", total_size, heap_size, heap_count, nonheap_size, nonheap_count);
-			fprintf(dump_file, "physical usage: %d bytes (%d bytes free, %d bytes total)\r\n", memory.total - memory.free, memory.free, memory.total);
+#ifdef OPENH2_NATIVE
+			/* port: match the desktop variadic argument types. */
+			fprintf(dump_file, "largest sizes: heap %ld bytes, nonheap %ld bytes\r\n",
+#else
+			fprintf(dump_file, "largest sizes: heap %d bytes, nonheap %d bytes\r\n",
+#endif
+				debug_memory_globals.largest_heap_size, debug_memory_globals.largest_nonheap_size);
+#ifdef OPENH2_NATIVE
+			/* port: match the desktop variadic argument types. */
+			fprintf(dump_file, "current sizes: %ld bytes (heap %ld in %ld blocks, nonheap %ld in %ld blocks)\r\n",
+#else
+			fprintf(dump_file, "current sizes: %d bytes (heap %d in %d blocks, nonheap %d in %d blocks)\r\n",
+#endif
+				total_size, heap_size, heap_count, nonheap_size, nonheap_count);
+#ifdef OPENH2_NATIVE
+			/* port: match the desktop variadic argument types. */
+			fprintf(dump_file, "physical usage: %ld bytes (%ld bytes free, %ld bytes total)\r\n",
+#else
+			fprintf(dump_file, "physical usage: %d bytes (%d bytes free, %d bytes total)\r\n",
+#endif
+				memory.total - memory.free, memory.free, memory.total);
 			fprintf(dump_file, "\r\n");
 			fclose(dump_file);
 		}
@@ -1072,10 +1144,13 @@ void system_debug_memory_internal(char const *place, char const *source_file, lo
 		BEGIN_TRACKING_NONHEAP_ALLOCATION(&start_memory);
 	}
 
+#ifndef OPENH2_NATIVE
+	/* port: TU leaves this optional DVD log disabled. */
 	if (!stream && write_to_file)
 	{
 		stream = fopen(MEMORY_USAGE_FILENAME, "w");
 	}
+#endif
 
 	if (stream && write_to_file)
 	{
@@ -1107,11 +1182,14 @@ long upload_heap_dump_start(long maximum_file_count, s_file_reference *out_file_
 	match_assert(THIS_FILE, 1643, out_file_list);
 	match_assert(THIS_FILE, 1644, maximum_file_count > 0);
 
+#ifndef OPENH2_NATIVE
+	/* port: never offer local diagnostics for upload. */
 	if (debug_memory_globals.heap_dumped)
 	{
 		file_reference_create_from_path(&out_file_list[file_count], HEAP_DUMP_FILENAME, false);
 		file_count++;
 	}
+#endif
 
 	return file_count;
 }

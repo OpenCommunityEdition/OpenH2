@@ -30,6 +30,11 @@ unsigned long system_tick_count(void)
 	return (unsigned long)now.tv_sec * 1000UL + now.tv_nsec / 1000000;
 }
 
+unsigned long system_thread_id(void)
+{
+	return gettid();
+}
+
 void system_memory_status(long *available, long *total)
 {
 	long size = sysconf(_SC_PAGESIZE);

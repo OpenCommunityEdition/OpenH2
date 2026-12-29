@@ -417,8 +417,7 @@ def check_tu_probe(directory, cpp, name, *objects):
 
 
 def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
-    # Use complete game objects and isolate the Debug C runtime helpers
-    # in tests while cseries.cpp still requires the Xbox debug monitor.
+    # Use complete game objects where possible. Smaller tests isolate the helpers they need.
     compiled = {path: directory / obj for obj, path in objects.items()}
     (directory / "tu_memset.inc").write_text("\n".join([
         tu_section(CSERIES, "enum\n{\n\tMAXIMUM_MEMCPY_SIZE", "\n};"),
@@ -466,6 +465,37 @@ def tu_sound_startup():
         tu_section(voices, "/* ---------- headers */", "s_data_array *g_voice_data;"),
         *functions(voices, "sound_voice_manager_initialize sound_voice_manager_dispose", root=TU_SOURCE),
     ])
+
+
+def check_tu_debug_memory(directory, compiled, cpp, sdl, library):
+    sys.path.insert(0, str(PORT / "tests"))
+    from test_retail_inventory import fixture
+
+    paths = [CSERIES, "cseries/debug_memory.cpp", "cseries/cseries_system_memory.cpp",
+             "cseries/runtime_state.cpp", "cseries/runtime_state_windows.cpp", "cache/physical_memory_map.cpp",
+             "memory/constant_pool.cpp", "memory/hashtable.cpp", "memory/memory_pool.cpp", "memory/data.cpp",
+             "memory/crc.cpp", CODE_PAGES, TU_SYSTEM, XMEM, *TU_MEMORY, *MANIFEST["files"]]
+    exe = directory / ("tu_debug_memory.exe" if WINDOWS else "tu_debug_memory")
+    # Supply only the OS byte counters in this test copy. Keep TU's tracked totals.
+    system = directory / "memory_counters.o"
+    subprocess.run([*cpp, "-Dsystem_memory_status=test_memory_status", "-c",
+                    TU_SOURCE / "cseries/cseries_windows.cpp", "-o", system], check=True)
+    test = directory / "tu_debug_memory.o"
+    subprocess.run([*cpp, "-I", PORT / "src", "-I", sdl / "include", "-c",
+                    PORT / "tests/tu_debug_memory.cpp", "-o", test], check=True)
+    subprocess.run([*link_command(), *(compiled[p] for p in paths), system, test, library, "-o", exe], check=True)
+    check_image(exe, sys.platform)
+    with tempfile.TemporaryDirectory() as temp:
+        image = Path(temp) / "fixture.iso"
+        image.write_bytes(fixture())
+        dump = Path(temp) / "heap_dump.txt"
+        dump.write_bytes(b"old report\n")
+        subprocess.run([exe, image, temp], cwd=temp, timeout=15, check=True)
+        report = dump.read_bytes()
+        if (b"old report" in report or report.count(b"Total Allocated: 1024 bytes") != 2 or
+                report.count(b"current sizes: 1024 bytes") != 2 or
+                report.count(b"XAPI/shell") != 2 or report.count(b"system debug memory/load") != 2):
+            raise ValueError("unexpected TU memory report")
 
 
 def check_tu_shell(directory, compiled, cpp, sdl, library, release):
@@ -517,6 +547,9 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
                     *(compiled[p] for p in system_paths), "-fuse-ld=lld", *options, "-o", system], check=True)
     check_image(system, sys.platform)
     subprocess.run([system], cwd=directory, timeout=15, check=True)
+
+    if not release:
+        check_tu_debug_memory(directory, compiled, cpp, sdl, library)
 
     exe = directory / ("tu_entry.exe" if WINDOWS else "tu_entry")
     entry_test = [*cpp, "-I", directory, "-I", PORT / "src", "-I", sdl / "include"]

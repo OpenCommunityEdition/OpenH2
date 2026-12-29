@@ -48,7 +48,7 @@ repeats page allocation through the TU sound path and native default allocator.
 ### System pages
 
 The [TU system allocator](../versions/02.09.27.09809_TU1.5/source/cseries/cseries_system_memory.cpp)
-serves [debug memory](../versions/02.09.27.09809_TU1.5/source/cseries/debug_memory.cpp#L187-L192)
+serves [debug memory](../versions/02.09.27.09809_TU1.5/source/cseries/debug_memory.cpp#L206-L211)
 independently of the fixed reservation. The [host](../port/include/xbox/system_pages.h)
 returns zeroed pages. [System pages](../port/src/xbox/system_pages.cpp)
 record the owning allocation of each page in a 4 MiB table on x86. A

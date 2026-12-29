@@ -8,6 +8,7 @@
 #include "utility_drive.h"
 #include "dvd.h"
 #include "xbox/preferences.h"
+#include "xbox/memory_dump.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -311,6 +312,17 @@ static FILE *open_utility_file(char const *leaf, e_private_file_access access)
 		return NULL;
 	FILE *file = open_private_file(name, access);
 	SDL_free(name);
+	return file;
+}
+
+FILE *utility_heap_dump_open(bool append)
+{
+	FILE *file = open_utility_file("heap_dump.txt", _open_always);
+	if (file && (append ? fseek(file, 0, SEEK_END) != 0 : !utility_file_resize(file, 0)))
+	{
+		fclose(file);
+		return NULL;
+	}
 	return file;
 }
 

@@ -20,6 +20,11 @@ unsigned long system_tick_count(void)
 	return GetTickCount();
 }
 
+unsigned long system_thread_id(void)
+{
+	return GetCurrentThreadId();
+}
+
 void system_memory_status(long *available, long *total)
 {
 	MEMORYSTATUSEX status = {};

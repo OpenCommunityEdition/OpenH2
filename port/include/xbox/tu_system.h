@@ -15,6 +15,7 @@ struct s_system_local_time
 
 void system_get_local_time(s_system_local_time *time);
 unsigned long system_tick_count(void);
+unsigned long system_thread_id(void);
 void system_memory_status(long *available, long *total);
 bool system_debugger_present(void);
 void system_output_debug_string(char const *string);

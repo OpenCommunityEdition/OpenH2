@@ -20,7 +20,8 @@
 #define match_free(file, line, pointer) debug_free(pointer, file, line)
 
 // Release versions don't track memory: every block comes straight from the system.
-#ifndef DEBUG
+/* port: keep the Release macros out of the tracker definitions. */
+#if !defined(DEBUG) && !defined(OPENH2_DEBUG_MEMORY_IMPLEMENTATION)
 #define debug_malloc(size, alignment_bits, file, line, type, subtype, name) system_malloc(size)
 #define debug_realloc(pointer, size, alignment_bits, file, line, type, subtype, name) system_realloc(pointer, size)
 #define debug_free(pointer, file, line) system_free(pointer)
@@ -68,7 +69,8 @@ struct memory_status
 
 /* ---------- prototypes */
 
-#ifdef DEBUG
+/* port: expose the original declarations inside the tracker in both builds. */
+#if defined(DEBUG) || defined(OPENH2_DEBUG_MEMORY_IMPLEMENTATION)
 unsigned long nonheap_hash_function(void const *key);
 bool nonheap_compare_function(void const *key1, void const *key2);
 void debug_memory_manager_initialize(void);
