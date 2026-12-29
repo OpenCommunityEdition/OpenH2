@@ -20,6 +20,7 @@ class TUColony(unittest.TestCase):
 #define MIN(a,b) ((a)<(b)?(a):(b))
 #define csmemset std::memset
 #define align_pointer(p,b) (p)
+#define match_vassert(f,l,x,m) match_assert(f,l,x)
 using real = float;
 using byte = unsigned char;
 using word = unsigned short;
@@ -30,9 +31,12 @@ struct c_allocation_base;
             section("memory/data.h", "struct s_data_array\n{", "\n};"),
             section("memory/data.cpp", "void *datum_try_and_get_unsafe(s_data_array const *data, long index)\n{"),
             section(path, "enum\n{\n\tk_maximum_colonies_per_map", "\n};"),
-            section("memory/data.h", "#define DATUM_GET(array, index, type)", "\n"),
+            "#ifdef DEBUG",
+            section("memory/data.cpp", "void *datum_get(s_data_array *data, long index)\n{"),
+            "#endif",
+            section("memory/data.h", "#ifdef DEBUG\n#define DATUM_GET(", "\n#endif"),
             r"""
-struct colony_datum { long spore_count, first_spore_index; real growth_amount; };
+struct colony_datum : s_datum_header { long spore_count, first_spore_index; real growth_amount; };
 struct spore_datum : s_datum_header { long colony_next_spore_index; };
 enum { k_colony_priority_count = 1 };
 struct spore_growth_info { real growth_desire[1]; };
@@ -58,9 +62,9 @@ static void spore_build_growth_info(long, long index, spore_growth_info *info)
 
 static void check(long count, long first, bool accepted)
 {
-	colony = {count, first, 1.5f};
+	colony = {{1}, count, first, 1.5f};
 	evaluated = 0;
-	colony_grow(0);
+	colony_grow(BUILD_DATUM_INDEX(1, 0));
 	assert(colony.growth_amount == (accepted ? 0.5f : 1.5f));
 	assert(evaluated == (accepted ? count : 0));
 }
@@ -68,6 +72,9 @@ static void check(long count, long first, bool accepted)
 int main()
 {
 	colonies.data = &colony;
+	colonies.valid = true;
+	colonies.count = colonies.maximum_count = 1;
+	colonies.size = sizeof(colony);
 	data.data = spores;
 	data.valid = true;
 	data.count = data.maximum_count = k_maximum_spores_per_colony;
