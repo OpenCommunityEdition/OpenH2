@@ -55,6 +55,12 @@ public:
 	long m_player_skill_levels[k_maximum_network_matchmaking_composition_players];
 	long m_player_experiences[k_maximum_network_matchmaking_composition_players];
 	long m_player_squad_indices[k_maximum_network_matchmaking_composition_players];
+
+#ifdef OPENH2_NATIVE
+	/* port: decode fields on a temporary composition before committing them. */
+private:
+	bool decode_fields(c_bitstream *packet);
+#endif
 };
 
 #endif // __LOGIC_MATCHMAKING_COMPOSITION_H__
