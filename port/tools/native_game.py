@@ -32,7 +32,7 @@ ENUMS = [
     ("e_sound_class_ducker", "sound/sound_classes.h"),
 ]
 TU_MANIFEST = ROOT / "config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json"
-TU_MEMORY = ["src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp"]
+TU_MEMORY = ["src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp", f"src/{TARGET}/system_pages.cpp"]
 SEP27 = MANIFEST["sep27_verification"]
 OUTPUT = BUILD / TARGET
 PREINITIALIZE = "src/rasterizer/rasterizer_preinitialize.cpp"
@@ -434,10 +434,14 @@ def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
 
 def check_tu_shell(directory, compiled, cpp, sdl, library, release):
     paths = ["cache/physical_memory_map.cpp", *TU_MEMORY]
+    (directory / "tu_memcpy.inc").write_text("\n".join([
+        "#ifdef DEBUG", tu_section(CSERIES, "void *csmemcpy("), "#endif",
+    ]), encoding="utf-8")
     exe = directory / ("tu_memory.exe" if WINDOWS else "tu_memory")
     options = ["-Wl,/largeaddressaware"] if WINDOWS else ["-no-pie"]
     subprocess.run([*cpp, "-I", PORT / "src", "-I", directory, PORT / "tests/tu_physical_memory.cpp",
-                    "-x", "none", *(compiled[p] for p in paths), "-fuse-ld=lld", *options, "-o", exe], check=True)
+                    "-x", "none", *(compiled[p] for p in paths), compiled["cseries/cseries_system_memory.cpp"],
+                    "-fuse-ld=lld", *options, "-o", exe], check=True)
     check_image(exe, sys.platform)
     subprocess.run([exe], cwd=directory, timeout=15, check=True)
 
