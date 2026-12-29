@@ -4753,7 +4753,24 @@ hkRigidBody *c_havok_component::build_sweep_shape(hkRigidBody *rigid_body, real 
 	if (get_havok_constants()->havok_enable_sweep_shapes && rigid_body->getMotionType() != hkRigidBodyCinfo::MOTION_FIXED && rigid_body->getMotionType() != hkRigidBodyCinfo::MOTION_KEYFRAMED)
 	{
 		hkShape const *shape = rigid_body->getCollidable()->getShape();
+#ifdef OPENH2_NATIVE
+		/* port: neither caller has transferred the new body to the component yet. */
+		struct s_pending_sweep_body
+		{
+			hkRigidBody *body;
+
+			~s_pending_sweep_body()
+			{
+				if (body)
+					body->removeReference();
+			}
+		} pending = {rigid_body};
+#endif
 		hkShape const *sweep_shape = build_sweep_shape(shape, rigid_body, maximum_linear_velocity);
+#ifdef OPENH2_NATIVE
+		/* port: the caller can now keep the body. */
+		pending.body = NULL;
+#endif
 
 		match_assert(THIS_FILE, 5711, sweep_shape->getType()!=HK_SHAPE_UTILITY_CONVEX_SWEEP || sweep_shape->getReferenceCount()==1);
 
@@ -4767,6 +4784,22 @@ hkRigidBody *c_havok_component::build_sweep_shape(hkRigidBody *rigid_body, real 
 
 	return rigid_body;
 }
+
+#ifdef OPENH2_NATIVE
+/* port: the transform only retains its child on successful construction. */
+static hkTransformShape *build_sweep_transform(hkShape const *child)
+{
+	try
+	{
+		return new hkTransformShape(child);
+	}
+	catch (...)
+	{
+		child->removeReference();
+		throw;
+	}
+}
+#endif
 
 hkShape const *c_havok_component::build_sweep_shape(hkShape const *shape, hkRigidBody *rigid_body, real velocity_scale)
 {
@@ -4788,8 +4821,29 @@ hkShape const *c_havok_component::build_sweep_shape(hkShape const *shape, hkRigi
 		hkShape *children[k_maximum_shape_collection_child_shapes];
 		long child_shape_count = 0;
 
+#ifdef OPENH2_NATIVE
+		/* port: a nested collection can fail after earlier children were built.
+		   Bounding volumes are borrowed from the original collection. */
+		struct s_pending_sweep_children
+		{
+			hkShape **children;
+			long &count;
+
+			~s_pending_sweep_children()
+			{
+				for (long i = 0; children && i < count; i++)
+					if (children[i]->getType() != HK_SHAPE_BV)
+						children[i]->removeReference();
+			}
+		} pending = {children, child_shape_count};
+#endif
 		for (hkShapeKey key = shape_collection->getFirstKey(); key != HK_INVALID_SHAPE_KEY; key = shape_collection->getNextKey(key))
 		{
+#ifdef OPENH2_NATIVE
+			/* port: check the slot before fetching or creating the next child. */
+			if (child_shape_count >= k_maximum_shape_collection_child_shapes)
+				throw std::runtime_error("Too many sweep shapes");
+#endif
 			hkShapeCollection::AllocBuffer buffer;
 			hkShape const *child_shape = shape_collection->getChildShape(key, buffer);
 			if (child_shape->getType() == HK_SHAPE_BV)
@@ -4804,7 +4858,12 @@ hkShape const *c_havok_component::build_sweep_shape(hkShape const *shape, hkRigi
 				{
 					hkConvexShape const *convex_shape = static_cast<hkConvexShape const *>(transform_shape->getChildShape());
 					hkConvexSweepShape *convex_sweep_shape = ::build_sweep_shape(convex_shape, rigid_body, maximum_linear_velocity);
+#ifdef OPENH2_NATIVE
+					/* port: release the temporary child if the transform fails. */
+					hkTransformShape *new_transform = build_sweep_transform(convex_sweep_shape);
+#else
 					hkTransformShape *new_transform = new hkTransformShape(convex_sweep_shape);
+#endif
 					new_transform->setTransform(transform_shape->getTransform());
 					convex_sweep_shape->removeReference();
 
@@ -4817,7 +4876,12 @@ hkShape const *c_havok_component::build_sweep_shape(hkShape const *shape, hkRigi
 				{
 					match_assert(THIS_FILE, 5801, is_havok_shape_collection(transform_shape->getChildShape()));
 					hkShape const *transform_child = build_sweep_shape(transform_shape->getChildShape(), rigid_body, velocity_scale);
+#ifdef OPENH2_NATIVE
+					/* port: release the temporary child if the transform fails. */
+					hkTransformShape *new_transform = build_sweep_transform(transform_child);
+#else
 					hkTransformShape *new_transform = new hkTransformShape(transform_child);
+#endif
 					new_transform->setTransform(transform_shape->getTransform());
 					match_assert(THIS_FILE, 5808, transform_child->getReferenceCount()>1);
 					transform_child->removeReference();
@@ -4843,9 +4907,18 @@ hkShape const *c_havok_component::build_sweep_shape(hkShape const *shape, hkRigi
 		}
 
 		result_shape = new hkListShape(children, child_shape_count);
+#ifdef OPENH2_NATIVE
+		/* port: after a successful handoff the original loop releases the temporary references. */
+		pending.children = NULL;
+#endif
 		for (long child_shape_index = 0; child_shape_index < child_shape_count; child_shape_index++)
 		{
+#ifdef OPENH2_NATIVE
+			/* port: a full list still has a valid last index. */
+			match_assert(THIS_FILE, 5843, IN_RANGE(child_shape_index, 0, k_maximum_shape_collection_child_shapes-1));
+#else
 			match_assert(THIS_FILE, 5843, IN_RANGE(child_shape_count, 0, k_maximum_shape_collection_child_shapes-1));
+#endif
 			if (children[child_shape_index]->getType() != HK_SHAPE_BV)
 			{
 				match_assert(THIS_FILE, 5846, children[child_shape_index]->getReferenceCount()==2);
@@ -4863,7 +4936,12 @@ hkShape const *c_havok_component::build_sweep_shape(hkShape const *shape, hkRigi
 		match_assert(THIS_FILE, 5861, is_havok_convex_shape(transform_shape->getChildShape()));
 		hkConvexShape const *convex_shape = static_cast<hkConvexShape const *>(transform_shape->getChildShape());
 		hkConvexSweepShape *convex_sweep_shape = ::build_sweep_shape(convex_shape, rigid_body, maximum_linear_velocity);
+#ifdef OPENH2_NATIVE
+		/* port: release the temporary child if the transform fails. */
+		hkTransformShape *new_transform = build_sweep_transform(convex_sweep_shape);
+#else
 		hkTransformShape *new_transform = new hkTransformShape(convex_sweep_shape);
+#endif
 		new_transform->setTransform(transform_shape->getTransform());
 		convex_sweep_shape->removeReference();
 		match_assert(THIS_FILE, 5872, convex_sweep_shape->getReferenceCount()==1);
