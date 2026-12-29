@@ -115,8 +115,9 @@ The game link runs first. Test observers never resolve game dependencies.
 - The original `XMemAlloc`, `XMemSize` and `XMemFree` switches route all
   256 allocator IDs. The entry test links the [TU shell sound allocator](../versions/02.09.27.09809_TU1.5/source/sound/sound_xbox_shell.cpp)
   and observes the voice and default recipients. It checks the entire
-  attribute word, pointer and byte count. Playback and the default heap
-  still need integration.
+  attribute word, pointer and byte count. The restart test links the
+  [native default allocator](../port/src/xbox/xmem.cpp) instead. Voice
+  and playback still need integration.
 
 The [native declarations](../port/include/xbox/tu_shell.h) follow the
 TU callers. Run `python tools/match.py -v tu15_debug -u shell/shell_xbox.cpp --asm shell_platform_initialize`
@@ -134,8 +135,27 @@ objects go to the default allocator.
 In Release, [debug_memory.h](../versions/02.09.27.09809_TU1.5/source/cseries/debug_memory.h#L39-L41)
 routes the default calls directly to `XMemAllocDefault`, `XMemFreeDefault`
 and `XMemSizeDefault`. Their TU map symbols end in `@8` for two four-byte
-arguments. The test observes those calls in Release and the tracking calls
-in Debug. The game still needs the default allocator implementation.
+arguments. The Debug test still observes the tracking calls. DirectSound
+objects other than object 1 reach the same default service in either build.
+
+The TU executable replay checked each upper byte with simulated heap and
+physical page services. Bit 31 selects physical memory. Ordinary requests
+pass the byte count to the heap with zero-fill selected by bit 30. The
+desktop heap records the requested count for size queries. The replay
+verified forwarding of the supplied heap size. Actual Xbox heap rounding
+remains unverified.
+
+For [physical requests](m2-physical-memory.md#independent-physical-allocations),
+bits 28–29 select read-only, uncached writable, writable or write-combined
+access respectively. Alignment code zero asks for a page. Codes 2–15
+request a power of two in bytes. Code 1 asks for a range below 16 MiB
+through `XPhysicalAllocEx`. The port requests exact cached guest addresses
+in that range, skipping existing mappings. The restart check exercises
+all four protection choices and all 16 alignment codes with the stage
+map live. It verifies release and rejection when the full 16 MiB cannot
+fit. With bit 30 set, the TU executable cleared the requested bytes
+on a simulated physical allocation. Fresh host mappings already supply
+zeroed pages, including for read-only access. Physical device access and Xbox kernel placement remain unverified.
 
 ### TU system services
 

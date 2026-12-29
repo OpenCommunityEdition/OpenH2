@@ -15,6 +15,7 @@ enum
 /* ---------- prototypes */
 
 void *__stdcall XPhysicalAlloc(unsigned long size, unsigned long physical_address, unsigned long alignment, unsigned long protection);
+void *__stdcall XPhysicalAllocEx(unsigned long size, unsigned long minimum, unsigned long maximum, unsigned long alignment, unsigned long protection);
 unsigned long __stdcall XPhysicalSize(void *address);
 bool __stdcall XPhysicalFree(void *address);
 bool __stdcall XPhysicalProtect(void *address, unsigned long size, unsigned long protection);

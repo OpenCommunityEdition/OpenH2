@@ -42,8 +42,8 @@ physical addresses.
 The [desktop test](../port/tests/tu_physical_memory.cpp) holds the fixed
 range and two other allocations at once. It changes access on the second
 page of one allocation and checks that releasing the other leaves both
-surviving mappings intact. The default allocator still needs connecting
-to these services.
+surviving mappings intact. The [restart test](m2-integration.md#tu-entry-and-shell)
+repeats page allocation through the TU sound path and native default allocator.
 
 ### System pages
 

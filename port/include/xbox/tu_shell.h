@@ -37,9 +37,10 @@ struct alignas(4) __attribute__((may_alias)) _XALLOC_ATTRIBUTES
 	unsigned short low_flags : 3;
 	unsigned char dwAllocatorId;
 	unsigned char dwAlignment : 4;
-	unsigned char high_flags : 2;
+	/* TU XMemAllocDefault selects page protection with bits 28..29 and physical memory with bit 31. */
+	unsigned char protection_index : 2;
 	unsigned char dwZeroInitialize : 1;
-	unsigned char high_bit : 1;
+	unsigned char physical : 1;
 };
 
 typedef _XALLOC_ATTRIBUTES XALLOC_ATTRIBUTES;

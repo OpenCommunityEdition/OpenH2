@@ -321,6 +321,56 @@ void XMemFree_Internal(void *address, unsigned long flags)
 }
 #endif
 
+#ifdef OPENH2_TEST_RESTART
+static void check_default_allocations(void)
+{
+	/* DirectSound object 2 reaches the default service in both builds. */
+	DWORD flags = 0x44820002;
+	byte *heap = (byte *)XMemAlloc(17, flags);
+	CHECK(heap && XMemSize(heap, flags) == 17 && !((unsigned long)heap & 15));
+	for (long i = 0; i < 17; i++)
+		CHECK(!heap[i]);
+	heap[16] = 37;
+	DWORD const protections[] =
+	{
+		PAGE_READONLY, PAGE_READWRITE | PAGE_NOCACHE, PAGE_READWRITE, PAGE_READWRITE | PAGE_WRITECOMBINE
+	};
+	for (DWORD type = 0; type < 4; type++)
+	{
+		for (DWORD alignment = 0; alignment < 16; alignment++)
+		{
+			DWORD physical = 0x80820002 | (type << 28) | (alignment << 24);
+			void *address = XMemAlloc(17, physical);
+			CHECK(address && !((unsigned long)address & ((1UL << alignment) - 1)));
+			if (alignment == 1)
+				CHECK((unsigned long)address >= 0x80000000UL && (unsigned long)address < 0x81000000UL);
+			CHECK(XMemSize(address, physical) == k_physical_memory_page_size);
+			CHECK(XQueryMemoryProtect(address) == protections[type]);
+			XMemFree(address, physical);
+			CHECK(!XQueryMemoryProtect(address));
+			DWORD clear = physical | 0x40000000;
+			byte *zeroed = (byte *)XMemAlloc(17, clear);
+			CHECK(zeroed && XQueryMemoryProtect(zeroed) == protections[type]);
+			for (long i = 0; i < 17; i++)
+				CHECK(!zeroed[i]);
+			XMemFree(zeroed, clear);
+		}
+	}
+	/* Hold one low page across a second allocation and a request that overlaps the stage map. */
+	DWORD low = 0xa1820002;
+	byte *first = (byte *)XMemAlloc(17, low);
+	CHECK(first);
+	*first = 41;
+	void *second = XMemAlloc(17, low);
+	CHECK(second && second != first && (unsigned long)second >= 0x80000000UL && (unsigned long)second < 0x81000000UL);
+	CHECK(!XMemAlloc(0x1000000, low));
+	XMemFree(second, low);
+	CHECK(*first == 41);
+	XMemFree(first, low);
+	CHECK(heap[16] == 37 && !XMemAlloc(ULONG_MAX, flags));
+	XMemFree(heap, flags);
+}
+#else
 static long default_owner(DWORD flags)
 {
 #ifdef DEBUG
@@ -349,6 +399,7 @@ void WINAPI XMemFreeDefault(void *address, unsigned long flags)
 	CHECK(address == &owner);
 	check_route(default_owner(flags), 2, flags);
 }
+#endif
 
 void sound_initialize(void)
 {
@@ -357,6 +408,9 @@ void sound_initialize(void)
 	byte const *base = (byte const *)runtime_state_get_buffer_address(&size);
 	CHECK(base && size == 220);
 	shell_sound_memory_initialize();
+#ifdef OPENH2_TEST_RESTART
+	check_default_allocations();
+#endif
 	CHECK(runtime_state_get_buffer_address(&size) == base && size == 428);
 	DWORD flags = 0x04820001;
 	byte *block = (byte *)XMemAlloc(204, flags);
@@ -429,6 +483,20 @@ void system_exit(int code)
 		attributes = 0xa5001234 | (id << 16);
 		operation = 0;
 		void *pointer = XMemAlloc(17, attributes);
+#ifdef OPENH2_TEST_RESTART
+#ifdef DEBUG
+		if (owner == 1)
+#else
+		if (owner != 2)
+#endif
+		{
+			CHECK(pointer && XMemSize(pointer, attributes) == k_physical_memory_page_size);
+			CHECK(XQueryMemoryProtect(pointer) == PAGE_READWRITE);
+			XMemFree(pointer, attributes);
+			CHECK(!XQueryMemoryProtect(pointer) && !operation);
+			continue;
+		}
+#endif
 		CHECK(pointer == &owner && XMemSize(pointer, attributes) == 17);
 		XMemFree(pointer, attributes);
 		CHECK(operation == 3);
