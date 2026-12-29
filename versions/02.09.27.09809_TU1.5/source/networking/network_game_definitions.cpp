@@ -1108,6 +1108,11 @@ bool matchmaking_calculate_group_session_squad_composition(c_network_session con
 		if (hopper_configuration->is_team_based())
 		{
 			team_count = hopper_configuration->get_team_count();
+#ifdef OPENH2_NATIVE
+			/* port: require a team count before dividing the group into teams. */
+			if (team_count <= 0)
+				return false;
+#endif
 			match_assert(THIS_FILE, 1354, team_count>0);
 			team_size = maximum_player_count / team_count;
 		}

@@ -831,6 +831,15 @@ namespace network_team_picker
 		}
 	}
 
+#ifdef OPENH2_NATIVE
+	/* port: the picker stores teams in c_game_teams, even when the hopper allows more. */
+	static bool team_sizes_valid(long team_count, long maximum_team_size)
+	{
+		return team_count > 0 && team_count <= c_game_teams::k_maximum_team_count &&
+			maximum_team_size > 0 && maximum_team_size <= k_maximum_player_count / team_count;
+	}
+#endif
+
 	bool can_pick_teams(
 		long in_team_count,
 		long in_maximum_team_size,
@@ -846,6 +855,11 @@ namespace network_team_picker
 		long player_skills[k_maximum_player_count];
 		long player_teams[k_maximum_player_count];
 
+#ifdef OPENH2_NATIVE
+		/* port: check the trial roster and its result before the debug assertions. */
+		if (in_player_count < 0 || in_player_count > k_maximum_player_count || !out_minimum_team_imbalance)
+			return false;
+#endif
 		match_assert(THIS_FILE, 1188, in_player_count<=k_maximum_player_count);
 		csmemset(player_skills, 0, sizeof(player_skills));
 
@@ -898,6 +912,17 @@ namespace network_team_picker
 		long in_player_count,
 		long *in_player_squads)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: check the combined roster before constructing the candidate squad. */
+		if (!team_sizes_valid(in_team_count, in_maximum_team_size) ||
+			in_player_count < 0 || in_player_count > k_maximum_player_count ||
+			(in_player_count && !in_player_squads) || in_squad_size_to_add <= 0 ||
+			in_squad_size_to_add > in_team_count * in_maximum_team_size - in_player_count ||
+			in_maximum_allowable_team_imbalance < 0 || in_maximum_allowable_team_imbalance > k_maximum_player_count ||
+			(in_big_squad_restrictions_enabled &&
+				(in_minimum_big_squad_size < 0 || in_minimum_big_squad_size > in_maximum_big_squad_size)))
+			return false;
+#endif
 		match_assert(THIS_FILE, 1250, in_team_count>0&&in_team_count<=k_maximum_team_count);
 		match_assert(THIS_FILE, 1251, in_maximum_team_size>0);
 		match_assert(THIS_FILE, 1252, !in_big_squad_restrictions_enabled||(in_minimum_big_squad_size>=0&&in_minimum_big_squad_size<=in_maximum_big_squad_size));
@@ -916,6 +941,11 @@ namespace network_team_picker
 		for (long player_index = 0; player_index < in_player_count; player_index++)
 		{
 			long player_squad_index = in_player_squads[player_index];
+#ifdef OPENH2_NATIVE
+			/* port: leave a squad index for the new players. */
+			if (player_squad_index < 0 || player_squad_index >= k_maximum_squad_count - 1)
+				return false;
+#endif
 			match_assert(THIS_FILE, 1271, player_squad_index>=0&&player_squad_index<k_maximum_squad_count);
 			squad_count = MAX(squad_count, player_squad_index + 1);
 			new_player_squads[player_index] = in_player_squads[player_index];
@@ -963,6 +993,13 @@ namespace network_team_picker
 		bool in_improve_teams,
 		long *out_player_teams)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: check both the trial and final selection against the picker tables. */
+		if (!team_sizes_valid(in_team_count, in_maximum_team_size) ||
+			player_count < 0 || player_count > in_team_count * in_maximum_team_size ||
+			(player_count && (!in_player_skills || !out_player_teams || (in_keep_squads_together && !in_player_squads))))
+			return false;
+#endif
 		c_squad squads[k_maximum_squad_count];
 
 		for (long player_index = 0; player_index < player_count; player_index++)
@@ -976,6 +1013,11 @@ namespace network_team_picker
 			{
 				squad_index = player_index;
 			}
+#ifdef OPENH2_NATIVE
+			/* port: only use a squad that fits the local table. */
+			if (squad_index < 0 || squad_index >= k_maximum_squad_count)
+				return false;
+#endif
 			match_assert(THIS_FILE, 1341, squad_index>=0&&squad_index<c_group::k_maximum_squad_count);
 			c_player player;
 			player.set_index(player_index);
