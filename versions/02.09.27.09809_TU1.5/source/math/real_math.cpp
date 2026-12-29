@@ -7,6 +7,10 @@
 
 #include <stddef.h>
 #include <xmmintrin.h>
+#ifdef OPENH2_NATIVE
+/* port: keep the desktop CRT from changing the SSE rounding mode. */
+#include "xbox/tu_fpu.h"
+#endif
 
 /* ---------- constants */
 
@@ -147,11 +151,16 @@ void real_math_dispose(void)
 
 void real_math_reset_precision(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: TU resets x87 separately from MXCSR. */
+	x87_reset_precision();
+#else
 	unsigned long control_word = _CW_DEFAULT;
 #ifdef DEBUG
 	control_word &= ~(_EM_INVALID | _EM_ZERODIVIDE | _EM_OVERFLOW);
 #endif
 	_control87(control_word, 0xFFFFF);
+#endif
 
 #ifdef DEBUG
 	__asm fwait

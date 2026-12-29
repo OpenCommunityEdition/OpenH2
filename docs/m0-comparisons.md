@@ -147,6 +147,7 @@ objects in a separate executable. It supplies the frame inputs, a private
 clock allocation, game options, network availability and seed storage.
 The [driver](../port/tools/native_game.py) isolates the
 [campaign seed pulse](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L1770-L1807).
+The [math initialiser](m2-integration.md#tu-math-precision) sets the precision before these tests.
 The [desktop frame tests](m2-integration.md#desktop-frame-clock) run
 separately from the seed cases. No test services enter the game link.
 
@@ -195,7 +196,7 @@ exactly eight nominal seconds after the second save.
 | 25 Hz | Tick 400 | Count reaches five. Use the older slot once. |
 | 30 Hz | Tick 440 | Count resets to zero. Keep the newer slot. |
 
-The replay runs [real_math_reset_precision](../versions/02.09.27.09809_TU1.5/source/math/real_math.cpp#L147-L166).
+The replay runs [real_math_reset_precision](../versions/02.09.27.09809_TU1.5/source/math/real_math.cpp#L152-L173).
 TU compares the x87 product of ticks and the stored
 [tick length](../versions/02.09.27.09809_TU1.5/source/game/game_time.cpp#L388-L402)
 before rounding to a 32-bit float. At 25 Hz the product is about

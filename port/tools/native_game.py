@@ -35,6 +35,7 @@ TU_MANIFEST = ROOT / "config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects
 TU_MEMORY = ["src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp",
              "src/xbox/system_pages.cpp", f"src/{TARGET}/system_pages.cpp"]
 TU_SYSTEM = f"src/{TARGET}/system.cpp"
+TU_MATH = ["math/real_math.cpp", "math/matrix_math.cpp"]
 XMEM = "src/xbox/xmem.cpp"
 SEP27 = MANIFEST["sep27_verification"]
 OUTPUT = BUILD / TARGET
@@ -202,7 +203,8 @@ def check_tu_time(directory, compiled, cpp):
         tu_section(state, "void game_state_save(void)\n{"),
         tu_section(state, "void game_state_prepare_for_revert(void)\n{"),
     ]), encoding="utf-8")
-    check_tu_probe(directory, cpp, "tu_time", compiled["main/main_time.cpp"], compiled["game/game_time.cpp"])
+    paths = ["main/main_time.cpp", "game/game_time.cpp", *TU_MATH, PERIODIC]
+    check_tu_probe(directory, cpp, "tu_time", *(compiled[p] for p in paths))
 
 
 def check_tu_audio(directory, cpp):
@@ -476,7 +478,7 @@ def check_tu_debug_memory(directory, compiled, cpp, sdl, library):
              CSERIES, "cseries/debug_memory.cpp", "cseries/cseries_system_memory.cpp",
              "cseries/runtime_state.cpp", "cseries/runtime_state_windows.cpp", "cache/physical_memory_map.cpp",
              "memory/constant_pool.cpp", "memory/hashtable.cpp", "memory/memory_pool.cpp", "memory/data.cpp",
-             "memory/crc.cpp", CODE_PAGES, TU_SYSTEM, XMEM, *TU_MEMORY, *MANIFEST["files"]]
+             "memory/crc.cpp", CODE_PAGES, TU_SYSTEM, XMEM, *TU_MEMORY, *TU_MATH, *MANIFEST["files"]]
     exe = directory / ("tu_debug_memory.exe" if WINDOWS else "tu_debug_memory")
     # Supply only the OS byte counters in this test copy. Keep TU's tracked totals.
     system = directory / "memory_counters.o"
@@ -517,7 +519,7 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
     runtime_paths = [CODE_PAGES, "cseries/runtime_state.cpp",
                      "cseries/runtime_state_windows.cpp", "memory/crc.cpp", "memory/data.cpp"]
     paths.extend([ENTRY, "shell/shell.cpp", CSERIES, "cseries/cseries_system_memory.cpp", TITLE_LAUNCH,
-                  "sound/sound_xbox_shell.cpp", *runtime_paths])
+                  "sound/sound_xbox_shell.cpp", *TU_MATH, *runtime_paths])
     (directory / "tu_strings.inc").write_text("\n".join([
         tu_section(CSERIES, "char *csstrnzcat(", "\n}"),
         tu_section(CSERIES, "unsigned int csstrnlen(", "\n}"),
