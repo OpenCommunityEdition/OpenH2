@@ -1260,9 +1260,26 @@ void c_network_matchmaking_composition::encode(
 bool c_network_matchmaking_composition::decode(
 	c_bitstream *packet)
 {
+#ifdef OPENH2_NATIVE
+	/* port: publish only a complete, valid composition. */
+	c_network_matchmaking_composition composition = {};
+	if (!composition.decode_fields(packet) || packet->error_occurred())
+		return false;
+	*this = composition;
+	return true;
+}
+
+bool c_network_matchmaking_composition::decode_fields(c_bitstream *packet)
+{
+#endif
 	bool result = true;
 
 	m_squad_count = packet->read_integer("squad-count", k_network_matchmaking_composition_squad_count_bits);
+#ifdef OPENH2_NATIVE
+	/* port: check the count before reading the squad records. */
+	if (packet->error_occurred() || m_squad_count < 0 || m_squad_count > k_maximum_network_matchmaking_composition_squads)
+		return false;
+#endif
 	for (long squad_index = 0; squad_index < m_squad_count; squad_index++)
 	{
 		packet->read_raw_data("squad-nonce", &m_squad_nonces[squad_index], SIZEOF_BITS(m_squad_nonces[squad_index]));
@@ -1278,6 +1295,11 @@ bool c_network_matchmaking_composition::decode(
 	}
 
 	m_player_count = packet->read_integer("player-count", k_network_matchmaking_composition_player_count_bits);
+#ifdef OPENH2_NATIVE
+	/* port: check the count before reading the player records. */
+	if (packet->error_occurred() || m_player_count < 0 || m_player_count > k_maximum_network_matchmaking_composition_players)
+		return false;
+#endif
 	for (long player_index = 0; player_index < m_player_count; player_index++)
 	{
 		packet->read_raw_data("player-identifier", &m_player_identifiers[player_index], SIZEOF_BITS(m_player_identifiers[player_index]));

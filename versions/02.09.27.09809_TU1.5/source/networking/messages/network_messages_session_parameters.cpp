@@ -504,7 +504,16 @@ bool c_network_message_parameters_update::decode(c_bitstream *packet, long messa
 		if (message->matchmaking_composition_exists)
 		{
 			bool success = message->matchmaking_composition.decode(packet);
+#ifdef OPENH2_NATIVE
+			/* port: a rejected composition may end before the next field. */
+			if (!success)
+			{
+				packet->pop_structure("parameters-update", NONE);
+				return false;
+			}
+#else
 			message_success = message_success && success;
+#endif
 		}
 	}
 
@@ -961,7 +970,16 @@ bool c_network_message_parameters_request::decode(c_bitstream *packet, long mess
 		if (message->matchmaking_composition_exists)
 		{
 			bool success = message->matchmaking_composition.decode(packet);
+#ifdef OPENH2_NATIVE
+			/* port: a rejected composition may end before the next field. */
+			if (!success)
+			{
+				packet->pop_structure("parameters-request", NONE);
+				return false;
+			}
+#else
 			message_success = message_success && success;
+#endif
 		}
 	}
 

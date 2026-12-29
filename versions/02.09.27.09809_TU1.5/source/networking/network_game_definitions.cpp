@@ -882,6 +882,14 @@ bool matchmaking_calculate_group_session_squad_composition(c_network_session con
 
 	csmemset(composition, 0, sizeof(*composition));
 
+#ifdef OPENH2_NATIVE
+	/* port: check the session composition against the group and local squad tables. */
+	if (matchmaking_composition && (!matchmaking_composition->valid() ||
+		matchmaking_composition->m_squad_count > k_network_maximum_players_per_session ||
+		matchmaking_composition->m_squad_count > k_network_maximum_squads_per_group_session ||
+		matchmaking_composition->m_player_count > k_network_maximum_players_per_session))
+		return false;
+#endif
 	if (matchmaking_composition == NULL)
 	{
 		NETWORK_EVENT(_network_event_level_error, ("session:group: group session squad compositin is invalid, group session matchmaking composition does not exist"));
