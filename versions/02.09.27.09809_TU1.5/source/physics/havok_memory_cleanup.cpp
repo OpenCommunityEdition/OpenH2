@@ -13,6 +13,10 @@
 #include "physics/havok_memory_cleanup.h"
 #include "physics/havok_simulation_island.h"
 #include "simulation/game_interface/simulation_game_action.h"
+#ifdef OPENH2_NATIVE
+/* port: stop cleanup if an island cannot be processed as a unit. */
+#include <stdexcept>
+#endif
 
 #include <hkbase/hkBase.h>
 #include <hkcollide2/agent/hkCollisionAgent.h>
@@ -200,6 +204,17 @@ void havok_simulation_island_cleanup_resources()
 		bool cleaned_up_island = false;
 
 		havok_garbage_collection_lock(true);
+#ifdef OPENH2_NATIVE
+		/* port: cleanup and body rebuilds may stop before the normal unlock. */
+		struct s_cleanup_lock
+		{
+			~s_cleanup_lock()
+			{
+				if (havok_garbage_collection_locked())
+					havok_garbage_collection_lock(false);
+			}
+		} cleanup_lock;
+#endif
 
 		for (long island_type_index = 0; island_type_index < 2; island_type_index++)
 		{
@@ -241,8 +256,11 @@ void havok_simulation_island_cleanup_resources()
 								bool delete_object = pass_index > 0 || (!TEST_FLAG(_object_mask_biped, object_header->type) && !TEST_FLAG(_object_mask_machine, object_header->type));
 								bool found = false;
 
+#ifndef OPENH2_NATIVE
+								/* port: check capacity after identifying duplicate objects. */
 								match_assert(THIS_FILE, 291, IN_RANGE(delete_object_count, 0, static_cast<long>(NUMBEROF(delete_object_indexes))-1));
 								match_assert(THIS_FILE, 292, IN_RANGE(reset_object_count, 0, static_cast<long>(NUMBEROF(reset_object_indexes))-1));
+#endif
 
 								for (long delete_index = 0; delete_index < delete_object_count; delete_index++)
 								{
@@ -264,6 +282,15 @@ void havok_simulation_island_cleanup_resources()
 
 								if (!found)
 								{
+#ifdef OPENH2_NATIVE
+									/* port: leave this island pending until its entire work list fits. */
+									if (delete_object ? delete_object_count >= NUMBEROF(delete_object_indexes) :
+										reset_object_count >= NUMBEROF(reset_object_indexes))
+									{
+										static_cast<s_havok_simulation_island *>(simulation_island)->requires_cleanup = true;
+										throw std::runtime_error("Too many objects in island cleanup");
+									}
+#endif
 									if (delete_object)
 									{
 										match_assert(THIS_FILE, 318, IN_RANGE(delete_object_count, 0, static_cast<long>(NUMBEROF(delete_object_indexes))-1));
@@ -331,7 +358,10 @@ void havok_simulation_island_cleanup_resources()
 						object_reconnect_to_physics(object_index);
 					}
 
+#ifndef OPENH2_NATIVE
+					/* port: the inclusive capacity check before the reset loop also covers a full list. */
 					match_assert(THIS_FILE, 377, IN_RANGE(reset_object_count, 0,static_cast<long>(NUMBEROF(reset_object_indexes))-1));
+#endif
 				}
 			}
 		}
