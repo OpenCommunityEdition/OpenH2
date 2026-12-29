@@ -35,6 +35,7 @@ TU_MANIFEST = ROOT / "config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects
 TU_MEMORY = ["src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp",
              "src/xbox/system_pages.cpp", f"src/{TARGET}/system_pages.cpp"]
 TU_SYSTEM = f"src/{TARGET}/system.cpp"
+TU_THREADS = [] if WINDOWS else ["src/linux/threads.cpp"]
 TU_MATH = ["math/real_math.cpp", "math/matrix_math.cpp"]
 XMEM = "src/xbox/xmem.cpp"
 SEP27 = MANIFEST["sep27_verification"]
@@ -97,7 +98,7 @@ def tu_inputs():
     units = manifest_units(TU_MANIFEST, TU_SOURCE, "tu_object")
     if len(units) != 810 or units.get(ENTRY, {}).get("group") != "executable":
         raise ValueError("Review the TU 1.5 Debug manifest and entry")
-    files = [*HOST, *TU_MEMORY, TU_SYSTEM, CODE_PAGES, TITLE_LAUNCH, XMEM]
+    files = [*HOST, *TU_MEMORY, TU_SYSTEM, CODE_PAGES, TITLE_LAUNCH, XMEM, *TU_THREADS]
     check_port_sources(files)
     return units, files
 
@@ -566,8 +567,9 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
     subprocess.run([sound], cwd=directory, timeout=15, check=True)
 
     system = directory / ("tu_system.exe" if WINDOWS else "tu_system")
-    system_paths = ["cseries/cseries_windows.cpp", "cseries/cseries_system_memory.cpp", TU_SYSTEM, *TU_MEMORY]
-    subprocess.run([*cpp, "-I", directory, PORT / "tests/tu_system.cpp", "-x", "none",
+    system_paths = ["cseries/cseries_windows.cpp", "cseries/cseries_system_memory.cpp", TU_SYSTEM, *TU_MEMORY,
+                    "cseries/threads_windows.cpp", *TU_THREADS]
+    subprocess.run([*cpp, "-I", directory, PORT / "tests/tu_system.cpp", PORT / "tests/tu_threads.cpp", "-x", "none",
                     *(compiled[p] for p in system_paths), "-fuse-ld=lld", *options, "-o", system], check=True)
     check_image(system, sys.platform)
     subprocess.run([system], cwd=directory, timeout=15, check=True)
