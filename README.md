@@ -31,7 +31,7 @@ your own copy of Halo 2.
 
 ## Progress
 
-**[W0–W5 · Development workflow](docs/phase-1.md#development-workflow-optimisation)**
+**[W0–W5 · Workflow results](docs/workflow.md#w5-results)**
 
 On hold · [M2 · Engine integration](docs/phase-1.md#m2-work-packages) · [R3 · TU 1.5 Debug parity audit](docs/m0-retail.md#r3--tu-behaviour-with-retail-data)
 
