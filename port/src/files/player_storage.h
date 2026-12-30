@@ -31,7 +31,7 @@ namespace xbox
 	HANDLE player_auxilary_write_handle(FILE *file, unsigned long capacity);
 }
 
-bool player_profile_delete(char const *path, wchar_t const *name, bool (*verify)(FILE *, void const *, wchar_t const *));
+bool player_profile_delete(char const *path, wchar_t const *name, bool (*verify)(FILE *, wchar_t const *, FILE *));
 #endif
 e_player_profile_write_result player_profile_publish(char const *path, void const *data, size_t size,
 	bool (*verify)(FILE *file, void const *data, wchar_t const *dashboard));

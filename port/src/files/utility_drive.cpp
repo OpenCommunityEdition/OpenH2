@@ -17,6 +17,7 @@
 #include <fcntl.h>
 #include <io.h>
 #else
+#include <errno.h>
 #include <fcntl.h>
 #include <sys/file.h>
 #include <sys/stat.h>
@@ -175,6 +176,22 @@ bool private_file_exists(char const *name)
 #else
 	struct stat info;
 	return !lstat(name, &info) && private_file_valid(info);
+#endif
+}
+
+/* An inaccessible entry cannot be treated as an unused save slot. */
+bool private_file_missing(char const *name)
+{
+#ifdef _WIN32
+	wchar_t *path = wide_path(name);
+	if (!path)
+		return false;
+	bool missing = GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_FILE_NOT_FOUND;
+	SDL_free(path);
+	return missing;
+#else
+	struct stat info;
+	return lstat(name, &info) == -1 && errno == ENOENT;
 #endif
 }
 

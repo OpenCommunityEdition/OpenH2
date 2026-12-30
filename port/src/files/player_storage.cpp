@@ -239,6 +239,12 @@ e_player_profile_write_result player_profile_publish(char const *path, void cons
 		FILE *file = new_profile.file;
 		new_profile.file = NULL;
 		bool written = fwrite(data, 1, size, file) == size && utility_file_flush(file);
+#ifndef OPENH2_VERIFY_SEP27
+		/* A new profile must never inherit a previous campaign. */
+		char *auxilary = save_path(path + 3, "auxilary.bin");
+		written = written && auxilary && private_file_missing(auxilary);
+		SDL_free(auxilary);
+#endif
 		char *dashboard = save_path(path + 3, "name");
 		wchar_t const *display = new_profile.save.szSaveGameName;
 		result = _profile_write_failed;
@@ -270,7 +276,7 @@ e_player_profile_write_result player_profile_publish(char const *path, void cons
 }
 
 #ifndef OPENH2_VERIFY_SEP27
-bool player_profile_delete(char const *path, wchar_t const *name, bool (*verify)(FILE *, void const *, wchar_t const *))
+bool player_profile_delete(char const *path, wchar_t const *name, bool (*verify)(FILE *, wchar_t const *, FILE *))
 {
 	c_dvd_lock lock;
 	if (!is_player_profile_path(path) || campaign.file || !lock_player_storage())
@@ -290,14 +296,24 @@ bool player_profile_delete(char const *path, wchar_t const *name, bool (*verify)
 	char *record = profile_path(path);
 	FILE *entry = dashboard ? private_file_open_for_delete(dashboard) : NULL;
 	FILE *input = record ? private_file_open_for_delete(record) : NULL;
+	char *auxilary = save_path(path + 3, "auxilary.bin");
+	bool missing = auxilary && private_file_missing(auxilary);
+	FILE *checkpoint = auxilary && !missing ? private_file_open_for_delete(auxilary) : NULL;
 	xbox::XGAME_FIND_DATA save;
-	/* Hide the name first. An interruption can leave an unlisted record,
+	/* Hide the name first. An interruption can leave unlisted files,
 	   just as it can before the first save publishes its dashboard name. */
 	bool deleted = entry && input && read_dashboard_name(entry, &save) &&
 		!ustrncmp(name, save.szSaveGameName, SDL_arraysize(save.szSaveGameName)) &&
-		verify(input, NULL, name) && private_file_delete(dashboard, entry);
+		(missing || checkpoint) && verify(input, name, checkpoint) && private_file_delete(dashboard, entry);
 	if (entry)
 		fclose(entry);
+	if (checkpoint)
+	{
+		if (deleted)
+			deleted = private_file_delete(auxilary, checkpoint);
+		fclose(checkpoint);
+	}
+	SDL_free(auxilary);
 	if (deleted)
 		deleted = private_file_delete(record, input);
 	if (input)

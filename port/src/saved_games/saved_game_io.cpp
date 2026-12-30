@@ -130,7 +130,7 @@ bool saved_game_delete_profile(s_enumerated_saved_game_file const &file, wchar_t
 	c_static_string<256> path;
 	return file.type == _saved_game_file_type_player_profile &&
 		get_saved_game_full_path(file.directory_path, file.type, &path) &&
-		player_profile_delete(path, name, same_profile);
+		player_profile_delete(path, name, verify_campaign);
 }
 #endif
 
