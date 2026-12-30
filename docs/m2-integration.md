@@ -504,6 +504,21 @@ desktop path uses the [native Unicode routines](../port/src/text/unicode.cpp)
 with TU's [bounded copy](../versions/02.09.27.09809_TU1.5/source/text/unicode.cpp#L181-L191).
 The generated definitions belong to the test only.
 
+### TU local playlist lookup
+
+[Saved game startup and shutdown](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L228-L267)
+call the original playlist unit. Each [playlist entry](../versions/02.09.27.09809_TU1.5/source/saved_games/playlist.h#L30-L38)
+stores the [map ID](../versions/02.09.27.09809_TU1.5/source/main/levels.h#L18-L24)
+by value. The native compilation needs its complete definition on Linux.
+
+The [worker check](../port/tests/tu_reads.cpp) adds a local playlist to
+the menu cache under the name of an existing profile. With no destination
+buffer, [playlist_get_by_name](../versions/02.09.27.09809_TU1.5/source/saved_games/playlist.cpp#L74-L116)
+looks up the index without reading the record. The two lookups must return
+different file types. Removing the playlist must leave the profile readable
+on both visits to the menu. The playlist entry exists only in the test cache.
+Reading and writing a local playlist on disk still need verification.
+
 ### TU profile I/O on disk
 
 The same desktop command runs [the TU queue and callbacks](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L118-L229)

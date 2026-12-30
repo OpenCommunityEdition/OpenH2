@@ -390,7 +390,6 @@ def tu_profile_io():
                    "player_profile_new player_profile_write player_profile_save_blocking player_profile_save_nonblocking",
                    root=TU_SOURCE),
         "#undef THIS_FILE",
-        *functions("saved_games/playlist.cpp", "playlists_initialize playlists_dispose", root=TU_SOURCE),
         tu_section(devices, "#define THIS_FILE", "key_stroke buffered_keys[MAXIMUM_BUFFERED_KEYSTROKES];\n};"),
         tu_section(devices, "static s_input_globals input_globals;", "\n"),
         *functions(devices, "input_gamepad_has_memory_unit", root=TU_SOURCE),
@@ -480,7 +479,7 @@ def check_tu_reads(directory, compiled, flags, sdl, library, unicode_object):
     (directory / "tu_reads.inc").write_text(tu_reads(), encoding="utf-8")
     exe = directory / ("tu_reads.exe" if WINDOWS else "tu_reads")
     paths = ["cache/physical_memory_map.cpp", "cseries/sort.cpp", "cseries/threads_windows.cpp",
-             "saved_games/saved_game_files_async_windows.cpp", SAVED_IO,
+             "saved_games/playlist.cpp", "saved_games/saved_game_files_async_windows.cpp", SAVED_IO,
              *TU_MEMORY, *TU_STORAGE, TU_SYSTEM, "memory/data_compress.cpp", "memory/memory_pool.cpp",
              "zlib/blam_zlib_memory.cpp"]
     paths.extend(path for path in compiled if path.startswith("zlib/") and path.endswith(".c") and path != "zlib/zip.c")

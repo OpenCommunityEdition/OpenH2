@@ -802,6 +802,27 @@ static void check_saved_game_checksum(void)
 	CHECK(record[0] == 0x5A && !saved_game_verify_checksum(record, sizeof(s_saved_game_checksum)));
 }
 
+static void check_playlist_lookup(wchar_t const *name, long profile_index)
+{
+	/* A player and a local playlist can share a display name. */
+	long index = profile_index;
+	CHECK(!playlist_get_by_name(name, NULL, &index) && index == NONE);
+	CHECK(saved_game_file_size(_saved_game_file_type_playlist) == sizeof(s_game_variant_playlist));
+
+	s_enumerated_saved_game_file file = {};
+	file.type = _saved_game_file_type_playlist;
+	file.display_name.set(name);
+	long slot;
+	CHECK(append_cached_saved_game_file_entry(_memory_unit_hard_drive, &file, &slot));
+	CHECK(playlist_get_by_name(name, NULL, &index));
+	CHECK(type_from_saved_game_file_index(index) == file.type);
+	CHECK(enumerated_index_from_saved_game_file_index(index) == slot);
+	long player;
+	CHECK(player_profile_get_by_name(name, NULL, &player) && player == profile_index);
+	remove_cached_saved_game_file_entry(index);
+	CHECK(!playlist_get_by_name(name, NULL, &index) && index == NONE);
+}
+
 static void check_tracked_profile(s_player_profile const &expected)
 {
 	long index = NONE;
@@ -823,6 +844,7 @@ static void check_tracked_profile(s_player_profile const &expected)
 			word count = NUMBEROF(indices);
 			player_profiles_enumerate_available_to_controller(k_any_controller, &count, indices, false);
 			CHECK(count == 1);
+			check_playlist_lookup(expected.name, indices[0]);
 			if (index == NONE)
 			{
 				CHECK(indices[0] == (123L << _saved_game_file_index_salt_first_bit));

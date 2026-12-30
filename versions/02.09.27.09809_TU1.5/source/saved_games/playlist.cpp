@@ -3,6 +3,10 @@
 #include "cseries/cseries.h"
 #include "cseries/cseries_errors.h"
 #include "input/controllers.h"
+#ifdef OPENH2_NATIVE
+/* port: the playlist stores the map ID by value. */
+#include "main/levels.h"
+#endif
 #include "saved_games/playlist.h"
 #include "saved_games/saved_game_files.h"
 #include "text/unicode.h"
