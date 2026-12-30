@@ -12,6 +12,7 @@
 
 #ifdef OPENH2_NATIVE
 /* port: use mounted desktop drives and installation-local save signatures. */
+#include "input/input.h"
 #include "xbox/saved_games.h"
 #include "xbox/saved_game_signature.h"
 using namespace xbox;

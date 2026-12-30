@@ -506,7 +506,7 @@ The generated definitions belong to the test only.
 
 ### TU profile I/O on disk
 
-The same desktop command runs [the TU queue and callbacks](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L116-L229)
+The same desktop command runs [the TU queue and callbacks](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L117-L230)
 on the [TU file worker](m2-file-reads.md#tu-worker-order-and-shutdown). The [driver](../port/tests/check_tu_reads.py)
 uses a generated disc and private temporary folders. It runs a new process
 for each operation. [The test](../port/tests/tu_reads.cpp) supplies a same-name
@@ -524,7 +524,7 @@ console saves are outside this test.
 The [local replay](../port/tests/check_tu_profiles.py) also calls the TU
 read callback with a simulated open failure and a failed transfer that
 copies four bytes first. TU reports unknown (4) and corrupt (3) respectively.
-The [original reader](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1013-L1053)
+The [original reader](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1014-L1054)
 leaves those four bytes in the temporary buffer. The desktop reader verifies
 the record before copying any data. In both cases `player_profile_read`
 skips the failed copy and fixes up the existing profile as described above.
@@ -583,7 +583,8 @@ Run the desktop checks below for signature round trips, changed data and
 missing or changed resources. Set `OPENH2_TEST_ISO` locally to check the
 image on the reference disc. The test intercepts the TU file calls to
 check the path, order and bytes without writing the image to disk.
-M2.8 still needs variant storage. Create a variant, compare the published image with the TU resource, then check
+M2.8 still needs variant storage. Create a variant, compare the published
+image with the TU resource, then check
 failed writes, rollback and reopening on both desktops before claiming
 end-to-end coverage.
 
@@ -591,7 +592,7 @@ end-to-end coverage.
 
 The full [TU file queue](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp)
 now uses desktop file and saved game declarations in native builds.
-The TU [auxiliary read callback](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L658-L783)
+The TU [auxiliary read callback](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L659-L784)
 can yield between reading the header and reading the body. The
 [desktop signature service](../port/src/xbox/secure_signature.cpp)
 keeps one HMAC-SHA256 operation per request. The game carries a 32-bit
