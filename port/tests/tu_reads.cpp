@@ -1122,6 +1122,39 @@ static void check_profile_save(char const *operation)
 	physical_memory_stage_pop(_memory_stage_map_configuration);
 }
 
+/* Only the third controller holds the profile that moves during deletion.
+   The second holds a default profile, and the others are signed out. */
+static s_player_profile const *selected_profile;
+static long selected_index = NONE;
+static e_controller_index next_profile_controller = k_no_controller;
+
+void user_interface_controller_get_player_profile(e_controller_index controller_index, s_player_profile *profile,
+	long *profile_index)
+{
+	CHECK(selected_profile && controller_index == next_profile_controller);
+	CHECK(count_enumerated_profiles_in_mapfile(_memory_unit_hard_drive) == 1);
+	next_profile_controller = next_controller(controller_index);
+	*profile = {};
+	*profile_index = NONE;
+	if (controller_index == _controller1)
+		*profile_index = build_saved_game_file_index(_saved_game_file_type_player_profile, _memory_unit_hard_drive,
+			0, salt_from_saved_game_file_index(selected_index), true);
+	else if (controller_index == _controller2)
+	{
+		csmemcpy(profile, selected_profile, sizeof(*profile));
+		*profile_index = selected_index;
+	}
+}
+
+void user_interface_controller_set_player_profile(e_controller_index controller_index, s_player_profile *profile,
+	long profile_index)
+{
+	CHECK(selected_profile && controller_index == _controller2 && next_profile_controller == _controller3);
+	CHECK(!SDL_memcmp(profile, selected_profile, sizeof(*profile)));
+	CHECK(profile_index != selected_index);
+	selected_index = profile_index;
+}
+
 static void check_profile_delete(char const *operation)
 {
 	physical_memory_stage_push(_memory_stage_map_configuration);
@@ -1150,8 +1183,13 @@ static void check_profile_delete(char const *operation)
 			/* The same slot from another menu generation cannot own this save. */
 			delete_enumerated_saved_game_file(indices[0] ^ FLAG(_saved_game_file_index_salt_first_bit));
 			CHECK(count_enumerated_profiles_in_mapfile(_memory_unit_hard_drive) == 2);
-			delete_enumerated_saved_game_file(indices[0]);
-			CHECK(saved_game_file_fixup_index_post_delete(indices[0], indices[1]) == indices[0]);
+			selected_profile = &before;
+			selected_index = indices[1];
+			next_profile_controller = first_controller();
+			user_interface_delete_saved_game_file(indices[0]);
+			CHECK(next_profile_controller == k_no_controller && selected_index == indices[0]);
+			selected_profile = NULL;
+			selected_index = NONE;
 			CHECK(player_profile_get(indices[0], &after) && !SDL_memcmp(&before, &after, sizeof(after)));
 		}
 		else
