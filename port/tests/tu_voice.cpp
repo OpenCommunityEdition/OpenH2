@@ -25,7 +25,6 @@ static void *texture;
 static e_voice_engine_configuration engine;
 
 bool game_is_campaign(void) { return campaign; }
-unsigned long system_milliseconds(void) { return 123; }
 bool data_mine_tracking_event(e_data_mine_event) { abort(); }
 void data_mine_upload_file(char const *, char const *) { abort(); }
 c_network_event::c_network_event(void) { abort(); }

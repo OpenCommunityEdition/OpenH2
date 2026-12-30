@@ -55,9 +55,9 @@ counters. The test also checks the byte counters across the signed and
 unsigned 32-bit limits.
 
 The test supplies status lines and observes blocking I/O profile calls.
-It leaves sound idle disabled. Check the worker through the [TU entry
-and restart paths](m2-integration.md#tu-entry-faults-and-restart) before
-relying on cleanup after a rejected or interrupted launch.
+It leaves sound idle disabled. The separate [TU entry and restart
+checks](m2-integration.md#tu-entry-faults-and-restart) run a queued
+callback through normal and interrupted launches.
 
 ## TU persistent slots
 

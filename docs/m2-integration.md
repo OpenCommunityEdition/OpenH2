@@ -3,7 +3,7 @@
 **Build the desktop game from [TU 1.5 Debug](phase-1.md#establish-the-reference).**
 The [R3 audit](m0-retail.md#r3--tu-behaviour-with-retail-data) exercises the
 TU executable with retail data. Both desktops in native Debug compile the
-[entry unit](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L47-L102)
+[entry unit](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L48-L112)
 and run LLD. Missing definitions prevent a game executable. Track the remaining [work packages](phase-1.md#m2-work-packages).
 
 ## Native game target
@@ -105,9 +105,12 @@ The game link runs first. Test observers never resolve game dependencies.
   The next platform initialization clears the previous command line.
   The entry links the complete [TU cseries object](../versions/02.09.27.09809_TU1.5/source/cseries/cseries.cpp).
   This includes the original string helpers, assertion display in Debug,
-  page protection, startup and disposal. The test observes threads,
-  profiling, memory tracking and the secondary drive mount. It supplies
-  console language and region inputs and observes the stack dump request.
+  page protection, startup and disposal. The test observes the two empty
+  thread lifecycle hooks, profiling and memory tracking. The file worker
+  uses the TU thread and wait calls. The secondary drive stays unavailable
+  without a utility directory. The Debug memory test also checks access
+  with a mounted directory. The entry test supplies console language and
+  region inputs and observes the stack dump request.
   The native game still needs those platform settings and diagnostics.
 - The test records startup and disposal order. Failed rasterizer readiness
   skips the loop. A C++ exception in the test loop enters a returning halt
@@ -191,14 +194,14 @@ the tracking table, strings and reserve. It refuses to release the table
 while a client still owns a block. A new launch samples the clock and
 memory again.
 
-The same test links the callable TU entry and shell for seven launches.
+The same test links the callable TU entry and shell for eight launches.
 It checks the executable and runtime buffer totals through normal exit,
-readiness rejection and three caught faults. The [shared call order](../port/tests/tu_shell_calls.h)
-selects faults during sound startup, the loop and sound disposal. A
+readiness rejection and four caught faults. The [shared call order](../port/tests/tu_shell_calls.h)
+selects faults during error and sound startup, the loop and sound disposal. A
 propagated loop exception leaves cleanup to the caller before a final
 normal launch. The test observes halt calls and supplies device and
-loop callbacks. Verify cleanup with active workers and real halt
-handling in the linked game.
+loop callbacks. Repeat the worker checks with real halt handling
+in the linked game.
 
 ### TU system services
 
@@ -245,10 +248,9 @@ the 150-task limit, timeouts, recursive locking and two workers across
 two initialisation cycles. It waits for both workers before closing their handles.
 Closing a thread handle alone lets it continue running. The [TU file
 worker](m2-file-reads.md#tu-worker-order-and-shutdown) drains and joins
-before releasing its locks. The entry test still observes async calls.
-Check worker shutdown before releasing shell memory on rejection, a
-returning halt and caller cleanup after propagation. Repeat under game
-load with files, tags and storage active.
+before releasing its locks. The [entry checks](#tu-entry-faults-and-restart)
+use this worker through shutdown and restart. Repeat under game load with
+files, tags and storage active.
 
 ### TU runtime state
 
@@ -312,9 +314,9 @@ with the real cache, clock and device before accepting [audio output](m0-mcpx.md
 Run `python port/build.py game --report-only --check-release`. The
 [entry test](../port/tests/tu_entry.cpp) uses the original `cseries_initialize`
 to request threads, initialize profiling, turn off profiling and request
-the secondary drive. The test supplies a failed mount and checks that
+the secondary drive. Without a utility directory the mount fails and
 startup continues. On a normal shutdown `cseries_dispose` releases
-exit-only tracking in Debug and stops the threads after runtime disposal.
+exit-only tracking in Debug and calls the empty thread disposal hook after runtime disposal.
 
 The [console constants](../port/include/xbox/tu_cseries.h) follow a local
 TU replay. Language inputs 1 through 8 select English through Traditional
@@ -332,9 +334,9 @@ Platform locale selection and other format conversions need separate checks.
 
 Run `python port/build.py game --report-only --check-release` to exercise both modes.
 The driver builds one extra [entry test](../port/tests/tu_entry.cpp) per mode.
-Only the extra copy of [the TU entry](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L47-L102)
-has a callable name. Debug runs 12 launches in one process. Release runs
-the occupied-page case in a separate process before the other 11 launches.
+Only the extra copy of [the TU entry](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L48-L112)
+has a callable name. Debug runs 14 launches in one process. Release runs
+the occupied-page case in a separate process before the other 13 launches.
 The game inventory and the four standalone launches still use the original
 entry object. Between launches the driver resets its observations and changes
 the launch title. It leaves the game's command line and memory state intact
@@ -344,11 +346,24 @@ for the next launch to check.
 | --- | --- |
 | A page already occupies the reservation | Debug catches the exit request from assertion 173 and checks the original byte. Release terminates before shell startup. The parent checks the exit status, diagnostic and confirmation that the page is intact. |
 | Readiness rejected | No input, sound, loop or normal shell teardown. The entry releases runtime state and the reservation. |
+| Throw in `errors_initialize` | The returning halt releases runtime state without starting a worker. The next launch starts normally. |
 | Throw in `sound_initialize`, `main_loop` or `sound_dispose` | The halt observer sees the exact last call. A returning halt skips any remaining shell disposal. The entry releases runtime state and the reservation. |
-| Throw in the loop with `g_catch_exceptions` off | The exception propagates without a halt, stage pop, release or exit. The test releases runtime state, the outstanding stage and the reservation before launching again. |
-| Repeat normally after each case | The title, call order, code mapping and memory protections are checked again. Ten launches reach the successful exit observer. |
+| Throw in the loop with `g_catch_exceptions` off | The exception propagates without a halt, stage pop, release or exit. The caller drains the worker, then releases runtime state, the outstanding stage and the reservation before launching again. |
+| Repeat normally after each case | The title, call order, code mapping and memory protections are checked again. Twelve launches reach the successful exit observer. |
 
-Only the propagated exception needs manual stage cleanup in this test.
+The [shell test](../port/tests/tu_shell_calls.h) submits a callback at
+the preferences step. The callback waits for font disposal, a readiness
+rejection or the selected fault, then checks that the same runtime buffer
+is still available. The worker must finish and its handle must close before
+the next launch. Debug also checks this at the runtime deallocation call.
+
+The TU executable with simulated services created the thread before
+preferences. On normal exit it closed the thread, semaphore and both
+mutexes after font disposal and before releasing runtime state. On
+rejection it skipped shell disposal. Desktop shutdown also drains the
+worker on rejection or a returning halt so no callback outlives the buffer.
+Only the propagated exception needs the caller to join the worker and
+release the stage in this test.
 Debug runs the original [assertion display](../versions/02.09.27.09809_TU1.5/source/cseries/cseries.cpp#L157-L216).
 The test observes most shell services, the halt, the stack dump request and `system_exit`.
 See [fatal startup](m2-physical-memory.md#fatal-startup) for the comparison and
@@ -1240,7 +1255,7 @@ establish crash recovery on Xbox hardware.
 
 ### Remaining checks
 
-Follow the [TU entry point](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L47-L102),
+Follow the [TU entry point](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L48-L112),
 [shell](../versions/02.09.27.09809_TU1.5/source/shell/shell.cpp#L47-L107)
 and [main loop](../versions/02.09.27.09809_TU1.5/source/main/main.cpp#L135).
 Use the [TU startup replay](m0-retail.md#repeat-the-tu-checks)

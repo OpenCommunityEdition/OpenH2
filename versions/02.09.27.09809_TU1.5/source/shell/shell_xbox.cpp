@@ -5,7 +5,8 @@
 #ifdef OPENH2_NATIVE
 /* port: the desktop supplies launch data and executable mappings. */
 #include "xbox/tu_shell.h"
-/* port: release runtime state after an interrupted shell. */
+/* port: drain outstanding work before releasing an interrupted shell's memory. */
+#include "cseries/async.h"
 #include "cseries/runtime_state.h"
 #else
 #include "cseries/cseries_windows_debug.h"
@@ -60,6 +61,8 @@ int main(void)
 	physical_memory_stage_push(_memory_stage_game_initialize);
 
 #ifdef OPENH2_NATIVE
+	/* port: a rejected launch or a returning halt can skip normal disposal. */
+	bool shell_disposed = false;
 	/* port: handle native C++ exceptions without intercepting OS faults. */
 	try
 #else
@@ -70,6 +73,10 @@ int main(void)
 		{
 			main_loop();
 			shell_dispose();
+#ifdef OPENH2_NATIVE
+			/* port: normal shutdown has already joined the worker. */
+			shell_disposed = true;
+#endif
 		}
 	}
 #ifdef OPENH2_NATIVE
@@ -86,9 +93,12 @@ int main(void)
 	}
 
 #ifdef OPENH2_NATIVE
-	/* port: rejection or a returning halt can skip shell_dispose.
-	   This releases only a buffer still owned by the shell. */
-	runtime_state_shell_dispose();
+	/* port: queued callbacks can still own pointers into the runtime buffer. */
+	if (!shell_disposed)
+	{
+		async_dispose();
+		runtime_state_shell_dispose();
+	}
 #endif
 	physical_memory_stage_pop(_memory_stage_game_initialize);
 	physical_memory_dispose();
