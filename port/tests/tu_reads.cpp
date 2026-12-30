@@ -707,6 +707,15 @@ static void check_preference_mount(char const *directory, long expected, long di
 	CHECK(!dvd_file_count() && !utility_saved_games_directory("n:\\sgf"));
 }
 
+/* Profile transfers must never fall through to the generic file calls. */
+bool file_open(s_file_reference *, unsigned long, unsigned long *) { abort(); }
+bool file_close(s_file_reference *) { abort(); }
+bool file_set_eof(s_file_reference *, unsigned long) { abort(); }
+bool file_read(s_file_reference *, unsigned long, bool, void *) { abort(); }
+bool file_write(s_file_reference *, unsigned long, void const *) { abort(); }
+bool file_read_from_position(s_file_reference *, unsigned long, unsigned long, bool, void *) { abort(); }
+bool file_write_to_position(s_file_reference *, unsigned long, unsigned long, void const *) { abort(); }
+
 /* Observe TU writes in memory until variant files have a desktop owner. */
 static byte const *expected_image;
 static long image_operations;
@@ -955,6 +964,20 @@ static bool check_profile_record(char const *path, char const *operation, s_play
 		byte untouched[sizeof(profile)];
 		SDL_memset(profile, 0xA5, sizeof(profile));
 		SDL_memset(untouched, 0xA5, sizeof(untouched));
+		if (replace)
+		{
+			/* A wrong record size must leave both the caller and the file intact. */
+			s_saved_game_io_completion short_read = {};
+			CHECK(saved_game_async_queue_read(full.get_string(), profile, sizeof(profile) - 1, false, &short_read));
+			async_yield_until_done(&short_read.done, false);
+			CHECK(!short_read.success && short_read.error == _saved_game_file_error_unknown);
+			CHECK(!SDL_memcmp(profile, untouched, sizeof(profile)));
+			s_saved_game_io_completion short_write = {};
+			auto *metadata = new (short_write.full_path) c_saved_game_metadata_updater(0, &file);
+			CHECK(saved_game_async_queue_write(metadata, profile, sizeof(profile) - 1, false, &short_write));
+			async_yield_until_done(&short_write.done, false);
+			CHECK(!short_write.success && short_write.error == _saved_game_file_error_unknown);
+		}
 		s_saved_game_io_completion read = {};
 		CHECK(saved_game_async_queue_read(full.get_string(), profile, sizeof(profile), false, &read));
 		async_yield_until_done(&read.done, false);

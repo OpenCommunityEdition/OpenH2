@@ -29,6 +29,7 @@
 #include "memory/secure_signature.h"
 #include "xbox/preferences.h"
 #include "xbox/saved_games.h"
+#include "xbox/saved_game_io.h"
 #include "xbox/tu_system.h"
 using namespace xbox;
 #define GetCurrentThreadId system_thread_id
@@ -2250,6 +2251,14 @@ static wchar_t const *get_hardcoded_player_profile_display_name_string(e_languag
 
 	return string;
 }
+
+#ifdef OPENH2_NATIVE
+/* port: the file worker can finish a profile write after the menu unloads. */
+wchar_t const *saved_game_get_profile_prefix(e_language language)
+{
+	return get_hardcoded_player_profile_display_name_string(language);
+}
+#endif
 
 static wchar_t const *get_hardcoded_slayer_display_name_string(e_language language)
 {

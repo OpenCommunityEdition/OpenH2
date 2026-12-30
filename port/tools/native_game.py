@@ -104,7 +104,7 @@ def tu_inputs():
     if len(units) != 810 or units.get(ENTRY, {}).get("group") != "executable":
         raise ValueError("Review the TU 1.5 Debug manifest and entry")
     files = [*HOST, *TU_MEMORY, TU_SYSTEM, CODE_PAGES, TITLE_LAUNCH, XMEM, SIGNATURE,
-             SHELL_STORAGE, PLAYER_STORAGE, FILE_REFERENCES, FONT_FILES, *TU_THREADS]
+             SHELL_STORAGE, PLAYER_STORAGE, SAVED_IO, FILE_REFERENCES, FONT_FILES, *TU_THREADS]
     check_port_sources(files)
     return units, files
 
@@ -366,12 +366,7 @@ def tu_profile_io():
     devices = "input/input_xbox.cpp"
     memory = "cseries/debug_memory.cpp"
     variants = "saved_games/game_variant.cpp"
-    queue = "saved_games/saved_game_files_async_windows.cpp"
     return "\n".join([
-        tu_section(queue, "#define THIS_FILE", "\n"),
-        tu_section(queue, "c_saved_game_metadata_updater::c_saved_game_metadata_updater(long saved_game_file_index, "
-                   "s_enumerated_saved_game_file const *original_save_file, wchar_t const *new_display_name,", "\n}"),
-        "#undef THIS_FILE",
         tu_section(CSERIES, "#define THIS_FILE", "\n"),
         *functions(CSERIES, "get_language_display_name", root=TU_SOURCE),
         # TU undefines the Debug comparison macro before defining its wrapper.
@@ -424,6 +419,7 @@ def tu_profile_io():
                    "create_enumerated_saved_game_file delete_enumerated_saved_game_file get_saved_game_full_display_name "
                    "saved_game_files_get_certifiable_total_saved_game_files_count count_enumerated_profiles_in_mapfile "
                    "append_cached_saved_game_file_entry remove_cached_saved_game_file_entry saved_game_file_size "
+                   "update_cached_saved_game_file_entry saved_game_get_profile_prefix "
                    "saved_game_files_compute_storage_block_count saved_game_files_compute_storage_block_count_direct "
                    "saved_game_files_sufficient_storage_block_available saved_game_files_lock_file_for_metadata_update "
                    "must_synchronize_metadata_display_name_with_name saved_game_file_write_nonblocking "
@@ -481,10 +477,10 @@ def check_tu_reads(directory, compiled, flags, sdl, library, unicode_object):
     (directory / "tu_storage.inc").write_text(tu_profile_io(), encoding="utf-8")
     (directory / "tu_metadata.inc").write_text(
         tu_section("saved_games/saved_game_files.cpp", "bool saved_game_create_metadata_image("), encoding="utf-8")
-    (directory / "saved_game_io.inc").write_text(saved_game_io(tu=True), encoding="utf-8")
     (directory / "tu_reads.inc").write_text(tu_reads(), encoding="utf-8")
     exe = directory / ("tu_reads.exe" if WINDOWS else "tu_reads")
     paths = ["cache/physical_memory_map.cpp", "cseries/sort.cpp", "cseries/threads_windows.cpp",
+             "saved_games/saved_game_files_async_windows.cpp", SAVED_IO,
              *TU_MEMORY, *TU_STORAGE, TU_SYSTEM, "memory/data_compress.cpp", "memory/memory_pool.cpp",
              "zlib/blam_zlib_memory.cpp"]
     paths.extend(path for path in compiled if path.startswith("zlib/") and path.endswith(".c") and path != "zlib/zip.c")
@@ -495,7 +491,7 @@ def check_tu_reads(directory, compiled, flags, sdl, library, unicode_object):
                     "-o", test_files], check=True)
     objects = [test_files if path == files else compiled[path] for path in paths]
     objects.append(unicode_object)
-    for source in (PORT / "tests/tu_async.cpp", PORT / SAVED_IO, PORT / "tests/tu_reads.cpp"):
+    for source in (PORT / "tests/tu_async.cpp", PORT / "tests/tu_reads.cpp"):
         target = directory / (source.stem + ".o")
         subprocess.run([*cpp, "-DOPENH2_TEST_ASYNC", "-I", directory, "-I", PORT / "src", "-I", sdl / "include",
                         "-c", source, "-o", target], check=True)
@@ -857,6 +853,7 @@ def compile_game(directory, units, files, sdl, vulkan, verify_sep27, *, release=
     if verify_sep27:
         # The verification target uses the earlier signature interface and unmounted cache behaviour.
         flags["storage"].append("-DOPENH2_VERIFY_SEP27")
+        flags["saved_io"] = [*flags["startup"], "-DOPENH2_VERIFY_SEP27"]
         flags["storage_host"] = [*native, "-DOPENH2_VERIFY_SEP27"]
         check_abi(directory, flags)
     else:
@@ -882,6 +879,8 @@ def compile_game(directory, units, files, sdl, vulkan, verify_sep27, *, release=
                     LANGUAGE: "queue", SOUND: "startup", UNICODE: "startup",
                     PLAYER_STORAGE: "storage", SAVED_IO: "startup",
                     PREINITIALIZE: "cpp", PRECISION: "cpp"}.get(path, "native")
+            if verify_sep27 and path == SAVED_IO:
+                kind = "saved_io"
             if verify_sep27 and path in (SIGNATURE, SHELL_STORAGE):
                 kind = "storage_host"
         result = subprocess.run([*flags[kind], "-c", source, "-o", target], capture_output=True,

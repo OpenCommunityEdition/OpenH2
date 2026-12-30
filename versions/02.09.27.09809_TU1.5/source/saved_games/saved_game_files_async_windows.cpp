@@ -14,6 +14,7 @@
 /* port: use mounted desktop drives and installation-local save signatures. */
 #include "input/input.h"
 #include "xbox/saved_games.h"
+#include "xbox/saved_game_io.h"
 #include "xbox/saved_game_signature.h"
 using namespace xbox;
 #else
@@ -1024,6 +1025,13 @@ void saved_game_read_file_async_internal(
 	match_assert(THIS_FILE, 1102, data || data_size==0);
 	match_assert(THIS_FILE, 1103, completion);
 
+#ifdef OPENH2_NATIVE
+	/* port: verify a complete desktop profile before copying its settings. */
+	char path[k_maximum_filename_length];
+	if (is_player_profile_path(file_reference_get_fullpath(file, path)))
+		return saved_game_read_profile(path, data, data_size, non_roamable, completion);
+#endif
+
 	if (file_open(file, FLAG(_permission_read_bit) | FLAG(_file_open_silent_bit), &error))
 	{
 		completion->error = _saved_game_file_error_corrupt;
@@ -1065,6 +1073,13 @@ void saved_game_write_file_async_internal(
 	match_assert(THIS_FILE, 1154, file);
 	match_assert(THIS_FILE, 1155, data || data_size==0);
 	match_assert(THIS_FILE, 1156, completion);
+
+#ifdef OPENH2_NATIVE
+	/* port: publish the desktop profile and its signature together. */
+	char path[k_maximum_filename_length];
+	if (is_player_profile_path(file_reference_get_fullpath(file, path)))
+		return saved_game_write_profile(path, data, data_size, non_roamable, completion);
+#endif
 
 	if (file_open(file, FLAG(_permission_write_bit), &file_error_code))
 	{

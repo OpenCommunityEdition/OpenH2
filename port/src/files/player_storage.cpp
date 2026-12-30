@@ -6,6 +6,7 @@
 #include "saved_games/saved_game_files.h"
 #include "text/unicode.h"
 #include "xbox/saved_games.h"
+#include "xbox/saved_game_io.h"
 #include <SDL3/SDL.h>
 
 /* ---------- types */
@@ -56,12 +57,15 @@ static char *save_path(char const *id, char const *extension)
 	return name;
 }
 
+bool is_player_profile_path(char const *path)
+{
+	return path && !SDL_strncasecmp(path, "u:\\", 3) && SDL_strlen(path + 3) == k_id_length + sizeof("\\profile") - 1 &&
+		!SDL_strcasecmp(path + 3 + k_id_length, "\\profile") && valid_id(path + 3);
+}
+
 static char *profile_path(char const *path)
 {
-	if (!path || SDL_strncasecmp(path, "u:\\", 3) || SDL_strlen(path + 3) != k_id_length + sizeof("\\profile") - 1 ||
-		SDL_strcasecmp(path + 3 + k_id_length, "\\profile"))
-		return NULL;
-	return save_path(path + 3, "profile");
+	return is_player_profile_path(path) ? save_path(path + 3, "profile") : NULL;
 }
 
 static bool valid_dashboard_name(wchar_t const *name, size_t bytes)

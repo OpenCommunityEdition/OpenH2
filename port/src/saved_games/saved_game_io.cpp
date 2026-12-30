@@ -10,6 +10,7 @@
 #include "tag_files/files.h"
 #include "text/unicode.h"
 #include "xbox/preferences.h"
+#include "xbox/saved_game_io.h"
 
 /* ---------- types */
 
@@ -32,7 +33,14 @@ static_assert(__builtin_offsetof(s_profile_record, signature) == sizeof(s_player
 /* ---------- prototypes */
 
 extern wchar_t const *k_dashboard_separator_string;
+#ifdef OPENH2_VERIFY_SEP27
 static wchar_t const *get_hardcoded_player_profile_display_name_string(e_language language);
+
+static wchar_t const *saved_game_get_profile_prefix(e_language language)
+{
+	return get_hardcoded_player_profile_display_name_string(language);
+}
+#endif
 
 /* ---------- private code */
 
@@ -54,11 +62,11 @@ static bool same_profile(FILE *input, void const *data, wchar_t const *dashboard
 		ustrncmp(previous.profile.name, record->profile.name, k_maximum_player_profile_name_length))
 		return false;
 
-	/* A queued write can outlive the menu. Use sep27's localized prefixes
+	/* A queued write can outlive the menu. Use the game's localized prefixes
 	   without consulting a loaded tag or the current menu allocation. */
 	for (long i = 0; i < k_language_count; i++)
 	{
-		c_static_wchar_string<128> prefix(get_hardcoded_player_profile_display_name_string((e_language)i));
+		c_static_wchar_string<128> prefix(saved_game_get_profile_prefix((e_language)i));
 		prefix.append(k_dashboard_separator_string);
 		long length = prefix.length();
 		if (!ustrncmp(dashboard, prefix, length))
@@ -67,13 +75,12 @@ static bool same_profile(FILE *input, void const *data, wchar_t const *dashboard
 	return false;
 }
 
-static void saved_game_read_file_async_internal(s_file_reference *file, void *data, long size,
+void saved_game_read_profile(char const *path, void *data, long size,
 	bool non_roamable, s_mini_saved_game_io_completion *completion)
 {
 	if (!data || size != sizeof(s_player_profile) || non_roamable)
 		return;
-	char path[k_maximum_filename_length];
-	FILE *input = player_profile_open(file_reference_get_fullpath(file, path));
+	FILE *input = player_profile_open(path);
 	if (!input)
 		return;
 	completion->error = _saved_game_file_error_corrupt;
@@ -86,17 +93,16 @@ static void saved_game_read_file_async_internal(s_file_reference *file, void *da
 	completion->success = true;
 }
 
-static void saved_game_write_file_async_internal(s_file_reference *file, void const *data, long data_size,
+void saved_game_write_profile(char const *path, void const *data, long data_size,
 	bool non_roamable, s_mini_saved_game_io_completion *completion)
 {
 	if (!data || data_size != sizeof(s_player_profile) || non_roamable)
 		return;
-	char path[k_maximum_filename_length];
 	s_profile_record record;
 	csmemcpy(&record.profile, data, sizeof(record.profile));
 	if (!native_record_signature(sizeof(record.profile), (byte *)&record.profile, &record.signature))
 		return;
-	switch (player_profile_publish(file_reference_get_fullpath(file, path), &record, k_profile_record_size, same_profile))
+	switch (player_profile_publish(path, &record, k_profile_record_size, same_profile))
 	{
 	case _profile_unavailable:
 		return;
@@ -113,6 +119,21 @@ static void saved_game_write_file_async_internal(s_file_reference *file, void co
 	}
 }
 
+#ifdef OPENH2_VERIFY_SEP27
+static void saved_game_read_file_async_internal(s_file_reference *file, void *data, long size,
+	bool non_roamable, s_mini_saved_game_io_completion *completion)
+{
+	char path[k_maximum_filename_length];
+	saved_game_read_profile(file_reference_get_fullpath(file, path), data, size, non_roamable, completion);
+}
+
+static void saved_game_write_file_async_internal(s_file_reference *file, void const *data, long size,
+	bool non_roamable, s_mini_saved_game_io_completion *completion)
+{
+	char path[k_maximum_filename_length];
+	saved_game_write_profile(file_reference_get_fullpath(file, path), data, size, non_roamable, completion);
+}
+
 /* Same-name writes start in the final state. The menu rejects migration
    before it can lock the auxiliary buffer. */
 bool c_saved_game_metadata_updater::update(e_saved_game_file_error *out_file_error)
@@ -126,4 +147,5 @@ bool c_saved_game_metadata_updater::update(e_saved_game_file_error *out_file_err
 
 static_assert(sizeof(s_saved_game_read_context) == 16);
 static_assert(sizeof(s_saved_game_write_context) == 16);
+#endif
 static_assert(sizeof(c_saved_game_metadata_updater) <= sizeof(s_saved_game_io_completion::full_path));
