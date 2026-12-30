@@ -244,7 +244,7 @@ def check_tu_render(directory, cpp):
 
 def check_tu_profiles(directory, cpp):
     # Keep the TU blocking wrappers. The fixture supplies their queue and
-    # completion calls while the full file service still needs Xbox headers.
+    # completion calls while the asynchronous file service still needs Xbox headers.
     profiles = "saved_games/player_profile.cpp"
     files = "saved_games/saved_game_files.cpp"
     players = "game/players.cpp"
@@ -380,7 +380,9 @@ def tu_profile_io():
         tu_section(saves, "struct s_saved_game_file_default\n", "e_language current_language;\n};"),
         tu_section(saves, "s_saved_game_files_main_menu_globals *g_saved_game_main_menu_globals =", "\n"),
         tu_section(saves, "s_saved_game_files_globals g_saved_game_files_globals =", "\n"),
-        *functions(saves, "find_and_create_directory_if_necessary wait_for_async_io_completion "
+        tu_section(saves, "struct s_saved_game_checksum\n{", "\n};"),
+        *functions(saves, "saved_game_get_checksum saved_game_generate_checksum saved_game_verify_checksum "
+                   "find_and_create_directory_if_necessary wait_for_async_io_completion "
                    "saved_game_files_initialize saved_game_files_dispose saved_game_files_memory_initialize_internal "
                    "saved_game_files_memory_dispose_internal saved_game_files_memory_initialize "
                    "saved_game_is_default_from_saved_game_file_index "
@@ -424,6 +426,8 @@ def check_tu_reads(directory, compiled, flags, sdl, library, unicode_object):
     cpp = flags["cpp"]
     (directory / "tu_state_files.inc").write_text(tu_game_state_files(), encoding="utf-8")
     (directory / "tu_storage.inc").write_text(tu_profile_io(), encoding="utf-8")
+    (directory / "tu_metadata.inc").write_text(
+        tu_section("saved_games/saved_game_files.cpp", "bool saved_game_create_metadata_image("), encoding="utf-8")
     (directory / "saved_game_io.inc").write_text(saved_game_io(tu=True), encoding="utf-8")
     (directory / "tu_reads.inc").write_text(tu_reads(), encoding="utf-8")
     exe = directory / ("tu_reads.exe" if WINDOWS else "tu_reads")

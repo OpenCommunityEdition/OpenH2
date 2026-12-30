@@ -662,6 +662,92 @@ static void check_preference_mount(char const *directory, long expected, long di
 	CHECK(!dvd_file_count() && !utility_saved_games_directory("n:\\sgf"));
 }
 
+/* Observe TU writes in memory until variant files have a desktop owner. */
+static byte const *expected_image;
+static long image_operations;
+
+static bool image_create(s_file_reference *file)
+{
+	char path[k_maximum_filename_length];
+	CHECK(expected_image && image_operations++ == 0);
+	CHECK(!SDL_strcmp(file_reference_get_fullpath(file, path), "u:\\000000000001\\SaveImage.xbx"));
+	return true;
+}
+
+static bool image_open(s_file_reference *, unsigned long flags, unsigned long *)
+{
+	CHECK(image_operations++ == 1 && flags == FLAG(_permission_write_bit));
+	return true;
+}
+
+static bool image_write(s_file_reference *, unsigned long count, void const *data)
+{
+	CHECK(image_operations++ == 2 && count == k_metadata_image_size && !SDL_memcmp(data, expected_image, count));
+	return true;
+}
+
+static bool image_close(s_file_reference *)
+{
+	CHECK(image_operations++ == 3);
+	return true;
+}
+
+#define file_create image_create
+#define file_open image_open
+#define file_write image_write
+#define file_close image_close
+#include "tu_metadata.inc"
+#undef file_close
+#undef file_write
+#undef file_open
+#undef file_create
+
+static void check_variant_image(char const *source)
+{
+	/* Exercise a positive digest comparison on hosts without the disc. */
+	byte sample[] = { 'a', 'b', 'c' };
+	static byte const sha256[32] =
+	{
+		0xBA, 0x78, 0x16, 0xBF, 0x8F, 0x01, 0xCF, 0xEA, 0x41, 0x41, 0x40, 0xDE, 0x5D, 0xAE, 0x22, 0x23,
+		0xB0, 0x03, 0x61, 0xA3, 0x96, 0x17, 0x7A, 0x9C, 0xB4, 0x10, 0xFF, 0x61, 0xF2, 0x00, 0x15, 0xAD
+	};
+	CHECK(dvd_resource_matches(sample, sizeof(sample), sha256));
+
+	byte image[k_metadata_image_size];
+	bool found = read_game_variant_metadata_image(image);
+	if (!SDL_strcmp(source, "retail"))
+		CHECK(found);
+	else if (!SDL_strcmp(source, "changed"))
+		CHECK(!found && SDL_strstr(SDL_GetError(), "Cannot verify the game variant image"));
+	else
+		CHECK(!SDL_strcmp(source, "missing") && !found && SDL_strstr(SDL_GetError(), "Invalid read range"));
+
+	for (long i = 0; i < k_number_of_saved_game_file_types; i++)
+	{
+		e_saved_game_file_type type = (e_saved_game_file_type)i;
+		bool variant = type != _saved_game_file_type_player_profile && type != _saved_game_file_type_playlist;
+		expected_image = variant && found ? image : NULL;
+		image_operations = 0;
+		CHECK(saved_game_create_metadata_image("u:\\000000000001\\", type) == (!variant || found));
+		CHECK(image_operations == (expected_image ? 4 : 0));
+	}
+	expected_image = NULL;
+}
+
+static void check_saved_game_checksum(void)
+{
+	static_assert(sizeof(s_saved_game_checksum) == 20);
+	byte record[sizeof(s_saved_game_checksum) + sizeof(s_player_profile)] = {};
+	record[sizeof(record) - 1] = 1;
+	saved_game_generate_checksum(record, sizeof(record));
+	CHECK(saved_game_verify_checksum(record, sizeof(record)));
+	record[sizeof(record) - 1] = 2;
+	CHECK(!saved_game_verify_checksum(record, sizeof(record)));
+	record[0] = 0x5A;
+	saved_game_generate_checksum(record, sizeof(s_saved_game_checksum) - 1);
+	CHECK(record[0] == 0x5A && !saved_game_verify_checksum(record, sizeof(s_saved_game_checksum)));
+}
+
 static void check_profile(char const *path, char const *operation)
 {
 	bool collision = !SDL_strcmp(operation, "collision");
@@ -672,6 +758,7 @@ static void check_profile(char const *path, char const *operation)
 	CHECK(create || replace || corrupt || missing || !SDL_strcmp(operation, "read"));
 	CHECK(player_storage_mount(path));
 	CHECK(preferences_key_initialize());
+	check_saved_game_checksum();
 
 	s_enumerated_saved_game_file file = {};
 	file.type = _saved_game_file_type_player_profile;
@@ -808,6 +895,13 @@ int main(int argc, char **argv)
 {
 	CHECK(argc >= 3);
 	main_thread = SDL_GetCurrentThreadID();
+	if (argc == 4 && !SDL_strcmp(argv[2], "--variant-image"))
+	{
+		CHECK(dvd_open(argv[1]));
+		check_variant_image(argv[3]);
+		dvd_close();
+		return 0;
+	}
 	if (argc == 5 && !SDL_strcmp(argv[2], "--remount"))
 	{
 		/* Reject a file as a player directory after mounting the utility drive. */

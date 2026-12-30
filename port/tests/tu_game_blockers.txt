@@ -179,7 +179,6 @@ both render/render_visible_geometry.cpp
 both render/render_water.cpp
 both render/render_weather.cpp
 linux saved_games/playlist.cpp
-both saved_games/saved_game_files.cpp
 both saved_games/saved_game_files_async_windows.cpp
 both scenario/scenario.cpp
 both shell/xbox/shell_xbox.cpp

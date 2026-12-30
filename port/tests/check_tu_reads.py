@@ -321,6 +321,15 @@ def main(exe):
         struct.pack_into("<I", data, 42 * SECTOR + 8, size)
         image.write_bytes(data)
         check(exe, image, 1)
+        subprocess.run([exe, image, "--variant-image", "missing"], check=True, timeout=15)
+        # Give default.xbe its own full-length, empty extent after the maps.
+        start = (len(data) + SECTOR - 1) // SECTOR
+        size = 0x4A3000
+        struct.pack_into("<II", data, 33 * SECTOR + 4, start, size)
+        with image.open("wb") as stream:
+            stream.write(data)
+            stream.truncate(start * SECTOR + size)
+        subprocess.run([exe, image, "--variant-image", "changed"], check=True, timeout=15)
         image.write_bytes(slot_fixture())
         check_profile_io(exe, image)
         check_preferences(exe, image)
@@ -334,6 +343,8 @@ def main(exe):
         with image.open("rb") as stream:
             if hash_extent(stream, 0, stream.seek(0, 2), hashlib.sha256())[0] != DISC_SHA256:
                 raise ValueError("Expected the reference retail ISO")
+        subprocess.run([exe, image, "--variant-image", "retail"], check=True, timeout=15)
+        print("Verified TU game variant image on the retail disc")
         replay()
         check(exe, image, 27)
         check_slots(exe, image, ["ascension", "00a_introduction", "01a_tutorial"], replay_tags)
