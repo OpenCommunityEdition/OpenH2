@@ -11,6 +11,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import native_cache
 from boot_roots import roots
 from boot_symbols import (CONFIGURATION, ENTRY, ROOT, TARGET, WINDOWS, check_machine, diagnostic, enum_headers,
                           function_name, inputs, manifest_units, read_symbols, source_index)
@@ -867,9 +868,9 @@ def check_tu_zlib(directory, objects):
             raise ValueError(f"Missing TU definition of {name} in {path}")
 
 
-def compile_game(directory, units, files, sdl, vulkan, verify_sep27, *, release=False):
-    if release and verify_sep27:
-        raise ValueError("Release checks require TU 1.5")
+def compile_game(directory, units, files, sdl, vulkan, verify_sep27, *, release=False, cache_dir=None):
+    if verify_sep27 and (release or cache_dir is not None):
+        raise ValueError("Release and cache options require TU 1.5")
     root = SOURCE if verify_sep27 else TU_SOURCE
     if verify_sep27:
         sep27_includes(directory)
@@ -912,6 +913,8 @@ def compile_game(directory, units, files, sdl, vulkan, verify_sep27, *, release=
         flags["zlib"] = [*flags["c"], "-DZ_PREFIX", "-DzlibVersion=blam_zlibVersion",
                          "-DzError=blam_zError", "-DDEF_MEM_LEVEL=8"]
 
+    prefix, env = native_cache.configure(directory, cache_dir, cpp[0], release)
+
     def compile_one(job):
         i, path = job
         target = directory / f"u{i:04}.o"
@@ -934,8 +937,10 @@ def compile_game(directory, units, files, sdl, vulkan, verify_sep27, *, release=
                 kind = "saved_io"
             if verify_sep27 and path in (SIGNATURE, SHELL_STORAGE, "src/xbox/files.cpp"):
                 kind = "storage_host"
-        result = subprocess.run([*flags[kind], "-c", source, "-o", target], capture_output=True,
-                                text=True, errors="replace")
+        command = [*flags[kind], "-c", source, "-o", target]
+        result = subprocess.run([*prefix, *command], env=env, capture_output=True, text=True, errors="replace")
+        if prefix and result.returncode and "ccache: error:" in result.stderr:
+            result = subprocess.run(command, capture_output=True, text=True, errors="replace")
         if result.returncode:
             if path not in units:
                 raise RuntimeError(result.stderr[:1600])
@@ -947,6 +952,8 @@ def compile_game(directory, units, files, sdl, vulkan, verify_sep27, *, release=
     originals = sorted(path for path, unit in units.items() if "replacement" not in unit)
     with ThreadPoolExecutor(max_workers=min(6, os.cpu_count() or 1)) as pool:
         objects = dict(item for item in pool.map(compile_one, enumerate(originals + files)) if item)
+    if prefix and Path(env["CCACHE_STATSLOG"]).is_file():
+        subprocess.run([*prefix, "--show-log-stats"], env=env, check=True)
     if not verify_sep27:
         check_tu_zlib(directory, objects)
         return objects, flags
@@ -1486,12 +1493,12 @@ def accept_build(report, report_only):
     return True
 
 
-def check_release_callers(debug_blocked, sdl, vulkan, library, runtime):
+def check_release_callers(debug_blocked, sdl, vulkan, library, runtime, cache_dir=None):
     # Keep the Debug link inventory and its entry requirements independent.
     units, files = tu_inputs()
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp)
-        objects, flags = compile_game(directory, units, files, sdl, vulkan, False, release=True)
+        objects, flags = compile_game(directory, units, files, sdl, vulkan, False, release=True, cache_dir=cache_dir)
         blocked = {path for path, unit in units.items() if "blocked" in unit}
         extra = blocked - debug_blocked
         known = {"ai/ai_debug.cpp", "game/multiplayer_game_hopper_file.cpp",
@@ -1508,7 +1515,10 @@ def check_release_callers(debug_blocked, sdl, vulkan, library, runtime):
         check_tu_callers(directory, objects, flags, sdl, library, runtime)
 
 
-def build_game(report_only, previous, test_vulkan=False, *, verify_sep27=False, check_release=False):
+def build_game(report_only, previous, test_vulkan=False, *, verify_sep27=False, check_release=False,
+               cache_dir=None):
+    if cache_dir is not None and (verify_sep27 or not report_only):
+        raise ValueError("Local cache requires a TU inventory")
     if check_release and (verify_sep27 or not report_only):
         raise ValueError("Release checks require a TU inventory")
     if verify_sep27:
@@ -1527,7 +1537,7 @@ def build_game(report_only, previous, test_vulkan=False, *, verify_sep27=False, 
     check_image(runtime, sys.platform)
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp)
-        objects, flags = compile_game(directory, units, files, sdl, vulkan, verify_sep27)
+        objects, flags = compile_game(directory, units, files, sdl, vulkan, verify_sep27, cache_dir=cache_dir)
         if "blocked" in units[ENTRY]:
             link = dict(status="blocked", errors=[], unresolved=[], diagnostics=[])
         else:
@@ -1571,7 +1581,7 @@ def build_game(report_only, previous, test_vulkan=False, *, verify_sep27=False, 
             check_tu_callers(directory, objects, flags, sdl, library, runtime)
         if not accept_build(report, report_only):
             if check_release:
-                check_release_callers(set(blocked), sdl, vulkan, library, runtime)
+                check_release_callers(set(blocked), sdl, vulkan, library, runtime, cache_dir)
             print("Inventory only. No game executable installed.")
             return
         shutil.copyfile(runtime, OUTPUT / runtime.name)

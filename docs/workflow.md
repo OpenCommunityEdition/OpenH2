@@ -72,6 +72,34 @@ it before extraction and download it again on a miss or checksum mismatch.
 No compiled project output crosses jobs. Include repeated checkout, setup,
 SDL3 builds and gate time in the runner total.
 
+## W2 local compilation
+
+Use the clean command below for CI and final verification. For repeated
+local TU inventories, install [ccache 4.14.4](https://github.com/ccache/ccache/releases/tag/v4.14.4)
+on PATH alongside Clang. After the [storage preflight](../AGENTS.md#workflow-measurements-and-storage),
+pass a dedicated, trusted directory inside the isolated run. For example,
+with the shell variable `run` set to that run's absolute path, use
+
+```sh
+python port/build.py game --report-only --check-release --cache-dir "$run"
+```
+
+The [cache setup](../port/tools/native_cache.py) uses a local
+`openh2-tu-x86` subdirectory. Budget for the 128 MiB cleanup target plus
+temporary writes, builds, fixtures and concurrent compiles. Use a separate
+directory per checkout and writer. Never import caches or share them
+with CI. Keep the toolchain fixed during a build. Remove the disposable
+cache with its run after checking paths.
+
+Each configuration hashes Clang and uses its own namespace. Every unit
+goes through the preprocessor again so changed includes, generated headers
+and changed search order take effect. Fresh temporary paths can cause
+misses. Check hits and misses separately for Debug and Release. Only
+successful object compilations can be reused. Recheck object format,
+link results and caller behaviour every time. An unavailable tool or cache
+directory falls back to direct compilation. Omit `--cache-dir` to diagnose
+any disagreement with a clean build.
+
 ## Coverage required at every stage
 
 Use the [original steps](https://github.com/OpenCommunityEdition/OpenH2/blob/246aa520546c36b34cd6bfd92cf0eb00885b07c4/.github/workflows/port.yml)
