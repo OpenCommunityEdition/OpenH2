@@ -2,6 +2,10 @@
 
 #include "memory/secure_signature.h"
 #include "xbox/preferences.h"
+#ifndef OPENH2_VERIFY_SEP27
+#include "xbox/saved_game_signature.h"
+#include <new>
+#endif
 #include "files/dvd.h"
 #include "files/utility_drive.h"
 
@@ -12,7 +16,9 @@
 #include <windows.h>
 #include <bcrypt.h>
 #else
+#include <openssl/core_names.h>
 #include <openssl/evp.h>
+#include <openssl/params.h>
 #include <openssl/rand.h>
 #endif
 
@@ -30,6 +36,130 @@ static enum
 	_signature_updated
 } state;
 static s_secure_signature result;
+
+#ifndef OPENH2_VERIFY_SEP27
+/* The worker may yield between a header and its data. Keep a separate
+   provider for each outstanding request and only a token in the game. */
+namespace xbox
+{
+struct s_saved_game_signature
+{
+	s_saved_game_signature *next;
+	HANDLE handle;
+	bool failed;
+#ifdef _WIN32
+	BCRYPT_ALG_HANDLE algorithm;
+	BCRYPT_HASH_HANDLE hash;
+#else
+	EVP_MAC_CTX *hash;
+#endif
+
+	~s_saved_game_signature()
+	{
+#ifdef _WIN32
+		if (hash)
+			BCryptDestroyHash(hash);
+		if (algorithm)
+			BCryptCloseAlgorithmProvider(algorithm, 0);
+#else
+		if (hash)
+			EVP_MAC_CTX_free(hash);
+#endif
+	}
+};
+
+static s_saved_game_signature *signatures;
+static unsigned long next_signature = 1;
+
+static s_saved_game_signature **find_signature(HANDLE handle)
+{
+	s_saved_game_signature **entry = &signatures;
+	while (*entry && (*entry)->handle != handle)
+		entry = &(*entry)->next;
+	return entry;
+}
+
+HANDLE XCalculateSignatureBegin(unsigned long flags)
+{
+	c_dvd_lock lock;
+	if (!key_loaded || (flags && flags != XCALCSIG_FLAG_NON_ROAMABLE) ||
+		next_signature == (unsigned long)INVALID_HANDLE_VALUE)
+		return INVALID_HANDLE_VALUE;
+
+	auto *entry = new (std::nothrow) s_saved_game_signature{};
+	if (!entry)
+		return INVALID_HANDLE_VALUE;
+#ifdef _WIN32
+	bool ready = !BCryptOpenAlgorithmProvider(&entry->algorithm, BCRYPT_SHA256_ALGORITHM, NULL, BCRYPT_ALG_HANDLE_HMAC_FLAG) &&
+		!BCryptCreateHash(entry->algorithm, &entry->hash, NULL, 0, key, sizeof(key), 0);
+#else
+	EVP_MAC *mac = EVP_MAC_fetch(NULL, "HMAC", NULL);
+	if (mac)
+	{
+		entry->hash = EVP_MAC_CTX_new(mac);
+		EVP_MAC_free(mac);
+	}
+	char digest[] = "SHA256";
+	OSSL_PARAM parameters[] = { OSSL_PARAM_construct_utf8_string(OSSL_MAC_PARAM_DIGEST, digest, 0), OSSL_PARAM_END };
+	bool ready = entry->hash && EVP_MAC_init(entry->hash, key, sizeof(key), parameters) == 1;
+#endif
+	if (!ready)
+	{
+		delete entry;
+		return INVALID_HANDLE_VALUE;
+	}
+
+	entry->handle = (HANDLE)next_signature++;
+	entry->next = signatures;
+	signatures = entry;
+	return entry->handle;
+}
+
+unsigned long XCalculateSignatureUpdate(HANDLE handle, unsigned char const *data, unsigned long size)
+{
+	c_dvd_lock lock;
+	s_saved_game_signature *entry = *find_signature(handle);
+	if (!entry)
+		return ERROR_INVALID_HANDLE;
+	if (!entry->failed && size)
+	{
+#ifdef _WIN32
+		entry->failed = !data || BCryptHashData(entry->hash, const_cast<unsigned char *>(data), size, 0) != 0;
+#else
+		entry->failed = !data || EVP_MAC_update(entry->hash, data, size) != 1;
+#endif
+	}
+	return entry->failed ? ERROR_INVALID_PARAMETER : ERROR_SUCCESS;
+}
+
+unsigned long XCalculateSignatureEnd(HANDLE handle, XCALCSIG_SIGNATURE *signature)
+{
+	c_dvd_lock lock;
+	s_saved_game_signature **link = find_signature(handle);
+	s_saved_game_signature *entry = *link;
+	if (!entry)
+		return ERROR_INVALID_HANDLE;
+	*link = entry->next;
+
+	/* A cancelled callback passes NULL to release its provider. */
+	bool success = !entry->failed;
+	if (success && signature)
+	{
+		unsigned char digest[32];
+#ifdef _WIN32
+		success = !BCryptFinishHash(entry->hash, digest, sizeof(digest), 0);
+#else
+		size_t size;
+		success = EVP_MAC_final(entry->hash, digest, &size, sizeof(digest)) == 1 && size == sizeof(digest);
+#endif
+		if (success)
+			SDL_memcpy(signature->data, digest, sizeof(signature->data));
+	}
+	delete entry;
+	return success ? ERROR_SUCCESS : ERROR_INVALID_PARAMETER;
+}
+}
+#endif
 
 /* ---------- public code */
 
@@ -85,6 +215,11 @@ bool preferences_key_initialize(void)
 
 void preferences_key_dispose(void)
 {
+#ifndef OPENH2_VERIFY_SEP27
+	/* The worker has stopped. Release requests abandoned between callbacks. */
+	while (xbox::signatures)
+		xbox::XCalculateSignatureEnd(xbox::signatures->handle, NULL);
+#endif
 	SDL_memset(key, 0, sizeof(key));
 	key_loaded = false;
 	state = _signature_unavailable;

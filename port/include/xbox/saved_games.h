@@ -20,6 +20,7 @@ struct XGAME_FIND_DATA
 };
 
 #ifndef OPENH2_VERIFY_SEP27
+enum : unsigned long { E_FAIL = 0x80004005 };
 bool read_game_variant_metadata_image(unsigned char (&image)[4096]);
 #endif
 HANDLE XFindFirstSaveGame(char const *root, XGAME_FIND_DATA *data);

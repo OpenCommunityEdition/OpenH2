@@ -4,6 +4,7 @@
 #include "files/player_storage.h"
 #include "xbox/preferences.h"
 #include "xbox/saved_games.h"
+#include "xbox/saved_game_signature.h"
 #include "xbox/shell_storage.h"
 #include "xbox/font_files.h"
 #include "input/input.h"
@@ -635,6 +636,38 @@ static void check_game_state_files(bool mounted)
 	physical_memory_dispose();
 }
 
+static void check_saved_game_signatures(void)
+{
+	/* TU can leave a request open while another callback runs. */
+	byte data[480] = {};
+	data[sizeof(data) - 1] = 1;
+	s_secure_signature expected, header;
+	CHECK(native_record_signature(sizeof(data), data, &expected));
+	CHECK(native_record_signature(16, data, &header));
+	CHECK(XCalculateSignatureBegin(~0UL) == INVALID_HANDLE_VALUE);
+	HANDLE first = XCalculateSignatureBegin(0);
+	HANDLE second = XCalculateSignatureBegin(XCALCSIG_FLAG_NON_ROAMABLE);
+	CHECK(first != INVALID_HANDLE_VALUE && second != INVALID_HANDLE_VALUE && first != second);
+	CHECK(XCalculateSignatureUpdate(first, data, 16) == ERROR_SUCCESS);
+	CHECK(XCalculateSignatureUpdate(second, data, 16) == ERROR_SUCCESS);
+	CHECK(XCalculateSignatureUpdate(first, data + 16, sizeof(data) - 16) == ERROR_SUCCESS);
+	XCALCSIG_SIGNATURE signature;
+	CHECK(XCalculateSignatureEnd(first, &signature) == ERROR_SUCCESS);
+	CHECK(!SDL_memcmp(&signature, &expected, sizeof(expected)));
+	CHECK(XCalculateSignatureEnd(first, NULL) == ERROR_INVALID_HANDLE);
+	CHECK(XCalculateSignatureEnd(second, &signature) == ERROR_SUCCESS);
+	CHECK(!SDL_memcmp(&signature, &header, sizeof(header)));
+
+	HANDLE cancelled = XCalculateSignatureBegin(0);
+	CHECK(cancelled != INVALID_HANDLE_VALUE && XCalculateSignatureEnd(cancelled, NULL) == ERROR_SUCCESS);
+	CHECK(XCalculateSignatureUpdate(cancelled, data, 1) == ERROR_INVALID_HANDLE);
+	HANDLE failed = XCalculateSignatureBegin(0);
+	CHECK(failed != INVALID_HANDLE_VALUE && XCalculateSignatureUpdate(failed, NULL, 1) != ERROR_SUCCESS);
+	s_secure_signature unchanged = expected;
+	CHECK(XCalculateSignatureEnd(failed, &unchanged) != ERROR_SUCCESS);
+	CHECK(!SDL_memcmp(&unchanged, &expected, sizeof(expected)));
+}
+
 static void check_preference_mount(char const *directory, long expected, long difficulty)
 {
 	CHECK(SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "OPENH2_UTILITY_ROOT", directory, true));
@@ -644,7 +677,12 @@ static void check_preference_mount(char const *directory, long expected, long di
 	CHECK(XMountSecondaryUtilityDrive() == (*directory != 0));
 	CHECK(file_exists(&index) == (*directory != 0));
 	if (!*directory)
+	{
+		CHECK(XCalculateSignatureBegin(0) == INVALID_HANDLE_VALUE);
 		check_temporary_slot();
+	}
+	else
+		check_saved_game_signatures();
 	async_initialize();
 	check_game_state_files(*directory != 0);
 	global_preferences_initialize();
@@ -661,8 +699,11 @@ static void check_preference_mount(char const *directory, long expected, long di
 		CHECK(solo == difficulty);
 	}
 	/* Let shutdown retire the queued update before releasing the old drive. */
+	HANDLE pending = XCalculateSignatureBegin(0);
+	CHECK((pending != INVALID_HANDLE_VALUE) == (*directory != 0));
 	async_dispose();
 	shell_platform_unmount();
+	CHECK(XCalculateSignatureEnd(pending, NULL) == ERROR_INVALID_HANDLE);
 	CHECK(!dvd_file_count() && !utility_saved_games_directory("n:\\sgf"));
 }
 

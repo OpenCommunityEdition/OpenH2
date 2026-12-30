@@ -10,7 +10,15 @@
 #include "saved_games/saved_game_files_async_windows.h"
 #include "tag_files/files.h"
 
+#ifdef OPENH2_NATIVE
+/* port: use mounted desktop drives and installation-local save signatures. */
+#include "input/input.h"
+#include "xbox/saved_games.h"
+#include "xbox/saved_game_signature.h"
+using namespace xbox;
+#else
 #include <xtl.h>
+#endif
 
 /* ---------- constants */
 
