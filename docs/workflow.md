@@ -100,6 +100,56 @@ link results and caller behaviour every time. An unavailable tool or cache
 directory falls back to direct compilation. Omit `--cache-dir` to diagnose
 any disagreement with a clean build.
 
+## W3 review and cleanup
+
+Use trusted copies of the [PowerShell collector](../port/tools/pr_evidence.ps1)
+and [Python verifier](../port/tools/verify_pr.py). Check the caller, scripts
+and build rules before running them. Run from a clean, reviewed checkout.
+Use the normal [storage checks](../AGENTS.md#workflow-measurements-and-storage)
+and matching prerequisites. Keep authentication in the caller. Its
+`$request` script block takes a GitHub API path and optional JSON request
+body as a hashtable. It returns the decoded response as one object,
+including an empty array for an empty list. Use the existing sign-in
+for GET requests and the GraphQL review query. Never log the request
+headers, responses or private review evidence.
+
+After publication screening, both line-by-line and independent reviews,
+and the required tests, supply the PR number, feature branch, original
+base and reviewed head. Set each review variable to the full commit ID
+actually approved in that review. In PowerShell 7, with `$tools` pointing
+at the trusted tools directory, run
+
+```powershell
+$ErrorActionPreference = 'Stop'
+& "$tools/pr_evidence.ps1" -Request $request -Number $number -SelfReview $self -IndependentReview $independent |
+    python -I -B "$tools/verify_pr.py" $number $branch $base $head
+if ($LASTEXITCODE) { throw 'Check the PR evidence' }
+```
+
+The collector requests the latest native PR run for the head, its jobs,
+reviews and thread status. The verifier checks the snapshot, runs
+`ninja progress` and checks all four named totals. Keep the resulting
+summary local. Review attestations come from the operator. Check affected
+units, diagnostics, runtime results and required hosted approvals separately.
+Stop on missing or ambiguous evidence. Resolve the cause and collect again.
+Refresh before merging with the expected head and ordinary branch protections.
+The verifier has no merge operation.
+
+Only with cleanup permission, after a two-parent merge and a fast-forward
+update of `main`, use the confirmed merge SHA and the original PR inputs.
+
+```powershell
+& "$tools/pr_evidence.ps1" -Request $request -Number $number -Merged |
+    python -I -B "$tools/verify_pr.py" $number $branch $base $head --cleanup $merge
+if ($LASTEXITCODE) { throw 'Inspect both branch tips before retrying' }
+```
+
+Cleanup requires the project origin, ordered parents and the reviewed tree.
+It guards remote deletion with the expected head, confirms remote absence,
+then checks the local branch again and deletes only that exact ref. A failure
+can leave the local branch in place after remote deletion. Inspect both
+sides and preserve any new work. Check the push workflow separately.
+
 ## Coverage required at every stage
 
 Use the [original steps](https://github.com/OpenCommunityEdition/OpenH2/blob/246aa520546c36b34cd6bfd92cf0eb00885b07c4/.github/workflows/port.yml)
