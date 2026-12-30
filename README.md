@@ -31,7 +31,9 @@ your own copy of Halo 2.
 
 ## Progress
 
-**[M2 · Engine integration](docs/phase-1.md#m2-work-packages) · [R3 · TU 1.5 Debug parity audit](docs/m0-retail.md#r3--tu-behaviour-with-retail-data)**
+**[W0–W5 · Development workflow](docs/phase-1.md#development-workflow-optimisation)**
+
+On hold · [M2 · Engine integration](docs/phase-1.md#m2-work-packages) · [R3 · TU 1.5 Debug parity audit](docs/m0-retail.md#r3--tu-behaviour-with-retail-data)
 
 `████░░░░░░░░░░░░░░░░` **2 of 9 milestones reviewed** · M0 and M1 were reviewed before the TU migration.
 
@@ -48,7 +50,7 @@ The native game still cannot link. The first interactive menu is planned for M3.
 | --- | --- | --- |
 | [M0 · Reference tests](docs/m0-review.md) | ✅ Reviewed | Reference inventory and automated Windows and Linux checks |
 | [M1 · Desktop host](docs/m1-review.md) | ✅ Reviewed | A standalone window with graphics, input, audio and disc access |
-| **[M2 · Engine integration](docs/phase-1.md#m2-work-packages)** | **🔵 In progress** | **Connect the original engine to native graphics, audio, storage, physics and networking** |
+| **[M2 · Engine integration](docs/phase-1.md#m2-work-packages)** | **⏸ On hold** | **Connect the original engine to native graphics, audio, storage, physics and networking** |
 | M3 · First boot | ⬜ Planned | An interactive main menu with sound, profiles and settings |
 | M4 · First playable mission | ⬜ Planned | Play through one mission, including combat, driving and checkpoint recovery |
 | M5 · Full campaign and multiplayer | ⬜ Planned | All missions, co-op, split-screen, System Link and online play |
