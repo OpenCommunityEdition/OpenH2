@@ -13,7 +13,6 @@ both cache/xbox_geometry_cache.cpp
 both cache/xbox_sound_cache.cpp
 both cache/xbox_texture_cache.cpp
 both creatures/creatures.cpp
-both cseries/async.cpp
 both cseries/cseries_windows_debug.cpp
 both cseries/profile_fastcap.cpp
 both cseries/stack_walk_windows.cpp

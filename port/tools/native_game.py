@@ -360,14 +360,14 @@ def check_tu_reads(directory, compiled, cpp, sdl, library, unicode_object):
     (directory / "tu_storage.inc").write_text(tu_profile_io(), encoding="utf-8")
     (directory / "saved_game_io.inc").write_text(saved_game_io(tu=True), encoding="utf-8")
     (directory / "tu_reads.inc").write_text(tu_reads(), encoding="utf-8")
-    (directory / "async_queue.inc").write_text(queue(tu=True), encoding="utf-8")
     exe = directory / ("tu_reads.exe" if WINDOWS else "tu_reads")
     paths = [*TU_MEMORY, *MANIFEST["files"], ASYNC_HELPERS, "cseries/async_task_buffer.cpp",
+             "cseries/threads_windows.cpp", *TU_THREADS, TU_SYSTEM,
              "memory/data_compress.cpp", "memory/memory_pool.cpp", "zlib/blam_zlib_memory.cpp"]
     paths.extend(path for path in compiled if path.startswith("zlib/") and path.endswith(".c") and path != "zlib/zip.c")
     objects = [compiled[path] for path in paths]
     objects.append(unicode_object)
-    for source in (PORT / "src/cseries/async_io.cpp", PORT / SAVED_IO, PORT / PLAYER_STORAGE,
+    for source in (PORT / "tests/tu_async.cpp", PORT / SAVED_IO, PORT / PLAYER_STORAGE,
                    PORT / "src/xbox/secure_signature.cpp", PORT / "tests/tu_reads.cpp"):
         target = directory / (source.stem + ".o")
         subprocess.run([*cpp, "-DOPENH2_TEST_ASYNC", "-I", directory, "-I", PORT / "src", "-I", sdl / "include",
@@ -643,6 +643,7 @@ def compile_game(directory, units, files, sdl, vulkan, verify_sep27, *, release=
     if verify_sep27:
         check_abi(directory, flags)
     else:
+        flags["async"] = [*cpp, "-I", sdl / "include", "-I", PORT / "src"]
         flags["zlib"] = [*flags["c"], "-DZ_PREFIX", "-DzlibVersion=blam_zlibVersion",
                          "-DzError=blam_zError", "-DDEF_MEM_LEVEL=8"]
 
@@ -654,6 +655,8 @@ def compile_game(directory, units, files, sdl, vulkan, verify_sep27, *, release=
             kind = "c" if path.endswith(".c") else "cpp"
             if path.startswith("libtiff/"):
                 kind = "tiff"
+            elif not verify_sep27 and path == "cseries/async.cpp":
+                kind = "async"
             elif not verify_sep27 and units[path]["group"] == "zlib":
                 kind = "zlib"
         else:

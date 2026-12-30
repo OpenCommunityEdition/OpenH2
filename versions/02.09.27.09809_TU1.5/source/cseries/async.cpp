@@ -1,6 +1,14 @@
 /* ---------- headers */
 
+#ifdef OPENH2_NATIVE
+/* port: use the desktop thread handles and keep seek and transfer together. */
+#include "xbox/tu_threads.h"
+#include "files/dvd.h"
+#include <mutex>
+#include <stdexcept>
+#else
 #include <xtl.h>
+#endif
 
 #include "cseries/cseries.h"
 #include "cseries/async.h"
@@ -105,6 +113,12 @@ s_async_globals async_globals = {};
 c_static_array<long, k_async_category_count> g_async_statistics_cached_categories;
 c_static_array<long, k_async_category_count> g_async_statistics_current_categories;
 s_async_history_globals async_history_globals = {};
+#ifdef OPENH2_NATIVE
+/* port: finish submission before shutdown takes the queue away. */
+static std::mutex async_submit_mutex;
+static bool async_stopping = true;
+static_assert(sizeof(s_async_queue_element) == 64);
+#endif
 static bool async_thread_has_crashed = false;
 bool g_async_display_statistics = false;
 bool g_async_record_statistics = false;
@@ -133,11 +147,28 @@ static char const *k_async_task_priority_names[k_async_priorities_count] =
 
 void async_initialize(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: the console keeps its status line list across shell restarts. */
+	if (thread_valid(async_thread))
+		throw std::logic_error("Async worker already running");
+	if (!g_async_status_lines[0].in_use)
+	{
+#endif
 	status_lines_initialize(g_async_status_lines, &g_async_display_statistics, NUMBEROF(g_async_status_lines));
 	status_lines_initialize(g_async_category_status_lines, &g_async_display_statistics, NUMBEROF(g_async_category_status_lines));
+#ifndef OPENH2_NATIVE
 	csmemset((void *)&g_async_statistics, 0, sizeof(g_async_statistics));
+#endif
 
 	status_lines_initialize(async_task_timing_lines, &g_async_display_timings, NUMBEROF(async_task_timing_lines));
+#ifdef OPENH2_NATIVE
+	}
+	/* port: reset the counters even when the lines are already registered. */
+	csmemset((void *)&g_async_statistics, 0, sizeof(g_async_statistics));
+	csmemset((void *)&g_async_priority_statistics, 0, sizeof(g_async_priority_statistics));
+	csmemset(task_time_history_next_index, 0, sizeof(task_time_history_next_index));
+	g_cached_statistics = {};
+#endif
 	csmemset(task_ms_time_history, NONE, sizeof(task_ms_time_history));
 
 	for (e_async_category category = _async_category_none; category < k_async_category_count; category++)
@@ -157,19 +188,48 @@ void async_initialize(void)
 	async_globals.work_list = NULL;
 
 	async_globals.free_list_mutex = mutex_create();
+#ifdef OPENH2_NATIVE
+	/* port: unwind partial startup even when assertions are disabled. */
+	auto require_handle = [](void *handle)
+	{
+		if (!handle)
+		{
+			async_dispose();
+			throw std::runtime_error("Failed to start async worker");
+		}
+	};
+	require_handle(async_globals.free_list_mutex.handle);
+#endif
 	match_assert(THIS_FILE, 476, mutex_valid(async_globals.free_list_mutex));
 
 	async_globals.work_list_mutex = mutex_create();
+#ifdef OPENH2_NATIVE
+	/* port: stop startup before using a failed handle. */
+	require_handle(async_globals.work_list_mutex.handle);
+#endif
 	match_assert(THIS_FILE, 479, mutex_valid(async_globals.work_list_mutex));
 
 	async_globals.work_semaphore = semaphore_create(k_async_queue_element_count);
+#ifdef OPENH2_NATIVE
+	/* port: stop startup before using a failed handle. */
+	require_handle(async_globals.work_semaphore.handle);
+#endif
 	match_assert(THIS_FILE, 482, semaphore_valid(async_globals.work_semaphore));
 
 	async_task_buffer_initialize();
 
 	async_thread = thread_create(k_async_thread_stack_size, async_main, NULL);
+#ifdef OPENH2_NATIVE
+	/* port: stop startup before using a failed handle. */
+	require_handle(async_thread.handle);
+#endif
 	match_assert(THIS_FILE, 489, thread_valid(async_thread));
 	thread_set_priority(async_thread, _thread_priority_above_normal);
+#ifdef OPENH2_NATIVE
+	/* port: accept requests only after the worker and both lists are ready. */
+	std::lock_guard<std::mutex> submit(async_submit_mutex);
+	async_stopping = false;
+#endif
 }
 
 bool async_usable(void)
@@ -181,10 +241,41 @@ bool async_usable(void)
 
 void async_dispose(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: a close alone leaves a desktop thread running. Drain retries before freeing its buffer. */
+	if (thread_valid(async_thread))
+	{
+		{
+			std::lock_guard<std::mutex> submit(async_submit_mutex);
+			c_mutex_lock lock(async_globals.work_list_mutex);
+			async_stopping = true;
+			if (!async_globals.work_list)
+				semaphore_release(async_globals.work_semaphore);
+		}
+		if (WaitForSingleObject(async_thread.handle, INFINITE) != WAIT_OBJECT_0)
+			abort();
+		thread_dispose(async_thread);
+		async_thread = k_invalid_thread_handle;
+		async_release_buffer();
+		async_reset_buffer();
+	}
+	if (semaphore_valid(async_globals.work_semaphore))
+		semaphore_dispose(async_globals.work_semaphore);
+	if (mutex_valid(async_globals.work_list_mutex))
+		mutex_dispose(async_globals.work_list_mutex);
+	if (mutex_valid(async_globals.free_list_mutex))
+		mutex_dispose(async_globals.free_list_mutex);
+
+	long global_id = async_globals.global_id;
+	async_globals = {};
+	async_globals.global_id = global_id;
+	async_history_globals = {};
+#else
 	thread_dispose(async_thread);
 	semaphore_dispose(async_globals.work_semaphore);
 	mutex_dispose(async_globals.work_list_mutex);
 	mutex_dispose(async_globals.free_list_mutex);
+#endif
 	async_task_buffer_dispose();
 }
 
@@ -194,11 +285,19 @@ void async_idle(void)
 	static profile_section profile_section_async_idle = { "async_idle", NONE, true };
 	c_profile_section_scoped section(&profile_section_async_idle);
 
+#ifdef OPENH2_NATIVE
+	/* port: serialise the submission counters with the frame update. */
+	std::lock_guard<std::mutex> submit(async_submit_mutex);
+#endif
 	async_globals.cached_tasks_in_queue = async_tasks_in_queue();
 }
 
 bool async_busy_hint(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: serialise the submission counters with the frame update. */
+	std::lock_guard<std::mutex> submit(async_submit_mutex);
+#endif
 	long const k_async_busy_threshold = 25;
 	bool busy = async_globals.cached_tasks_in_queue > k_async_busy_threshold;
 
@@ -242,6 +341,12 @@ long async_task_add(e_async_priority priority, s_async_task *task, e_async_categ
 	long task_id;
 	__int64 start_cycle;
 
+#ifdef OPENH2_NATIVE
+	/* port: keep both lists alive through submission, including a wait for a free slot. */
+	std::lock_guard<std::mutex> submit(async_submit_mutex);
+	if (async_stopping)
+		throw std::logic_error("Async worker unavailable");
+#endif
 	async_globals.cached_tasks_in_queue++;
 	g_async_statistics_current_categories[category]++;
 
@@ -255,6 +360,10 @@ long async_task_add(e_async_priority priority, s_async_task *task, e_async_categ
 		element = free_list_get_and_remove();
 	}
 
+#ifdef OPENH2_NATIVE
+	/* port: the worker must see the start time before it can retire this task. */
+	c_mutex_lock lock(async_globals.work_list_mutex);
+#endif
 	csmemcpy(&element->work, task, sizeof(s_async_task));
 	element->done = done;
 	element->priority = priority;
@@ -313,6 +422,10 @@ static s_async_queue_element *free_list_get_and_remove(void)
 		{
 			if (!stalled)
 			{
+#ifdef OPENH2_NATIVE
+				/* port: the statistics snapshot holds the free list mutex. */
+				c_mutex_lock lock(async_globals.free_list_mutex);
+#endif
 				stalled = true;
 				g_async_statistics.free_list_get_stalls += 1;
 			}
@@ -341,8 +454,14 @@ static long work_list_add(s_async_queue_element *element)
 	work_list_add_internal_assumes_locked_does_not_set_id_does_not_resume(element);
 
 	element->id = element - async_globals.free_list_blocks;
+#ifdef OPENH2_NATIVE
+	/* port: keep the generation in the upper 24 bits when it wraps. */
+	element->id |= (unsigned long)async_globals.global_id << k_async_task_id_index_bits;
+	async_globals.global_id = (async_globals.global_id + 1) & (UNSIGNED_LONG_MAX >> k_async_task_id_index_bits);
+#else
 	element->id |= async_globals.global_id << k_async_task_id_index_bits;
 	async_globals.global_id++;
+#endif
 	long result = element->id;
 
 	work_list_unlock();
@@ -415,6 +534,10 @@ e_async_priority get_current_thread_priority(void)
 {
 	e_async_priority priority = k_async_priorities_count;
 
+#ifdef OPENH2_NATIVE
+	/* port: the worker clears the active task before recycling its slot. */
+	c_mutex_lock lock(async_globals.work_list_mutex);
+#endif
 	if (current_thread != NULL)
 	{
 		priority = current_thread->priority;
@@ -423,6 +546,8 @@ e_async_priority get_current_thread_priority(void)
 	return priority;
 }
 
+#ifndef OPENH2_NATIVE
+/* port: the Xbox exception filter cannot handle a desktop thread fault. */
 int __stdcall async_crashed(_EXCEPTION_POINTERS *exception_information)
 {
 	cache_exception_information(exception_information);
@@ -435,9 +560,21 @@ int __stdcall async_crashed(_EXCEPTION_POINTERS *exception_information)
 
 	return EXCEPTION_CONTINUE_SEARCH;
 }
+#endif
 
 static unsigned long __stdcall async_main(void *parameter)
 {
+#ifdef OPENH2_NATIVE
+	/* port: never return a failed callback to a waiter as completed. */
+	try
+	{
+		async_work_function();
+	}
+	catch (...)
+	{
+		abort();
+	}
+#else
 	__try
 	{
 		async_work_function();
@@ -445,6 +582,7 @@ static unsigned long __stdcall async_main(void *parameter)
 	__except (async_crashed(GetExceptionInformation()))
 	{
 	}
+#endif
 
 	return 0;
 }
@@ -455,11 +593,36 @@ static void async_work_function(void)
 	{
 		semaphore_take(async_globals.work_semaphore);
 
+#ifdef OPENH2_NATIVE
+		/* port: keep the task visible to priority changes without exposing a half-updated offset. */
+		s_async_task work;
+		{
+			c_mutex_lock lock(async_globals.work_list_mutex);
+			current_thread = work_list_get();
+			if (!current_thread && async_stopping)
+				return;
+			async_record_history(current_thread);
+			work = current_thread->work;
+		}
+
+		s_async_queue_element *element = current_thread;
+		e_async_completion completion_status;
+		{
+			c_dvd_lock lock;
+			completion_status = element->callback(&work);
+		}
+#ifdef OPENH2_TEST_ASYNC
+		async_io_observe(completion_status, element->id);
+#endif
+		c_mutex_lock lock(async_globals.work_list_mutex);
+		current_thread = NULL;
+#else
 		s_async_queue_element *element = work_list_get();
 		current_thread = element;
 		async_record_history(element);
 
 		e_async_completion completion_status = element->callback(&element->work);
+#endif
 		g_async_statistics.work_callbacks += 1;
 
 		if (completion_status != _async_completion_retry)
@@ -473,15 +636,29 @@ static void async_work_function(void)
 
 				if (element->done != NULL)
 				{
+#ifdef OPENH2_NATIVE
+					/* port: publish the result to callers that poll outside the queue lock. */
+					__atomic_store_n(element->done, true, __ATOMIC_RELEASE);
+#else
 					*element->done = true;
+#endif
 				}
 			}
 
 			work_list_remove(element);
 			free_list_add(element);
+#ifdef OPENH2_NATIVE
+			/* port: a busy queue needs no extra semaphore count to exit. */
+			if (async_stopping && !async_globals.work_list)
+				return;
+#endif
 		}
 		else
 		{
+#ifdef OPENH2_NATIVE
+			/* port: resume from the completed block on the next callback. */
+			element->work = work;
+#endif
 			long old_value = semaphore_release(async_globals.work_semaphore);
 			g_async_statistics.last_semaphore_count = old_value;
 		}
@@ -585,6 +762,11 @@ bool async_task_change_priority(long id, e_async_priority new_priority)
 	bool success = false;
 	s_async_queue_element *task = NULL;
 
+#ifdef OPENH2_NATIVE
+	/* port: NONE and unused task slots cannot identify an active request. */
+	if ((id & k_async_task_id_index_mask) >= k_async_queue_element_count)
+		return false;
+#endif
 	work_list_lock_internal(755);
 
 	task = &async_globals.free_list_blocks[id & k_async_task_id_index_mask];
@@ -676,6 +858,10 @@ void async_yield_until_done_function(void *data, bool (*callback)(void *), bool 
 		}
 		profile_attribute_exit_private(_profile_system_frame, _profile_frame_subsystem_blocking_io);
 
+#ifdef OPENH2_NATIVE
+		/* port: synchronise elapsed time with the display snapshot. */
+		c_mutex_lock lock(async_globals.work_list_mutex);
+#endif
 		g_async_statistics.milliseconds_yielded += system_milliseconds() - start_time;
 	}
 }
@@ -697,18 +883,34 @@ void async_yield_until_done(bool volatile *done, bool idle_sound)
 
 void async_record_seek(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: synchronise the worker counters with the display snapshot. */
+	c_mutex_lock lock(async_globals.work_list_mutex);
+#endif
 	g_async_statistics.seeks += 1;
 }
 
 void async_record_read(long size)
 {
+#ifdef OPENH2_NATIVE
+	/* port: disc transfers can cross the signed limit within one session. */
+	c_mutex_lock lock(async_globals.work_list_mutex);
+	g_async_statistics.read_bytes += (unsigned long)size;
+#else
 	g_async_statistics.read_bytes += size;
+#endif
 	g_async_statistics.reads += 1;
 }
 
 void async_record_write(long size)
 {
+#ifdef OPENH2_NATIVE
+	/* port: disc transfers can cross the signed limit within one session. */
+	c_mutex_lock lock(async_globals.work_list_mutex);
+	g_async_statistics.write_bytes += (unsigned long)size;
+#else
 	g_async_statistics.write_bytes += size;
+#endif
 	g_async_statistics.writes += 1;
 }
 
@@ -751,8 +953,14 @@ void async_statistics_display(void)
 		empty_queue_sleeps = (real)(current_statistics.empty_queue_sleeps - g_cached_statistics.empty_queue_sleeps);
 		free_list_get_stalls = (real)(current_statistics.free_list_get_stalls - g_cached_statistics.free_list_get_stalls);
 		seeks = (real)(current_statistics.seeks - g_cached_statistics.seeks);
+#ifdef OPENH2_NATIVE
+		/* port: take the difference modulo the 32-bit byte counters. */
+		read_kbytes = (real)(((unsigned long)current_statistics.read_bytes - g_cached_statistics.read_bytes) / 1024);
+		write_kbytes = (real)(((unsigned long)current_statistics.write_bytes - g_cached_statistics.write_bytes) / 1024);
+#else
 		read_kbytes = (real)((current_statistics.read_bytes - g_cached_statistics.read_bytes) / 1024);
 		write_kbytes = (real)((current_statistics.write_bytes - g_cached_statistics.write_bytes) / 1024);
+#endif
 		reads = (real)(current_statistics.reads - g_cached_statistics.reads);
 		writes = (real)(current_statistics.writes - g_cached_statistics.writes);
 
@@ -794,6 +1002,8 @@ void async_statistics_display(void)
 		g_async_status_lines[8].text.print("read kbytes %.2f", read_kbytes / divisor);
 		g_async_status_lines[9].text.print("write kbytes %.2f", write_kbytes / divisor);
 
+#ifndef OPENH2_NATIVE
+		/* port: the Xbox diagnostics path must not open a host file. */
 		if (g_async_record_statistics)
 		{
 			static FILE *stream;
@@ -822,6 +1032,7 @@ void async_statistics_display(void)
 				fflush(stream);
 			}
 		}
+#endif
 	}
 
 	s_async_priority_statistics current_timings;
@@ -833,9 +1044,16 @@ void async_statistics_display(void)
 		{
 			async_task_timing_lines[priority].text.print("%s timing (ms): min %d, max %d, average %d",
 				k_async_task_priority_names[priority],
+#ifdef OPENH2_NATIVE
+				/* port: display the locked snapshot. */
+				current_timings.priority_level_stats[priority].minimum_completion_ms,
+				current_timings.priority_level_stats[priority].maximum_completion_ms,
+				current_timings.priority_level_stats[priority].average_completion_ms);
+#else
 				g_async_priority_statistics.priority_level_stats[priority].minimum_completion_ms,
 				g_async_priority_statistics.priority_level_stats[priority].maximum_completion_ms,
 				g_async_priority_statistics.priority_level_stats[priority].average_completion_ms);
+#endif
 		}
 	}
 }
@@ -853,6 +1071,11 @@ void volatile_memcpy(void *void_dst, void volatile *void_src, long count)
 
 void async_statistics_get(s_async_statistics *out_statistics)
 {
+#ifdef OPENH2_NATIVE
+	/* port: the two lists account for lock calls under their respective mutexes. */
+	c_mutex_lock work_lock(async_globals.work_list_mutex);
+	c_mutex_lock free_lock(async_globals.free_list_mutex);
+#endif
 	s_async_statistics local_statistics[2];
 
 	match_assert(THIS_FILE, 1073, NULL != out_statistics);
@@ -911,6 +1134,10 @@ void async_categories_get_requested(c_static_array<long, k_async_category_count>
 
 void async_categories_update_requested(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: count requests in exactly one interval. */
+	std::lock_guard<std::mutex> submit(async_submit_mutex);
+#endif
 	for (e_async_category category = _async_category_none; category < k_async_category_count; category++)
 	{
 		g_async_statistics_cached_categories[category] = g_async_statistics_current_categories[category];
@@ -920,6 +1147,10 @@ void async_categories_update_requested(void)
 
 void async_priority_statistics_get(s_async_priority_statistics *out_statistics)
 {
+#ifdef OPENH2_NATIVE
+	/* port: synchronise the worker counters with the display snapshot. */
+	c_mutex_lock lock(async_globals.work_list_mutex);
+#endif
 	s_async_priority_statistics local_statistics[2];
 
 	match_assert(THIS_FILE, 1160, NULL != out_statistics);

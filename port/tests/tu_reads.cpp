@@ -58,8 +58,33 @@ static bool pause_next_copy;
 
 /* ---------- test services */
 
-void profile_enter_private(profile_section *) { abort(); }
-void profile_exit_private(profile_section *) { abort(); }
+void check_tu_async(void);
+static profile_section *blocking_section;
+static bool blocking_io;
+
+void profile_attribute_enter_private(long system, long subsystem)
+{
+	CHECK(!blocking_io && system == _profile_system_frame && subsystem == _profile_frame_subsystem_blocking_io);
+	blocking_io = true;
+}
+
+void profile_attribute_exit_private(long system, long subsystem)
+{
+	CHECK(blocking_io && !blocking_section && system == _profile_system_frame && subsystem == _profile_frame_subsystem_blocking_io);
+	blocking_io = false;
+}
+
+void profile_enter_private(profile_section *section)
+{
+	CHECK(blocking_io && !blocking_section && section);
+	blocking_section = section;
+}
+
+void profile_exit_private(profile_section *section)
+{
+	CHECK(blocking_io && blocking_section == section);
+	blocking_section = NULL;
+}
 void sound_idle(void) { abort(); }
 
 void display_assert(char const *, char const *file, long line, bool fatal)
@@ -509,6 +534,7 @@ int main(int argc, char **argv)
 		dvd_close();
 		return 0;
 	}
+	check_tu_async();
 	check_memory_pool(true);
 	check_memory_pool(false);
 	check_data_compression();
@@ -521,7 +547,7 @@ int main(int argc, char **argv)
 		for (long i = 2; i < argc; i++)
 			check_map(buffer, argv[i]);
 		async_dispose();
-		CHECK(XPhysicalFree(buffer));
+		CHECK(!blocking_io && !blocking_section && XPhysicalFree(buffer));
 		dvd_close();
 	}
 	printf("Verified TU queued reads and restart, scenario count %d\n", argc - 2);

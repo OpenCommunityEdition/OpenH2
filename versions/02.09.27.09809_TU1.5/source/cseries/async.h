@@ -152,7 +152,12 @@ extern bool g_async_display_timings;
 
 inline bool async_test_completion_flag(void *flag)
 {
+#ifdef OPENH2_NATIVE
+	/* port: acquire the worker's writes before using its result. */
+	return __atomic_load_n((bool volatile *)flag, __ATOMIC_ACQUIRE);
+#else
 	return *(bool volatile *)flag;
+#endif
 }
 
 #endif // __ASYNC_H__

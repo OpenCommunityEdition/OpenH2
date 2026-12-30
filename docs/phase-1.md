@@ -109,7 +109,7 @@ blocked.
 | M2.1 · [Boot inventory](m2-integration.md#reading-the-native-report) | TU link measured | Trace unresolved names to their callers. Keep the [September survey](m2-boot-symbols.md) separate. |
 | M2.2 · [Physical memory](m2-physical-memory.md) | TU allocator isolated | Check the read-only reservation, Debug fill and stage rollback through TU shell startup. |
 | M2.3 · [DVD reads](m2-file-reads.md#reading-order) | Isolated | Reproduce the TU header and short-read results through native file services. |
-| M2.4 · [Threaded copies](m2-file-reads.md#tu-map-copies-on-one-worker) | TU copy loop isolated | Active cancellation and pending precache checked. Verify priorities, retries and shutdown on the game worker. |
+| M2.4 · [Threaded copies](m2-file-reads.md#tu-map-copies-on-one-worker) | TU worker isolated | [Priority, retry and shutdown](m2-file-reads.md#tu-worker-order-and-shutdown), cancellation and pending precache checked. Verify shell faults and shutdown under game load. |
 | M2.5 · [Utility drives](m2-file-reads.md#utility-drives-and-persistent-recovery) | Isolated | Six slots and restart recovery. Repeat with persistent preferences, real storage and renderer pressure. |
 | M2.6 · [Native game target](m2-integration.md#native-game-target) | TU link attempted | Resolve missing definitions and recheck the entry after each change. |
 | M2.7 · [Entry and shell](m2-integration.md#tu-entry-and-shell) | TU shell isolated | Replace test observers with native services and verify restart. Repeat with the actual loop, halt and exit in M2.14. |
