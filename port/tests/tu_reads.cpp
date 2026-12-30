@@ -212,7 +212,7 @@ static void check_protection(byte *buffer)
 }
 #endif
 
-static void check_map(byte *buffer, char const *scenario)
+static void check_map(byte *buffer, char const *scenario, Uint64 creation)
 {
 	char const *const paths[] = {
 		scenario, "D:\\maps\\mainmenu.map", "D:\\maps\\shared.map", "D:\\maps\\single_player_shared.map"
@@ -223,6 +223,11 @@ static void check_map(byte *buffer, char const *scenario)
 	cache_file_globals.open_map_file_index = slots[0];
 	for (unsigned long i = 0; i < NUMBEROF(slots); i++)
 	{
+		s_file_reference reference;
+		s_file_last_modification_date date;
+		CHECK(file_reference_create_from_path(&reference, paths[i], false) && file_exists(&reference));
+		CHECK(file_get_last_modification_date(&reference, &date) && !SDL_memcmp(&date, &creation, sizeof(date)));
+
 		s_file_handle &file = cached_map_file_get(slots[i])->handle;
 		file.handle = CreateFileA(paths[i], GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
 		CHECK(file.handle != INVALID_HANDLE_VALUE);
@@ -404,8 +409,10 @@ static void check_preference_mount(char const *directory, long expected, long di
 {
 	CHECK(SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "OPENH2_UTILITY_ROOT", directory, true));
 	CHECK(shell_platform_mount());
-	CHECK(!utility_saved_games_directory("n:\\sgf"));
+	s_file_reference index;
+	CHECK(file_reference_create_from_path(&index, "n:\\sgf", true) && !file_exists(&index));
 	CHECK(XMountSecondaryUtilityDrive() == (*directory != 0));
+	CHECK(file_exists(&index) == (*directory != 0));
 	async_initialize();
 	global_preferences_initialize();
 	long solo;
@@ -445,6 +452,9 @@ static void check_profile(char const *path, char const *operation)
 	file.directory_path.set(directory);
 	c_static_string<256> full;
 	CHECK(get_saved_game_full_path(file.directory_path, file.type, &full));
+	s_file_reference saved_game_file;
+	CHECK(file_reference_create_from_path(&saved_game_file, full, false));
+	CHECK(file_exists(&saved_game_file) == (!create && !missing));
 
 	s_player_profile expected = {};
 	ustrnzcpy(expected.name, L"Test \u03A9", k_maximum_player_profile_name_length);
@@ -453,7 +463,7 @@ static void check_profile(char const *path, char const *operation)
 		(missing ? _saved_game_file_error_unknown : _saved_game_file_error_none);
 	if (create)
 	{
-		CHECK(player_profile_create(full.get_string()));
+		CHECK(file_create(&saved_game_file));
 		if (collision)
 		{
 			/* A second writer publishes the name before our queued write. */
@@ -492,6 +502,7 @@ static void check_profile(char const *path, char const *operation)
 	}
 	if (collision)
 		CHECK(XDeleteSaveGame("u:\\", L"Profile: Test \u03A9") == ERROR_SUCCESS);
+	CHECK(file_exists(&saved_game_file) == (!collision && !missing));
 	CHECK(!async_tasks_in_queue() && !retries && !errors);
 }
 
@@ -628,6 +639,8 @@ int main(int argc, char **argv)
 		shell_platform_unmount();
 		return 0;
 	}
+	CHECK(argc >= 4);
+	Uint64 const creation = SDL_strtoull(argv[2], NULL, 10);
 	check_tu_async();
 	check_memory_pool(true);
 	check_memory_pool(false);
@@ -638,12 +651,12 @@ int main(int argc, char **argv)
 		byte *buffer = (byte *)XPhysicalAlloc(0x41000, 0x61000, 0, PAGE_READWRITE);
 		CHECK(buffer && XQueryMemoryProtect(buffer) == PAGE_READWRITE);
 		async_initialize();
-		for (long i = 2; i < argc; i++)
-			check_map(buffer, argv[i]);
+		for (long i = 3; i < argc; i++)
+			check_map(buffer, argv[i], creation);
 		async_dispose();
 		CHECK(!blocking_io && !blocking_section && XPhysicalFree(buffer));
 		dvd_close();
 	}
-	printf("Verified TU queued reads and restart, scenario count %d\n", argc - 2);
+	printf("Verified TU queued reads and restart, scenario count %d\n", argc - 3);
 	return 0;
 }

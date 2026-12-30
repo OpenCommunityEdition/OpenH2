@@ -523,9 +523,11 @@ leaves those four bytes in the temporary buffer. The desktop reader verifies
 the record before copying any data. In both cases `player_profile_read`
 skips the failed copy and fixes up the existing profile as described above.
 
-The on-disk test starts at the queue boundary. Repeat from menu enumeration
-through profile selection and rollback in M2.8. Test campaign checkpoints
-separately.
+The on-disk test follows the [TU creation sequence](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L576-L580)
+through the full path, file reference and [native file creation](../port/src/files/file_references.cpp).
+It checks file visibility before each case and after the queued work and
+any rollback. Repeat from menu enumeration through profile selection and
+rollback in M2.8. Test campaign checkpoints separately.
 
 ### TU global preferences
 

@@ -80,12 +80,13 @@ def replay():
 
 def check(exe, image, expected):
     with image.open("rb") as stream:
-        files = disc_files(stream, stream.seek(0, 2))[1]
+        base, files = disc_files(stream, stream.seek(0, 2))
+        creation = int.from_bytes(read_at(stream, base + 32 * SECTOR + 28, 8), "little")
         scenarios = ["D:\\" + name.replace("/", "\\") for name, (offset, _) in files.items()
                      if name.endswith(".map") and int.from_bytes(read_at(stream, offset + 0x140, 2), "little") < 2]
     if len(scenarios) != expected:
         raise ValueError(f"Expected {expected} campaign and multiplayer maps, found {len(scenarios)}")
-    subprocess.run([exe, image, *scenarios], check=True, timeout=30)
+    subprocess.run([exe, image, str(creation), *scenarios], check=True, timeout=30)
 
 
 def slot_fixture():
@@ -310,6 +311,7 @@ def main(exe):
     with tempfile.TemporaryDirectory() as temp:
         image = Path(temp) / "fixture.iso"
         data = fixture()
+        struct.pack_into("<Q", data, 32 * SECTOR + 28, 0x0123456789ABCDEF)
         # Extend the last directory entry beyond the TU callback's 256 KiB limit.
         data.extend(PAYLOAD)
         size = len(data) - 42 * SECTOR

@@ -69,8 +69,8 @@ RUNTIME_STATE = SEP27["replacements"]["cseries/runtime_state_windows.cpp"]
 CSERIES_PARTIAL = "generated/cseries_partial.cpp"
 PATHS_PARTIAL = "generated/file_paths.cpp"
 PREFERENCES = "main/game_preferences.cpp"
-TU_STORAGE = [*MANIFEST["files"], SHELL_STORAGE, PLAYER_STORAGE, PREFERENCES, SIGNATURE,
-              ASYNC_HELPERS, "cseries/async_task_buffer.cpp", *TU_THREADS]
+TU_STORAGE = [*MANIFEST["files"], SHELL_STORAGE, PLAYER_STORAGE, FILE_REFERENCES,
+              PREFERENCES, SIGNATURE, ASYNC_HELPERS, "cseries/async_task_buffer.cpp", *TU_THREADS]
 CSERIES_FUNCTIONS = {
     "cseries/threads_windows.cpp": "threads_initialize threads_dispose",
     CSERIES: ("cseries_initialize cseries_dispose csstrnzcat csstrnlen csstrnzcpy csstrtok csstrnlwr "
@@ -103,7 +103,7 @@ def tu_inputs():
     if len(units) != 810 or units.get(ENTRY, {}).get("group") != "executable":
         raise ValueError("Review the TU 1.5 Debug manifest and entry")
     files = [*HOST, *TU_MEMORY, TU_SYSTEM, CODE_PAGES, TITLE_LAUNCH, XMEM, SIGNATURE,
-             SHELL_STORAGE, PLAYER_STORAGE, *TU_THREADS]
+             SHELL_STORAGE, PLAYER_STORAGE, FILE_REFERENCES, *TU_THREADS]
     check_port_sources(files)
     return units, files
 
@@ -295,8 +295,6 @@ def check_tu_variants(directory, cpp, unicode_object):
 def tu_reads():
     cache = "cache/cache_files.cpp"
     return "\n".join([
-        *functions("src/files/file_references.cpp", "get_current_file_time file_compare_last_modification_dates",
-                   root=PORT),
         tu_section("shell/shell.h", "#define BUILD_NUMBER", "\n"),
         "#ifdef DEBUG",
         tu_section(CSERIES, "void *csmemcpy("),
