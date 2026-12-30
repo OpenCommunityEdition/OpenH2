@@ -44,8 +44,9 @@ class Checkout(unittest.TestCase):
     def test_cleanup_guards_and_exact_deletions(self):
         pr = dict(number=1, state="closed", merged=True, merge_commit_sha=MERGE)
         merge = [" ".join([MERGE, BASE, HEAD]), "tree", "tree"]
-        local = ["main", MERGE, "", HEAD]
-        push = call("push", "--force-with-lease=" + REF + ":" + HEAD, "origin", ":" + REF)
+        local = ["main", MERGE, "", REF + " " + HEAD]
+        push = call("push", "--no-follow-tags", "--no-recurse-submodules",
+                    "--force-with-lease=" + REF + ":" + HEAD, "origin", ":" + REF)
         delete = call("update-ref", "--no-deref", "-d", REF, HEAD)
         with patch("verify_pr.remote_tips", side_effect=[True, False]), patch("verify_pr.git") as git:
             git.side_effect = merge + local + [""] + local + [""]
@@ -54,7 +55,8 @@ class Checkout(unittest.TestCase):
             self.assertEqual(git.call_args, delete)
 
         for index, value in ((0, " ".join([MERGE, HEAD, BASE])), (1, "other"), (4, BASE), (5, "dirty"),
-                             (6, BASE), (6, HEAD + " another-worktree")):
+                             (6, REF + " " + BASE), (6, REF + "/nested " + HEAD),
+                             (6, REF + " " + HEAD + " another-worktree")):
             with self.subTest(index=index), patch("verify_pr.git") as git:
                 answers = merge + local
                 answers[index] = value

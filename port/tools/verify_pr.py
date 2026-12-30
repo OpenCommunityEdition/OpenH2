@@ -114,12 +114,14 @@ def cleanup(pr, branch, base, head, merge):
     def check_local():
         checkout("main", merge)
         # A symbolic ref or a branch checked out in another worktree has extra output.
-        require(git("for-each-ref", "--format=%(objectname) %(symref) %(worktreepath)", ref) == head,
+        fields = "--format=%(refname) %(objectname) %(symref) %(worktreepath)"
+        require(git("for-each-ref", fields, ref) == ref + " " + head,
                 "Check the local feature branch")
 
     check_local()
     if remote_tips(merge, branch, head, allow_missing=True):
-        git("push", "--force-with-lease=" + ref + ":" + head, "origin", ":" + ref)
+        git("push", "--no-follow-tags", "--no-recurse-submodules",
+            "--force-with-lease=" + ref + ":" + head, "origin", ":" + ref)
     require(not remote_tips(merge, branch, head, allow_missing=True), "Remote branch still present")
     check_local()
     git("update-ref", "--no-deref", "-d", ref, head)
