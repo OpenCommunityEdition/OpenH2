@@ -107,9 +107,31 @@ def slot_fixture():
         struct.pack_into("<4Q", data, start + 0x178, i + 1, 1, 2, 3)
     # Extend the final map across the TU transfer boundary.
     data[start + SECTOR:] = PAYLOAD[:0x40800]
+    data[start + SECTOR + 28:start + SECTOR + 32] = b"sgat"
     struct.pack_into("<I", data, 34 * SECTOR + i * 64 + 8, len(data) - start)
     struct.pack_into("<I", data, start + 8, len(data) - start)
+    # TU folds the aligned map body into the realtime checksum.
+    for i in range(len(names)):
+        start = (36 + 2 * i) * SECTOR
+        size, = struct.unpack_from("<I", data, start + 8)
+        checksum = 0
+        for word, in struct.iter_unpack("<I", data[start + SECTOR:start + size]):
+            checksum ^= word
+        struct.pack_into("<I", data, start + 0x2D0, checksum)
     return data
+
+
+def check_copies(exe, image):
+    with tempfile.TemporaryDirectory() as temp, image.open("rb") as stream:
+        files = disc_files(stream, stream.seek(0, 2))[1]
+        paths = ["maps/mainmenu.map", "maps/shared.map", "maps/single_player_shared.map"]
+        paths.extend(name for name in files if name.endswith(".map") and name not in paths)
+        requests = ["d:\\" + name.replace("/", "\\") for name in paths]
+        subprocess.run([exe, image, "--copy", temp, *requests], check=True, timeout=300)
+        result = subprocess.run([exe, image, "--slots", temp], check=True, timeout=30,
+                                stdout=subprocess.PIPE, text=True)
+        if result.stdout.strip() != "111111 18":
+            raise ValueError("Incomplete cache on restart after TU map copies")
 
 
 def check_slots(exe, image, scenarios, replay_tags=None):
@@ -247,6 +269,7 @@ def main(exe):
         image.write_bytes(slot_fixture())
         check_profile_io(exe, image)
         check_slots(exe, image, ["arena", "test", "second"])
+        check_copies(exe, image)
 
     if "OPENH2_TEST_ISO" in os.environ:
         from check_tu_startup import DISC_SHA256, replay as replay_tags
@@ -257,6 +280,7 @@ def main(exe):
         replay()
         check(exe, image, 27)
         check_slots(exe, image, ["ascension", "00a_introduction", "01a_tutorial"], replay_tags)
+        check_copies(exe, image)
 
 
 if __name__ == "__main__":

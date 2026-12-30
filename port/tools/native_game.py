@@ -289,7 +289,6 @@ def check_tu_variants(directory, cpp, unicode_object):
 
 def tu_reads():
     cache = "cache/cache_files.cpp"
-    maps = "cache/cache_files_windows.cpp"
     return "\n".join([
         *functions("src/files/file_references.cpp", "get_current_file_time file_compare_last_modification_dates",
                    root=PORT),
@@ -297,12 +296,14 @@ def tu_reads():
         "#ifdef DEBUG",
         tu_section(CSERIES, "void *csmemcpy("),
         tu_section(CSERIES, "void *csmemmove("),
-        # TU defines these two debug wrappers after undoing the C runtime macros.
+        # TU defines these debug wrappers after undoing the C runtime macros.
         '#pragma push_macro("strlen")', "#undef strlen", tu_section(CSERIES, "unsigned int strlen_debug("),
         '#pragma pop_macro("strlen")',
         '#pragma push_macro("strncpy")', "#undef strncpy", tu_section(CSERIES, "char *strncpy_debug("),
-        '#pragma pop_macro("strncpy")', "#endif",
-        *functions(CSERIES, "csstrnzcpy csstrnlen csstrnzcat csstrnlwr csstrtok csnzprintf cvsnzprintf", root=TU_SOURCE),
+        '#pragma pop_macro("strncpy")',
+        '#pragma push_macro("strcmp")', "#undef strcmp", tu_section(CSERIES, "int strcmp_debug("),
+        '#pragma pop_macro("strcmp")', "#endif",
+        *functions(CSERIES, "csstrnzcpy csstrnlen csstrnzcat csstricmp csstrnlwr csstrtok csnzprintf cvsnzprintf", root=TU_SOURCE),
         "#undef THIS_FILE",
         tu_section("tag_files/tag_files.cpp", "#define THIS_FILE", "\n"),
         tu_section("tag_files/tag_files.cpp", "char const *tag_name_strip_path("),
@@ -311,9 +312,6 @@ def tu_reads():
         tu_section(ASYNC_HELPERS, "struct s_read_position_task", "\n};"),
         tu_section(ASYNC_HELPERS, "enum e_copy_position_state", "\n};"),
         tu_section(ASYNC_HELPERS, "struct s_copy_position_task", "\n};"),
-        tu_section(maps, "#define THIS_FILE", "inline ENUM_POSTFIX_INCREMENT(e_map_file_index)"),
-        tu_section(maps, "long cache_file_get_maximum_size("),
-        "#undef THIS_FILE",
         tu_section(cache, "#define THIS_FILE", "\n"),
         tu_section(cache, "enum\n{\n\tk_cache_file_structure_bsp_header_signature", "\n};"),
         *functions(cache, "cache_file_offset_get_bits cache_file_offset_set_bits cache_file_offset_get_shared_type "
@@ -321,18 +319,8 @@ def tu_reads():
         tu_section(cache, "char const *k_cache_file_extension =", "\n"),
         tu_section(cache, "bool cache_file_header_verify("),
         "#undef THIS_FILE",
-        tu_section(maps, "#define THIS_FILE", "\n"),
-        tu_section(maps, "static s_map_file_table const g_map_file_table[]", "\n};"),
-        tu_section(maps, "static s_cache_file_globals cache_file_globals;",
-                   "static s_cache_file_copy_globals cache_file_copy_globals;"),
-        *functions(maps, "cached_map_file_get cached_map_file_get_handle cache_map_file_is_loaded cache_file_read_ex "
-                   "find_map_file_table_entry cached_map_file_get_size cached_map_file_get_path_explicit_drive "
-                   "cached_map_file_get_path cached_map_files_delete cached_map_file_read_header copy_and_strip_suffix "
-                   "canonicalize_map_path cache_file_read_header_from_dvd cached_map_file_get_shared_index", root=TU_SOURCE),
-        tu_section(maps, "static __declspec(noinline) s_cached_map_file *cached_map_file_get_shared("),
-        tu_section(maps, "static void cached_map_files_open_all(void)\n{"),
-        *functions(maps, "cache_files_delete_all cache_files_delete_if_build_number_has_changed "
-                   "cache_files_delete_if_language_has_changed cache_files_initialize cache_files_dispose", root=TU_SOURCE),
+        tu_section(cache, "unsigned long compute_realtime_checksum("),
+        '#include "cache/cache_files_windows.cpp"',
         *functions("cache/cache_file_dynamic.cpp", "dynamic_cache_file_initialize dynamic_cache_file_dispose", root=TU_SOURCE),
         *functions(cache, "tag_files_open tag_files_close", root=TU_SOURCE),
         "#undef THIS_FILE",

@@ -31,6 +31,7 @@
 #include <stdexcept>
 #include <stdio.h>
 #include <stdlib.h>
+#include <wctype.h>
 
 #ifdef _WIN32
 #include <fcntl.h>
@@ -51,6 +52,9 @@ static SDL_ThreadID main_thread;
 static long retries;
 static long completions;
 static long errors;
+static SDL_Semaphore *paused;
+static SDL_Semaphore *resume_copy;
+static bool pause_next_copy;
 
 /* ---------- test services */
 
@@ -86,7 +90,15 @@ void async_io_observe(e_async_completion result, long)
 {
 	CHECK(SDL_GetCurrentThreadID() != main_thread);
 	if (result == _async_completion_retry)
+	{
 		retries++;
+		if (pause_next_copy)
+		{
+			pause_next_copy = false;
+			SDL_SignalSemaphore(paused);
+			CHECK(SDL_WaitSemaphoreTimeout(resume_copy, 5000));
+		}
+	}
 	else
 	{
 		CHECK(result == _async_completion_done);
@@ -126,6 +138,7 @@ static_assert(offsetof(tag_reference, index) == 4);
 
 static_assert(sizeof(s_read_position_task) == sizeof(s_async_task));
 static_assert(sizeof(s_copy_position_task) == sizeof(s_async_task));
+static_assert(offsetof(s_cache_file_header, realtime_checksum) == 0x2D0);
 static_assert(CACHE_FILE_PAGE_SIZE == 512 && sizeof(s_cache_file_header) == 2048);
 
 enum { k_transfer_size = 0x40000 + CACHE_FILE_PAGE_SIZE };
@@ -153,6 +166,17 @@ static void check_read(byte *buffer, char const *path, unsigned long offset, lon
 #endif
 	CHECK(!SDL_memcmp(buffer, expected, sizeof(expected)) && !async_tasks_in_queue());
 }
+
+static void check_slot_header(s_cached_map_file const *file)
+{
+	s_cache_file_header disk;
+	unsigned long bytes;
+	CHECK(SetFilePointer(file->handle.handle, 0, NULL, FILE_BEGIN) == 0);
+	CHECK(ReadFile(file->handle.handle, &disk, sizeof(disk), &bytes, NULL) && bytes == sizeof(disk));
+	CHECK(!SDL_memcmp(&file->header, &disk, sizeof(disk)));
+}
+
+#include "tu_cache_copy.h"
 
 #ifdef DEBUG
 static void check_protection(byte *buffer)
@@ -300,13 +324,7 @@ static void check_slots(void)
 		CHECK(GetFileSize(file->handle.handle, NULL) == cached_map_file_get_size(i));
 		bool loaded = cache_map_file_is_loaded(i);
 		if (loaded)
-		{
-			s_cache_file_header disk;
-			unsigned long bytes;
-			CHECK(SetFilePointer(file->handle.handle, 0, NULL, FILE_BEGIN) == 0);
-			CHECK(ReadFile(file->handle.handle, &disk, sizeof(disk), &bytes, NULL) && bytes == sizeof(disk));
-			CHECK(!SDL_memcmp(&file->header, &disk, sizeof(disk)));
-		}
+			check_slot_header(file);
 		else
 			CHECK(!SDL_memcmp(&file->header, &empty, sizeof(empty)));
 		putchar(loaded ? '1' : '0');
@@ -468,13 +486,21 @@ int main(int argc, char **argv)
 		dvd_close();
 		return 0;
 	}
-	if (argc == 4 && (!SDL_strcmp(argv[2], "--slots") || !SDL_strcmp(argv[2], "--read")))
+	bool copy = argc > 4 && !SDL_strcmp(argv[2], "--copy");
+	if (copy || (argc == 4 && (!SDL_strcmp(argv[2], "--slots") || !SDL_strcmp(argv[2], "--read"))))
 	{
 		CHECK(dvd_open(argv[1]));
+		if (copy)
+		{
+			long maps, references;
+			CHECK(retail_verify(&maps, &references) && maps == argc - 4);
+		}
 		async_initialize();
 		CHECK(retail_mount_utility_drives(argv[3]) && XMountSecondaryUtilityDrive());
 		tag_files_open();
-		if (!SDL_strcmp(argv[2], "--read"))
+		if (copy)
+			check_map_copies(argc - 4, argv + 4);
+		else if (!SDL_strcmp(argv[2], "--read"))
 			read_block();
 		else
 			check_slots();
