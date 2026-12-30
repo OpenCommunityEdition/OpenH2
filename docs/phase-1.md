@@ -1,6 +1,8 @@
 # OpenH2 Phase 1 — Public release on Windows, Linux and Android
 
-**Current work · M2 engine integration, [R3](#tu-15-migration).**
+**Current work · [Development workflow optimisation](#development-workflow-optimisation).**
+M2.8 and [R3](#tu-15-migration) are on hold at [PR #204](https://github.com/OpenCommunityEdition/OpenH2/pull/204).
+
 [TU 1.5 Debug](#establish-the-reference) supplies all game code and defines
 behaviour. The Xbox retail ISO supplies the data. Both desktop
 [game builds](m2-integration.md#native-game-target) measure all 810 TU units.
@@ -24,7 +26,9 @@ The [standalone host](m1-review.md) runs separately. Earlier [memory](m2-physica
 [file](m2-file-reads.md), [shell](m2-integration.md#m27-combined-review) and
 [profile](m2-integration.md#creating-and-saving-profiles) checks preserve
 September code verification. Repeat the profile and fault cases through
-TU callers before counting them towards parity. Profile removal and renaming remain open.
+TU callers before counting them towards parity. [Profile removal](m2-integration.md#deleting-a-saved-profile)
+and [renaming](m2-integration.md#tu-profile-renames) have isolated TU tests.
+Live menu selection and campaign resume after renaming remain open.
 The DirectSound and MCPX implementation remains in M2.10.
 NV2A draws and render targets remain in M2.9.
 
@@ -72,6 +76,29 @@ service. Offline and System Link play require no account, internet or API.
 Track later title updates and map packs separately from launch content. Verify the original
 content and update flows without redistributing assets.
 
+## Development workflow optimisation
+
+Complete W0–W5 in order before returning to R3. This work improves how we
+verify changes. It leaves M0–M8, the TU authority, [S0–S5](#security-throughout-phase-1)
+and all release criteria intact. Keep R3 on hold for a separate decision
+after W5. Use the [baseline and acceptance measurements](workflow.md)
+and [team rules](../CODINGSTANDARDS.md#parallel-work-and-review).
+
+| Stage | Deliverable | Required evidence |
+| --- | --- | --- |
+| W0 · Baseline | Measure the existing build and review cycle. | Link six final PR runs, record a local control and define coverage, elapsed time, runner use and storage checks before optimisation. |
+| W1 · Hosted CI | Run independent workloads concurrently. Reuse verified pinned dependencies where useful. | Preserve both event triggers and required x86 gate names. Each platform must reject any missing or unsuccessful workload. Compare clean results, elapsed time and runner use. |
+| W2 · Local builds | Add bounded, opt-in incremental native compilation. | Compare clean, cold, warm and changed inputs. Verify invalidation and full tests after reuse. Keep Xbox matching independent. |
+| W3 · PR verification | Automate evidence collection, status reporting and guarded cleanup. | Tie results to the reviewed revision. Exercise stale, incomplete and failed evidence. Verify the merge and exact branch tips before cleanup. |
+| W4 · Team workflow | Pilot a cohesive package with explicitly assigned implementation, testing and independent review. | Record ownership, work done during CI, combined review, cases covered, handoffs and rework. |
+| W5 · Sign-off | Compare the full workflow with W0 and review the combined diff. | Require all coverage, at least 20% lower median hosted elapsed time and a faster median local warm run. Record costs, limitations and any outstanding checks. |
+
+Apply the [review rules](#code-review-at-every-milestone) to each W stage.
+The lead reviews every outgoing change and the final diff. Require a separate
+independent review for every workflow PR, complete local Xbox matching and
+both hosted x86 gates on the final revision. Retain all [CI rules](#branches-and-continuous-integration),
+including post-merge checks. Only merge with permission.
+
 ## Implementation order
 
 Each row requires the [review](#code-review-at-every-milestone), corresponding [network
@@ -85,7 +112,7 @@ Budget M7 and M8 separately after stock sign-off.
 | --- | --- | --- |
 | [M0 · References](m0-review.md) · reviewed | Both CI jobs, disc inventory, Profile/Shipping audit, five comparisons, Step 8 and MCPX review, Havok and heap assessments and local network cases. | Carry unresolved adoption and runtime decisions forward. |
 | [M1 · Desktop host](m1-review.md) · reviewed | Standalone SDL3 host, Vulkan presentation and resize, PCM capture, input events, offline identity, read-only DVD access and restart. | Keep [physical device checks](m1-desktop-host.md#evidence-and-open-checks) open. |
-| [M2 · Engine integration](#m2-work-packages) · active | Account for boot dependencies and prove each required service through real TU 1.5 callers. | Shared ownership, ABI, order and work per draw, voice and tick. |
+| [M2 · Engine integration](#m2-work-packages) · on hold | Account for boot dependencies and prove each required service through real TU 1.5 callers. | Shared ownership, ABI, order and work per draw, voice and tick. |
 | M3 · Integrated boot | Link and run the actual game with the [M2.12 Havok adapter](#native-havok-adapter) and the MCPX mixer. Play startup media, capture the visible and audible menu, create and reload a profile, change settings and exit. Repeat with each input method alone. | Remove obsolete workarounds and temporary tracing. Verify a visible response to input. |
 | M4 · First playable mission | Compare one complete mission on both desktops and emulated TU Debug where supported. Include combat, driving, scripts, a BSP transition, death, checkpoint restore and return to menu. | Record repeatable inputs, timing and captures. Verify tick order after optimisation. |
 | M5 · Full coverage | Complete the campaign and all multiplayer cases in the [matrix](#parity-review). Run solo and co-op, local multiplayer, System Link and online coverage concurrently where independent. | Resource lifetime, shared paths and distinct regression cases. |
@@ -113,7 +140,7 @@ blocked.
 | M2.5 · [Utility drives](m2-file-reads.md#utility-drives-and-persistent-recovery) | Isolated | Six slots and restart recovery. Repeat with persistent preferences, real storage and renderer pressure. |
 | M2.6 · [Native game target](m2-integration.md#native-game-target) | TU link attempted | Resolve missing definitions and recheck the entry after each change. |
 | M2.7 · [Entry and shell](m2-integration.md#tu-entry-and-shell) | TU shell isolated | Replace test observers with native services and verify restart. Repeat with the actual loop, halt and exit in M2.14. |
-| **M2.8 · [Storage and tags](m2-integration.md#tu-profile-records-and-completion)** | **In progress** | Connect player storage, preferences, profiles, fonts, caches and tag loading. Account for resources in the executable. |
+| **M2.8 · [Storage and tags](m2-integration.md#tu-profile-records-and-completion)** | **On hold** | Connect player storage, preferences, profiles, fonts, caches and tag loading. Account for resources in the executable. |
 | M2.9 · [NV2A](#nv2a-graphics-through-vulkan) | Planned | Compare the same textured quad through indexed and push-buffer submissions. |
 | M2.10 · [MCPX](#mcpx-audio-through-sdl3) | Reference gaps | Verify spatial PCM from DirectSound through the mixer and SDL3. |
 | M2.11 · [Input](#native-input-from-startup-to-gameplay) | First sample isolated | Exercise independent controllers and native mouse and keyboard through the original UI and gameplay callers. |

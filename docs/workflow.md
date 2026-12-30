@@ -1,0 +1,121 @@
+# Workflow measurements
+
+Follow the [W0–W5 plan](phase-1.md#development-workflow-optimisation).
+Track two questions separately. How quickly can we get a trustworthy result?
+How much work did it take to get that result?
+
+## W0 baseline
+
+These six consecutive storage PRs used the same [workflow at the baseline](https://github.com/OpenCommunityEdition/OpenH2/blob/246aa520546c36b34cd6bfd92cf0eb00885b07c4/.github/workflows/port.yml).
+Each row links the final revision's successful `pull_request` run, attempt 1.
+All times are seconds. The platform columns overlap.
+
+| PR and run | Head | Windows x86 | Linux x86 | Elapsed | Runner total |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [199](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52759562920) | `bfece87d` | 697 | 750 | 754 | 1447 |
+| [200](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52762759009) | `53a7549a` | 749 | 433 | 751 | 1182 |
+| [201](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52765391770) | `60cd9eaf` | 473 | 751 | 754 | 1224 |
+| [202](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52768088730) | `9e5787fa` | 535 | 551 | 554 | 1086 |
+| [203](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52770706361) | `fdd5f003` | 737 | 395 | 739 | 1132 |
+| [204](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52774414541) | `92875132` | 737 | 566 | 740 | 1303 |
+| **Median** | | **717** | **558.5** | **745.5** | **1203** |
+
+Read the run and jobs for the same head and attempt. Elapsed time starts at
+workflow creation and ends when both platform gates have finished. Include
+queueing, setup, uploads and gate jobs. Sum each job's start-to-finish time
+once for runner use. Keep the OS breakdown since costs can differ. For a
+split platform, time its first job start through its gate's completion.
+Report retries, superseded revisions and failures separately, including
+their cost. Keep pushes to `main` separate from PR timings.
+
+From the merge of #198 to the merge of #204 took 6,470 seconds. Opening
+through merging those six PRs took 4,911 seconds in total. Review and local
+checks ran during hosted work. Avoid adding overlapping times or attributing
+every second of CI to idle time.
+
+### Where the time went
+
+Mean step durations from the same six runs, rounded to seconds.
+
+| Check | Windows | Linux | Dependency to preserve |
+| --- | ---: | ---: | --- |
+| TU Debug and Release | 219 | 190 | Compare Release blockers to the same Debug build. Keep both caller suites and link attempts. |
+| September link and entry | 104 | 95 | Retain the Windows failure case and both Linux Vulkan paths. |
+| September boot survey | 49 | 105 | Supply headers first and keep the original compiler selection. |
+| Standalone host and SDL3 | 83 | 48 | The host supplies the runtime for later checks. |
+| Instrumented inputs | 64 | 41 | Preserve instrumentation and the target toolchain. |
+| Python discovery | 55 | 20 | Retain all discovered tests and deliberate failures. |
+
+### Local control
+
+At `246aa520` the [full local command](#acceptance-measurements) took
+**118.67 seconds** once on Windows x86 with Clang 23.1.4, no ISO and fresh
+game object directories. Pinned SDL3 dependencies were already built.
+Debug compiled 632 of 810 TU units and Release 629. Both isolated suites
+passed. The game links still had 1,557 and 1,569 unresolved references
+respectively. Use paired repeats for the decision. This single run only
+establishes the workload.
+
+## Coverage required at every stage
+
+Use the [original steps](https://github.com/OpenCommunityEdition/OpenH2/blob/246aa520546c36b34cd6bfd92cf0eb00885b07c4/.github/workflows/port.yml)
+as the minimum on both PRs and pushes to `main`. Compare commands, options,
+inputs and observed results by OS. Retain new checks as they land.
+
+- Keep read-only permissions, pinned actions and inputs, unpersisted checkout
+  credentials, compiler order, architecture, timeouts and independent failure
+  reporting. Never include private files, SDKs, symbols or credentials.
+- Run the x86 probe, September replay and identifier checks, pinned heap
+  comparison, host build, boot inventory, memory, file recovery and entry tests.
+- Run Python discovery, instrumented inputs and both TU caller suites. Compare
+  unit identities, blocked paths, entry references, unresolved names, ABI,
+  link errors and expected runtime outcomes. Investigate every difference.
+- Retain the separate boot, September and TU diagnostic uploads per OS with
+  their existing names and missing-file failures. Run offline DVD, input,
+  audio and restart checks and the Linux X11 presentation and resize test.
+- Keep [Xbox matching](phase-1.md#matching-dependencies-and-native-builds)
+  local. Record all four results on the final revision. Preserve affected
+  unit rebuilds and clean milestone verification. Keep matching, native
+  build, isolated behaviour and live parity conclusions separate.
+
+## Acceptance measurements
+
+1. **Hosted feedback.** Use the first three or more consecutive qualifying
+   final PR heads from W1 onwards with the proposed layout and comparable
+   workload. Report all samples, median, range, runner use, queue times,
+   failures and retries. Restart the series after a material layout change
+   and retain earlier results. Require a median of at most **596.4 seconds**
+   (20% faster than W0). Report the change in total runner time against
+   1,203 seconds and explain extra setup or duplicate work. The earlier
+   4–7 minute estimate is a stretch target.
+2. **Local iteration.** On the same host and source, time the full command
+   below with a clean build, empty cache and warm cache. Use at least three
+   paired clean and warm runs, alternating order. Include a repeat after
+   one source edit and exercise shared and generated header changes. Use
+   isolated copies for edits. Require a lower median warm elapsed time with
+   identical results and show which compilations were reused. Report cold
+   overhead, tool versions, hits, misses, peak space and cleanup. Do not
+   extrapolate one host's savings to the other.
+
+   ```sh
+   python port/build.py game --report-only --check-release
+   ```
+
+3. **Correctness.** Compare clean and incremental builds on identical inputs.
+   Test compiler, flag, configuration, target and dependency changes, damaged
+   or missing cache entries, capacity exhaustion and interrupted runs. Require
+   correct invalidation or clean fallback. Never reuse a failed compilation,
+   link, test, approval or matching result. Keep the default clean path.
+4. **Review and automation.** Record PR creation, review and merge times,
+   revisions, accepted behaviours and reruns per package. Exercise a stale
+   head, changed base, missing, failed, skipped or cancelled jobs, incomplete
+   matching, unresolved reviews and moved branch tips. Each must prevent
+   the affected operation. Check the successful path through a real PR.
+   Report engineer handoffs, overlap and rework. PR count alone cannot
+   measure engineering throughput.
+5. **W5 decision.** Review the combined diff and reconcile every original
+   check with its new location and final result. Require zero missing cases,
+   unexplained differences, privacy violations or storage overruns. Publish
+   the measured comparison and limitations. If coverage changes or speed
+   does not improve as required, correct the cause and repeat the affected
+   measurements. Leave sign-off open until the evidence supports it.

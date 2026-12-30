@@ -287,6 +287,40 @@ port changes, inference and observed results. Check links, symbols and
 commands against the checkout. Documentation-only changes need document
 checks without game builds.
 
+### Workflow measurements and storage
+
+Follow the [workflow plan](docs/phase-1.md#development-workflow-optimisation)
+and [measurement protocol](docs/workflow.md). On local and persistent hosts,
+keep combined benchmark outputs across projects below 5 GiB. Leave at least
+50 GiB free on C: where present and on every output volume. Apply stricter
+host rules. Include caches, staged files, saves, captures and temporary builds.
+
+- Check for interrupted runs. Use a fresh isolated run directory under the
+  host's benchmark root or register a dedicated absolute output directory
+  first. Account for simultaneous work and avoid overlapping batches.
+- Before every benchmark, replay, profiling run, performance test or capture
+  case and retry, estimate positive peak growth and require the host storage
+  check to pass. Include one-off scripts. New local launchers must enforce
+  the same preflight. Keep host-specific paths out of the repository.
+- Monitor growth and stop before a limit. Clean up in a finally block on
+  success, failure and interruption using the path checks above. Repeat the
+  storage check with zero growth. Report free space, retained size and why.
+  Keep existing disposable hosted CI checks independent of local disk policy.
+
+## Engineering team
+
+Use the [team rules](CODINGSTANDARDS.md#parallel-work-and-review) with
+explicit approval. The lead owns scope, integration, private evidence,
+publication and final verification. Use up to two engineers for independent
+work and a separate read-only reviewer. Keep small changes solo when
+delegation adds overhead. Preserve every required independent review.
+
+While CI runs, trace the next authorised callers, prepare tests and inspect
+dependencies without changing the revision under review. Start the next
+feature branch from updated `main`. Report meaningful changes and blockers
+without repeating unchanged status. Workflow automation cannot grant review,
+merge or cleanup permission.
+
 ## Contributions and review
 
 - Push completed OpenH2 changes and open PRs automatically, including
