@@ -5,6 +5,7 @@
 #include "xbox/preferences.h"
 #include "xbox/saved_games.h"
 #include "xbox/shell_storage.h"
+#include "xbox/font_files.h"
 #include "saved_games/player_profile.h"
 #include "saved_games/saved_game_files_async_windows.h"
 #include "text/unicode.h"
@@ -128,6 +129,9 @@ void async_io_observe(e_async_completion result, long)
 c_normal_allocation *g_normal_allocation;
 bool data_mine_tracking_event(e_data_mine_event) { abort(); }
 void data_mine_upload_file(char const *, char const *) { abort(); }
+
+/* This storage test never starts the font group. */
+void font_reset(void) { CHECK(!utility_fonts[0].file); }
 
 char temporary[256];
 e_language get_current_language(void) { return _language_english; }

@@ -70,7 +70,7 @@ void editor_save_progress(void) { abort(); }
 void call_fatal_error_callbacks(void) { abort(); }
 void stack_walk(short) { abort(); }
 void system_stack_dump(unsigned long) { abort(); }
-unsigned long XGetLanguage(void) { abort(); }
+unsigned long XGetLanguage(void) { return XC_LANGUAGE_ENGLISH; }
 unsigned long XGetGameRegion(void) { abort(); }
 void error(e_error_priority, char const *, ...) { abort(); }
 bool data_mine_tracking_event(e_data_mine_event) { abort(); }

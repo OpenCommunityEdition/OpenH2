@@ -12,7 +12,7 @@ static_assert(SDL_arraysize(utility_fonts) == 1 + k_maximum_font_index_count);
 static_assert(sizeof(s_font_header) == 452);
 static_assert(sizeof(s_font_character) == 16);
 
-/* sep27 text/font_group.cpp and text/font_cache.cpp */
+/* TU and sep27 text/font_group.cpp and text/font_cache.cpp */
 enum
 {
 	k_maximum_font_table_size = 2048,
@@ -65,7 +65,7 @@ void font_files_reset(void)
 
 /* The original copy loop folds case but the header loader compares exact
    names. Reject aliases before they can consume different indices. */
-bool font_files_prepare(char const *table, char const *text)
+bool font_files_prepare(char const *table, char const *text, bool allow_missing_ids)
 {
 	s_dvd_file const *source = dvd_font(table);
 	if (!source || source->size >= sizeof(dvd_font_table) || source->size != strlen(text))
@@ -100,7 +100,7 @@ bool font_files_prepare(char const *table, char const *text)
 			return false;
 		next++;
 	}
-	if (count != k_public_font_id_count)
+	if (!count || (!allow_missing_ids && count != k_public_font_id_count))
 		return SDL_SetError("Missing font IDs in %s", table);
 	dvd_font_count = next - 1;
 	return true;

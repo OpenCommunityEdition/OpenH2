@@ -200,7 +200,6 @@ linux tag_files/tag_group_dependencies.cpp
 both test/exclusivity.cpp
 both test/test_xcr.cpp
 both text/font_fallback.cpp
-both text/font_group.cpp
 both text/unicode.cpp
 both toolbox/stop_watch.cpp
 both units/bipeds.cpp

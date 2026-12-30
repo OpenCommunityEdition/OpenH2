@@ -5,9 +5,7 @@
 #include "files/dvd.h"
 #include "files/player_storage.h"
 #include "xbox/preferences.h"
-#ifdef OPENH2_VERIFY_SEP27
 #include "xbox/font_files.h"
-#endif
 
 #include <stdio.h>
 
@@ -42,9 +40,7 @@ bool shell_platform_mount(void)
 
 void shell_platform_unmount(void)
 {
-#ifdef OPENH2_VERIFY_SEP27
 	font_reset();
-#endif
 	global_preferences_reset();
 	player_storage_unmount();
 	preferences_key_dispose();
