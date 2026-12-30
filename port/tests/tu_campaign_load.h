@@ -48,6 +48,7 @@ bool scenario_switch_structure_bsp(short index)
 void game_state_call_before_load_procs(long flags)
 {
 	CHECK(restore_order == 2 && flags == (FLAG(_flush_networking_bit) | FLAG(_rebuild_players_bit)));
+	CHECK(game_state_globals.header->unused == 1);
 	CHECK(((byte *)game_state_globals.base_address)[sizeof(game_state_header)] == 0);
 	restore_order++;
 }
@@ -55,6 +56,7 @@ void game_state_call_before_load_procs(long flags)
 void game_state_call_after_load_procs(long flags)
 {
 	CHECK(restore_order == 3 && flags == (FLAG(_flush_networking_bit) | FLAG(_rebuild_players_bit)));
+	CHECK(game_state_globals.header->unused == 0);
 	CHECK(((byte *)game_state_globals.base_address)[sizeof(game_state_header)] == 0x42);
 	restore_order++;
 }
@@ -141,6 +143,8 @@ static void check_campaign_resume(long index, bool save)
 		CHECK(!restore_order && !retries);
 		options.campaign_is_cooperative = false;
 
+		/* Distinguish the live header without changing TU compatibility checks. */
+		header->unused = 1;
 		options.campaign_difficulty = _campaign_difficulty_level_normal;
 		expected_storage_error = "invalid header for persistent gamestate!";
 		main_game_campaign_loaded(&options);
@@ -148,8 +152,8 @@ static void check_campaign_resume(long index, bool save)
 		CHECK(retries == 2 && options.campaign_difficulty == _campaign_difficulty_level_normal);
 		retries = 0;
 		check_campaign_body(snapshot, 0);
+		CHECK(header->unused == 1);
 		options.campaign_difficulty = difficulty;
-		CHECK(!SDL_memcmp(stored, header, sizeof(*header)));
 		main_game_campaign_loaded(&options);
 		CHECK(restore_order == 7 && game_state_globals.loaded_from_persistent_storage);
 		CHECK(game_state_globals.game_time_at_last_save == 120 && game_state_globals.current_saved_game_index == 1);
