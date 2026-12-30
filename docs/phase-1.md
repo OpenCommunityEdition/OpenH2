@@ -1,6 +1,7 @@
 # OpenH2 Phase 1 — Public release on Windows, Linux and Android
 
-**Current work · [Development workflow optimisation](#development-workflow-optimisation).**
+**[W0–W5 workflow results](workflow.md#w5-results)**
+
 M2.8 and [R3](#tu-15-migration) are on hold at [PR #204](https://github.com/OpenCommunityEdition/OpenH2/pull/204).
 
 [TU 1.5 Debug](#establish-the-reference) supplies all game code and defines
@@ -78,9 +79,9 @@ content and update flows without redistributing assets.
 
 ## Development workflow optimisation
 
-Complete W0–W5 in order before returning to R3. This work improves how we
-verify changes. It leaves M0–M8, the TU authority, [S0–S5](#security-throughout-phase-1)
-and all release criteria intact. Keep R3 on hold for a separate decision
+The [W5 comparison](workflow.md#w5-results) covers faster feedback and its cost.
+The workflow preserves M0–M8, the TU authority, [S0–S5](#security-throughout-phase-1)
+and all release criteria. Keep R3 on hold for a separate decision
 after W5. Use the [baseline and acceptance measurements](workflow.md)
 and [team rules](../CODINGSTANDARDS.md#parallel-work-and-review).
 

@@ -248,3 +248,107 @@ inputs and observed results by OS. Retain new checks as they land.
    the measured comparison and limitations. If coverage changes or speed
    does not improve as required, correct the cause and repeat the affected
    measurements. Leave sign-off open until the evidence supports it.
+
+## W5 results
+
+**Keep the split hosted checks and leave local caching opt-in.** The median
+time to hosted feedback fell **42.5%**. The median warm local run took
+**7.3%** less time. Both met the [W0 criteria](#acceptance-measurements).
+We saw higher runner use and no improvement in average end-to-end PR time.
+
+### Hosted feedback
+
+These are all four consecutive final PR revisions from W1 through W4.
+Times are seconds. Paired numbers show Windows then Linux. Initial queue
+time runs from workflow creation to the platform's first job. The platform
+span includes the final gate. All attempts count, including the failed one.
+
+| PR and run | Head | Queue | Platform span | Elapsed | Runner use by OS | Runner total |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| [206](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52793107783) | `16e8cab9` | 4 / 3 | 460 / 458 | 464 | 778 / 700 | 1,478 |
+| [207](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52795505980) | `2f2c4a72` | 2 / 2 | 364 / 362 | 366 | 653 / 614 | 1,267 |
+| [208](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52798815237) | `b1881780` | 2 / 3 | 1,705 / 1,524 | 1,707 | 1,477 / 2,021 | 3,498 |
+| [209](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52804459925) | `0cb4bad5` | 3 / 3 | 362 / 391 | 394 | 704 / 659 | 1,363 |
+
+| Measure | W0 · six PRs | W1–W4 · four PRs |
+| --- | ---: | ---: |
+| Initial queue range | 2–4 | 2–4 |
+| Median elapsed | 745.5 | 429 |
+| Elapsed range | 554–754 | 366–1,707 |
+| Mean elapsed | 715.3 | 732.8 |
+| Median runner use | 1,203 | 1,420.5 |
+| Mean runner use | 1,229 | 1,901.5 |
+| Total runner use | 7,374 | 7,606 |
+
+Median runner use rose 18.1%. Both clean jobs need checkout and setup,
+and TU builds its own SDL3. The push after #206 saved the verified LLVM
+archive. The next PR restored it and verified the digest. On #208 the
+[Linux host download timed out](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52798815237/attempts/1).
+Its gate failed. The two complete attempts used 2,090 and 1,408 runner
+seconds. The median of just the first three PRs was 464 seconds, also
+below the 596.4 second limit.
+
+Superseded revisions consumed additional runner time outside both final
+revision samples. W0 had [a cancellation](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52758674545)
+and [a successful run](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52762274909)
+using 1,867 and 1,164 seconds. W1–W4 had successful earlier revisions of
+[207](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52795202374)
+and [208](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52798437284)
+using 1,649 and 1,206 seconds. Pushes to main remain separate.
+
+### Local builds
+
+Windows x86, Clang 23.1.4, ccache 4.14.4, head `2f2c4a72`. Each run used
+the full TU report and Release checks with pinned SDL3 already built.
+The empty cache took **111.27 s**, 30.7% above the clean median.
+
+| Order | Clean | Warm | Reused Debug / Release objects |
+| --- | ---: | ---: | ---: |
+| Clean then warm | 85.77 s | 78.89 s | 655 / 652 |
+| Warm then clean | 85.11 s | 79.80 s | 655 / 652 |
+| Clean then warm after one source edit | 85.11 s | 77.62 s | 654 / 651 |
+| **Median** | **85.11 s** | **78.89 s** | |
+
+The isolated edit rebuilt one object in each mode. Counts include 23 port
+units. The 178 Debug and 181 Release compilation failures ran again.
+Both link inventories and caller results matched the clean runs. At these
+medians it took five warm runs to recover the cold overhead. No Linux
+cache speed was measured.
+
+A preliminary run stopped at a conservative estimate for temporary saves.
+After checking cleanup, we budgeted 1,900 MiB per case. Sampled output
+peaked at 1,491.01 MiB for the series. Disposable files were removed.
+Separate fixtures checked compiler and target changes, flags, shared and
+generated headers, failed compiles, damaged and missing entries, eviction,
+interruption and an unusable cache directory.
+
+### Review and coverage
+
+The four PRs took 516, 822, 1,879 and 453 seconds from opening to merge.
+The full interval from merging #205 to merging #209 was 4,483 seconds.
+That averages 1,121 seconds per package against 1,078 in W0. The workloads
+differ in scope. The timing trial alone cannot establish a gain in
+engineering throughput.
+
+Review overlapped hosted checks. #207 corrected compiler identification
+for aliases. #208 corrected the branch check for a same-commit child ref.
+Both fixes received another review and full verification. A live check
+rejected an incomplete PR. After both gates passed, the verifier confirmed
+the reviewed head and the merged tree before cleanup. In #209 two engineers
+delivered separate implementation and test files against one interface.
+The lead ran both together without interface rework and checked the
+earlier run records during CI. Independent review remained separate.
+
+| Original coverage | Where it ran and what was checked |
+| --- | --- |
+| Probe, replay, build IDs, heaps, host, boot inventory, memory, Python, files and September entry | Host job on each OS. All 151 original Python test names remained and 19 workflow tests were added. |
+| Offline, input, audio, restart and presentation | Host job. Same platform conditions, including X11 resize and Vulkan checks on Linux. |
+| Instrumented inputs and TU Debug and Release | TU job. Both link attempts, isolated caller suites and Release blocker comparison retained. |
+| Boot, September and TU reports | Six uploads per successful attempt. Unit identities, blockers, entry, objects, toolchain, flags, unresolved names and link errors matched #204. |
+| Platform decisions | Each gate rejected all 24 non-success combinations in the local trial. The Linux timeout exercised failure on a hosted runner. |
+| Xbox | Four complete local reports on each reviewed head. No changes to matching source, flags, manifests or reference inputs. Require the clean rebuild at sign-off. |
+
+Object matching covers functions. Keep the [known standalone differences](m0-retail.md#standalone-checks)
+and data comparisons separate. The TU Debug inventory still has 1,557 unresolved references on Windows
+and 901 on Linux. These checks do not establish a playable game or close
+[R3](phase-1.md#tu-15-migration), [S3 or S5](phase-1.md#security-throughout-phase-1).
