@@ -351,10 +351,12 @@ for the next launch to check.
 | Throw in the loop with `g_catch_exceptions` off | The exception propagates without a halt, stage pop, release or exit. The caller drains the worker, unmounts storage and releases runtime state, the outstanding stage and the reservation before launching again. |
 | Repeat normally after each case | The title, call order, code mapping and memory protections are checked again. Twelve launches reach the successful exit observer. |
 
-The [shell test](../port/tests/tu_shell_calls.h) submits a callback at
-font startup after the test flushes preferences. The callback waits for
-font disposal, a readiness rejection or the selected fault. It then checks
-that the disc and the same runtime buffer are still available. The worker
+The [shell test](../port/tests/tu_shell_calls.h) flushes preferences in
+the `tag_files_open` observer after font startup. It queues a callback
+followed by a text read. The callback waits for `errors_dispose`, a
+readiness rejection or the selected fault. It then checks that the disc
+and the same runtime buffer are still available. On normal exit font
+disposal waits for the read before freeing the pixel storage. The worker
 must finish and its handle must close before the next launch. Debug also
 checks this at the runtime deallocation call.
 
@@ -577,7 +579,7 @@ The native TU entry mounts storage before starting the engine. A missing
 disc returns failure before startup. The shell test checks startup with
 and without a utility directory. Restarts use a temporary directory and
 a generated disc or the read-only retail image set by `OPENH2_TEST_ISO`.
-At font cache creation the test checks loaded preferences and changes
+After font cache creation the test checks loaded preferences and changes
 the solo difficulty. It forces a save to check the next launch. Frame
 updates and normal menu save timing remain unverified.
 Normal shutdown, rejection and a returning halt must all close the disc
@@ -595,18 +597,36 @@ read-only. Normal disposal closes the handles. Unmount clears the table
 selection after the worker stops, including after a returning halt.
 
 The [entry test](../port/tests/tu_shell_calls.h) checks the selected
-language, date, open files, font IDs and line heights before the cache
-allocations. A generated Japanese table assigns eleven IDs to two files.
+language, date, open files, font IDs and line heights at the start of
+`tag_files_open`. A generated Japanese table assigns eleven IDs to two files.
 Without that table, the second fixture selects English. Its three entries
 use two files and the other eight IDs keep the fallback index. The local
 TU executable produced the same mappings with simulated reads and font
 loads. The restart test switches discs in both directions in one process.
-It compares each utility copy with its source, including the table terminator. A warm launch must
-preserve file timestamps. Changing the copied table or header, or losing
+It compares each utility copy with its source, including the table
+terminator. A warm launch must preserve file timestamps. Changing the copied table or header, or losing
 one file, must restore the set on the next launch.
 
-The test observes cache creation and deletion. Character and pixel storage,
-fallback glyphs, drawing and the full menu still need integration.
+### TU font cache
+
+The [font cache](../versions/02.09.27.09809_TU1.5/source/text/font_cache.cpp)
+creates character and prediction arrays, a lookup table, 30 KiB of pixel
+storage, pixel records and a page cache. Desktop pixel records also track
+the byte count for each read. The [page cache](../versions/02.09.27.09809_TU1.5/source/memory/lruv_cache.h)
+and scenario writer use the host C library's file type for diagnostics.
+
+On normal shutdown `font_dispose` waits for text requests before releasing
+their buffers. If a halt returns or startup fails, unmount runs after the
+worker joins. It releases any surviving allocations. The desktop also
+frees the raw pixel pages and resets the cache age for the next launch.
+Console status lines stay registered across launches.
+
+The [entry test](../port/tests/tu_entry.cpp) fails each allocation in
+turn. It queues a read into pixel storage on successful startup and
+checks completion before freeing the pages. The [Debug test](../port/tests/tu_debug_memory.cpp)
+checks tracked memory through restart and interrupted launches. Both
+tests isolate the original TU cache functions from drawing. Fallback
+glyphs, hardware text and a visible menu still need integration.
 
 ### Updating the progress tables
 

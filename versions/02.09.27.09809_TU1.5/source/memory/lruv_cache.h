@@ -44,14 +44,24 @@ enum
 class c_allocation_base;
 class c_persist_stream;
 union real_rgb_color;
+#ifdef OPENH2_NATIVE
+/* port: the cache dump passes the host C library's stream to the scenario writer. */
+#include <stdio.h>
+#else
 struct _iobuf;
+#endif
 struct s_data_array;
 struct s_lruv_cache;
 
 typedef void (*lruv_delete_block_proc)(long block_index);
 typedef bool (*lruv_locked_block_proc)(long block_index);
 typedef unsigned char (*lruv_usage_block_proc)(long block_index);
+#ifdef OPENH2_NATIVE
+/* port: match the host stream returned by fopen. */
+typedef void (*lruv_header_proc)(FILE *file);
+#else
 typedef void (*lruv_header_proc)(_iobuf *file);
+#endif
 typedef char const *(*lruv_name_block_proc)(char *buffer, long buffer_size, long block_index);
 typedef real_rgb_color const *(*lruv_page_usage_color_proc)(long row, unsigned char page_usage);
 typedef void (*lruv_page_list_get_string_proc)(char *buffer, long buffer_size, long block_index);

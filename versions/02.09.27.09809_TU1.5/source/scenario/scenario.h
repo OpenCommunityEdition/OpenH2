@@ -381,7 +381,12 @@ struct scenario_netgame_equipment
 
 /* ---------- forward declarations */
 
+#ifdef OPENH2_NATIVE
+/* port: the cache dump passes the host C library's stream to the scenario writer. */
+#include <stdio.h>
+#else
 struct _iobuf;
+#endif
 struct bsp3d;
 class c_global_material_type;
 struct collision_bsp;
@@ -436,7 +441,12 @@ long scenario_trigger_volume_return_objects_by_type(long trigger_volume_index, l
 void scenario_player_get_position_and_facing(scenario_player const *player, real_point3d *position, real *facing);
 void scenario_netpoint_get_position_and_facing(long netpoint_index, real_point3d *position, real *facing);
 char const *scenario_get_name(void);
+#ifdef OPENH2_NATIVE
+/* port: match the host stream returned by fopen. */
+void scenario_debug_to_file(FILE *file);
+#else
 void scenario_debug_to_file(_iobuf *file);
+#endif
 short global_structure_bsp_index_get(void);
 
 #ifdef DEBUG

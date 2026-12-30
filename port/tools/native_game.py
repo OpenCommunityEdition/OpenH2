@@ -69,6 +69,7 @@ RUNTIME_STATE = SEP27["replacements"]["cseries/runtime_state_windows.cpp"]
 CSERIES_PARTIAL = "generated/cseries_partial.cpp"
 PATHS_PARTIAL = "generated/file_paths.cpp"
 PREFERENCES = "main/game_preferences.cpp"
+TU_FONTS = [FONT_GROUP, FONT_FILES, "memory/hashtable.cpp"]
 TU_STORAGE = [*MANIFEST["files"], SHELL_STORAGE, PLAYER_STORAGE, FILE_REFERENCES,
               PREFERENCES, SIGNATURE, ASYNC_HELPERS, "cseries/async_task_buffer.cpp", *TU_THREADS]
 CSERIES_FUNCTIONS = {
@@ -473,9 +474,9 @@ def check_tu_debug_memory(directory, compiled, cpp, sdl, library, unicode_object
     paths = ["shell/shell.cpp", "sound/sound_xbox_shell.cpp", TITLE_LAUNCH,
              CSERIES, "cseries/debug_memory.cpp", "cseries/cseries_system_memory.cpp",
              "cseries/runtime_state.cpp", "cseries/runtime_state_windows.cpp", "cache/physical_memory_map.cpp",
-             "memory/constant_pool.cpp", "memory/hashtable.cpp", "memory/memory_pool.cpp", "memory/data.cpp",
+             "memory/constant_pool.cpp", "memory/memory_pool.cpp", "memory/data.cpp",
              "memory/crc.cpp", CODE_PAGES, TU_SYSTEM, XMEM, *TU_MEMORY, *TU_MATH, *TU_STORAGE,
-             "cseries/async.cpp", FONT_GROUP, FONT_FILES]
+             "cseries/async.cpp", *TU_FONTS]
     exe = directory / ("tu_debug_memory.exe" if WINDOWS else "tu_debug_memory")
     # Supply only the OS byte counters in this test copy. Keep TU's tracked totals.
     system = directory / "memory_counters.o"
@@ -575,7 +576,8 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, relea
     # Both entry tests observe the two empty lifecycle hooks. Keep the worker's thread calls intact.
     subprocess.run([*cpp, "-Dthreads_initialize=tu_threads_initialize", "-Dthreads_dispose=tu_threads_dispose",
                     "-c", TU_SOURCE / "cseries/threads_windows.cpp", "-o", directory / "shell_threads.o"], check=True)
-    paths.extend([TU_SYSTEM, *TU_STORAGE, "cseries/async.cpp", FONT_GROUP, FONT_FILES])
+    paths.extend([TU_SYSTEM, *TU_STORAGE, "cseries/async.cpp", *TU_FONTS])
+    (directory / "tu_font.inc").write_text(entry_font_cache(TU_SOURCE), encoding="utf-8")
     (directory / "tu_paths.inc").write_text("\n".join([
         tu_file_references(),
         tu_section("tag_files/files.cpp", "#define THIS_FILE", "\n"),
@@ -587,7 +589,12 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, relea
     entry_test = [*cpp, "-I", directory, "-I", PORT / "src", "-I", sdl / "include"]
     subprocess.run([*entry_test, "-c", PORT / "tests/tu_entry.cpp",
                     "-o", directory / "tu_entry.o"], check=True)
-    subprocess.run([*link_command(), *(compiled[p] for p in paths), "tu_entry.o", "shell_threads.o",
+    # Only the standalone entry test injects allocator failures. Keep the original system allocator behind it.
+    memory = "cseries/cseries_system_memory.cpp"
+    subprocess.run([*cpp, "-Dsystem_malloc=entry_system_malloc", "-Dsystem_free=entry_system_free",
+                    "-c", TU_SOURCE / memory, "-o", directory / "entry_memory.o"], check=True)
+    subprocess.run([*link_command(), *(compiled[p] for p in paths if p != memory), "entry_memory.o",
+                    "tu_entry.o", "shell_threads.o",
                     unicode_object, library, "-o", exe],
                    cwd=directory, check=True)
     check_image(exe, sys.platform)
@@ -613,6 +620,10 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, relea
             env["OPENH2_TEST_TU_FONTS"] = "warm"
             check_warm_copies(Path(env["OPENH2_RETAIL_ISO"]), Path(env["OPENH2_UTILITY_ROOT"]),
                               lambda: launch(env), "_jpn")
+    for index in range(1, 7):
+        env = tu_launch_environment(directory / f"font-{index}")
+        launch(dict(env, OPENH2_TEST_ENTRY=f"font-{index}"))
+    print("Verified TU font cache startup, six allocation failures and pending text reads")
     print("Verified TU shell order, storage, runtime state, title launch, sound memory, allocator routing, readiness, fault and disposal")
 
     # Give only this test copy of the entry a callable name. Keep the original
@@ -772,22 +783,34 @@ def link_command():
     return [*compiler(), "-fuse-ld=lld", *options, "-lbcrypt" if WINDOWS else "-lcrypto"]
 
 
-def entry_cache():
-    # Only the entry test isolates cache lifetime from map loading and debug drawing.
+def entry_font_cache(root):
+    # Only the entry tests isolate cache lifetime from map loading and debug drawing.
     font = "text/font_cache.cpp"
-    animation = "cache/xbox_animation_cache.cpp"
     lruv = "memory/lruv_cache.cpp"
-    return "\n".join([
-        section(lruv, "/* ---------- headers */", "bool lruv_lirp_enabled = true;"),
+    extract = tu_section if root == TU_SOURCE else section
+    definitions = [
+        extract(lruv, "/* ---------- headers */", "bool lruv_lirp_enabled = true;"),
         *functions(lruv, "lruv_new lruv_allocation_size lruv_initialize lruv_reset_failed_pages "
-                   "lruv_set_hole_algorithm lruv_delete"),
+                   "lruv_set_hole_algorithm lruv_delete", root=root),
+    ]
+    if root == TU_SOURCE:
+        definitions.extend(["#ifdef DEBUG", *functions(lruv, "lruv_cache_verify", root=root), "#endif"])
+    return "\n".join([
+        *definitions,
         "#undef THIS_FILE",
-        section(font, "/* ---------- headers */", "s_font_cache_globals font_cache_globals;"),
+        extract(font, "/* ---------- headers */", "s_font_cache_globals font_cache_globals;"),
         *functions(font, "character_get font_cache_new font_cache_delete character_data_initialize "
                    "character_data_terminate font_character_hash_function font_character_compare_function "
                    "pixel_data_initialize pixel_data_terminate font_pixel_cache_delete_block_proc "
-                   "font_pixel_cache_locked_block_proc"),
+                   "font_pixel_cache_locked_block_proc", root=root),
         "#undef THIS_FILE",
+    ])
+
+
+def entry_cache():
+    animation = "cache/xbox_animation_cache.cpp"
+    return "\n".join([
+        entry_font_cache(SOURCE),
         section(animation, "/* ---------- headers */", "static bool g_animation_cache_opened = false;"),
         *functions(animation, "animation_cache_new animation_cache_delete animation_cache_open animation_cache_count_incoming "
                    "animation_cache_locked_block_proc animation_cache_delete_block_proc wait_for_task_to_complete"),

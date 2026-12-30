@@ -12,10 +12,17 @@
 #include "xbox/shell_storage.h"
 #include "tu_storage_calls.h"
 #include "tu_paths.inc"
+#include "tu_font.inc"
 
 /* ---------- constants */
 
-enum { k_fault_at_errors_initialize = 3 };
+enum
+{
+	k_fault_at_errors_initialize = 3,
+	k_before_font_cache = 4,
+	/* The TU allocation trace includes the table header, buckets and entries. */
+	k_font_hash_table_size = 0x303C
+};
 
 /* ---------- globals */
 
@@ -24,6 +31,8 @@ static bool ready;
 static long fault;
 static s_event_handle finish;
 static bool volatile worker_done;
+static bool volatile text_done;
+static long volatile text_bytes;
 extern s_thread_handle async_thread;
 
 /* ---------- code */
@@ -46,7 +55,7 @@ static void called(char const *name)
 
 	/* Hold one request until the last normal service, rejection or fault. */
 	if ((next_call == fault && fault != k_fault_at_errors_initialize) ||
-		!strcmp(name, "font_dispose") || (!ready && !strcmp(name, "rasterizer_is_initialized")))
+		!strcmp(name, "errors_dispose") || (!ready && !strcmp(name, "rasterizer_is_initialized")))
 	{
 		CHECK(event_valid(finish) && !worker_done);
 		event_set(finish);
@@ -56,7 +65,6 @@ static void called(char const *name)
 }
 
 #define OBSERVE(name) void name(void) { called(#name); }
-OBSERVE(tag_files_open)
 OBSERVE(animation_cache_new)
 OBSERVE(game_state_initialize)
 OBSERVE(rasterizer_initialize)
@@ -66,7 +74,6 @@ OBSERVE(input_dispose)
 OBSERVE(rasterizer_dispose)
 OBSERVE(animation_cache_delete)
 OBSERVE(tag_files_close)
-OBSERVE(errors_dispose)
 #undef OBSERVE
 
 /* Keep the console's registrations for the lifetime of this test process. */
@@ -86,15 +93,16 @@ static e_async_completion check_runtime_buffer(s_async_task *task, void *data, l
 	return _async_completion_done;
 }
 
-/* The shell reaches the cache after the blocking TU font loads. */
+/* Glyph fallback and media failure remain outside the successful load. */
 s_font_header const *k_fallback_font_header = NULL;
 void damaged_media_halt_and_display_error(void) { abort(); }
 void font_cache_flush(void) { abort(); }
 void font_cache_idle(void) { abort(); }
 
-void font_cache_delete(void)
+void errors_dispose(void)
 {
-	called("font_dispose");
+	CHECK(font_cache_globals.pixel_base_address && !text_done);
+	called("errors_dispose");
 }
 
 static void check_font_table(void)
@@ -129,7 +137,7 @@ static void check_font_table(void)
 	}
 }
 
-void font_cache_new(void)
+void tag_files_open(void)
 {
 	static bool saved = !strcmp(SDL_getenv("OPENH2_TEST_TU_FONTS"), "warm");
 	CHECK(thread_valid(async_thread) && dvd_file_count() && !blocking_io && !blocking_section);
@@ -154,22 +162,50 @@ void font_cache_new(void)
 	CHECK(async_queue_simple_callback(check_runtime_buffer, &base, sizeof(base), _async_priority_important_non_blocking,
 		&worker_done) != NONE);
 	CHECK(async_tasks_in_queue() == 1);
+
+	s_font_cache_globals &cache = font_cache_globals;
+	CHECK(!cache.time && cache.character_hash_table.created());
+	CHECK(cache.character_data->valid && cache.character_data->maximum_count == k_font_cache_maximum_character_count);
+	CHECK(cache.predicted_data->valid && cache.predicted_data->maximum_count == k_font_cache_maximum_predicted_count);
+	CHECK(cache.pixel_data->valid && cache.pixel_data->maximum_count == k_font_cache_maximum_character_count);
+	CHECK(cache.pixel_cache && cache.pixel_cache->page_count == k_font_pixel_cache_page_count);
+	CHECK(cache.pixel_base_address && system_get_used_memory_size(cache.pixel_base_address) >= k_font_pixel_cache_size);
+	cache.time = 1;
+	text_bytes = 0;
+	s_file_handle file = font_index_get_file(font_get_font_index((e_font_id)0));
+	CHECK(async_read_position(file, cache.pixel_base_address, 4, 0, _async_category_text,
+		_async_priority_important_non_blocking, &text_bytes, &text_done) != INVALID_ASYNC_TASK_ID);
+	CHECK(async_category_in_queue(_async_category_text) && !text_done);
 	called("font_initialize");
+	called("tag_files_open");
+}
+
+static void check_font_cache_disposed(void)
+{
+	s_font_cache_globals &cache = font_cache_globals;
+	CHECK(!cache.time && !cache.character_hash_table.created());
+	CHECK(!cache.character_data && !cache.predicted_data);
+	CHECK(!cache.pixel_cache && !cache.pixel_data && !cache.pixel_base_address);
 }
 
 static void check_worker_disposed(void)
 {
 	CHECK(!thread_valid(async_thread));
-	if (fault == k_fault_at_errors_initialize)
+	if (fault == k_fault_at_errors_initialize || fault == k_before_font_cache)
 	{
 		CHECK(!event_valid(finish));
 		return;
 	}
 	CHECK(worker_done && event_valid(finish));
+	CHECK(text_done && text_bytes == 4);
 	event_dispose(finish);
 	finish = k_invalid_event_handle;
 	if (ready && !fault)
+	{
+		check_font_cache_disposed();
+		called("font_dispose");
 		called("async_dispose");
+	}
 }
 
 /* TU calls these at the end of real_math_initialize and from real_math_dispose. */
