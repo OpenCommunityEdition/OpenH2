@@ -268,6 +268,39 @@ State what remains uncertain. Follow the
 - Communicate concise findings, decisions and remaining uncertainty. Use
   lists where helpful, without imposing a checklist on every response.
 
+### Parallel work and review
+
+- Agree one testable outcome, owning files, interfaces and acceptance cases
+  before dividing work. Combine closely related success, failure, rollback
+  and restart cases. Split unrelated changes or independent risks. Keep the
+  combined diff small enough for line-by-line review.
+- Obtain approval for the number and roles of subagents before delegation.
+  One engineer can implement an isolated module while a second traces TU
+  callers or develops regression tests in separate files. Assign each
+  writable path to one owner. The lead resolves shared interfaces, reviews
+  all changes together and runs integration checks. Coordinate generated
+  paths, builds, time measurements and storage across the team.
+- Keep the independent reviewer read-only and separate from authors.
+  Give them the base and final revision, expected behaviour, failure cases
+  and remaining risks. Record their findings separately from the lead's
+  self-review. Repeat affected reviews and checks after corrections. A local
+  review cannot satisfy a required hosted approval.
+
+### Build and verification changes
+
+Compare the [same workload](docs/workflow.md#acceptance-measurements) before
+and after each optimisation. Preserve build inputs, diagnostics, checks and
+failure propagation. Validate reusable dependencies against their pins.
+Separate cache entries by platform, architecture, toolchain, flags, build
+configuration, source and dependencies, including generated inputs. Bound
+storage, isolate writers and test invalidation and clean fallback.
+
+Use trusted local tools to collect evidence tied to the reviewed revision.
+Reject incomplete, stale or contradictory evidence. Keep the publication
+review, human decisions, branch protections and [cleanup checks](AGENTS.md#contributions-and-review)
+in force. Publish only screened summaries. Keep CI builds clean and preserve
+the [Xbox matching rules](docs/phase-1.md#matching-dependencies-and-native-builds).
+
 ## Design, maintainability and final implementation review
 
 ### During implementation
