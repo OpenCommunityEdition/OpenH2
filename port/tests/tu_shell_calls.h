@@ -14,7 +14,7 @@
 #include "shell/shell.h"
 #include "tu_storage_calls.h"
 #include "tu_paths.inc"
-#include "tu_font.inc"
+#include "tu_cache.inc"
 
 #include <stdarg.h>
 
@@ -29,6 +29,7 @@ enum
 	k_fault_at_errors_initialize = 3,
 	k_before_font_cache = 4,
 	k_before_tag_files = 7,
+	k_before_animation_cache = 8,
 	/* The TU allocation trace includes the table header, buckets and entries. */
 	k_font_hash_table_size = 0x303C
 };
@@ -37,6 +38,7 @@ enum
 
 static long next_call;
 static long next_empty_slot;
+static bool animation_status_registered;
 static bool ready;
 static long fault;
 static s_event_handle finish;
@@ -75,20 +77,53 @@ static void called(char const *name)
 }
 
 #define OBSERVE(name) void name(void) { called(#name); }
-OBSERVE(animation_cache_new)
-OBSERVE(game_state_initialize)
 OBSERVE(rasterizer_initialize)
 OBSERVE(game_state_dispose)
 OBSERVE(sound_dispose)
 OBSERVE(input_dispose)
 OBSERVE(rasterizer_dispose)
-OBSERVE(animation_cache_delete)
 #undef OBSERVE
+
+/* The read-only disc cannot create an animation log. */
+bool file_open(s_file_reference *, unsigned long, unsigned long *) { abort(); }
+
+/* Startup installs the eviction callback but never times a blocked eviction. */
+real profile_time_to_msec(__int64, __int64) { abort(); }
+
+static void check_animation_cache_disposed(void)
+{
+	s_xbox_animation_cache_globals &cache = xbox_animation_cache_globals;
+	CHECK(!g_animation_cache_initialized && !g_animation_cache_opened);
+	CHECK(!cache.animation_blocks && !cache.predicted_animation && !cache.cache);
+}
+
+void game_state_initialize(void)
+{
+	s_xbox_animation_cache_globals &cache = xbox_animation_cache_globals;
+	CHECK(animation_status_registered && g_animation_cache_initialized && !g_animation_cache_opened);
+	CHECK(!cache.cache_base_address && !cache.animation_cache_size_bytes && !cache.animation_cache_page_count);
+	CHECK(cache.animation_blocks && !cache.animation_blocks->valid);
+	CHECK(cache.animation_blocks->maximum_count == k_maximum_animation_blocks);
+	CHECK(cache.predicted_animation && !cache.predicted_animation->valid);
+	CHECK(cache.predicted_animation->maximum_count == k_maximum_predicted_animations);
+	s_lruv_cache *lruv = cache.cache;
+	CHECK(lruv && !lruv->page_count && lruv->page_size_bits == k_animation_cache_page_size_bits);
+	CHECK(lruv->blocks->valid && lruv->blocks->maximum_count == k_maximum_animation_blocks);
+	CHECK(lruv->delete_block_proc == animation_cache_delete_block_proc);
+	CHECK(lruv->locked_block_proc == animation_cache_locked_block_proc);
+	called("animation_cache_new");
+	called("game_state_initialize");
+}
 
 /* Keep the console's registrations for the lifetime of this test process. */
 void status_lines_initialize(s_status_line *lines, bool *flag, long count)
 {
 	CHECK(!lines->in_use && flag && count > 0);
+	if (flag == &animation_cache_debug_options.status)
+	{
+		CHECK(!animation_status_registered && count == 27);
+		animation_status_registered = true;
+	}
 	lines->in_use = flag;
 }
 
@@ -270,5 +305,7 @@ void periodic_functions_initialize(void)
 
 void periodic_functions_dispose(void)
 {
+	check_animation_cache_disposed();
+	called("animation_cache_delete");
 	called("real_math_dispose");
 }

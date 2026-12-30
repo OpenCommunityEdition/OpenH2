@@ -128,20 +128,23 @@ bool input_initialize(void)
 	return true;
 }
 
-/* TU tracks arrays, the hash table and the LRU separately from the raw pixel pages. */
-static long font_heap_size(void)
+/* TU tracks both caches separately from the raw font pixel pages. */
+static long cache_heap_size(void)
 {
 	return data_allocation_size(k_font_cache_maximum_character_count, sizeof(s_character_datum), 0) +
 		data_allocation_size(k_font_cache_maximum_predicted_count, sizeof(s_font_cache_predicted_datum), 0) +
 		data_allocation_size(k_font_cache_maximum_character_count, sizeof(s_font_pixel_datum), 0) +
-		lruv_allocation_size(k_font_cache_maximum_character_count) + k_font_hash_table_size;
+		lruv_allocation_size(k_font_cache_maximum_character_count) + k_font_hash_table_size +
+		data_allocation_size(k_maximum_animation_blocks, sizeof(s_animation_block_datum), 0) +
+		data_allocation_size(k_maximum_predicted_animations, sizeof(s_animation_predict_datum), 0) +
+		lruv_allocation_size(k_maximum_animation_blocks);
 }
 
 void sound_initialize(void)
 {
 	void *block = XMemAlloc(256, 0x00830002);
 	CHECK(block && XMemSize(block, 0x00830002) == 256);
-	check_totals(font_heap_size(), code_size + k_runtime_state_size + 256);
+	check_totals(cache_heap_size(), code_size + k_runtime_state_size + 256);
 	XMemFree(block, 0x00830002);
 	called("sound_initialize");
 }
@@ -156,7 +159,7 @@ void main_halt_and_catch_fire(void)
 	if (fault && !halts)
 	{
 		CHECK(next_call == fault);
-		check_totals(fault == k_fault_at_errors_initialize ? 0 : font_heap_size(), code_size + k_runtime_state_size);
+		check_totals(fault == k_fault_at_errors_initialize ? 0 : cache_heap_size(), code_size + k_runtime_state_size);
 	}
 	else
 	{
@@ -186,10 +189,11 @@ static void launch(bool initialized, long stop)
 	{
 		/* An uncaught loop exception leaves both the stage and tracker with the caller. */
 		CHECK(code == 1 && !g_catch_exceptions && stop == 15 && !halts);
-		check_totals(font_heap_size(), code_size + k_runtime_state_size);
+		check_totals(cache_heap_size(), code_size + k_runtime_state_size);
 		CHECK(thread_valid(async_thread));
 		async_dispose();
 		check_worker_disposed();
+		animation_cache_delete();
 		CHECK(dvd_file_count());
 		shell_platform_unmount();
 		runtime_state_shell_dispose();
@@ -197,6 +201,7 @@ static void launch(bool initialized, long stop)
 		physical_memory_dispose();
 		debug_memory_manager_dispose();
 	}
+	check_animation_cache_disposed();
 	check_font_cache_disposed();
 	check_map_slots(false);
 	CHECK(clock_reads == 1);

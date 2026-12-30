@@ -590,7 +590,14 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, relea
     subprocess.run([*cpp, "-Dthreads_initialize=tu_threads_initialize", "-Dthreads_dispose=tu_threads_dispose",
                     "-c", TU_SOURCE / "cseries/threads_windows.cpp", "-o", directory / "shell_threads.o"], check=True)
     paths.extend([TU_SYSTEM, *TU_STORAGE, "cseries/async.cpp", *TU_FONTS])
-    (directory / "tu_font.inc").write_text(entry_font_cache(TU_SOURCE), encoding="utf-8")
+    animation = "cache/xbox_animation_cache.cpp"
+    (directory / "tu_cache.inc").write_text("\n".join([
+        entry_font_cache(TU_SOURCE),
+        tu_section(animation, "/* ---------- headers */", "c_animation_cache_profile g_animation_cache_profile_data;"),
+        *functions(animation, "animation_cache_new animation_cache_delete animation_cache_locked_block_proc "
+                   "animation_cache_delete_block_proc wait_for_task_to_complete", root=TU_SOURCE),
+        "#undef THIS_FILE",
+    ]), encoding="utf-8")
     (directory / "tu_paths.inc").write_text("\n".join([
         tu_file_references(),
         tu_section("tag_files/files.cpp", "#define THIS_FILE", "\n"),
@@ -640,10 +647,11 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, relea
                 check_warm_copies(image, Path(temp), lambda: launch(env), "_jpn")
                 check_slot_headers(Path(temp), image, lambda slots: launch(dict(env, OPENH2_TEST_MAP_SLOTS=slots)))
     print("Verified TU tag file startup with temporary, cold and warm map slots")
-    for index in range(1, 7):
-        env = tu_launch_environment(directory / f"font-{index}")
-        launch(dict(env, OPENH2_TEST_ENTRY=f"font-{index}"))
-    print("Verified TU font cache startup, six allocation failures and pending text reads")
+    for index in range(1, 10):
+        with tempfile.TemporaryDirectory() as temp:
+            env = tu_launch_environment(Path(temp))
+            launch(dict(env, OPENH2_TEST_ENTRY=f"cache-{index}"))
+    print("Verified TU font and animation cache startup, nine allocation failures and pending text reads")
     print("Verified TU shell order, storage, runtime state, title launch, sound memory, allocator routing, readiness, fault and disposal")
 
     # Give only this test copy of the entry a callable name. Keep the original
@@ -815,7 +823,8 @@ def entry_font_cache(root):
                    "lruv_set_hole_algorithm lruv_delete", root=root),
     ]
     if root == TU_SOURCE:
-        definitions.extend(["#ifdef DEBUG", *functions(lruv, "lruv_cache_verify", root=root), "#endif"])
+        definitions.extend(["#ifdef DEBUG", *functions(lruv, "lruv_cache_verify", root=root), "#endif",
+                            *functions(lruv, "lruv_block_get_age", root=root)])
     return "\n".join([
         *definitions,
         "#undef THIS_FILE",
