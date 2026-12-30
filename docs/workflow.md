@@ -56,6 +56,22 @@ passed. The game links still had 1,557 and 1,569 unresolved references
 respectively. Use paired repeats for the decision. This single run only
 establishes the workload.
 
+## W1 hosted checks
+
+The [workflow](../.github/workflows/port.yml) runs two jobs per platform
+on separate clean runners. The host job builds SDL3 for the desktop checks
+and September verification. It keeps the Windows boot survey before the
+compiler switch. The TU job runs instrumented tests, builds its own pinned
+dependencies and compares Debug and Release together. Each job uploads its
+own diagnostics. The Windows x86 and Linux x86 gates run even after a failure
+and require both corresponding jobs to succeed.
+
+Only the Windows LLVM download is shared between runners. A push to main
+can save the archive under its exact version and digest. Both jobs verify
+it before extraction and download it again on a miss or checksum mismatch.
+No compiled project output crosses jobs. Include repeated checkout, setup,
+SDL3 builds and gate time in the runner total.
+
 ## Coverage required at every stage
 
 Use the [original steps](https://github.com/OpenCommunityEdition/OpenH2/blob/246aa520546c36b34cd6bfd92cf0eb00885b07c4/.github/workflows/port.yml)

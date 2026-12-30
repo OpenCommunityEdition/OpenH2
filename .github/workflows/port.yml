@@ -9,29 +9,24 @@ on:
 permissions:
   contents: read
 
-jobs:
-  x86:
-    name: ${{ matrix.platform }} x86
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: Windows
-            host: windows/desktop_host.exe
-            runner: windows-2025
-            python: python
-          - platform: Linux
-            host: linux/desktop_host
-            runner: ubuntu-24.04
-            python: python3
+env:
+  LLVM_SHA256: 1a3f2f998e230b5791cc4e2bfe11a1f7c07fe42c96ff44f227c9db0bedfaf091
 
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+jobs:
+  windows_host:
+    name: Windows host and September
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env: &windows
+      PYTHON_CMD: python
+      HOST_PATH: windows/desktop_host.exe
+    steps: &host
+      - &checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-      - name: Install Linux x86 build and runtime dependencies
+      - &packages
+        name: Install Linux x86 build and runtime dependencies
         if: runner.os == 'Linux'
         run: |
           sudo dpkg --add-architecture i386
@@ -41,11 +36,11 @@ jobs:
             libxi-dev:i386 libxfixes-dev:i386 libxss-dev:i386 libxtst-dev:i386 libvulkan1:i386 \
             mesa-vulkan-drivers:i386 libssl-dev:i386 xvfb xauth
       - name: Compile, link, inspect and run the x86 probe
-        run: ${{ matrix.python }} port/tools/check_x86.py
+        run: ${{ env.PYTHON_CMD }} port/tools/check_x86.py
       - name: Replay sep27 scoring and random state on x86
-        run: ${{ matrix.python }} port/tests/check_sep27_replay.py
+        run: ${{ env.PYTHON_CMD }} port/tests/check_sep27_replay.py
       - name: Check sep27 Profile build identifiers and compatibility on x86
-        run: ${{ matrix.python }} port/tools/check_retail_build.py --profile-only
+        run: ${{ env.PYTHON_CMD }} port/tools/check_retail_build.py --profile-only
       - name: Fetch pinned allocator inputs for the M0 benchmark
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -58,19 +53,31 @@ jobs:
             /port/compat/symbol_names.h
           persist-credentials: false
       - name: Compare network heaps on x86
-        run: ${{ matrix.python }} port/benchmarks/network_heap/run.py build/allocator-reference
+        run: ${{ env.PYTHON_CMD }} port/benchmarks/network_heap/run.py build/allocator-reference
       - name: Build and inspect the standalone desktop host and SDL3
-        run: ${{ matrix.python }} port/build.py host
+        run: ${{ env.PYTHON_CMD }} port/build.py host
       - name: Inventory sep27 compile blockers and x86 boot symbols
-        run: ${{ matrix.python }} port/tools/boot_symbols.py
-      - name: Select LLVM 23 for Windows x86 checks with the MSVC standard library
+        run: ${{ env.PYTHON_CMD }} port/tools/boot_symbols.py
+      - &restore
+        name: Restore the pinned Windows LLVM archive
+        if: runner.os == 'Windows'
+        id: llvm
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with: &archive
+          path: ${{ runner.temp }}/llvm.tar.zst
+          key: llvm-windows-x86_64-23.1.4-${{ env.LLVM_SHA256 }}
+      - &compiler
+        name: Select LLVM 23 for Windows x86 checks with the MSVC standard library
         if: runner.os == 'Windows'
         shell: bash
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
-          curl --fail --location --retry 3 "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.4/clang%2Bllvm-23.1.4-x86_64-pc-windows-msvc.tar.zst" -o llvm.tar.zst
-          echo "1a3f2f998e230b5791cc4e2bfe11a1f7c07fe42c96ff44f227c9db0bedfaf091  llvm.tar.zst" | sha256sum -c -
+          verify() { echo "$LLVM_SHA256  llvm.tar.zst" | sha256sum -c -; }
+          if [[ ! -f llvm.tar.zst ]] || ! verify; then
+            curl --fail --location --retry 3 "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.4/clang%2Bllvm-23.1.4-x86_64-pc-windows-msvc.tar.zst" -o llvm.tar.zst
+            verify
+          fi
           mkdir llvm23
           # This archive uses a larger window than zstd's default limit.
           zstd --long=31 -dc llvm.tar.zst | tar -xf - -C llvm23
@@ -78,19 +85,19 @@ jobs:
           test -f "$compiler"
           "$compiler" --version
           cygpath -aw "$(dirname "$compiler")" >> "$GITHUB_PATH"
+      - name: Save the verified archive from main once
+        if: runner.os == 'Windows' && github.event_name == 'push' && steps.llvm.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with: *archive
       - name: Exercise sep27 physical memory and the game state buffer on x86
-        run: ${{ matrix.python }} port/build.py memory
+        run: ${{ env.PYTHON_CMD }} port/build.py memory
       - name: Test TU Debug cache callers, the retail inventory, comparisons and local network service
-        run: ${{ matrix.python }} -m unittest discover -s port/tests -v
-      - name: Run instrumented TU input checks on desktop x86
-        run: ${{ matrix.python }} port/tests/check_tu_sanitizers.py
-      - name: Check TU callers in Debug and Release and report the Debug game link
-        run: ${{ matrix.python }} port/build.py game --report-only --check-release
+        run: ${{ env.PYTHON_CMD }} -m unittest discover -s port/tests -v
       - name: Exercise sep27 file reads, threaded copies and utility drive recovery
-        run: ${{ matrix.python }} port/tests/check_file_reads.py
+        run: ${{ env.PYTHON_CMD }} port/tests/check_file_reads.py
       - name: Verify the sep27 Windows link inventory and entry after device failure
         if: runner.os == 'Windows'
-        run: ${{ matrix.python }} port/build.py verify-sep27
+        run: ${{ env.PYTHON_CMD }} port/build.py verify-sep27
       - name: Verify the sep27 Linux link inventory and entry with and without Vulkan
         if: runner.os == 'Linux'
         env:
@@ -100,33 +107,90 @@ jobs:
         if: always()
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
-          name: boot-symbols-${{ matrix.platform }}-x86
+          name: boot-symbols-${{ runner.os }}-x86
           path: build/port/*/boot-symbols.json
           if-no-files-found: error
       - name: Retain sep27 verification separately
         if: always()
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
-          name: sep27-verification-${{ matrix.platform }}-x86
+          name: sep27-verification-${{ runner.os }}-x86
           path: build/port/*/sep27-verification.json
           if-no-files-found: error
-      - name: Retain TU 1.5 Debug native diagnostics only
-        if: always()
-        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
-        with:
-          name: native-game-${{ matrix.platform }}-x86
-          path: build/port/*/native-game.json
-          if-no-files-found: error
       - name: Check offline startup and read-only DVD access with synthetic images
-        run: ${{ matrix.python }} port/tests/check_offline.py ./build/port/${{ matrix.host }}
+        run: ${{ env.PYTHON_CMD }} port/tests/check_offline.py ./build/port/${{ env.HOST_PATH }}
       - name: Exercise SDL input, audio and restart without a GPU
         env:
           SDL_AUDIO_DRIVER: dummy
           SDL_VIDEO_DRIVER: dummy
-        run: ./build/port/${{ matrix.host }} --devices
+        run: ./build/port/${{ env.HOST_PATH }} --devices
       - name: Present and resize with Mesa Vulkan on X11
         if: runner.os == 'Linux'
         env:
           SDL_AUDIO_DRIVER: dummy
           SDL_VIDEO_DRIVER: x11
         run: xvfb-run -a ./build/port/linux/desktop_host --test
+
+  linux_host:
+    name: Linux host and September
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env: &linux
+      PYTHON_CMD: python3
+      HOST_PATH: linux/desktop_host
+    steps: *host
+
+  windows_tu:
+    name: Windows TU
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env: *windows
+    steps: &tu
+      - *checkout
+      - *packages
+      - *restore
+      - *compiler
+      - name: Run instrumented TU input checks on desktop x86
+        run: ${{ env.PYTHON_CMD }} port/tests/check_tu_sanitizers.py
+      - name: Check TU callers in Debug and Release and report the Debug game link
+        run: ${{ env.PYTHON_CMD }} port/build.py game --report-only --check-release
+      - name: Retain TU 1.5 Debug native diagnostics only
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: native-game-${{ runner.os }}-x86
+          path: build/port/*/native-game.json
+          if-no-files-found: error
+
+  linux_tu:
+    name: Linux TU
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env: *linux
+    steps: *tu
+
+  windows:
+    name: Windows x86
+    needs: [windows_host, windows_tu]
+    if: always()
+    runs-on: windows-2025
+    timeout-minutes: 5
+    env:
+      HOST_RESULT: ${{ needs.windows_host.result }}
+      TU_RESULT: ${{ needs.windows_tu.result }}
+    steps: &gate
+      - name: Require both workloads
+        shell: bash
+        run: |
+          test "$HOST_RESULT" = success && test "$TU_RESULT" = success
+
+  linux:
+    name: Linux x86
+    needs: [linux_host, linux_tu]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      HOST_RESULT: ${{ needs.linux_host.result }}
+      TU_RESULT: ${{ needs.linux_tu.result }}
+    steps: *gate
