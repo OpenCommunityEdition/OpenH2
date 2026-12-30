@@ -583,8 +583,28 @@ with the temporary save slots open and checks that each map stage releases
 its memory. A separate allocator returns null to check that native
 construction stops before publishing a menu pointer or advancing the salt.
 Run `python port/build.py game --report-only --check-release`.
-This checks empty menu storage. M2.8 still needs discovery, selection
-and retention of tracked profiles across map changes in the game.
+This checks empty menu storage. The next case starts with a saved profile.
+
+### TU tracked profiles
+
+The [desktop test](../port/tests/tu_reads.cpp) sets the hard drive flag
+from [input startup](../versions/02.09.27.09809_TU1.5/source/input/input_xbox.cpp#L539)
+without polling a device. It follows the [controller refresh order](../versions/02.09.27.09809_TU1.5/source/interface/user_interface_controller.cpp#L206-L225)
+with a generated profile after creation, replacement and reopening.
+
+1. In menu memory, update the directory twice. The second update must
+   leave one profile. Read its display name and track its index.
+2. Switch to campaign memory. The menu has gone away. Look up the same
+   profile through the tracked file cache and read it again.
+3. Return to menu memory. Refresh the index by directory. Its salt advances
+   from 123 to 124. Read the profile using the new index and stop tracking it.
+
+A local TU executable replay with simulated drive, directory and queue
+services requested the same 480-byte record on each visit. The desktop
+test compares the name and all 480 bytes returned by the real file worker.
+Run the same command as for saved game memory. M2.8 still needs the actual
+controller selection, multiple profiles, failed loads and rollback.
+Repeat the transition in the linked game before counting it as live play.
 
 ### TU global preferences
 

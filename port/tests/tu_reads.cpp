@@ -748,6 +748,69 @@ static void check_saved_game_checksum(void)
 	CHECK(record[0] == 0x5A && !saved_game_verify_checksum(record, sizeof(s_saved_game_checksum)));
 }
 
+static void check_tracked_profile(s_player_profile const &expected)
+{
+	/* input_initialize makes the hard drive available before polling devices. */
+	SET_FLAG(input_globals.memory_unit_flags, _memory_unit_hard_drive, true);
+	physical_memory_initialize();
+	physical_memory_stage_push(_memory_stage_game_initialize);
+	saved_game_files_initialize();
+
+	long index = NONE;
+	e_map_memory_configuration const modes[] =
+	{
+		_map_memory_configuration_multiplayer,
+		_map_memory_configuration_campaign,
+		_map_memory_configuration_multiplayer
+	};
+	for (e_map_memory_configuration mode : modes)
+	{
+		physical_memory_stage_push(_memory_stage_map_configuration);
+		saved_game_files_memory_initialize(mode);
+		if (mode == _map_memory_configuration_multiplayer)
+		{
+			saved_game_files_make_up_to_date();
+			saved_game_files_make_up_to_date();
+			long indices[2];
+			word count = NUMBEROF(indices);
+			player_profiles_enumerate_available_to_controller(k_any_controller, &count, indices, false);
+			CHECK(count == 1);
+			if (index == NONE)
+			{
+				CHECK(indices[0] == (123L << _saved_game_file_index_salt_first_bit));
+				index = indices[0];
+				saved_game_files_add_tracked_saved_game(index);
+			}
+			else
+			{
+				CHECK(indices[0] == (124L << _saved_game_file_index_salt_first_bit));
+				index = saved_game_files_refresh_tracked_saved_game(index);
+				CHECK(index == indices[0]);
+			}
+			saved_game_files_dirty_tracked_files();
+		}
+		else
+			CHECK(!g_saved_game_main_menu_globals && g_saved_game_files_globals.cached_saved_game_files_valid);
+
+		wchar_t name[k_saved_game_file_display_name_length];
+		CHECK(!ustrncmp(saved_game_file_get_display_name(index, name), expected.name, NUMBEROF(name)));
+		s_player_profile profile = {};
+		s_saved_game_io_completion read = {};
+		CHECK(saved_game_file_read_nonblocking(index, &profile, sizeof(profile), &read));
+		async_yield_until_done(&read.done, false);
+		CHECK(read.done && read.success && read.error == _saved_game_file_error_none);
+		CHECK(!SDL_memcmp(&profile, &expected, sizeof(profile)));
+		saved_game_files_memory_dispose();
+		physical_memory_stage_pop(_memory_stage_map_configuration);
+	}
+	saved_game_files_remove_tracked_saved_game(index);
+	CHECK(g_saved_game_files_globals.cached_saved_game_files.empty());
+	saved_game_files_dispose();
+	physical_memory_stage_pop(_memory_stage_game_initialize);
+	physical_memory_dispose();
+	SET_FLAG(input_globals.memory_unit_flags, _memory_unit_hard_drive, false);
+}
+
 static void check_profile(char const *path, char const *operation)
 {
 	bool collision = !SDL_strcmp(operation, "collision");
@@ -819,6 +882,8 @@ static void check_profile(char const *path, char const *operation)
 	if (collision)
 		CHECK(XDeleteSaveGame("u:\\", L"Profile: Test \u03A9") == ERROR_SUCCESS);
 	CHECK(file_exists(&saved_game_file) == (!collision && !missing));
+	if (error == _saved_game_file_error_none)
+		check_tracked_profile(expected);
 	CHECK(!async_tasks_in_queue() && !retries && !errors);
 }
 

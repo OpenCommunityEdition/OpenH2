@@ -362,25 +362,32 @@ def tu_file_references():
 
 def tu_profile_io():
     saves = "saved_games/saved_game_files.cpp"
+    devices = "input/input_xbox.cpp"
+    memory = "cseries/debug_memory.cpp"
     variants = "saved_games/game_variant.cpp"
     return "\n".join([
         tu_section(CSERIES, "#define THIS_FILE", "\n"),
         # TU undefines the Debug comparison macro before defining its wrapper.
         "#ifdef DEBUG",
         '#pragma push_macro("memcmp")', "#undef memcmp", tu_section(CSERIES, "int csmemcmp("),
-        '#pragma pop_macro("memcmp")', "#endif", "#undef THIS_FILE",
+        '#pragma pop_macro("memcmp")',
+        '#pragma push_macro("strncmp")', "#undef strncmp", tu_section(CSERIES, "int strncmp_debug("),
+        '#pragma pop_macro("strncmp")', "#endif", "#undef THIS_FILE",
         tu_file_references(),
         tu_section(variants, "struct s_game_variant_globals\n", "\n};"),
         tu_section(variants, "static s_game_variant_globals game_variant_globals;", "\n"),
         *functions(variants, "game_variants_initialize game_variants_dispose", root=TU_SOURCE),
-        *functions("saved_games/player_profile.cpp", "player_profiles_initialize player_profiles_dispose", root=TU_SOURCE),
+        *functions("saved_games/player_profile.cpp", "player_profiles_initialize player_profiles_dispose "
+                   "player_profiles_enumerate_available_to_controller", root=TU_SOURCE),
         *functions("saved_games/playlist.cpp", "playlists_initialize playlists_dispose", root=TU_SOURCE),
-        tu_section(saves, "#define THIS_FILE", "k_first_saved_game_file_index_salt = 123\n};"),
-        tu_section(saves, "wchar_t const *k_dashboard_separator_string =", "\n"),
-        tu_section(saves, "struct s_saved_game_file_default\n", "e_language current_language;\n};"),
-        tu_section(saves, "s_saved_game_files_main_menu_globals *g_saved_game_main_menu_globals =", "\n"),
-        tu_section(saves, "s_saved_game_files_globals g_saved_game_files_globals =", "\n"),
-        tu_section(saves, "struct s_saved_game_checksum\n{", "\n};"),
+        tu_section(devices, "#define THIS_FILE", "key_stroke buffered_keys[MAXIMUM_BUFFERED_KEYSTROKES];\n};"),
+        tu_section(devices, "static s_input_globals input_globals;", "\n"),
+        *functions(devices, "input_gamepad_has_memory_unit", root=TU_SOURCE),
+        "#undef THIS_FILE",
+        # Keep title, variant and auxiliary I/O out of the isolated menu link.
+        tu_section(saves, "/* ---------- headers */", "s_saved_game_files_globals g_saved_game_files_globals = { 0 };"),
+        tu_section(saves, "c_saved_game_file_initializer::c_saved_game_file_initializer("),
+        tu_section(saves, "c_saved_game_file_enumerator::c_saved_game_file_enumerator("),
         *functions(saves, "saved_game_get_checksum saved_game_generate_checksum saved_game_verify_checksum "
                    "find_and_create_directory_if_necessary wait_for_async_io_completion "
                    "saved_game_files_initialize saved_game_files_dispose saved_game_files_memory_initialize_internal "
@@ -388,8 +395,29 @@ def tu_profile_io():
                    "saved_game_is_default_from_saved_game_file_index "
                    "enumerated_index_from_saved_game_file_index memory_unit_from_saved_game_file_index "
                    "get_cached_saved_game_file_entry saved_game_files_memory_dispose "
-                   "saved_game_file_get_file_name get_saved_game_full_path",
+                   "saved_game_file_get_file_name get_saved_game_full_path saved_game_files_update "
+                   "saved_game_files_make_up_to_date saved_game_files_dirty_tracked_files "
+                   "memory_unit_has_changed enumerate_memory_unit saved_game_files_build_ascii_memory_unit_pathname "
+                   "c_saved_game_file_initializer::add_saved_game_file c_saved_game_file_enumerator::next "
+                   "saved_game_files_enumerate_available_to_controller saved_game_index_compare "
+                   "saved_game_file_get_display_id parse_full_saved_game_display_name "
+                   "saved_game_file_get_display_name build_saved_game_file_index type_from_saved_game_file_index "
+                   "salt_from_saved_game_file_index saved_game_file_read_nonblocking "
+                   "saved_game_files_add_tracked_saved_game saved_game_files_refresh_tracked_saved_game "
+                   "saved_game_files_remove_tracked_saved_game string_list_get_hardcoded_normal_string_by_language "
+                   "get_hardcoded_default_player_profile_name_string get_hardcoded_player_profile_display_name_string "
+                   "get_hardcoded_slayer_display_name_string get_hardcoded_koth_display_name_string "
+                   "get_hardcoded_race_display_name_string get_hardcoded_oddball_display_name_string "
+                   "get_hardcoded_juggernaut_display_name_string get_hardcoded_headhunter_display_name_string "
+                   "get_hardcoded_ctf_display_name_string get_hardcoded_assault_display_name_string "
+                   "get_hardcoded_territories_display_name_string get_hardcoded_playlist_display_name_string",
                    root=TU_SOURCE),
+        "#undef GetCurrentThreadId",
+        "#ifdef DEBUG",
+        tu_section(memory, "struct s_xbox_memory_globals\n", "\n};"),
+        tu_section(memory, "s_xbox_memory_globals xbox_memory_globals =", "\n"),
+        *functions(memory, "debug_xbox_memory_consumer", root=TU_SOURCE),
+        "#endif",
         "#undef THIS_FILE",
     ])
 
@@ -431,8 +459,9 @@ def check_tu_reads(directory, compiled, flags, sdl, library, unicode_object):
     (directory / "saved_game_io.inc").write_text(saved_game_io(tu=True), encoding="utf-8")
     (directory / "tu_reads.inc").write_text(tu_reads(), encoding="utf-8")
     exe = directory / ("tu_reads.exe" if WINDOWS else "tu_reads")
-    paths = ["cache/physical_memory_map.cpp", *TU_MEMORY, *TU_STORAGE, "cseries/threads_windows.cpp", TU_SYSTEM,
-             "memory/data_compress.cpp", "memory/memory_pool.cpp", "zlib/blam_zlib_memory.cpp"]
+    paths = ["cache/physical_memory_map.cpp", "cseries/sort.cpp", "cseries/threads_windows.cpp",
+             *TU_MEMORY, *TU_STORAGE, TU_SYSTEM, "memory/data_compress.cpp", "memory/memory_pool.cpp",
+             "zlib/blam_zlib_memory.cpp"]
     paths.extend(path for path in compiled if path.startswith("zlib/") and path.endswith(".c") and path != "zlib/zip.c")
     # Only this worker test can reject a resize after a real file open.
     files = "src/xbox/files.cpp"

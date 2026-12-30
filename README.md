@@ -60,7 +60,7 @@ The native game still cannot link. The first interactive menu is planned for M3.
 
 ### Native compilation
 
-The [Windows and Linux builds](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52715855326)
+The [Windows and Linux builds](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52729852001)
 attempt to compile all [810 TU 1.5 Debug source files](config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json).
 Only complete x86 objects count. Host services, isolated tests and replacements
 contribute nothing to these totals. The [link reports](docs/m2-integration.md#reading-the-native-report) list missing definitions.
@@ -68,8 +68,8 @@ The percentages measure compilation only.
 
 | Target | Source files compiled | % | Files | Blocked |
 | --- | --- | ---: | ---: | ---: |
-| Windows x86 | `███████████████░░░░░` | 77.78% | 630 / 810 | 180 |
-| Linux x86 | `██████████████░░░░░░` | 74.81% | 606 / 810 | 204 |
+| Windows x86 | `███████████████░░░░░` | 77.90% | 631 / 810 | 179 |
+| Linux x86 | `██████████████░░░░░░` | 74.94% | 607 / 810 | 203 |
 
 <details>
 <summary>Progress by source folder</summary>
@@ -110,7 +110,7 @@ The percentages measure compilation only.
 | `physics` | `██████░░░░░░░░░░░░░░` | 15 / 45 | `██████░░░░░░░░░░░░░░` | 15 / 45 |
 | `rasterizer` | `████░░░░░░░░░░░░░░░░` | 11 / 54 | `████░░░░░░░░░░░░░░░░` | 11 / 54 |
 | `render` | `████████████░░░░░░░░` | 16 / 25 | `████████████░░░░░░░░` | 15 / 25 |
-| `saved_games` | `███████████████░░░░░` | 6 / 8 | `████████████░░░░░░░░` | 5 / 8 |
+| `saved_games` | `█████████████████░░░` | 7 / 8 | `███████████████░░░░░` | 6 / 8 |
 | `scenario` | `████████████████░░░░` | 4 / 5 | `████████████████░░░░` | 4 / 5 |
 | `shaders` | `████████████████████` | 2 / 2 | `████████████████████` | 2 / 2 |
 | `shell` | `█████████████░░░░░░░` | 2 / 3 | `█████████████░░░░░░░` | 2 / 3 |
@@ -139,7 +139,7 @@ The percentages measure compilation only.
 | [TU Debug cache readers](docs/m0-retail.md#repeat-the-tu-checks) | Run 21 header cases and check short string reads on both desktops. Check [queued reads](docs/m2-file-reads.md#tu-queued-map-reads) and restart. The real-disc tests run locally on Windows. |
 | [TU Debug join checks](docs/m0-network-services.md#tu-debug-join-checks) | Check 30 remote builds and 19 cases covering session class, invitations, slots and squad state before joining. |
 | [TU Debug ranking and playlists](docs/m0-network-services.md#tu-debug-ranking-and-playlists) | Check XP changes, skill thresholds, seven built-in playlists and candidate ordering without a server. |
-| [TU Debug profiles](docs/m2-integration.md#tu-profile-records-and-completion) | Check profile creation, lookup, saves and failed reads with storage in memory. |
+| [TU Debug profiles](docs/m2-integration.md#tu-profile-records-and-completion) | Check profile creation and failed reads in memory. [Track a profile on disk](docs/m2-integration.md#tu-tracked-profiles) across menu and campaign memory changes. |
 | [TU Debug game state](docs/m2-integration.md#tu-game-state-startup-and-shutdown) | Open both temporary save files, read back direct and queued writes, and restart after a busy file. |
 | [TU Debug rendering](docs/m0-comparisons.md#tu-frame-and-layer-order) | Check frame order, split-screen detail and layer selection with simulated graphics calls. |
 | [TU Debug audio](docs/m0-mcpx.md#tu-debug-audio-decisions) | Compare Doppler pitch for moving sources and listeners. Replay the initial device calls locally. |
