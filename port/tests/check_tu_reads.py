@@ -375,6 +375,39 @@ def check_interrupted_profile(exe, image):
             raise ValueError("campaign restore changed the saved checkpoint or profile")
         print("Verified TU campaign load after restart with the desktop worker")
 
+        run("delete-before-name", 93)
+        run("save-campaign-resume")
+        if record_bytes(name) != display or record_bytes(profile) != replacement or record_bytes(campaign) != stored:
+            raise ValueError("interruption before removal changed the published save")
+
+        # After the dashboard name disappears, reuse the name in a new slot.
+        # Check all the unlisted files again after saving to the new slot.
+        unlisted = {}
+        for operation in ("delete-before-campaign", "delete-before-profile"):
+            previous = record_bytes(profile)
+            run(operation, 93)
+            if name.exists() or record_bytes(profile) != previous:
+                raise ValueError("unexpected dashboard or profile after interruption")
+            unlisted[profile] = previous
+            if operation == "delete-before-campaign":
+                unlisted[campaign] = stored
+            elif campaign.exists():
+                raise ValueError("interrupted removal left the old campaign in place")
+            run("new")
+            name, = root.glob("*.name")
+            if record_bytes(name) != display or name.with_suffix(".profile") in unlisted:
+                raise ValueError("restart reused an abandoned profile")
+            profile = name.with_suffix(".profile")
+            campaign = name.with_suffix(".auxilary.bin")
+            if record_bytes(profile) != first or campaign.exists():
+                raise ValueError("new profile inherited an old save")
+            run("save-campaign-first")
+            if record_bytes(campaign) != snapshot(0x42):
+                raise ValueError("new profile could not save after interrupted deletion")
+            if any(record_bytes(path) != data for path, data in unlisted.items()):
+                raise ValueError("saving after restart changed an unlisted file")
+        print("Verified TU restart after interrupted profile removal")
+
 
 def check_profile_io(exe, image):
     with tempfile.TemporaryDirectory() as temp:

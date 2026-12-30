@@ -1125,6 +1125,24 @@ void test_before_profile_publish(bool replace)
 	}
 }
 
+/* Stop only the isolated process, before removing the selected member
+   of a save. Earlier removals have closed their exclusive handles. */
+static long removals_until_exit;
+
+bool remove_test_file(char const *name, FILE *file);
+
+bool private_file_delete(char const *name, FILE *file)
+{
+	if (removals_until_exit)
+	{
+		CHECK(SDL_GetCurrentThreadID() == main_thread);
+		removals_until_exit--;
+		if (!removals_until_exit)
+			_Exit(93);
+	}
+	return remove_test_file(name, file);
+}
+
 static unsigned long long available_for_campaign;
 
 bool measured_disk_space(char const *directory, unsigned long *cluster_size, unsigned long long *available,
@@ -1307,7 +1325,22 @@ static void check_profile_delete(char const *operation)
 	long indices[2];
 	word count = NUMBEROF(indices);
 	player_profiles_enumerate_available_to_controller(k_any_controller, &count, indices, false);
-	if (!SDL_strcmp(operation, "delete-damaged"))
+	if (interrupt_profile)
+	{
+		CHECK(count == 1);
+		if (!SDL_strcmp(operation, "delete-before-name"))
+			removals_until_exit = 1;
+		else if (!SDL_strcmp(operation, "delete-before-campaign"))
+			removals_until_exit = 2;
+		else
+		{
+			CHECK(!SDL_strcmp(operation, "delete-before-profile"));
+			removals_until_exit = 3;
+		}
+		delete_enumerated_saved_game_file(indices[0]);
+		CHECK(!removals_until_exit);
+	}
+	else if (!SDL_strcmp(operation, "delete-damaged"))
 	{
 		long index;
 		CHECK(count == 2 && player_profile_get_by_name(L"Test \u03A9", NULL, &index));

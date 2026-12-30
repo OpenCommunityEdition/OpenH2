@@ -629,8 +629,12 @@ other saves.
 
 Removal hides the dashboard name first, removes the campaign if present
 and removes the profile last. An interruption or later file removal
-failure can leave unlisted data. Live controller selection
-and recovery from a partial deletion still need verification.
+failure can leave unlisted data. The [worker test](../port/tests/tu_reads.cpp)
+exits before each removal in turn. Before the first removal the next process
+can still resume the campaign. Once the name is gone, creating a player
+with the same name uses a fresh slot and leaves unlisted files untouched.
+Repeat from the live menu on both desktops. Process exit does not establish
+durability after power loss.
 
 ### TU saved game files
 
