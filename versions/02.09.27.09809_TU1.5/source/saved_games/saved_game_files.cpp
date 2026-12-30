@@ -24,7 +24,17 @@
 #include "text/unicode.h"
 
 #include <new>
+#ifdef OPENH2_NATIVE
+/* port: use mounted desktop saves and the installation's record signature. */
+#include "memory/secure_signature.h"
+#include "xbox/preferences.h"
+#include "xbox/saved_games.h"
+#include "xbox/tu_system.h"
+using namespace xbox;
+#define GetCurrentThreadId system_thread_id
+#else
 #include <xtl.h>
+#endif
 
 /* ---------- constants */
 
@@ -147,7 +157,12 @@ private:
 
 struct s_saved_game_checksum
 {
+#ifdef OPENH2_NATIVE
+	/* port: keep the TU signature field width for desktop records. */
+	s_secure_signature signature;
+#else
 	byte signature[XCALCSIG_SIGNATURE_SIZE];
+#endif
 };
 
 /* ---------- prototypes */
@@ -187,11 +202,14 @@ static wchar_t const *get_hardcoded_default_player_profile_name_string(e_languag
 
 /* ---------- globals */
 
+#ifndef OPENH2_NATIVE
+/* port: the desktop reads this dashboard image from the mounted disc. */
 /* What the dashboard shows for the saved games other than player profiles. */
 static byte const k_game_variant_metadata_image[k_metadata_image_size] =
 {
 #include "generated/saved_game_image.inl"
 };
+#endif
 
 extern c_wrapped_array<char const *> g_memory_unit_mapfile_pathname;
 
@@ -854,6 +872,11 @@ bool saved_game_verify_checksum(void const *buffer, long buffer_size)
 {
 	bool valid = false;
 
+#ifdef OPENH2_NATIVE
+	/* port: reject an incomplete record before the unsigned size comparison. */
+	if (!buffer || buffer_size <= (long)sizeof(s_saved_game_checksum))
+		return false;
+#endif
 	match_assert(THIS_FILE, 1070, buffer_size > sizeof(s_saved_game_checksum));
 
 	if (buffer_size > sizeof(s_saved_game_checksum))
@@ -872,6 +895,10 @@ bool saved_game_verify_checksum(void const *buffer, long buffer_size)
 
 static bool saved_game_get_checksum(void const *buffer, long buffer_size, s_saved_game_checksum *checksum)
 {
+#ifdef OPENH2_NATIVE
+	/* port: the desktop file service signs records with the local installation key. */
+	return native_record_signature(buffer_size, (byte const *)buffer, &checksum->signature);
+#else
 	bool success = true;
 	HANDLE handle;
 
@@ -906,10 +933,16 @@ static bool saved_game_get_checksum(void const *buffer, long buffer_size, s_save
 	}
 
 	return success;
+#endif
 }
 
 void saved_game_generate_checksum(void *buffer, long buffer_size)
 {
+#ifdef OPENH2_NATIVE
+	/* port: require a complete record before clearing its signature. */
+	if (!buffer || buffer_size <= (long)sizeof(s_saved_game_checksum))
+		return;
+#endif
 	match_assert(THIS_FILE, 1091, buffer_size > sizeof(s_saved_game_checksum));
 
 	csmemset(buffer, 0, sizeof(s_saved_game_checksum));
@@ -1127,6 +1160,10 @@ static void enumerate_memory_unit(e_memory_unit memory_unit, s_saved_game_file_m
 			}
 			else
 			{
+#ifdef OPENH2_NATIVE
+				/* port: desktop search results have no Xbox directory entry. */
+				error(_error_silent, "unrecognized saved game file in '%s'", find_data.szSaveGameDirectory);
+#else
 				wchar_t message[256];
 				char ascii_message[256];
 
@@ -1134,6 +1171,7 @@ static void enumerate_memory_unit(e_memory_unit memory_unit, s_saved_game_file_m
 					find_data.szSaveGameName, find_data.wfd.cFileName);
 				wchar_string_to_ascii_string(message, ascii_message, NUMBEROF(ascii_message));
 				error(_error_silent, ascii_message);
+#endif
 			}
 		}
 
@@ -1681,11 +1719,23 @@ bool saved_game_create_metadata_image(char const *directory_path, e_saved_game_f
 	bool success = false;
 	byte const *metadata_image = NULL;
 	long metadata_image_size = 0;
+#ifdef OPENH2_NATIVE
+	/* port: keep a private copy until the file write completes. */
+	byte game_variant_metadata_image[k_metadata_image_size];
+#endif
 
 	if (IN_RANGE(saved_game_file_type, k_first_game_variant_saved_game_file_type, k_last_game_variant_saved_game_file_type))
 	{
+#ifdef OPENH2_NATIVE
+		/* port: never publish a missing or unverified dashboard image. */
+		if (!read_game_variant_metadata_image(game_variant_metadata_image))
+			return false;
+		metadata_image = game_variant_metadata_image;
+		metadata_image_size = sizeof(game_variant_metadata_image);
+#else
 		metadata_image = k_game_variant_metadata_image;
 		metadata_image_size = sizeof(k_game_variant_metadata_image);
+#endif
 	}
 
 	if (!metadata_image)

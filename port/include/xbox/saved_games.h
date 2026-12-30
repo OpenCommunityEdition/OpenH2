@@ -12,13 +12,16 @@ struct ULARGE_INTEGER
 	unsigned long long QuadPart;
 };
 
-/* Only the fields consumed by sep27 enumerate_memory_unit. */
+/* Only the directory and display name used by enumerate_memory_unit. */
 struct XGAME_FIND_DATA
 {
 	char szSaveGameDirectory[20];
 	wchar_t szSaveGameName[128];
 };
 
+#ifndef OPENH2_VERIFY_SEP27
+bool read_game_variant_metadata_image(unsigned char (&image)[4096]);
+#endif
 HANDLE XFindFirstSaveGame(char const *root, XGAME_FIND_DATA *data);
 BOOL XFindNextSaveGame(HANDLE handle, XGAME_FIND_DATA *data);
 BOOL XFindClose(HANDLE handle);

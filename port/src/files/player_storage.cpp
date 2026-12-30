@@ -265,6 +265,22 @@ bool player_profile_exists(char const *path)
 
 namespace xbox
 {
+#ifndef OPENH2_VERIFY_SEP27
+bool read_game_variant_metadata_image(unsigned char (&image)[4096])
+{
+	/* The retail executable contains one exact copy of the TU dashboard image. */
+	static Uint8 const sha256[32] =
+	{
+		0x84, 0x89, 0xA8, 0x00, 0xCD, 0x9B, 0x7D, 0x9A, 0x40, 0xEC, 0x0B, 0x06, 0x08, 0xCD, 0xDA, 0x62,
+		0xF0, 0x92, 0x11, 0xF8, 0x90, 0x73, 0xD8, 0x83, 0x17, 0xA2, 0xA8, 0x46, 0x1B, 0x9C, 0x87, 0x36
+	};
+	if (!dvd_read("D:\\default.xbe", 0x444B18, image, sizeof(image)))
+		return false;
+	return dvd_resource_matches(image, sizeof(image), sha256) ||
+		SDL_SetError("Cannot verify the game variant image in default.xbe");
+}
+#endif
+
 DWORD XCreateSaveGame(char const *root, wchar_t const *name, DWORD disposition, DWORD flags, char *directory, DWORD size)
 {
 	c_dvd_lock lock;

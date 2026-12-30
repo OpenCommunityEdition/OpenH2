@@ -2,6 +2,7 @@
 
 #include "memory/secure_signature.h"
 #include "xbox/preferences.h"
+#include "files/dvd.h"
 #include "files/utility_drive.h"
 
 #include <SDL3/SDL.h>
@@ -31,6 +32,22 @@ static enum
 static s_secure_signature result;
 
 /* ---------- public code */
+
+bool dvd_resource_matches(Uint8 *data, Uint32 size, Uint8 const (&sha256)[32])
+{
+	Uint8 digest[32];
+#ifdef _WIN32
+	BCRYPT_ALG_HANDLE algorithm;
+	if (BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, NULL, 0))
+		return false;
+	bool success = !BCryptHash(algorithm, NULL, 0, data, size, digest, sizeof(digest));
+	BCryptCloseAlgorithmProvider(algorithm, 0);
+#else
+	size_t length;
+	bool success = EVP_Q_digest(NULL, "SHA256", NULL, data, size, digest, &length) == 1 && length == sizeof(digest);
+#endif
+	return success && !SDL_memcmp(digest, sha256, sizeof(digest));
+}
 
 bool preferences_key_initialize(void)
 {
@@ -105,7 +122,7 @@ bool secure_signature_process_update(unsigned int buffer_size, unsigned char *bu
 	return true;
 }
 
-bool native_record_signature(unsigned int buffer_size, unsigned char *buffer, s_secure_signature *signature)
+bool native_record_signature(unsigned int buffer_size, unsigned char const *buffer, s_secure_signature *signature)
 {
 	if (!key_loaded)
 		return false;
@@ -115,7 +132,8 @@ bool native_record_signature(unsigned int buffer_size, unsigned char *buffer, s_
 	BCRYPT_ALG_HANDLE algorithm;
 	if (!BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, NULL, BCRYPT_ALG_HANDLE_HMAC_FLAG))
 	{
-		updated = !BCryptHash(algorithm, key, sizeof(key), buffer, buffer_size, digest, sizeof(digest));
+		updated = !BCryptHash(algorithm, key, sizeof(key), const_cast<unsigned char *>(buffer),
+			buffer_size, digest, sizeof(digest));
 		BCryptCloseAlgorithmProvider(algorithm, 0);
 	}
 #else

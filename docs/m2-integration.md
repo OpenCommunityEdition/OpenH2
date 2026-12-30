@@ -494,7 +494,7 @@ names the record Guest. Initialising the default alone leaves the name empty.
 
 | Operation | TU result |
 | --- | --- |
-| Blocking read or write | [Wait for completion](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L934-L971) only after the queue accepts the request. Ask to idle sound while waiting. A failed completion sets the last error. A successful retry leaves that error set. |
+| Blocking read or write | [Wait for completion](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L967-L1004) only after the queue accepts the request. Ask to idle sound while waiting. A failed completion sets the last error. A successful retry leaves that error set. |
 | Nonblocking save | Return with the caller's buffer and completion still pending. Both save paths reject `NONE` without queuing. |
 | Initial write fails | Report the failure, request deletion of the new slot and return `NONE`. |
 | Read fails after filling the temporary buffer | [Skip the copy but still run fixup](../versions/02.09.27.09809_TU1.5/source/saved_games/player_profile.cpp#L391-L425). Terminate the existing name, reset an invalid subtitle setting and [clear invalid appearance](../versions/02.09.27.09809_TU1.5/source/game/players.cpp#L5751-L5769). The old sensitivity of 9 survives. A successful retry loads 8. |
@@ -529,11 +529,39 @@ leaves those four bytes in the temporary buffer. The desktop reader verifies
 the record before copying any data. In both cases `player_profile_read`
 skips the failed copy and fixes up the existing profile as described above.
 
-The on-disk test follows the [TU creation sequence](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L582-L586)
+The on-disk test follows the [TU creation sequence](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L600-L604)
 through the full path, file reference and [native file creation](../port/src/files/file_references.cpp).
 It checks file visibility before each case and after the queued work and
 any rollback. Repeat from menu enumeration through profile selection and
 rollback in M2.8. Test campaign checkpoints separately.
+
+### TU saved game files
+
+The desktop build compiles the entire TU saved game file unit. The
+[thread service](../port/include/xbox/tu_system.h) supplies the ID used by
+the metadata lock. Directory searches report unrecognised entries by
+their virtual save directory. The [checksum helpers](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L871)
+use the existing installation key for desktop records. They expect the
+20-byte signature before the data. The queued profile format above still
+puts it after the data. Console signatures remain unsupported.
+
+The [metadata writer](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L1717)
+needs an executable resource. A replay of the pinned TU executable with
+simulated file operations requested a 4,096-byte `SaveImage.xbx` for each
+of the nine variant types. Profiles and playlists requested no image.
+The [audited retail executable](m0-retail.md) contains one exact copy at
+file offset `0x444B18`. The [reader](../port/src/files/player_storage.cpp)
+reads it from the mounted disc on demand and verifies its SHA-256 against
+the TU image before the caller can create a file. The build includes no image.
+
+Run the desktop checks below for signature round trips, changed data and
+missing or changed resources. Set `OPENH2_TEST_ISO` locally to check the
+image on the reference disc. The test intercepts the TU file calls to
+check the path, order and bytes without writing the image to disk.
+M2.8 still needs the asynchronous file unit and variant storage. Create a
+variant, compare the published image with the TU resource, then check
+failed writes, rollback and reopening on both desktops before claiming
+end-to-end coverage.
 
 ### TU saved game memory
 

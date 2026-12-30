@@ -38,5 +38,6 @@ Uint64 dvd_creation_date(void);
 s_dvd_file const *dvd_get_file(long index);
 s_dvd_file const *dvd_find_file(char const *path);
 bool dvd_read(char const *path, Uint32 offset, void *buffer, Uint32 size);
+bool dvd_resource_matches(Uint8 *data, Uint32 size, Uint8 const (&sha256)[32]);
 
 #endif
