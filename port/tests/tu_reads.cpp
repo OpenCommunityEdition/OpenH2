@@ -4,6 +4,7 @@
 #include "files/player_storage.h"
 #include "xbox/preferences.h"
 #include "xbox/saved_games.h"
+#include "saved_games/game_variant.h"
 #include "saved_games/player_profile.h"
 #include "saved_games/saved_game_files_async_windows.h"
 #include "text/unicode.h"
