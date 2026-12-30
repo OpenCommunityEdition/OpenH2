@@ -42,6 +42,48 @@ static long debug_calls;
 
 /* ---------- code */
 
+#ifndef OPENH2_TEST_RESTART
+/* TU requests in order. Native pixel records also keep a four-byte read count. */
+static unsigned int const font_sizes[] = { 0x708C, 0xC6C, k_font_hash_table_size, 0x7800, 0x208C, 0x30FC };
+static void *font_blocks[NUMBEROF(font_sizes)];
+static long font_count;
+static long fail_at;
+decltype(system_malloc) entry_system_malloc;
+decltype(system_free) entry_system_free;
+
+void *system_malloc(unsigned int size)
+{
+	if (next_call != k_before_font_cache || !font_cache_globals.status_lines[0].in_use)
+		return entry_system_malloc(size);
+
+	CHECK(font_count < NUMBEROF(font_sizes) && size == font_sizes[font_count]);
+	if (++font_count == fail_at)
+	{
+		fault = next_call;
+		return NULL;
+	}
+	void *block = entry_system_malloc(size);
+	CHECK(block);
+	font_blocks[font_count - 1] = block;
+	return block;
+}
+
+void system_free(void *block)
+{
+	for (void *&allocation : font_blocks)
+	{
+		if (allocation && allocation == block)
+		{
+			if (!fail_at && block == font_cache_globals.pixel_base_address)
+				CHECK(async_test_completion_flag((void *)&text_done) && text_bytes == 4);
+			allocation = NULL;
+			break;
+		}
+	}
+	entry_system_free(block);
+}
+#endif
+
 static void check_runtime_disposed(void)
 {
 	long size;
@@ -60,7 +102,7 @@ void debug_memory_manager_initialize(void)
 
 void debug_memory_free_for_exit(void)
 {
-	CHECK(next_call == 24 && !thread_valid(async_thread) && cseries_step++ == 4);
+	CHECK(next_call == 23 && !thread_valid(async_thread) && cseries_step++ == 4);
 }
 
 void debug_memory_manager_dispose(void)
@@ -69,8 +111,14 @@ void debug_memory_manager_dispose(void)
 	check_runtime_disposed();
 }
 
-void *debug_malloc(unsigned int, long, char const *, long, char const *, char const *, char const *) { abort(); }
-void debug_free(void *, char const *, long) { abort(); }
+/* The separate debug memory test exercises TU tracking for the same cache. */
+void *debug_malloc(unsigned int size, long alignment, char const *, long, char const *, char const *, char const *)
+{
+	CHECK(!alignment);
+	return system_malloc(size);
+}
+
+void debug_free(void *pointer, char const *, long) { system_free(pointer); }
 void *system_malloc_tracked(unsigned int, char const *, long, char const *, char const *, char const *) { abort(); }
 void system_free_tracked(void *, char const *, long) { abort(); }
 #endif
@@ -179,6 +227,10 @@ bool rasterizer_preinitialize(void)
 	cseries_step = 1;
 #endif
 	char const *mode = SDL_getenv("OPENH2_TEST_ENTRY");
+#ifndef OPENH2_TEST_RESTART
+	if (!strncmp(mode, "font-", 5))
+		fail_at = SDL_atoi(mode + 5);
+#endif
 	ready = strcmp(mode, "reject") != 0;
 	fault = 0;
 	if (!strcmp(mode, "early"))
@@ -256,7 +308,7 @@ void debug_track_nonheap_alloc(void const *base, unsigned int size, debug_memory
 void debug_track_nonheap_free(void const *base, char const *, long line)
 {
 	CHECK(base && base == tracked_runtime && line == 61);
-	CHECK(!thread_valid(async_thread) && (fault == k_fault_at_errors_initialize || worker_done));
+	CHECK(!thread_valid(async_thread) && (fault == k_fault_at_errors_initialize || fault == k_before_font_cache || worker_done));
 	tracked_runtime = NULL;
 }
 
@@ -549,6 +601,13 @@ void system_exit(int code)
 #endif
 	CHECK(code == EXIT_SUCCESS && halted == (fault != 0));
 	CHECK(!dvd_file_count() && !utility_saved_games_directory("n:\\sgf"));
+	check_font_cache_disposed();
+#ifndef OPENH2_TEST_RESTART
+	CHECK(font_count == (fail_at ? fail_at : NUMBEROF(font_sizes)));
+	CHECK(!fail_at || (halted && fault == k_before_font_cache));
+	for (void *block : font_blocks)
+		CHECK(!block);
+#endif
 	CHECK(font_get_font_index(_main_menu_font) == _font_index_fallback);
 	if (!ready || fault)
 		check_worker_disposed();

@@ -203,6 +203,8 @@ static void font_close_files(void)
 /* port: an interrupted shell can skip font_dispose. The next disc may have a different table. */
 void font_reset(void)
 {
+	/* port: the worker has joined even if the shell skipped font_dispose. */
+	font_cache_delete();
 	font_close_files();
 	csmemset(font_header_globals, 0, sizeof(font_header_globals));
 	g_font_table_language = _language_invalid;
@@ -678,6 +680,11 @@ static bool read_font_table(s_file_reference *file, long size, char *text)
 
 void font_dispose(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: pending text reads still own the cache buffers and completion flags. */
+	async_yield_until_done_function(NULL, [](void *) { return !async_category_in_queue(_async_category_text); },
+		false, _yield_for_font_cache);
+#endif
 	font_cache_delete();
 #ifdef OPENH2_NATIVE
 	/* port: release the opened font files before clearing their handles. */

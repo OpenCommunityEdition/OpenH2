@@ -20,6 +20,11 @@
 #include <stdio.h>
 #include <xmmintrin.h>
 
+#ifdef OPENH2_NATIVE
+/* port: report allocation failure to the shell in both desktop builds. */
+#include <new>
+#endif
+
 /* ---------- constants */
 
 #define THIS_FILE "\\halo2\\main\\source\\memory\\lruv_cache.cpp"
@@ -118,6 +123,12 @@ s_lruv_cache *lruv_new(char const *name, long page_count, long page_size_bits, l
 {
 	long buffer_size = lruv_allocation_size(maximum_block_count);
 	s_lruv_cache *cache = (s_lruv_cache *)allocation->ALLOCATE(buffer_size, file, line, "lruv_cache", NULL, name);
+
+#ifdef OPENH2_NATIVE
+	/* port: initialization writes the cache header and block array. */
+	if (!cache)
+		throw std::bad_alloc();
+#endif
 
 	lruv_initialize(cache, name, page_count, page_size_bits, maximum_block_count, delete_block_proc, locked_block_proc, usage_block_proc, allocation);
 
