@@ -395,7 +395,7 @@ def tu_profile_io():
         tu_section(devices, "static s_input_globals input_globals;", "\n"),
         *functions(devices, "input_gamepad_has_memory_unit", root=TU_SOURCE),
         "#undef THIS_FILE",
-        # Keep title, variant and auxiliary I/O out of the isolated menu link.
+        # Keep title and variant I/O out of the isolated menu link.
         tu_section(saves, "/* ---------- headers */", "s_saved_game_files_globals g_saved_game_files_globals = { 0 };"),
         tu_section(saves, "c_saved_game_file_initializer::c_saved_game_file_initializer("),
         tu_section(saves, "c_saved_game_file_enumerator::c_saved_game_file_enumerator("),
@@ -406,6 +406,8 @@ def tu_profile_io():
                    "saved_game_is_default_from_saved_game_file_index "
                    "enumerated_index_from_saved_game_file_index memory_unit_from_saved_game_file_index "
                    "get_cached_saved_game_file_entry saved_game_files_memory_dispose "
+                   "saved_game_file_get_path_to_enclosing_directory saved_game_file_get_auxilary_file_path "
+                   "saved_game_file_read_auxilary_data_nonblocking "
                    "saved_game_file_get_file_name get_saved_game_full_path saved_game_files_update "
                    "saved_game_files_make_up_to_date saved_game_files_dirty_tracked_files "
                    "memory_unit_has_changed enumerate_memory_unit saved_game_files_build_ascii_memory_unit_pathname "
@@ -450,7 +452,9 @@ def tu_game_state_files(startup=False):
              "game_state_yield_until_done game_state_idle_save_game_block game_state_terminate_save_game_block")
     start = "/* ---------- headers */" if startup else "#define THIS_FILE"
     if not startup:
-        names += " game_state_write_to_file game_state_read_from_file game_state_file_is_valid"
+        names += (" game_state_write_to_file game_state_read_from_file game_state_file_is_valid"
+                  " game_state_get_persistent_storage_path game_state_persistent_storage_exists"
+                  " game_state_read_header_from_persistent_storage_nonblocking")
     return "\n".join([tu_section(state, start, end), *functions(state, names, root=TU_SOURCE), "#undef THIS_FILE"])
 
 
@@ -473,7 +477,16 @@ def tu_game_state_startup():
 
 def check_tu_reads(directory, compiled, flags, sdl, library, unicode_object):
     cpp = flags["cpp"]
-    (directory / "tu_state_files.inc").write_text(tu_game_state_files(), encoding="utf-8")
+    state = "saved_games/game_state.cpp"
+    (directory / "tu_state_files.inc").write_text("\n".join([
+        tu_section(state, "#define THIS_FILE", "\n"),
+        tu_section(state, "enum\n{\n\tk_game_state_cpu_size", "\n};"),
+        tu_section(state, "struct game_state_header\n", "\n};"),
+        *functions(state, "game_state_read_persistent_storage_header_nonblocking", root=TU_SOURCE),
+        "#undef THIS_FILE", "#define NUMBER_OF_SAVED_GAME_FILES XBOX_SAVED_GAME_FILE_COUNT",
+        tu_game_state_files(), "#undef NUMBER_OF_SAVED_GAME_FILES",
+        "static_assert(int(NUMBER_OF_SAVED_GAME_FILES) == int(XBOX_SAVED_GAME_FILE_COUNT));",
+    ]), encoding="utf-8")
     (directory / "tu_storage.inc").write_text(tu_profile_io(), encoding="utf-8")
     (directory / "tu_metadata.inc").write_text(
         tu_section("saved_games/saved_game_files.cpp", "bool saved_game_create_metadata_image("), encoding="utf-8")
@@ -886,7 +899,7 @@ def compile_game(directory, units, files, sdl, vulkan, verify_sep27, *, release=
                     PREINITIALIZE: "cpp", PRECISION: "cpp"}.get(path, "native")
             if verify_sep27 and path == SAVED_IO:
                 kind = "saved_io"
-            if verify_sep27 and path in (SIGNATURE, SHELL_STORAGE):
+            if verify_sep27 and path in (SIGNATURE, SHELL_STORAGE, "src/xbox/files.cpp"):
                 kind = "storage_host"
         result = subprocess.run([*flags[kind], "-c", source, "-o", target], capture_output=True,
                                 text=True, errors="replace")
@@ -1063,7 +1076,7 @@ def check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan):
                               (PREFERENCES, "cpp", ["global_preferences_initialize"]),
                               (FONT_GROUP, "cpp", ["font_initialize", "font_dispose"]),
                               (SYSTEM_MEMORY, "native", ["system_malloc", "SDL_aligned_alloc", "SDL_aligned_free"]),
-                              ("src/xbox/files.cpp", "native", ["utility_preferences_open", "utility_file_resize", "ReadFile"]),
+                              ("src/xbox/files.cpp", "storage_host", ["utility_preferences_open", "utility_file_resize", "ReadFile"]),
                               (PREINITIALIZE, "cpp", ["rasterizer_initialize", "rasterizer_is_initialized",
                                                       "rasterizer_dispose"]),
                               ("src/gpu/gpu_vulkan.cpp", "native", ["vulkan_preinitialize", "vulkan_window_new"]),

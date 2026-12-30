@@ -2,6 +2,7 @@
 
 #include "xbox/files.h"
 #include "files/dvd.h"
+#include "files/player_storage.h"
 #include "xbox/preferences.h"
 #include "files/utility_drive.h"
 #include "cache/retail.h"
@@ -16,7 +17,8 @@ enum e_utility_file_type
 	_utility_file_font,
 	_utility_file_map,
 	_utility_file_preferences,
-	_utility_file_game_state
+	_utility_file_game_state,
+	_utility_file_auxilary
 };
 
 struct s_open_file
@@ -115,11 +117,30 @@ HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share_m
 			SetLastError(ERROR_ACCESS_DENIED);
 			return INVALID_HANDLE_VALUE;
 		}
-		HANDLE handle = add_file(NULL, cache, capacity, size, false, type);
+		HANDLE handle = add_file(NULL, cache, capacity, size, false, type, NULL, true);
 		if (handle == INVALID_HANDLE_VALUE)
 			utility_file_close(cache);
 		return handle;
 	}
+#if defined(OPENH2_NATIVE) && !defined(OPENH2_VERIFY_SEP27)
+	/* TU uses OPEN_ALWAYS even for reads. A missing campaign must stay missing. */
+	if (path && !SDL_strncasecmp(path, "u:", 2) && access == GENERIC_READ && disposition == OPEN_ALWAYS &&
+		!share_mode && !security && !flags && !template_file)
+	{
+		c_dvd_lock lock;
+		unsigned long size;
+		FILE *file = player_auxilary_open(path, &size);
+		if (!file)
+		{
+			SetLastError(ERROR_FILE_NOT_FOUND);
+			return INVALID_HANDLE_VALUE;
+		}
+		HANDLE handle = add_file(NULL, file, size, size, false, _utility_file_auxilary);
+		if (handle == INVALID_HANDLE_VALUE)
+			fclose(file);
+		return handle;
+	}
+#endif
 	if (path && !SDL_strncasecmp(path, "z:\\fonts\\", 9))
 	{
 		c_dvd_lock lock;
@@ -200,7 +221,7 @@ BOOL SetEndOfFile(HANDLE handle)
 	s_open_file *entry = get_file(handle);
 	if (!entry)
 		return false;
-	if (!entry->cache || entry->font)
+	if (!entry->writable || entry->font)
 	{
 		SetLastError(ERROR_ACCESS_DENIED);
 		return false;
@@ -357,7 +378,7 @@ BOOL WriteFile(HANDLE handle, void const *buffer, unsigned long count, unsigned 
 	s_open_file *entry = get_file(handle);
 	if (!entry)
 		return false;
-	if (!entry->cache || (entry->font && !entry->writable))
+	if (!entry->writable)
 	{
 		SetLastError(ERROR_ACCESS_DENIED);
 		return false;
@@ -387,7 +408,7 @@ BOOL FlushFileBuffers(HANDLE handle)
 	s_open_file *entry = get_file(handle);
 	if (!entry)
 		return false;
-	if (!entry->cache)
+	if (!entry->cache || entry->type == _utility_file_auxilary)
 	{
 		SetLastError(ERROR_ACCESS_DENIED);
 		return false;

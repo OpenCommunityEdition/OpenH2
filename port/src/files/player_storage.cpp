@@ -310,9 +310,45 @@ bool player_profile_exists(char const *path)
 	return exists;
 }
 
+#ifndef OPENH2_VERIFY_SEP27
+/* TU keeps the campaign in a companion file in the profile directory.
+   Use its spelling on the virtual drive and the same flat ID on disk. */
+static char *auxilary_path(char const *path)
+{
+	if (!path || SDL_strncasecmp(path, "u:\\", 3) || SDL_strlen(path + 3) != k_id_length + sizeof("\\auxilary.bin") - 1 ||
+		SDL_strcasecmp(path + 3 + k_id_length, "\\auxilary.bin"))
+		return NULL;
+	char *name = save_path(path + 3, "name");
+	char *record = save_path(path + 3, "profile");
+	bool published = name && record && private_file_exists(name) && private_file_exists(record);
+	SDL_free(record);
+	SDL_free(name);
+	return published ? save_path(path + 3, "auxilary.bin") : NULL;
+}
+
+FILE *player_auxilary_open(char const *path, unsigned long *size)
+{
+	char *name = auxilary_path(path);
+	FILE *file = name ? private_file_open_read(name, size) : NULL;
+	SDL_free(name);
+	return file;
+}
+#endif
+
 namespace xbox
 {
 #ifndef OPENH2_VERIFY_SEP27
+unsigned long GetFileAttributes(char const *path)
+{
+	c_dvd_lock lock;
+	char *name = auxilary_path(path);
+	bool exists = name && private_file_exists(name);
+	SDL_free(name);
+	if (!exists)
+		SetLastError(ERROR_FILE_NOT_FOUND);
+	return exists ? FILE_ATTRIBUTE_NORMAL : (unsigned long)NONE;
+}
+
 bool read_game_variant_metadata_image(unsigned char (&image)[4096])
 {
 	/* The retail executable contains one exact copy of the TU dashboard image. */

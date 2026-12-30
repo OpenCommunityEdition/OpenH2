@@ -37,6 +37,7 @@ extern bool utility_font_directory;
 bool private_directory_valid(char const *directory);
 bool private_file_exists(char const *name);
 FILE *private_file_open_read(char const *name);
+FILE *private_file_open_read(char const *name, unsigned long *size);
 FILE *private_file_lock(char const *name);
 FILE *private_file_create(char const *name);
 FILE *private_file_open_for_delete(char const *name);
