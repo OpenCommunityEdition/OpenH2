@@ -9,7 +9,9 @@
 #include "xbox/font_files.h"
 #include "input/input.h"
 #include "saved_games/player_profile.h"
+#include "saved_games/game_state.h"
 #include "saved_games/game_state_xbox.h"
+#include "game/game_options.h"
 #include "saved_games/saved_game_files_async_windows.h"
 #include "text/unicode.h"
 #include "files/utility_drive.h"
@@ -877,12 +879,67 @@ static void check_tracked_profile(s_player_profile const &expected)
 	CHECK(g_saved_game_files_globals.cached_saved_game_files.empty());
 }
 
+static void check_campaign_header(long index, long other, bool valid)
+{
+	static_assert(sizeof(game_state_header) == 0x1288 && k_game_state_file_size == 0x3FE000);
+	CHECK(game_state_persistent_storage_exists(index) && !game_state_persistent_storage_exists(other));
+	c_static_string<256> path;
+	CHECK(saved_game_file_get_auxilary_file_path(index, &path));
+	HANDLE file = CreateFileA(path, GENERIC_READ, 0, NULL, OPEN_ALWAYS, 0, NULL);
+	CHECK(file != INVALID_HANDLE_VALUE);
+	unsigned long written;
+	CHECK(!SetEndOfFile(file) && !WriteFile(file, "x", 1, &written, NULL) && !written);
+	CHECK(!FlushFileBuffers(file) && CloseHandle(file));
+
+	byte header[k_maximum_game_state_header_size] = {};
+	s_saved_game_io_completion read = {};
+
+	CHECK(game_state_read_persistent_storage_header_nonblocking(other, header, &read));
+	async_yield_until_done(&read.done, false);
+	CHECK(!read.success && !read.progress && !retries && !game_state_persistent_storage_exists(other));
+
+	/* Cancel between the header and body, then reopen the same record. */
+	pause_worker_on(_async_completion_retry);
+	CHECK(game_state_read_persistent_storage_header_nonblocking(index, header, &read));
+	CHECK(SDL_WaitSemaphoreTimeout(paused, 5000) && !read.done && !read.success);
+	CHECK(read.progress > 0 && read.progress < 1);
+	read.cancel = true;
+	SDL_SignalSemaphore(resume_worker);
+	async_yield_until_done(&read.done, false);
+	dispose_worker_pause();
+	CHECK(!read.success && retries == 1);
+	retries = 0;
+
+	SDL_memset(header, 0, sizeof(header));
+	CHECK(game_state_read_persistent_storage_header_nonblocking(index, header, &read));
+	async_yield_until_done(&read.done, false);
+	CHECK(read.success == valid && read.progress == 1.0f && read.error == _saved_game_file_error_unknown);
+	/* TU yields once for the header and after each chunk of the body. */
+	long chunk = async_get_buffer_size();
+	CHECK(chunk == 0x8000 && retries == 1 + (k_game_state_file_size - sizeof(game_state_header) + chunk - 1) / chunk);
+	retries = 0;
+	for (long i = 0; i < k_maximum_game_state_header_size; i++)
+		CHECK(header[i] == (i < sizeof(game_state_header) ? 0x51 : 0));
+
+	/* The native snapshot reads the header and body into one staging buffer. */
+	static byte buffer[k_game_state_file_size];
+	CHECK(saved_game_file_read_auxilary_data_nonblocking(index, buffer, sizeof(game_state_header),
+		buffer + sizeof(game_state_header), sizeof(buffer) - sizeof(game_state_header), &read));
+	async_yield_until_done(&read.done, false);
+	CHECK(read.success == valid && read.progress == 1.0f && retries == 2);
+	retries = 0;
+	if (valid)
+		CHECK(!SDL_memcmp(header, buffer, sizeof(game_state_header)) && buffer[sizeof(buffer) - 1] == 0x62);
+}
+
 static void check_preferred_profiles(char const *operation)
 {
 	bool missing = !SDL_strcmp(operation, "select-missing");
 	bool corrupt = !SDL_strcmp(operation, "select-corrupt");
 	bool save_names = !SDL_strcmp(operation, "create-other");
-	CHECK(save_names || missing || corrupt || !SDL_strcmp(operation, "select"));
+	bool campaign = !SDL_strcmp(operation, "select-campaign");
+	bool damaged = !SDL_strcmp(operation, "select-damaged-campaign");
+	CHECK(campaign || damaged || save_names || missing || corrupt || !SDL_strcmp(operation, "select"));
 	global_preferences_initialize();
 	if (save_names)
 	{
@@ -906,6 +963,8 @@ static void check_preferred_profiles(char const *operation)
 	CHECK(!expected_storage_error && (first == NONE) == missing);
 	global_preferences_get_last_used_player_profile(_controller1, &second);
 	CHECK(second != NONE && first != second);
+	if (campaign || damaged)
+		check_campaign_header(first, second, campaign);
 
 	allow_sound_idle = true;
 	s_player_profile other = {};

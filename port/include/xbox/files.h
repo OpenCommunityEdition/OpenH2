@@ -54,7 +54,7 @@ namespace xbox
 	inline auto const CreateFile = CreateFileA;
 	BOOL CreateDirectoryA(char const *path, void *security);
 	BOOL DeleteFileA(char const *path);
-	/* Persistent save discovery remains a separate game link dependency. */
+	/* TU checks for campaign data alongside the selected profile. */
 	unsigned long GetFileAttributes(char const *path);
 	BOOL SetEndOfFile(HANDLE handle);
 	BOOL WriteFile(HANDLE handle, void const *buffer, unsigned long count, unsigned long *bytes_written, void *overlapped);

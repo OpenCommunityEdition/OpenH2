@@ -405,6 +405,11 @@ static FILE *measure_file(FILE *file, unsigned long *size)
 	return file;
 }
 
+FILE *private_file_open_read(char const *name, unsigned long *size)
+{
+	return measure_file(private_file_open_read(name), size);
+}
+
 /* Only the slot number enters a host path. Keep each file locked until
    unmount, including between the worker's copy and the header read. */
 bool utility_font_prepare(long index, char const *name, unsigned long capacity)

@@ -21,6 +21,7 @@ void player_storage_unmount(void);
 bool player_profile_exists(char const *path);
 bool player_profile_create(char const *path);
 #ifndef OPENH2_VERIFY_SEP27
+FILE *player_auxilary_open(char const *path, unsigned long *size);
 bool player_profile_delete(char const *path, wchar_t const *name, bool (*verify)(FILE *, void const *, wchar_t const *));
 #endif
 e_player_profile_write_result player_profile_publish(char const *path, void const *data, size_t size,

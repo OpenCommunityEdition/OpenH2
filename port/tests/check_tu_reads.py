@@ -380,6 +380,22 @@ def check_profile_io(exe, image):
 
         run("create-other")
         run("select")
+
+        campaign = profile.with_suffix(".auxilary.bin")
+        body = b"\x51" * 0x1288 + b"\x62" * (0x3FE000 - 0x1288)
+        key = (Path(temp) / "preferences.key").read_bytes()
+        record = body + hmac.digest(key, body, "sha256")[:20]
+        for operation, content in (
+            ("select-damaged-campaign", record[:-1]),
+            ("select-damaged-campaign", record[:-21] + b"\0" + record[-20:]),
+            ("select-campaign", record),
+        ):
+            campaign.write_bytes(content)
+            run(operation)
+            if campaign.read_bytes() != content or list(Path(temp).glob("*.auxilary.bin")) != [campaign]:
+                raise ValueError("campaign read changed player storage")
+        campaign.unlink()
+        print("Verified TU campaign header, cancellation, full read and damaged body")
         profile.write_bytes(after[:-1])
         run("select-corrupt")
         run("delete-damaged")
