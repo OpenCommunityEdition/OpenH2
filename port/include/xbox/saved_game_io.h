@@ -1,0 +1,19 @@
+#ifndef __XBOX_SAVED_GAME_IO_H__
+#define __XBOX_SAVED_GAME_IO_H__
+#pragma once
+
+#include "cseries/cseries.h"
+
+struct s_mini_saved_game_io_completion;
+
+#ifndef OPENH2_VERIFY_SEP27
+wchar_t const *saved_game_get_profile_prefix(e_language language);
+#endif
+
+bool is_player_profile_path(char const *path);
+void saved_game_read_profile(char const *path, void *data, long size, bool non_roamable,
+	s_mini_saved_game_io_completion *completion);
+void saved_game_write_profile(char const *path, void const *data, long size, bool non_roamable,
+	s_mini_saved_game_io_completion *completion);
+
+#endif

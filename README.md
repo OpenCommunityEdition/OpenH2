@@ -60,7 +60,7 @@ The native game still cannot link. The first interactive menu is planned for M3.
 
 ### Native compilation
 
-The [Windows and Linux builds](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52729852001)
+The [Windows and Linux builds](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52741024184)
 attempt to compile all [810 TU 1.5 Debug source files](config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json).
 Only complete x86 objects count. Host services, isolated tests and replacements
 contribute nothing to these totals. The [link reports](docs/m2-integration.md#reading-the-native-report) list missing definitions.
@@ -68,8 +68,8 @@ The percentages measure compilation only.
 
 | Target | Source files compiled | % | Files | Blocked |
 | --- | --- | ---: | ---: | ---: |
-| Windows x86 | `███████████████░░░░░` | 77.90% | 631 / 810 | 179 |
-| Linux x86 | `██████████████░░░░░░` | 74.94% | 607 / 810 | 203 |
+| Windows x86 | `███████████████░░░░░` | 78.02% | 632 / 810 | 178 |
+| Linux x86 | `███████████████░░░░░` | 75.06% | 608 / 810 | 202 |
 
 <details>
 <summary>Progress by source folder</summary>
@@ -110,7 +110,7 @@ The percentages measure compilation only.
 | `physics` | `██████░░░░░░░░░░░░░░` | 15 / 45 | `██████░░░░░░░░░░░░░░` | 15 / 45 |
 | `rasterizer` | `████░░░░░░░░░░░░░░░░` | 11 / 54 | `████░░░░░░░░░░░░░░░░` | 11 / 54 |
 | `render` | `████████████░░░░░░░░` | 16 / 25 | `████████████░░░░░░░░` | 15 / 25 |
-| `saved_games` | `█████████████████░░░` | 7 / 8 | `███████████████░░░░░` | 6 / 8 |
+| `saved_games` | `████████████████████` | 8 / 8 | `█████████████████░░░` | 7 / 8 |
 | `scenario` | `████████████████░░░░` | 4 / 5 | `████████████████░░░░` | 4 / 5 |
 | `shaders` | `████████████████████` | 2 / 2 | `████████████████████` | 2 / 2 |
 | `shell` | `█████████████░░░░░░░` | 2 / 3 | `█████████████░░░░░░░` | 2 / 3 |
