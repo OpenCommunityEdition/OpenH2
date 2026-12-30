@@ -47,7 +47,13 @@ void check_map_slots(bool mounted)
 		}
 		CHECK(file_handle_is_valid(file) == !SDL_getenv("OPENH2_TEST_NO_UTILITY"));
 		if (file_handle_is_valid(file))
+		{
 			CHECK(GetFileSize(file.handle, NULL) == cached_map_file_get_size(i));
+			char path[32];
+			cached_map_file_get_path(i, path, NUMBEROF(path));
+			CHECK(CreateFileA(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS,
+				FILE_FLAG_NO_BUFFERING, NULL) == INVALID_HANDLE_VALUE);
+		}
 		CHECK(cache_map_file_is_loaded(i) == (expected && expected[i] == '1'));
 	}
 }

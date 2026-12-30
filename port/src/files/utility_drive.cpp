@@ -26,6 +26,12 @@
 
 /* ---------- types */
 
+struct s_temporary_map
+{
+	FILE *file;
+	bool busy;
+};
+
 enum e_private_file_access
 {
 	_open_read_only,
@@ -41,12 +47,24 @@ static char *root;
 static FILE *drive_lock;
 static bool secondary_mounted;
 static s_utility_slot map_files[k_utility_slot_count];
+static s_temporary_map temporary_maps[k_utility_slot_count];
 s_utility_font utility_fonts[k_utility_font_slot_count];
 bool utility_font_directory;
 
 /* ---------- private code */
 
-/* sep27 also removes obsolete slots through 019 on both drives.
+static FILE *temporary_file(void)
+{
+#ifdef _WIN32
+	FILE *file = NULL;
+	tmpfile_s(&file);
+	return file;
+#else
+	return tmpfile();
+#endif
+}
+
+/* TU and sep27 also remove obsolete slots through 019 on both drives.
    Generate flat host names so guest input never provides a directory. */
 static char *utility_path(char const *path)
 {
@@ -252,8 +270,14 @@ bool private_directory_valid(char const *directory)
 
 bool utility_drives_mount(char const *directory, s_utility_slot const (&slots)[k_utility_slot_count])
 {
-	if (root || !dvd_file_count() || !directory || !directory[0])
+	if (root || map_files[0].path[0] || !dvd_file_count())
 		return false;
+	if (!directory || !directory[0])
+	{
+		/* Temporary slots belong to this disc mount, including between opens. */
+		SDL_memcpy(map_files, slots, sizeof(map_files));
+		return true;
+	}
 	if (!private_directory_valid(directory))
 		return SDL_SetError("Expected a private utility directory");
 
@@ -297,6 +321,13 @@ void utility_drives_unmount(void)
 			fclose(font.file);
 		font = {};
 	}
+	for (s_temporary_map &map : temporary_maps)
+	{
+		if (map.file)
+			fclose(map.file);
+		map = {};
+	}
+	SDL_memset(map_files, 0, sizeof(map_files));
 	secondary_mounted = false;
 	if (drive_lock)
 		fclose(drive_lock);
@@ -357,17 +388,7 @@ bool utility_font_prepare(long index, char const *name, unsigned long capacity)
 		return SDL_SetError("Invalid name or duplicate font slot %ld", index);
 	char leaf[32];
 	SDL_snprintf(leaf, sizeof(leaf), "z-font%02ld.dat", index);
-	FILE *file = NULL;
-	if (root)
-		file = open_utility_file(leaf, _open_always);
-	else
-	{
-#ifdef _WIN32
-		tmpfile_s(&file);
-#else
-		file = tmpfile();
-#endif
-	}
+	FILE *file = root ? open_utility_file(leaf, _open_always) : temporary_file();
 	font.file = measure_file(file, &font.size);
 	if (!font.file)
 		return SDL_SetError("Cannot open %s", leaf);
@@ -427,28 +448,79 @@ FILE *utility_game_state_open(char const *path, unsigned long *capacity, unsigne
 	return file;
 }
 
+static long utility_map_index(char const *path)
+{
+	if (path && SDL_strlen(path) == 15 && path[1] == ':' && (path[2] == '\\' || path[2] == '/'))
+	{
+		for (long i = 0; i < k_utility_slot_count; i++)
+		{
+			s_utility_slot const &slot = map_files[i];
+			if (slot.path[0] && slot.path[0] == SDL_tolower(path[0]) && !SDL_strcasecmp(slot.path + 3, path + 3))
+				return i;
+		}
+	}
+	return -1;
+}
+
 FILE *utility_file_open(char const *path, unsigned long *capacity, unsigned long *size)
 {
+	long index = utility_map_index(path);
+	if (index < 0)
+		return NULL;
+	*capacity = map_files[index].capacity;
+	if (!root)
+	{
+		s_temporary_map &map = temporary_maps[index];
+		if (map.busy)
+			return NULL;
+		map.file = measure_file(map.file ? map.file : temporary_file(), size);
+		map.busy = map.file != NULL;
+		return map.file;
+	}
+
 	char *name = utility_path(path);
 	if (!name)
 		return NULL;
-
-	FILE *file = NULL;
-	for (s_utility_slot const &slot : map_files)
-	{
-		if (slot.path[0] == SDL_tolower(path[0]) && !SDL_strcasecmp(slot.path + 3, path + 3))
-		{
-			*capacity = slot.capacity;
-			file = open_private_file(name, _open_always);
-			break;
-		}
-	}
+	FILE *file = open_private_file(name, _open_always);
 	SDL_free(name);
 	return measure_file(file, size);
 }
 
+bool utility_file_close(FILE *file)
+{
+	if (!root)
+	{
+		for (s_temporary_map &map : temporary_maps)
+		{
+			if (map.file == file)
+			{
+				map.busy = false;
+				if (!fseek(file, 0, SEEK_SET))
+					return true;
+				fclose(file);
+				map.file = NULL;
+				return false;
+			}
+		}
+	}
+	return !fclose(file);
+}
+
 bool utility_file_delete(char const *path)
 {
+	if (!root)
+	{
+		long index = utility_map_index(path);
+		if (index < 0)
+			return false;
+		s_temporary_map &map = temporary_maps[index];
+		if (!map.file || map.busy)
+			return false;
+		bool deleted = !fclose(map.file);
+		map.file = NULL;
+		return deleted;
+	}
+
 	char *name = utility_path(path);
 	if (!name)
 		return false;

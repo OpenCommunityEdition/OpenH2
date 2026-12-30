@@ -314,8 +314,8 @@ with the real cache, clock and device before accepting [audio output](m0-mcpx.md
 Run `python port/build.py game --report-only --check-release`. The
 [entry test](../port/tests/tu_entry.cpp) uses the original `cseries_initialize`
 to request threads, initialize profiling, turn off profiling and request
-the secondary drive. Without a utility directory the mount fails and
-startup continues. On a normal shutdown `cseries_dispose` releases
+the secondary drive. Without a utility directory the secondary mount fails.
+Startup continues with temporary font files and map slots. On a normal shutdown `cseries_dispose` releases
 exit-only tracking in Debug and calls the empty thread disposal hook after runtime disposal.
 
 The [console constants](../port/include/xbox/tu_cseries.h) follow a local
@@ -351,8 +351,8 @@ for the next launch to check.
 | Throw in the loop with `g_catch_exceptions` off | The exception propagates without a halt, stage pop, release or exit. The caller drains the worker, unmounts storage and releases runtime state, the outstanding stage and the reservation before launching again. |
 | Repeat normally after each case | The title, call order, code mapping and memory protections are checked again. Twelve launches reach the successful exit observer. |
 
-The [shell test](../port/tests/tu_shell_calls.h) flushes preferences in
-the `tag_files_open` observer after font startup. It queues a callback
+The [shell test](../port/tests/tu_shell_calls.h) calls the original
+`tag_files_open` after font startup, flushes preferences and queues a callback
 followed by a text read. The callback waits for `errors_dispose`, a
 readiness rejection or the selected fault. It then checks that the disc
 and the same runtime buffer are still available. On normal exit font
@@ -627,6 +627,31 @@ checks completion before freeing the pages. The [Debug test](../port/tests/tu_de
 checks tracked memory through restart and interrupted launches. Both
 tests isolate the original TU cache functions from drawing. Fallback
 glyphs, hardware text and a visible menu still need integration.
+
+### TU tag file startup and shutdown
+
+Run `python port/build.py game --report-only --check-release`. Between font
+and animation startup the [shell](../versions/02.09.27.09809_TU1.5/source/shell/shell.cpp#L66-L71)
+calls [`tag_files_open`](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L705-L715).
+[`cache_files_initialize`](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L265-L286)
+checks the language and build before opening two slots on `Z:` and four
+on `N:`. The [shell test](../port/tests/tu_shell_calls.h) checks their sizes,
+exclusive access and idle copy state. On a warm launch TU reports each
+remaining empty header. With generated headers for both shared maps and
+the main menu, only the last three slots should produce that message.
+
+Without a utility directory the [utility drive](../port/src/files/utility_drive.cpp)
+keeps temporary slots for one disc mount. Closing and reopening a slot
+preserves its contents until deletion or unmount. This leaves the disc
+read-only and does not enable persistent preferences or player storage.
+A configured directory that fails to mount still stops startup.
+
+`tag_files_close` checks that no map is active. The handles belong to the
+mount. The test checks that they expire at unmount on normal exit and
+after interrupted launches, including caller cleanup after a propagated
+exception. The shell test uses the TU startup routines. Separate
+[slot and copy tests](m2-file-reads.md#tu-persistent-slots) exercise
+the full cache file module. Finding the menu header does not start the menu.
 
 ### Updating the progress tables
 

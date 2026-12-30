@@ -117,7 +117,7 @@ HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share_m
 		}
 		HANDLE handle = add_file(NULL, cache, capacity, size, false, type);
 		if (handle == INVALID_HANDLE_VALUE)
-			fclose(cache);
+			utility_file_close(cache);
 		return handle;
 	}
 	if (path && !SDL_strncasecmp(path, "z:\\fonts\\", 9))
@@ -243,7 +243,7 @@ BOOL CloseHandle(HANDLE handle)
 				entry->font->failed = entry->failed;
 			}
 			else if (entry->cache)
-				success = !fclose(entry->cache);
+				success = utility_file_close(entry->cache);
 			SDL_free(entry);
 			if (!success)
 				SetLastError(ERROR_WRITE_FAULT);

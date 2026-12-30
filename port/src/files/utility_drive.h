@@ -6,7 +6,7 @@
 
 /* ---------- types */
 
-/* Paths and capacities come from sep27's map file table. */
+/* Paths and capacities follow the TU and sep27 map file tables. */
 enum { k_utility_slot_count = 6 };
 
 struct s_utility_slot
@@ -15,7 +15,7 @@ struct s_utility_slot
 	unsigned long capacity;
 };
 
-/* One table and the ten possible files in sep27's font group. */
+/* One table and the ten possible files in the TU and sep27 font groups. */
 enum { k_utility_font_slot_count = 11 };
 
 struct s_utility_font
@@ -43,12 +43,13 @@ bool private_file_publish(char const *name, void const *data, size_t size, bool 
 bool private_disk_space(char const *directory, unsigned long *cluster_size, unsigned long long *available,
 	unsigned long long *total, unsigned long long *free_bytes);
 
-/* Supply an existing private directory for this DVD before starting I/O. */
+/* An empty directory name selects temporary map slots without persistent storage. */
 bool utility_drives_mount(char const *directory, s_utility_slot const (&slots)[k_utility_slot_count]);
 bool XMountSecondaryUtilityDrive(void);
 bool utility_saved_games_directory(char const *path);
 void utility_drives_unmount(void);
 FILE *utility_file_open(char const *path, unsigned long *capacity, unsigned long *size);
+bool utility_file_close(FILE *file);
 FILE *utility_game_state_open(char const *path, unsigned long *capacity, unsigned long *size);
 FILE *utility_preferences_open(unsigned long *size);
 bool utility_font_prepare(long index, char const *name, unsigned long capacity);

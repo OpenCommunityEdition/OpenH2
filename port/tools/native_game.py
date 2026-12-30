@@ -17,7 +17,7 @@ from boot_symbols import (CONFIGURATION, ENTRY, ROOT, TARGET, WINDOWS, check_mac
 from check_x86 import check_image, compiler, tu_section, xbox_cpp_flags
 from libraries import BUILD, make
 from native_sources import (ASYNC, ASYNC_HELPERS, HOST, MANIFEST, PORT, SOURCE, TU_SOURCE, cache_startup,
-                            file_paths, functions, input_startup, queue, saved_game_files, saved_game_io, unicode_strings,
+                            file_paths, functions, input_startup, map_startup_functions, queue, saved_game_files, saved_game_io, unicode_strings,
                             section, sound_startup)
 
 
@@ -294,7 +294,6 @@ def check_tu_variants(directory, cpp, unicode_object):
 
 
 def tu_reads():
-    cache = "cache/cache_files.cpp"
     return "\n".join([
         tu_section("shell/shell.h", "#define BUILD_NUMBER", "\n"),
         "#ifdef DEBUG",
@@ -309,13 +308,24 @@ def tu_reads():
         '#pragma pop_macro("strcmp")', "#endif",
         *functions(CSERIES, "csstrnzcpy csstrnlen csstrnzcat csstricmp csstrnlwr csstrtok csnzprintf cvsnzprintf", root=TU_SOURCE),
         "#undef THIS_FILE",
-        tu_section("tag_files/tag_files.cpp", "#define THIS_FILE", "\n"),
-        tu_section("tag_files/tag_files.cpp", "char const *tag_name_strip_path("),
-        "#undef THIS_FILE",
         # Only the layout checks need the private task types. Link their actual callbacks.
         tu_section(ASYNC_HELPERS, "struct s_read_position_task", "\n};"),
         tu_section(ASYNC_HELPERS, "enum e_copy_position_state", "\n};"),
         tu_section(ASYNC_HELPERS, "struct s_copy_position_task", "\n};"),
+        tu_tag_files(startup_only=False),
+    ])
+
+
+def tu_tag_files(*, startup_only):
+    cache = "cache/cache_files.cpp"
+    maps = "cache/cache_files_windows.cpp"
+    # The shell test stops before map copies request textures and network services.
+    windows = ([tu_section(maps, "/* ---------- headers */", "static s_cache_file_copy_globals cache_file_copy_globals;"),
+                *map_startup_functions(TU_SOURCE)] if startup_only else ['#include "cache/cache_files_windows.cpp"'])
+    return "\n".join([
+        tu_section("tag_files/tag_files.cpp", "#define THIS_FILE", "\n"),
+        tu_section("tag_files/tag_files.cpp", "char const *tag_name_strip_path("),
+        "#undef THIS_FILE",
         tu_section(cache, "#define THIS_FILE", "\n"),
         tu_section(cache, "enum\n{\n\tk_cache_file_structure_bsp_header_signature", "\n};"),
         *functions(cache, "cache_file_offset_get_bits cache_file_offset_set_bits cache_file_offset_get_shared_type "
@@ -324,10 +334,10 @@ def tu_reads():
         tu_section(cache, "bool cache_file_header_verify("),
         "#undef THIS_FILE",
         tu_section(cache, "unsigned long compute_realtime_checksum("),
-        '#include "cache/cache_files_windows.cpp"',
-        *functions("cache/cache_file_dynamic.cpp", "dynamic_cache_file_initialize dynamic_cache_file_dispose", root=TU_SOURCE),
-        *functions(cache, "tag_files_open tag_files_close", root=TU_SOURCE),
+        *windows,
         "#undef THIS_FILE",
+        '#include "cache/cache_file_dynamic.cpp"',
+        *functions(cache, "tag_files_open tag_files_close", root=TU_SOURCE),
     ])
 
 
@@ -465,9 +475,11 @@ def tu_launch_environment(folder, *, partial=False):
                                    (b"one", font_file(10, 0)), (b"two", font_file(11, 1))]))
     else:
         image.write_bytes(font_image())
-    return dict(os.environ, OPENH2_RETAIL_ISO=str(image), OPENH2_UTILITY_ROOT=str(folder),
-                OPENH2_PLAYER_ROOT=str(folder), OPENH2_LAUNCH_TITLE="",
-                OPENH2_TEST_TU_FONTS="partial" if partial else "full")
+    env = dict(os.environ, OPENH2_RETAIL_ISO=str(image), OPENH2_UTILITY_ROOT=str(folder),
+               OPENH2_PLAYER_ROOT=str(folder), OPENH2_LAUNCH_TITLE="",
+               OPENH2_TEST_TU_FONTS="partial" if partial else "full", OPENH2_TEST_MAP_SLOTS="000000")
+    env.pop("OPENH2_TEST_NO_UTILITY", None)
+    return env
 
 
 def check_tu_debug_memory(directory, compiled, cpp, sdl, library, unicode_object):
@@ -486,7 +498,7 @@ def check_tu_debug_memory(directory, compiled, cpp, sdl, library, unicode_object
     subprocess.run([*cpp, "-I", directory, "-I", PORT / "src", "-I", sdl / "include", "-c",
                     PORT / "tests/tu_debug_memory.cpp", "-o", test], check=True)
     subprocess.run([*link_command(), *(compiled[p] for p in paths), directory / "restart_entry.o",
-                    directory / "shell_threads.o", system, test, unicode_object, library, "-o", exe], check=True)
+                    directory / "shell_threads.o", directory / "entry_maps.o", system, test, unicode_object, library, "-o", exe], check=True)
     check_image(exe, sys.platform)
     with tempfile.TemporaryDirectory() as temp:
         env = tu_launch_environment(Path(temp))
@@ -522,6 +534,7 @@ def tu_voice_memory():
 def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, release):
     sys.path.insert(0, str(PORT / "tests"))
     from font_files import check_copies, check_warm_copies
+    from tag_files import check_slot_headers
 
     paths = ["cache/physical_memory_map.cpp", *TU_MEMORY]
     (directory / "tu_memcpy.inc").write_text("\n".join([
@@ -585,8 +598,11 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, relea
         "#undef THIS_FILE",
         tu_section("cache/cache_files.cpp", "char const *cache_files_map_directory("),
     ]), encoding="utf-8")
+    (directory / "entry_maps.inc").write_text(tu_tag_files(startup_only=True), encoding="utf-8")
     exe = directory / ("tu_entry.exe" if WINDOWS else "tu_entry")
     entry_test = [*cpp, "-I", directory, "-I", PORT / "src", "-I", sdl / "include"]
+    subprocess.run([*entry_test, "-Dtag_files_open=host_tag_files_open", "-Dtag_files_close=host_tag_files_close",
+                    "-c", PORT / "tests/tag_files.cpp", "-o", directory / "entry_maps.o"], check=True)
     subprocess.run([*entry_test, "-c", PORT / "tests/tu_entry.cpp",
                     "-o", directory / "tu_entry.o"], check=True)
     # Only the standalone entry test injects allocator failures. Keep the original system allocator behind it.
@@ -594,7 +610,7 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, relea
     subprocess.run([*cpp, "-Dsystem_malloc=entry_system_malloc", "-Dsystem_free=entry_system_free",
                     "-c", TU_SOURCE / memory, "-o", directory / "entry_memory.o"], check=True)
     subprocess.run([*link_command(), *(compiled[p] for p in paths if p != memory), "entry_memory.o",
-                    "tu_entry.o", "shell_threads.o",
+                    "tu_entry.o", "shell_threads.o", "entry_maps.o",
                     unicode_object, library, "-o", exe],
                    cwd=directory, check=True)
     check_image(exe, sys.platform)
@@ -611,15 +627,19 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, relea
 
     for mode, title in (("normal", ""), ("normal", "XDEMOS"), ("reject", "xdemos"), ("fault", "")):
         partial = mode == "normal" and not title
-        env = tu_launch_environment(directory / (mode + title), partial=partial)
-        if partial:
-            env.update(OPENH2_UTILITY_ROOT="", OPENH2_PLAYER_ROOT="")
-        env.update(OPENH2_TEST_ENTRY=mode, OPENH2_LAUNCH_TITLE=title)
-        launch(env)
-        if mode == "normal" and not partial:
-            env["OPENH2_TEST_TU_FONTS"] = "warm"
-            check_warm_copies(Path(env["OPENH2_RETAIL_ISO"]), Path(env["OPENH2_UTILITY_ROOT"]),
-                              lambda: launch(env), "_jpn")
+        # Keep only the small alternate disc for the later restart test.
+        with tempfile.TemporaryDirectory() as temp:
+            env = tu_launch_environment(directory / "normal" if partial else Path(temp), partial=partial)
+            if partial:
+                env.update(OPENH2_UTILITY_ROOT="", OPENH2_PLAYER_ROOT="")
+            env.update(OPENH2_TEST_ENTRY=mode, OPENH2_LAUNCH_TITLE=title)
+            launch(env)
+            if mode == "normal" and not partial:
+                env["OPENH2_TEST_TU_FONTS"] = "warm"
+                image = Path(env["OPENH2_RETAIL_ISO"])
+                check_warm_copies(image, Path(temp), lambda: launch(env), "_jpn")
+                check_slot_headers(Path(temp), image, lambda slots: launch(dict(env, OPENH2_TEST_MAP_SLOTS=slots)))
+    print("Verified TU tag file startup with temporary, cold and warm map slots")
     for index in range(1, 7):
         env = tu_launch_environment(directory / f"font-{index}")
         launch(dict(env, OPENH2_TEST_ENTRY=f"font-{index}"))
@@ -640,7 +660,7 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, relea
                     "-o", directory / "voice.o"], check=True)
     paths.extend([XMEM, "memory/memory_pool.cpp", "cache/texture_cache.cpp"])
     subprocess.run([*link_command(), *(compiled[p] for p in paths if p != ENTRY),
-                    "voice.o", "restart_entry.o", "restart.o", "shell_threads.o", unicode_object,
+                    "voice.o", "restart_entry.o", "restart.o", "shell_threads.o", "entry_maps.o", unicode_object,
                     library, "-o", restart], cwd=directory, check=True)
     check_image(restart, sys.platform)
     if release:
@@ -651,16 +671,17 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, relea
                 "initial physical allocation failed" not in failure.stderr):
             raise ValueError(f"Unexpected TU reservation failure: {failure}")
         print("Verified Release termination before shell startup with the occupied page intact")
-    env = tu_launch_environment(directory / "remount")
-    env["OPENH2_TEST_PARTIAL_ISO"] = str(directory / "normal" / "fixture.iso")
-    if "OPENH2_TEST_ISO" in os.environ:
-        env["OPENH2_TEST_TU_FONTS"] = "retail"
-        env["OPENH2_RETAIL_ISO"] = str(Path(os.environ["OPENH2_TEST_ISO"]).resolve())
-    result = subprocess.run([restart], env=env, cwd=directory, timeout=20, check=True,
-                            stdout=subprocess.PIPE, text=True)
-    if result.stdout.splitlines() != ["TU system_exit verified"] * 12 + ["TU restart verified"]:
-        raise ValueError("unexpected TU restart or exit sequence")
-    check_copies(Path(env["OPENH2_RETAIL_ISO"]), directory / "remount", "_jpn")
+    with tempfile.TemporaryDirectory() as temp:
+        env = tu_launch_environment(Path(temp))
+        env["OPENH2_TEST_PARTIAL_ISO"] = str(directory / "normal" / "fixture.iso")
+        if "OPENH2_TEST_ISO" in os.environ:
+            env["OPENH2_TEST_TU_FONTS"] = "retail"
+            env["OPENH2_RETAIL_ISO"] = str(Path(os.environ["OPENH2_TEST_ISO"]).resolve())
+        result = subprocess.run([restart], env=env, cwd=directory, timeout=20, check=True,
+                                stdout=subprocess.PIPE, text=True)
+        if result.stdout.splitlines() != ["TU system_exit verified"] * 12 + ["TU restart verified"]:
+            raise ValueError("unexpected TU restart or exit sequence")
+        check_copies(Path(env["OPENH2_RETAIL_ISO"]), Path(temp), "_jpn")
     print("Verified TU font selection, duplicate IDs, fallback and utility copies across restart")
     print("Verified TU voice memory and floating-point state across map modes")
     print("Verified TU worker shutdown and restart after rejection, startup, loop and disposal faults and propagated exception")
@@ -714,7 +735,7 @@ def compile_game(directory, units, files, sdl, vulkan, verify_sep27, *, release=
     if not WINDOWS:
         flags["tiff"] += ["-I", PORT / "include/linux"]
     if verify_sep27:
-        # The verification target uses the earlier signature interface.
+        # The verification target uses the earlier signature interface and unmounted cache behaviour.
         flags["storage_host"] = [*native, "-DOPENH2_VERIFY_SEP27"]
         check_abi(directory, flags)
     else:
@@ -740,7 +761,7 @@ def compile_game(directory, units, files, sdl, vulkan, verify_sep27, *, release=
                     LANGUAGE: "queue", SOUND: "startup", UNICODE: "startup",
                     PLAYER_STORAGE: "storage", SAVED_IO: "startup",
                     PREINITIALIZE: "cpp", PRECISION: "cpp"}.get(path, "native")
-            if verify_sep27 and path == SIGNATURE:
+            if verify_sep27 and path in (SIGNATURE, SHELL_STORAGE):
                 kind = "storage_host"
         result = subprocess.run([*flags[kind], "-c", source, "-o", target], capture_output=True,
                                 text=True, errors="replace")

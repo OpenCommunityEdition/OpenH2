@@ -1,4 +1,4 @@
-"""Exercise persistent slot discovery through the sep27 shell."""
+"""Exercise persistent slot discovery through the TU and sep27 shells."""
 
 import tempfile
 from pathlib import Path
@@ -6,6 +6,32 @@ from pathlib import Path
 from font_files import font_image
 from retail_inventory import disc_files, read_at
 from test_retail_inventory import SECTOR
+
+
+def check_slot_headers(storage, image, start, campaign=False):
+    names = {0: "shared", 1: "single_player_shared", 2: "mainmenu"}
+    if campaign:
+        names[4] = "test"
+    headers = {}
+    with image.open("rb") as stream:
+        files = disc_files(stream, image.stat().st_size)[1]
+        for i, name in names.items():
+            path = f"maps/{name}.map"
+            header = bytearray(read_at(stream, files[path][0], SECTOR))
+            # The copy path records the canonical DVD path in the slot.
+            header[0x20:0x120] = ("d:\\" + path.replace("/", "\\")).encode().ljust(256, b"\0")
+            slot = storage / f"{'z' if i < 2 else 'n'}-cache{i:03d}.map"
+            if slot.is_symlink() or slot.resolve().parent != storage.resolve():
+                raise ValueError("Expected a private map slot")
+            with slot.open("r+b") as target:
+                target.write(header)
+            headers[slot] = header
+    start("111010" if campaign else "111000")
+    for slot, header in headers.items():
+        with slot.open("rb") as stream:
+            if stream.read(SECTOR) != header:
+                raise ValueError(f"Warm startup rewrote {slot.name}")
+    return headers
 
 
 def check_tag_files(run, directory, env, retail):
@@ -21,26 +47,7 @@ def check_tag_files(run, directory, env, retail):
 
             # Let the shell size the files and save the actual language and build.
             run(dict(env, OPENH2_TEST_MAP_SAVE="1"), storage=storage, image=image)
-            names = {0: "shared", 1: "single_player_shared", 2: "mainmenu"}
-            if not source:
-                names[4] = "test"
-            headers = {}
-            with image.open("rb") as stream:
-                files = disc_files(stream, image.stat().st_size)[1]
-                for i, name in names.items():
-                    path = f"maps/{name}.map"
-                    header = bytearray(read_at(stream, files[path][0], SECTOR))
-                    # The copy path records the canonical DVD path in the slot.
-                    header[0x20:0x120] = ("d:\\" + path.replace("/", "\\")).encode().ljust(256, b"\0")
-                    slot = storage / f"{'z' if i < 2 else 'n'}-cache{i:03d}.map"
-                    with slot.open("r+b") as target:
-                        target.write(header)
-                    headers[slot] = header
-            start("111000" if source else "111010")
-            for slot, header in headers.items():
-                with slot.open("rb") as stream:
-                    if stream.read(SECTOR) != header:
-                        raise ValueError(f"Warm startup rewrote {slot.name}")
+            headers = check_slot_headers(storage, image, start, campaign=not source)
             if source:
                 print("Verified tag file startup with three local retail cache headers")
                 continue

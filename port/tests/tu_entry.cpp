@@ -314,20 +314,14 @@ void debug_track_nonheap_free(void const *base, char const *, long line)
 
 bool is_debugger_present(void) { return false; }
 
-void error(e_error_priority priority, char const *format, ...)
+static void check_other_error(char const *message)
 {
-	CHECK(priority == _error_log && (expect_collision || expect_warning));
-	char message[256];
-	va_list args;
-	va_start(args, format);
-	int length = vsnprintf(message, sizeof(message), format, args);
-	va_end(args);
-	CHECK(length >= 0 && length < (int)sizeof(message));
+	CHECK(expect_collision || expect_warning);
 	switch (assert_step++)
 	{
 	case 0:
 	case 3:
-		CHECK(!length);
+		CHECK(!*message);
 		break;
 	case 4:
 		CHECK(!strcmp(message, shell_get_version()));
@@ -367,7 +361,7 @@ void handle_fatal_error(unsigned long code, char const *message)
 }
 
 #else
-void error(e_error_priority, char const *, ...) { CHECK(false); }
+static void check_other_error(char const *) { CHECK(false); }
 #endif
 
 void main_time_reset(void) { CHECK(false); }
@@ -602,6 +596,7 @@ void system_exit(int code)
 	CHECK(code == EXIT_SUCCESS && halted == (fault != 0));
 	CHECK(!dvd_file_count() && !utility_saved_games_directory("n:\\sgf"));
 	check_font_cache_disposed();
+	check_map_slots(false);
 #ifndef OPENH2_TEST_RESTART
 	CHECK(font_count == (fail_at ? fail_at : NUMBEROF(font_sizes)));
 	CHECK(!fail_at || (halted && fault == k_before_font_cache));
@@ -759,6 +754,7 @@ int main(int argc, char **argv)
 		check_worker_disposed();
 		CHECK(dvd_file_count());
 		shell_platform_unmount();
+		check_map_slots(false);
 		runtime_state_shell_dispose();
 		check_runtime_disposed();
 		CHECK(physical_memory_get_remaining() && XQueryMemoryProtect((void *)0x80061000) == PAGE_READONLY);
