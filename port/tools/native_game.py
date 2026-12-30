@@ -361,6 +361,7 @@ def tu_file_references():
 
 
 def tu_profile_io():
+    profiles = "saved_games/player_profile.cpp"
     saves = "saved_games/saved_game_files.cpp"
     devices = "input/input_xbox.cpp"
     memory = "cseries/debug_memory.cpp"
@@ -377,8 +378,12 @@ def tu_profile_io():
         tu_section(variants, "struct s_game_variant_globals\n", "\n};"),
         tu_section(variants, "static s_game_variant_globals game_variant_globals;", "\n"),
         *functions(variants, "game_variants_initialize game_variants_dispose", root=TU_SOURCE),
-        *functions("saved_games/player_profile.cpp", "player_profiles_initialize player_profiles_dispose "
-                   "player_profiles_enumerate_available_to_controller", root=TU_SOURCE),
+        *functions("game/players.cpp", "player_appearance_initialize player_appearance_valid", root=TU_SOURCE),
+        tu_section(profiles, "#define THIS_FILE", "static void player_profile_fixup(s_player_profile *profile);"),
+        *functions(profiles, "player_profiles_initialize player_profiles_dispose "
+                   "player_profiles_enumerate_available_to_controller player_profile_get player_profile_get_by_name "
+                   "build_default_profile player_profile_read player_profile_fixup", root=TU_SOURCE),
+        "#undef THIS_FILE",
         *functions("saved_games/playlist.cpp", "playlists_initialize playlists_dispose", root=TU_SOURCE),
         tu_section(devices, "#define THIS_FILE", "key_stroke buffered_keys[MAXIMUM_BUFFERED_KEYSTROKES];\n};"),
         tu_section(devices, "static s_input_globals input_globals;", "\n"),
@@ -402,7 +407,8 @@ def tu_profile_io():
                    "saved_game_files_enumerate_available_to_controller saved_game_index_compare "
                    "saved_game_file_get_display_id parse_full_saved_game_display_name "
                    "saved_game_file_get_display_name build_saved_game_file_index type_from_saved_game_file_index "
-                   "salt_from_saved_game_file_index saved_game_file_read_nonblocking "
+                   "salt_from_saved_game_file_index saved_game_file_read_nonblocking saved_game_file_read_blocking "
+                   "saved_game_files_get_last_error saved_game_files_set_last_error saved_game_files_reset_last_error "
                    "saved_game_files_add_tracked_saved_game saved_game_files_refresh_tracked_saved_game "
                    "saved_game_files_remove_tracked_saved_game string_list_get_hardcoded_normal_string_by_language "
                    "get_hardcoded_default_player_profile_name_string get_hardcoded_player_profile_display_name_string "

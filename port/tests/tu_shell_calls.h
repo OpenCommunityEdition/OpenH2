@@ -93,6 +93,9 @@ OBSERVE(rasterizer_dispose)
 /* The read-only disc cannot create an animation log. */
 bool file_open(s_file_reference *, unsigned long, unsigned long *) { abort(); }
 
+/* Shell startup must not select a player profile. */
+bool player_profile_get_by_name(wchar_t const *, s_player_profile *, long *) { abort(); }
+
 /* Startup installs the eviction callback but never times a blocked eviction. */
 real profile_time_to_msec(__int64, __int64) { abort(); }
 

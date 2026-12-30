@@ -602,9 +602,28 @@ with a generated profile after creation, replacement and reopening.
 A local TU executable replay with simulated drive, directory and queue
 services requested the same 480-byte record on each visit. The desktop
 test compares the name and all 480 bytes returned by the real file worker.
-Run the same command as for saved game memory. M2.8 still needs the actual
-controller selection, multiple profiles, failed loads and rollback.
-Repeat the transition in the linked game before counting it as live play.
+Run the same command as for saved game memory. Repeat the transition in the
+linked game before counting it as live play.
+
+### TU preferred profiles
+
+The [storage test](../port/tests/check_tu_reads.py) creates a second profile
+with different settings. It saves a name for each of two controllers and
+reopens the folder in a new process. The [TU preference reader](../versions/02.09.27.09809_TU1.5/source/main/game_preferences.cpp#L184-L201)
+looks up the name without reading the settings. The [profile reader](../versions/02.09.27.09809_TU1.5/source/saved_games/player_profile.cpp#L87-L153)
+then waits for the desktop worker to load the selected record.
+
+| First profile | Expected result |
+| --- | --- |
+| Present | A change in letter case still finds the saved index and sensitivity. |
+| Short record | The name resolves to an index. Loading fails with a corrupt record error and returns no index. TU fixes up the existing settings. Loading the second profile succeeds and leaves the error until reset. |
+| Missing record with a dashboard name | Enumeration skips the entry. The preference lookup reports a missing profile and returns no index. The second controller keeps its selection. |
+| Restored | Both names resolve again on restart without rewriting either preference. |
+
+A local TU executable replay confirmed the two lookups, failed transfers,
+error reset and missing entry with simulated directory and queue services.
+The desktop checks use generated saves. M2.8 still needs selection through
+the menu, editing, deletion and rollback in the game.
 
 ### TU global preferences
 
