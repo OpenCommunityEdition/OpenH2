@@ -1,5 +1,16 @@
 # M2 native file reads and map copies
 
+## TU file references
+
+The game target and storage tests use the same [desktop file service](../port/src/files/file_references.cpp).
+The game compiles the full [TU file reference object](../versions/02.09.27.09809_TU1.5/source/tag_files/files.cpp).
+The [test driver](../port/tools/native_game.py) isolates the TU reference
+and path functions because general file access still needs platform calls.
+The [driver](../port/tests/check_tu_reads.py) reads the volume creation
+time directly from the disc for comparison with each map lookup. The
+tests also check the secondary drive across remounts and [player profile
+creation](m2-integration.md#tu-profile-io-on-disk).
+
 ## TU queued map reads
 
 Run `python port/build.py game --report-only` on Windows or Linux x86.
