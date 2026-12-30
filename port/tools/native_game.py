@@ -39,6 +39,7 @@ TU_THREADS = [] if WINDOWS else ["src/linux/threads.cpp"]
 TU_WORKER = ["cseries/async.cpp", ASYNC_HELPERS, "cseries/async_task_buffer.cpp", *TU_THREADS]
 TU_MATH = ["math/real_math.cpp", "math/matrix_math.cpp"]
 XMEM = "src/xbox/xmem.cpp"
+SIGNATURE = "src/xbox/secure_signature.cpp"
 SEP27 = MANIFEST["sep27_verification"]
 OUTPUT = BUILD / TARGET
 PREINITIALIZE = "src/rasterizer/rasterizer_preinitialize.cpp"
@@ -99,7 +100,7 @@ def tu_inputs():
     units = manifest_units(TU_MANIFEST, TU_SOURCE, "tu_object")
     if len(units) != 810 or units.get(ENTRY, {}).get("group") != "executable":
         raise ValueError("Review the TU 1.5 Debug manifest and entry")
-    files = [*HOST, *TU_MEMORY, TU_SYSTEM, CODE_PAGES, TITLE_LAUNCH, XMEM, *TU_THREADS]
+    files = [*HOST, *TU_MEMORY, TU_SYSTEM, CODE_PAGES, TITLE_LAUNCH, XMEM, SIGNATURE, *TU_THREADS]
     check_port_sources(files)
     return units, files
 
@@ -368,14 +369,14 @@ def check_tu_reads(directory, compiled, cpp, sdl, library, unicode_object):
     (directory / "saved_game_io.inc").write_text(saved_game_io(tu=True), encoding="utf-8")
     (directory / "tu_reads.inc").write_text(tu_reads(), encoding="utf-8")
     exe = directory / ("tu_reads.exe" if WINDOWS else "tu_reads")
-    paths = [*TU_MEMORY, *MANIFEST["files"], ASYNC_HELPERS, "cseries/async_task_buffer.cpp",
+    paths = [*TU_MEMORY, *MANIFEST["files"], PREFERENCES, SIGNATURE, ASYNC_HELPERS, "cseries/async_task_buffer.cpp",
              "cseries/threads_windows.cpp", *TU_THREADS, TU_SYSTEM,
              "memory/data_compress.cpp", "memory/memory_pool.cpp", "zlib/blam_zlib_memory.cpp"]
     paths.extend(path for path in compiled if path.startswith("zlib/") and path.endswith(".c") and path != "zlib/zip.c")
     objects = [compiled[path] for path in paths]
     objects.append(unicode_object)
     for source in (PORT / "tests/tu_async.cpp", PORT / SAVED_IO, PORT / PLAYER_STORAGE,
-                   PORT / "src/xbox/secure_signature.cpp", PORT / "tests/tu_reads.cpp"):
+                   PORT / "tests/tu_reads.cpp"):
         target = directory / (source.stem + ".o")
         subprocess.run([*cpp, "-DOPENH2_TEST_ASYNC", "-I", directory, "-I", PORT / "src", "-I", sdl / "include",
                         "-c", source, "-o", target], check=True)
@@ -653,6 +654,8 @@ def compile_game(directory, units, files, sdl, vulkan, verify_sep27, *, release=
     if not WINDOWS:
         flags["tiff"] += ["-I", PORT / "include/linux"]
     if verify_sep27:
+        # Only the September verification target uses the no-argument signature interface.
+        flags["signature"] = [*native, "-DOPENH2_VERIFY_SEP27"]
         check_abi(directory, flags)
     else:
         flags["async"] = [*cpp, "-I", sdl / "include", "-I", PORT / "src"]
@@ -673,7 +676,8 @@ def compile_game(directory, units, files, sdl, vulkan, verify_sep27, *, release=
                 kind = "zlib"
         else:
             source = PORT / path
-            kind = {ASYNC: "queue", SHELL: "queue", INPUT: "queue", FILE_REFERENCES: "queue", FONT_FILES: "queue",
+            kind = {SIGNATURE: "signature" if verify_sep27 else "native",
+                    ASYNC: "queue", SHELL: "queue", INPUT: "queue", FILE_REFERENCES: "queue", FONT_FILES: "queue",
                     LANGUAGE: "queue", SOUND: "startup", UNICODE: "startup",
                     PLAYER_STORAGE: "storage", SAVED_IO: "startup",
                     PREINITIALIZE: "cpp", PRECISION: "cpp"}.get(path, "native")

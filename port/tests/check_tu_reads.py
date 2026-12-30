@@ -1,6 +1,7 @@
 """Exercise TU Debug cache reads on a generated disc and, locally, a retail ISO."""
 
 import hashlib
+import hmac
 import os
 import struct
 import subprocess
@@ -134,6 +135,45 @@ def check_copies(exe, image):
             raise ValueError("Incomplete cache on restart after TU map copies")
 
 
+def preferences(exe, image, temp, operation):
+    subprocess.run([exe, image, "--preferences", temp, operation], check=True, timeout=15)
+
+
+def check_preferences(exe, image):
+    with tempfile.TemporaryDirectory() as temp:
+        record = Path(temp) / "z-preferences.dat"
+        key = Path(temp) / "preferences.key"
+        preferences(exe, image, temp, "defaults")
+        saved = record.read_bytes()
+        if len(saved) != 508 or struct.unpack_from("<I", saved, 20)[0] != 8:
+            raise ValueError("Wrong TU preferences size or version")
+        local_key = key.read_bytes()
+        if hmac.digest(local_key, saved[20:], "sha256")[:20] != saved[:20]:
+            raise ValueError("Wrong local preferences signature")
+        preferences(exe, image, temp, "reload")
+        if record.read_bytes() != saved:
+            raise ValueError("Reading preferences changed them")
+
+        # Use the temporary installation's key to isolate the version check.
+        old = struct.pack("<I", 7) + saved[24:]
+        previous = hmac.digest(local_key, old, "sha256")[:20] + old
+        for damaged in (saved[:-1], bytes([saved[0] ^ 1]) + saved[1:], previous):
+            record.write_bytes(damaged)
+            preferences(exe, image, temp, "defaults")
+            preferences(exe, image, temp, "reload")
+
+        record.write_bytes(saved + b"!")
+        preferences(exe, image, temp, "unavailable")
+        if record.read_bytes() != saved + b"!":
+            raise ValueError("Oversize preferences changed")
+        record.write_bytes(saved)
+        key.rename(key.with_suffix(".held"))
+        preferences(exe, image, temp, "unavailable")
+        if key.exists() or record.read_bytes() != saved:
+            raise ValueError("Preferences changed without their key")
+        print("Verified TU preferences defaults, queued writes, reload and recovery")
+
+
 def check_slots(exe, image, scenarios, replay_tags=None):
     names = ["shared", "single_player_shared", "mainmenu", *scenarios]
     with tempfile.TemporaryDirectory() as temp, image.open("rb") as stream:
@@ -151,7 +191,7 @@ def check_slots(exe, image, scenarios, replay_tags=None):
             for slot, header in zip(slots, on_disk):
                 with slot.open("rb") as cache:
                     if cache.read(SECTOR) != header:
-                        raise ValueError(f"Warm discovery changed {slot.name}")
+                        raise ValueError(f"Unexpected header in {slot.name}")
 
         def put(index, header):
             with slots[index].open("r+b") as cache:
@@ -159,10 +199,15 @@ def check_slots(exe, image, scenarios, replay_tags=None):
 
         # Cold slots queue create, size query, resize and write. Warm slots
         # queue create, size query and read. Only populate the header sectors.
-        inspect("000000", [], 24)
-        for i, header in enumerate(headers):
-            put(i, header)
-        inspect("111111", headers)
+        empty = [bytes(SECTOR)] * len(slots)
+        inspect("000000", empty, 24)
+        for change in (None, "language", "build"):
+            if change:
+                preferences(exe, image, temp, change)
+                inspect("000000", empty, 24)
+            for i, header in enumerate(headers):
+                put(i, header)
+            inspect("111111", headers)
         for i, header in enumerate(headers):
             changed = bytearray(header)
             changed[0x144] ^= 1
@@ -268,6 +313,7 @@ def main(exe):
         check(exe, image, 1)
         image.write_bytes(slot_fixture())
         check_profile_io(exe, image)
+        check_preferences(exe, image)
         check_slots(exe, image, ["arena", "test", "second"])
         check_copies(exe, image)
 

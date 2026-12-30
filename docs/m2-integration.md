@@ -526,6 +526,35 @@ The on-disk test starts at the queue boundary. Repeat from menu enumeration
 through profile selection and rollback in M2.8. Test campaign checkpoints
 separately.
 
+### TU global preferences
+
+Run `python port/build.py game --report-only --check-release`. The
+[storage test](../port/tests/tu_reads.cpp) mounts a private utility directory
+and loads the [local key](../port/src/xbox/secure_signature.cpp) before
+calling [global_preferences_initialize](../versions/02.09.27.09809_TU1.5/source/main/game_preferences.cpp).
+Keep the key available until the file worker stops. The native service accepts
+only the save-game and non-roamable flags together. It does not verify Xbox
+signatures, downloaded content or online records.
+
+The TU executable requested 508 bytes at offset zero from `z:\preferences.dat`
+with a simulated file open. With no handle it selected unset languages,
+build zero and normal solo and co-op difficulties. A second initialization
+kept the in-memory changes. The native reader checks the version 8 record
+with a 20-byte signature over the 488-byte data field. Before reusing the
+pending copy, the writer checks the worker's completion flag with acquire
+ordering.
+
+The [driver](../port/tests/check_tu_reads.py) holds completion of the solo
+write while changing co-op. Only one request may remain queued. After
+flushing, a new process must recover both settings. Short records, bad
+signatures and signed version 7 records take the default path. The key
+setup refuses oversized files and nonempty records without a key.
+Separate [slot checks](m2-file-reads.md#tu-persistent-slots)
+use the saved build and language. The test explicitly flushes to simulate a
+later save. Repeat with the actual shell, font startup, frame updates and
+unmount in M2.8. Verify a second mount in the same process before accepting
+restart. The menu and full game remain untested.
+
 ### Updating the progress tables
 
 Download the two `native-game.json` artifacts from one successful workflow

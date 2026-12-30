@@ -16,6 +16,10 @@
 #include "saved_games/player_profile.h"
 #include "tag_files/files.h"
 #include "text/unicode.h"
+#ifdef OPENH2_NATIVE
+/* port: the utility drive and the TU reader must agree on the record size. */
+#include "xbox/preferences.h"
+#endif
 
 /* ---------- constants */
 
@@ -55,6 +59,11 @@ struct s_global_preferences
 	s_secure_signature signature;
 	s_global_preferences_data data;
 };
+
+#ifdef OPENH2_NATIVE
+/* port: check the native file limit against the original record. */
+static_assert(sizeof(s_global_preferences) == k_global_preferences_file_size);
+#endif
 
 struct s_global_preferences_globals
 {
@@ -285,7 +294,12 @@ void global_preferences_get_bandwidth_persistent_data(s_network_bandwidth_persis
 
 static void global_preferences_write(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: acquire completion before reusing the worker's record. */
+	if (g_global_preferences.dirty && async_test_completion_flag(&g_global_preferences.ready_to_write))
+#else
 	if (g_global_preferences.dirty && g_global_preferences.ready_to_write)
+#endif
 	{
 		if (0 != csmemcmp(&g_global_preferences.current.data, &g_global_preferences.writing.data, sizeof(s_global_preferences_data)))
 		{
