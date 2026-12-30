@@ -418,7 +418,7 @@ def tu_profile_io():
                    "create_enumerated_saved_game_file delete_enumerated_saved_game_file get_saved_game_full_display_name "
                    "saved_game_files_get_certifiable_total_saved_game_files_count count_enumerated_profiles_in_mapfile "
                    "append_cached_saved_game_file_entry remove_cached_saved_game_file_entry saved_game_file_size "
-                   "update_cached_saved_game_file_entry saved_game_get_profile_prefix "
+                   "update_cached_saved_game_file_entry saved_game_get_profile_prefix saved_game_file_fixup_index_post_delete "
                    "saved_game_files_compute_storage_block_count saved_game_files_compute_storage_block_count_direct "
                    "saved_game_files_sufficient_storage_block_available saved_game_files_lock_file_for_metadata_update "
                    "must_synchronize_metadata_display_name_with_name saved_game_file_write_nonblocking "

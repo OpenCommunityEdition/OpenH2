@@ -494,7 +494,7 @@ names the record Guest. Initialising the default alone leaves the name empty.
 
 | Operation | TU result |
 | --- | --- |
-| Blocking read or write | [Wait for completion](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L968-L1005) only after the queue accepts the request. Ask to idle sound while waiting. A failed completion sets the last error. A successful retry leaves that error set. |
+| Blocking read or write | [Wait for completion](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L982-L1019) only after the queue accepts the request. Ask to idle sound while waiting. A failed completion sets the last error. A successful retry leaves that error set. |
 | Nonblocking save | Return with the caller's buffer and completion still pending. Both save paths reject `NONE` without queuing. |
 | Initial write fails | Report the failure, request deletion of the new slot and return `NONE`. |
 | Read fails after filling the temporary buffer | [Skip the copy but still run fixup](../versions/02.09.27.09809_TU1.5/source/saved_games/player_profile.cpp#L391-L425). Terminate the existing name, reset an invalid subtitle setting and [clear invalid appearance](../versions/02.09.27.09809_TU1.5/source/game/players.cpp#L5751-L5769). The old sensitivity of 9 survives. A successful retry loads 8. |
@@ -589,20 +589,46 @@ checks both publication points in fresh processes.
 
 The driver leaves abandoned files in place until the retries finish, checks
 their contents and removes its temporary directory. These tests cover process
-exit. Power loss, deletion, rename and recovery through the live menu remain
-unverified.
+exit. Power loss, rename and recovery through the live menu remain unverified.
+
+### Deleting a saved profile
+
+The [TU deletion caller](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L668-L720)
+waits for pending work and removes the cached entry. The native profile
+path checks the memory unit and the current menu's index salt. The
+[storage service](../port/src/files/player_storage.cpp) uses the enumerated
+directory and exact dashboard name. The [record reader](../port/src/saved_games/saved_game_io.cpp)
+verifies the signed profile and its name before either file is removed.
+A failed first write can discard only its own unpublished slot.
+
+The worker test deletes the first of two generated profiles and applies
+`saved_game_file_fixup_index_post_delete` to the second. The second record
+must remain readable at its new index and unchanged on disk after restart.
+An index with a different salt must leave the cache alone. Within a single
+menu, TU reuses indices after deletion and callers must still apply the fixup.
+
+The [TU menu callback](../versions/02.09.27.09809_TU1.5/source/interface/screens/screen_single_player_profile_select.cpp#L792-L797)
+also requests deletion of corrupt profiles. The desktop service currently
+preserves short or mismatched records on disk. TU drops the cached entry
+after a storage error, so the profile can reappear on restart. M2.8 still
+needs to verify explicit removal through that callback without affecting
+other saves.
+
+Removal hides the dashboard name first. An interruption or a second file
+removal failure can leave an unlisted record. Live controller selection
+and recovery from a partial deletion still need verification.
 
 ### TU saved game files
 
 The desktop build compiles the entire TU saved game file unit. The
 [thread service](../port/include/xbox/tu_system.h) supplies the ID used by
 the metadata lock. Directory searches report unrecognised entries by
-their virtual save directory. The [checksum helpers](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L872)
+their virtual save directory. The [checksum helpers](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L886)
 use the existing installation key for desktop records. They expect the
 20-byte signature before the data. The queued profile format above still
 puts it after the data. Console signatures remain unsupported.
 
-The [metadata writer](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L1718)
+The [metadata writer](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L1732)
 needs an executable resource. A replay of the pinned TU executable with
 simulated file operations requested a 4,096-byte `SaveImage.xbx` for each
 of the nine variant types. Profiles and playlists requested no image.
@@ -649,7 +675,7 @@ and runs its metadata updater for same-name saves. Only a virtual
 the [desktop profile service](../port/src/saved_games/saved_game_io.cpp).
 The [write callback's file transfer](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1064-L1109)
 publishes the profile and its signature together. The worker checks the
-existing dashboard name using [TU's profile prefix](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2255-L2261)
+existing dashboard name using [TU's profile prefix](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2269-L2275)
 without consulting a menu that may have unloaded. A failed transfer returns
 to the queue without retrying through generic file I/O.
 

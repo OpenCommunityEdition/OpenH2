@@ -193,6 +193,26 @@ FILE *private_file_create(char const *name)
 	return open_private_file(name, _create_new);
 }
 
+FILE *private_file_open_for_delete(char const *name)
+{
+	return open_private_file(name, _open_for_delete);
+}
+
+/* Keep the checked file open until the directory entry is removed. */
+bool private_file_delete(char const *name, FILE *file)
+{
+#ifdef _WIN32
+	(void)name; /* Windows removes the opened file by handle. */
+	HANDLE handle = (HANDLE)_get_osfhandle(_fileno(file));
+	FILE_DISPOSITION_INFO info = { TRUE };
+	return SetFileInformationByHandle(handle, FileDispositionInfo, &info, sizeof(info)) != FALSE;
+#else
+	struct stat opened, current;
+	return !fstat(fileno(file), &opened) && !lstat(name, &current) && private_file_valid(current) &&
+		opened.st_dev == current.st_dev && opened.st_ino == current.st_ino && unlink(name) == 0;
+#endif
+}
+
 #ifdef OPENH2_TEST_PROFILE_PUBLISH
 void test_before_profile_publish(bool replace);
 #endif
@@ -540,16 +560,10 @@ bool utility_file_delete(char const *path)
 	if (!name)
 		return false;
 	bool deleted = false;
-	FILE *file = open_private_file(name, _open_for_delete);
+	FILE *file = private_file_open_for_delete(name);
 	if (file)
 	{
-#ifdef _WIN32
-		HANDLE handle = (HANDLE)_get_osfhandle(_fileno(file));
-		FILE_DISPOSITION_INFO info = { TRUE };
-		deleted = SetFileInformationByHandle(handle, FileDispositionInfo, &info, sizeof(info)) != FALSE;
-#else
-		deleted = unlink(name) == 0;
-#endif
+		deleted = private_file_delete(name, file);
 		fclose(file);
 	}
 	SDL_free(name);
