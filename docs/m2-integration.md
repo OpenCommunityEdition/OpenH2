@@ -558,8 +558,24 @@ one name and one record in the same slot. It compares all 480 profile bytes
 against the [TU profile results](../port/tests/check_tu_profiles.py).
 A local TU executable replay with simulated directory and queue services
 confirmed deletion after a failed first write and reuse of the slot on retry.
-The test covers an unpublished save. Deleting an existing profile, renaming
-it and recovering from an interrupted process still need separate checks.
+
+### Interrupted profile saves
+
+The [worker test](../port/tests/tu_reads.cpp) ends its own process after
+the [storage service](../port/src/files/utility_drive.cpp) has flushed and
+closed the temporary file, just before the rename. Only the isolated test
+build includes this callback. The [driver](../port/tests/check_tu_reads.py)
+checks both publication points in fresh processes.
+
+| Interruption | Required result on restart |
+| --- | --- |
+| Before publishing a new dashboard name | TU finds no visible slot and can create the same name in a new directory. |
+| Before replacing a profile | TU reads the previous sensitivity of 7 and can save 8 again. The published bytes match the interrupted replacement. |
+
+The driver leaves abandoned files in place until the retries finish, checks
+their contents and removes its temporary directory. These tests cover process
+exit. Power loss, deletion, rename and recovery through the live menu remain
+unverified.
 
 ### TU saved game files
 
