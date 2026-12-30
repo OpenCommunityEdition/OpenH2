@@ -391,11 +391,15 @@ def check_profile_io(exe, image):
                 raise ValueError(f"unexpected profile after {operation}")
         print("Verified TU profile creation, first write rollback, blocking and queued saves")
 
-    with tempfile.TemporaryDirectory() as temp:
-        subprocess.run([exe, image, "--profile", temp, "collision"], check=True, timeout=15)
-        name, = Path(temp).glob("*.name")
-        if name.read_bytes() != b"busy" or any(Path(temp).glob("*.profile")) or any(Path(temp).glob("*.tmp")):
-            raise ValueError("failed profile publication changed existing data or left a partial save")
+    for operation, suffix in (("collision", ".name"), ("campaign-collision", ".auxilary.bin")):
+        with tempfile.TemporaryDirectory() as temp:
+            subprocess.run([exe, image, "--profile", temp, operation], check=True, timeout=15)
+            root = Path(temp)
+            occupied, = root.glob("*" + suffix)
+            if occupied.read_bytes() != b"busy" or any(root.glob("*.profile")) or any(root.glob("*.tmp")):
+                raise ValueError("failed profile publication changed existing data or left a partial save")
+            if suffix != ".name" and any(root.glob("*.name")):
+                raise ValueError("new profile inherited an existing campaign")
 
     with tempfile.TemporaryDirectory() as temp:
         def run(operation):
@@ -439,7 +443,16 @@ def check_profile_io(exe, image):
             run(operation)
             if campaign.read_bytes() != content or list(Path(temp).glob("*.auxilary.bin")) != [campaign]:
                 raise ValueError("campaign read changed player storage")
+            if operation == "select-damaged-campaign":
+                run("delete-damaged")
+                if campaign.read_bytes() != content or profile.read_bytes() != after or name.read_bytes() != dashboard:
+                    raise ValueError("deleting a profile with a damaged campaign changed the save")
         campaign.unlink()
+        campaign.mkdir()
+        run("delete-damaged")
+        if not campaign.is_dir() or profile.read_bytes() != after or name.read_bytes() != dashboard:
+            raise ValueError("inaccessible campaign treated as missing")
+        campaign.rmdir()
         print("Verified TU campaign header, cancellation, full read and damaged body")
         profile.write_bytes(after[:-1])
         run("select-corrupt")
@@ -460,13 +473,24 @@ def check_profile_io(exe, image):
         if profile.read_bytes() != swapped or name.read_bytes() != dashboard or other.read_bytes() != swapped:
             raise ValueError("deleting a mismatched profile changed a save")
         profile.write_bytes(after)
-        survivor = second.read_bytes(), second.with_suffix(".name").read_bytes()
-        run("delete-first")
-        run("delete-restart")
-        if first.exists() or first.with_suffix(".name").exists():
-            raise ValueError("deleted profile is still present")
-        if (second.read_bytes(), second.with_suffix(".name").read_bytes()) != survivor:
-            raise ValueError("deletion changed the surviving profile")
+        first_name = first.with_suffix(".name")
+        checkpoint = first.with_suffix(".auxilary.bin")
+        keep = second, second.with_suffix(".name"), second.with_suffix(".auxilary.bin")
+        other_body = b"\x37" * len(body)
+        keep[2].write_bytes(other_body + hmac.digest(key, other_body, "sha256")[:20])
+        survivor = [path.read_bytes() for path in keep]
+        original = first.read_bytes(), first_name.read_bytes()
+        for content in (None, bytes(len(record)), record):
+            if content is not None:
+                first.write_bytes(original[0])
+                first_name.write_bytes(original[1])
+                checkpoint.write_bytes(content)
+            run("delete-first")
+            run("delete-restart")
+            if first.exists() or first_name.exists() or checkpoint.exists():
+                raise ValueError("deleted profile or campaign is still present")
+            if [path.read_bytes() for path in keep] != survivor:
+                raise ValueError("deletion changed the surviving profile or campaign")
         print("Verified TU profile deletion, index fixup and restart")
         print("Verified TU preferred profiles across restart, failed loads and recovery")
         print("Verified TU queued profile I/O, worker failures and restart")

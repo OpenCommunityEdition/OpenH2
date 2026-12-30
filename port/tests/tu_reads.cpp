@@ -1007,7 +1007,8 @@ static void check_preferred_profiles(char const *operation)
 static bool check_profile_record(char const *path, char const *operation, s_player_profile &expected)
 {
 	bool other = !SDL_strcmp(operation, "create-other");
-	bool collision = !SDL_strcmp(operation, "collision");
+	bool campaign = !SDL_strcmp(operation, "campaign-collision");
+	bool collision = campaign || !SDL_strcmp(operation, "collision");
 	bool create = collision || other || !SDL_strcmp(operation, "create");
 	bool replace = !SDL_strcmp(operation, "replace");
 	bool corrupt = !SDL_strcmp(operation, "corrupt");
@@ -1035,11 +1036,11 @@ static bool check_profile_record(char const *path, char const *operation, s_play
 		CHECK(file_create(&saved_game_file));
 		if (collision)
 		{
-			/* A second writer publishes the name before our queued write. */
-			char *dashboard;
-			CHECK(SDL_asprintf(&dashboard, "%s/%.12s.name", path, directory + 3) > 0);
-			CHECK(private_file_publish(dashboard, "busy", 4, false));
-			SDL_free(dashboard);
+			/* The chosen slot is occupied before the first queued write. */
+			char *occupied;
+			CHECK(SDL_asprintf(&occupied, "%s/%.12s.%s", path, directory + 3, campaign ? "auxilary.bin" : "name") > 0);
+			CHECK(private_file_publish(occupied, "busy", 4, false));
+			SDL_free(occupied);
 			error = _saved_game_file_error_need_more_space;
 		}
 	}

@@ -598,15 +598,22 @@ waits for pending work and removes the cached entry. The native profile
 path checks the memory unit and the current menu's index salt. The
 [storage service](../port/src/files/player_storage.cpp) uses the enumerated
 directory and exact dashboard name. The [record reader](../port/src/saved_games/saved_game_io.cpp)
-verifies the signed profile and its name before either file is removed.
-A failed first write can discard only its own unpublished slot.
+verifies the signed profile and its name before removing anything.
+The desktop keeps the campaign in the [same slot](#tu-campaign-save-reads).
+Deletion accepts a missing campaign, an empty reservation or a complete
+locally signed record. An inaccessible or damaged companion leaves the
+profile on disk. A new profile cannot publish its name over a leftover
+campaign. A failed first write discards only its own unpublished profile.
 
 The [TU menu caller](../versions/02.09.27.09809_TU1.5/source/interface/user_interface.cpp#L1846-L1866)
 deletes the first of two generated profiles before checking all four controllers.
 The [test](../port/tests/tu_reads.cpp) supplies controller services. Two slots
 are signed out, the second has a default profile and the third has the surviving
 profile. Only the third receives a new index. Its 480 bytes must stay unchanged
-and the same profile must remain readable after restart. A local TU executable
+and the same profile must remain readable after restart. The
+[driver](../port/tests/check_tu_reads.py) repeats deletion without a
+campaign, with a reservation and with a signed checkpoint. It compares the
+surviving name, profile and campaign after each restart. A local TU executable
 replay with simulated storage and controller calls confirmed the call order,
 index and profile copy.
 
@@ -620,8 +627,9 @@ after a storage error, so the profile can reappear on restart. M2.8 still
 needs to verify explicit removal through that callback without affecting
 other saves.
 
-Removal hides the dashboard name first. An interruption or a second file
-removal failure can leave an unlisted record. Live controller selection
+Removal hides the dashboard name first, removes the campaign if present
+and removes the profile last. An interruption or later file removal
+failure can leave unlisted data. Live controller selection
 and recovery from a partial deletion still need verification.
 
 ### TU saved game files
