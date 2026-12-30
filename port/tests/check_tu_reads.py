@@ -282,6 +282,55 @@ def profile_files(temp):
     return profile, name
 
 
+def check_interrupted_profile(exe, image):
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+
+        def record_bytes(path):
+            if path.is_symlink() or not path.is_file() or path.resolve().parent != root.resolve():
+                raise ValueError("unexpected file in profile fixture")
+            return path.read_bytes()
+
+        def run(operation, interrupted=0):
+            mode = "--interrupt-profile" if interrupted else "--profile"
+            result = subprocess.run([exe, image, mode, temp, operation], timeout=15)
+            if result.returncode != interrupted:
+                raise ValueError(f"unexpected exit during {operation}: {result.returncode}")
+
+        # The first write has a complete record but no visible dashboard name.
+        run("new", 91)
+        orphan, = root.glob("*.profile")
+        pending_name, = root.glob("*.tmp")
+        if any(root.glob("*.name")) or not pending_name.name.startswith(orphan.with_suffix(".name").name + "."):
+            raise ValueError("interrupted profile became visible")
+        first = record_bytes(orphan)
+        display = record_bytes(pending_name)
+        if len(first) != 500 or first[:480] != new_profile(3) or display != f"Profile: {NAME}\0".encode("utf-16le"):
+            raise ValueError("interruption missed first publication")
+
+        # Restart with the abandoned files in place and reuse the display name.
+        run("new")
+        name, = root.glob("*.name")
+        profile = name.with_suffix(".profile")
+        if profile == orphan or record_bytes(name) != display or record_bytes(profile) != first:
+            raise ValueError("same-name retry failed after interruption")
+        run("save-blocking")
+        before = record_bytes(profile)
+        run("save-queued", 92)
+        pending, = root.glob(profile.name + ".*.tmp")
+        replacement = record_bytes(pending)
+        if before[:480] != new_profile(7) or record_bytes(profile) != before or replacement[:480] != new_profile(8):
+            raise ValueError("interrupted replacement changed the published record")
+
+        # TU must still read sensitivity 7 before queuing the same change.
+        run("save-queued")
+        if record_bytes(profile) != replacement or record_bytes(name) != display:
+            raise ValueError("replacement retry failed after interruption")
+        if record_bytes(orphan) != first or record_bytes(pending_name) != display or record_bytes(pending) != replacement:
+            raise ValueError("retry changed an abandoned file")
+        print("Verified TU restart after interrupted profile creation and replacement")
+
+
 def check_profile_io(exe, image):
     with tempfile.TemporaryDirectory() as temp:
         original = None
@@ -369,6 +418,7 @@ def main(exe):
         subprocess.run([exe, image, "--variant-image", "changed"], check=True, timeout=15)
         image.write_bytes(slot_fixture())
         check_profile_io(exe, image)
+        check_interrupted_profile(exe, image)
         check_preferences(exe, image)
         check_preference_remount(exe, image)
         check_slots(exe, image, ["arena", "test", "second"])

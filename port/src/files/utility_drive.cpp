@@ -193,6 +193,10 @@ FILE *private_file_create(char const *name)
 	return open_private_file(name, _create_new);
 }
 
+#ifdef OPENH2_TEST_PROFILE_PUBLISH
+void test_before_profile_publish(bool replace);
+#endif
+
 /* Keep the old record until the complete replacement has reached disk.
    A new dashboard name must never overwrite another save. */
 bool private_file_publish(char const *name, void const *data, size_t size, bool replace)
@@ -207,6 +211,9 @@ bool private_file_publish(char const *name, void const *data, size_t size, bool 
 		bool written = fwrite(data, 1, size, file) == size && utility_file_flush(file);
 		if (!fclose(file) && written)
 		{
+#ifdef OPENH2_TEST_PROFILE_PUBLISH
+			test_before_profile_publish(replace);
+#endif
 #ifdef _WIN32
 			wchar_t *from = wide_path(temporary);
 			wchar_t *to = wide_path(name);

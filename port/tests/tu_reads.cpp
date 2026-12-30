@@ -1026,6 +1026,19 @@ void random_seed_debug(unsigned long *seed, char const *, char const *, char con
 	CHECK(seed == &profile_seed);
 }
 
+/* Set before worker startup. Exit after closing the temporary file and
+   before publishing it, without running normal shutdown or rollback. */
+static bool interrupt_profile;
+
+void test_before_profile_publish(bool replace)
+{
+	if (interrupt_profile)
+	{
+		CHECK(SDL_GetCurrentThreadID() != main_thread);
+		_Exit(replace ? 92 : 91);
+	}
+}
+
 static void check_profile_save(char const *operation)
 {
 	physical_memory_stage_push(_memory_stage_map_configuration);
@@ -1219,7 +1232,8 @@ int main(int argc, char **argv)
 		check_preference_mount(argv[4], _campaign_difficulty_level_easy, NONE);
 		return 0;
 	}
-	if (argc == 5 && (!SDL_strcmp(argv[2], "--profile") || !SDL_strcmp(argv[2], "--preferences")))
+	interrupt_profile = argc == 5 && !SDL_strcmp(argv[2], "--interrupt-profile");
+	if (argc == 5 && (interrupt_profile || !SDL_strcmp(argv[2], "--profile") || !SDL_strcmp(argv[2], "--preferences")))
 	{
 		CHECK(dvd_open(argv[1]));
 		CHECK(retail_mount_utility_drives(argv[3]) && XMountSecondaryUtilityDrive());
