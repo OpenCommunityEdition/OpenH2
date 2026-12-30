@@ -18,7 +18,8 @@ enum e_utility_file_type
 	_utility_file_map,
 	_utility_file_preferences,
 	_utility_file_game_state,
-	_utility_file_auxilary
+	_utility_file_auxilary,
+	_utility_file_profile_copy
 };
 
 struct s_open_file
@@ -270,7 +271,7 @@ static BOOL close_file(HANDLE handle, bool commit)
 			else if (entry->type == _utility_file_auxilary && entry->writable)
 				success = player_auxilary_finish(entry->cache, commit && !entry->failed && entry->size == entry->capacity);
 #endif
-			else if (entry->cache)
+			else if (entry->cache && entry->type != _utility_file_profile_copy)
 				success = utility_file_close(entry->cache);
 			SDL_free(entry);
 			if (!success)
@@ -288,6 +289,12 @@ BOOL CloseHandle(HANDLE handle)
 }
 
 #if defined(OPENH2_NATIVE) && !defined(OPENH2_VERIFY_SEP27)
+/* The rename owns both streams until the profile is published or discarded. */
+HANDLE player_profile_copy_handle(FILE *file, unsigned long size, bool writable)
+{
+	return add_file(NULL, file, size, writable ? 0 : size, false, _utility_file_profile_copy, NULL, writable);
+}
+
 HANDLE player_auxilary_write_handle(FILE *file, unsigned long capacity)
 {
 	return add_file(NULL, file, capacity, 0, false, _utility_file_auxilary, NULL, true);

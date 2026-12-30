@@ -126,6 +126,25 @@ static bool verify_campaign(FILE *profile, wchar_t const *name, FILE *previous)
 		(!csmemcmp(&signature, &expected, sizeof(signature)) || (empty && !csmemcmp(&signature, &zero, sizeof(signature))));
 }
 
+bool c_saved_game_metadata_updater::begin_profile_rename(bool *out_start_auxilary_copy)
+{
+	c_static_string<256> path;
+	c_static_wchar_string<128> display;
+	m_auxilary_file_size = k_campaign_state_size + sizeof(s_secure_signature);
+	if (!get_saved_game_full_path(m_original_directory_path, m_save_file.type, &path) ||
+		!get_saved_game_full_display_name(m_save_file.display_name, m_save_file.type, m_save_file.original_language, &display) ||
+		!player_profile_begin_rename(path, display, m_auxilary_file_size, &m_original_auxilary_file, &m_new_auxilary_file, verify_campaign))
+		return false;
+	*out_start_auxilary_copy = m_original_auxilary_file != xbox::INVALID_HANDLE_VALUE;
+	return true;
+}
+
+void c_saved_game_metadata_updater::finish_metadata_update(bool success)
+{
+	if (m_update_metadata && m_save_file.type == _saved_game_file_type_player_profile)
+		cleanup_old_save(success);
+}
+
 xbox::HANDLE saved_game_open_auxilary_write(char const *path, unsigned long header_size, unsigned long data_size, bool reserve)
 {
 	if (header_size != k_campaign_header_size || data_size != k_campaign_state_size - k_campaign_header_size)

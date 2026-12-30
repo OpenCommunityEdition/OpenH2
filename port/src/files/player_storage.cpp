@@ -25,13 +25,31 @@ struct s_save_search
 	bool incomplete;
 };
 
-/* player_profile_new waits for its first write before returning. Only
-   that creation can own an unpublished file on the mounted drive. */
+#ifndef OPENH2_VERIFY_SEP27
+/* Keep the verified originals open from the first copy through removal. */
+struct s_stored_profile
+{
+	char *dashboard;
+	char *record;
+	char *auxilary;
+	FILE *entry;
+	FILE *input;
+	FILE *checkpoint;
+};
+
+static s_stored_profile original_profile;
+#endif
+
+/* One creation or rename owns the unpublished slot on the mounted drive. */
 struct s_new_profile
 {
 	xbox::XGAME_FIND_DATA save;
 	char *path;
 	FILE *file;
+#ifndef OPENH2_VERIFY_SEP27
+	char *auxilary;
+	FILE *checkpoint;
+#endif
 };
 
 #ifndef OPENH2_VERIFY_SEP27
@@ -171,8 +189,59 @@ static bool lock_player_storage(void)
 	return player_lock != NULL;
 }
 
+#ifndef OPENH2_VERIFY_SEP27
+static void close_profile(s_stored_profile &profile)
+{
+	if (profile.entry)
+		fclose(profile.entry);
+	if (profile.input)
+		fclose(profile.input);
+	if (profile.checkpoint)
+		fclose(profile.checkpoint);
+	SDL_free(profile.dashboard);
+	SDL_free(profile.record);
+	SDL_free(profile.auxilary);
+	profile = {};
+}
+
+static bool open_profile_for_delete(s_stored_profile &profile, char const *path, wchar_t const *name,
+	bool (*verify)(FILE *, wchar_t const *, FILE *))
+{
+	profile.dashboard = save_path(path + 3, "name");
+	profile.record = profile_path(path);
+	profile.auxilary = save_path(path + 3, "auxilary.bin");
+	profile.entry = profile.dashboard ? private_file_open_for_delete(profile.dashboard) : NULL;
+	profile.input = profile.record ? private_file_open_for_delete(profile.record) : NULL;
+	bool missing = profile.auxilary && private_file_missing(profile.auxilary);
+	if (profile.auxilary && !missing)
+		profile.checkpoint = private_file_open_for_delete(profile.auxilary);
+
+	xbox::XGAME_FIND_DATA save;
+	return profile.entry && profile.input && read_dashboard_name(profile.entry, &save) &&
+		!ustrncmp(name, save.szSaveGameName, SDL_arraysize(save.szSaveGameName)) &&
+		(missing || profile.checkpoint) && verify(profile.input, name, profile.checkpoint);
+}
+
+static bool remove_profile(s_stored_profile &profile)
+{
+	/* Hide the name first. An interruption can leave unlisted files,
+	   just as it can before the first save publishes its dashboard name. */
+	return private_file_delete(profile.dashboard, profile.entry) &&
+		(!profile.checkpoint || private_file_delete(profile.auxilary, profile.checkpoint)) &&
+		private_file_delete(profile.record, profile.input);
+}
+#endif
+
 static void discard_new_profile(void)
 {
+#ifndef OPENH2_VERIFY_SEP27
+	close_profile(original_profile);
+	if (new_profile.checkpoint)
+		fclose(new_profile.checkpoint);
+	if (new_profile.auxilary && !SDL_RemovePath(new_profile.auxilary))
+		SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Cannot discard unpublished campaign: %s", SDL_GetError());
+	SDL_free(new_profile.auxilary);
+#endif
 	if (new_profile.file)
 		fclose(new_profile.file);
 	if (new_profile.path && !SDL_RemovePath(new_profile.path))
@@ -240,10 +309,20 @@ e_player_profile_write_result player_profile_publish(char const *path, void cons
 		new_profile.file = NULL;
 		bool written = fwrite(data, 1, size, file) == size && utility_file_flush(file);
 #ifndef OPENH2_VERIFY_SEP27
-		/* A new profile must never inherit a previous campaign. */
-		char *auxilary = save_path(path + 3, "auxilary.bin");
-		written = written && auxilary && private_file_missing(auxilary);
-		SDL_free(auxilary);
+		if (new_profile.checkpoint)
+		{
+			bool flushed = utility_file_flush(new_profile.checkpoint);
+			if (fclose(new_profile.checkpoint) || !flushed)
+				written = false;
+			new_profile.checkpoint = NULL;
+		}
+		else
+		{
+			/* A new profile must never inherit a previous campaign. */
+			char *auxilary = save_path(path + 3, "auxilary.bin");
+			written = written && auxilary && private_file_missing(auxilary);
+			SDL_free(auxilary);
+		}
 #endif
 		char *dashboard = save_path(path + 3, "name");
 		wchar_t const *display = new_profile.save.szSaveGameName;
@@ -251,6 +330,9 @@ e_player_profile_write_result player_profile_publish(char const *path, void cons
 		if (!fclose(file) && written && dashboard &&
 			private_file_publish(dashboard, display, (ustrlen(display) + 1) * sizeof(*display), false))
 		{
+#ifndef OPENH2_VERIFY_SEP27
+			SDL_free(new_profile.auxilary);
+#endif
 			SDL_free(new_profile.path);
 			new_profile = {};
 			result = _profile_written;
@@ -292,34 +374,40 @@ bool player_profile_delete(char const *path, wchar_t const *name, bool (*verify)
 		return true;
 	}
 
-	char *dashboard = save_path(path + 3, "name");
-	char *record = profile_path(path);
-	FILE *entry = dashboard ? private_file_open_for_delete(dashboard) : NULL;
-	FILE *input = record ? private_file_open_for_delete(record) : NULL;
-	char *auxilary = save_path(path + 3, "auxilary.bin");
-	bool missing = auxilary && private_file_missing(auxilary);
-	FILE *checkpoint = auxilary && !missing ? private_file_open_for_delete(auxilary) : NULL;
-	xbox::XGAME_FIND_DATA save;
-	/* Hide the name first. An interruption can leave unlisted files,
-	   just as it can before the first save publishes its dashboard name. */
-	bool deleted = entry && input && read_dashboard_name(entry, &save) &&
-		!ustrncmp(name, save.szSaveGameName, SDL_arraysize(save.szSaveGameName)) &&
-		(missing || checkpoint) && verify(input, name, checkpoint) && private_file_delete(dashboard, entry);
-	if (entry)
-		fclose(entry);
-	if (checkpoint)
+	s_stored_profile profile = {};
+	bool deleted = open_profile_for_delete(profile, path, name, verify) && remove_profile(profile);
+	close_profile(profile);
+	return deleted;
+}
+
+bool player_profile_begin_rename(char const *path, wchar_t const *name, unsigned long size,
+	xbox::HANDLE *source, xbox::HANDLE *destination, bool (*verify)(FILE *, wchar_t const *, FILE *))
+{
+	/* The TU worker holds the drive lock during each callback. Keep the
+	   files exclusive across retries, including an empty reservation. */
+	if (!is_player_profile_path(path) || !new_profile.file || original_profile.entry || campaign.file ||
+		!open_profile_for_delete(original_profile, path, name, verify))
+		return false;
+	if (!original_profile.checkpoint)
+		return true;
+
+	char *copy = save_path(new_profile.save.szSaveGameDirectory + 3, "auxilary.bin");
+	new_profile.checkpoint = copy ? private_file_create(copy) : NULL;
+	if (!new_profile.checkpoint)
 	{
-		if (deleted)
-			deleted = private_file_delete(auxilary, checkpoint);
-		fclose(checkpoint);
+		SDL_free(copy);
+		return false;
 	}
-	SDL_free(auxilary);
-	if (deleted)
-		deleted = private_file_delete(record, input);
-	if (input)
-		fclose(input);
-	SDL_free(dashboard);
-	SDL_free(record);
+	new_profile.auxilary = copy;
+	*source = xbox::player_profile_copy_handle(original_profile.checkpoint, size, false);
+	*destination = xbox::player_profile_copy_handle(new_profile.checkpoint, size, true);
+	return *source != xbox::INVALID_HANDLE_VALUE && *destination != xbox::INVALID_HANDLE_VALUE;
+}
+
+bool player_profile_finish_rename(void)
+{
+	bool deleted = original_profile.entry && !new_profile.path && remove_profile(original_profile);
+	close_profile(original_profile);
 	return deleted;
 }
 #endif
@@ -382,7 +470,7 @@ xbox::HANDLE player_auxilary_create(char const *path, unsigned long capacity, bo
 	bool (*verify)(FILE *profile, wchar_t const *name, FILE *previous))
 {
 	c_dvd_lock lock;
-	if (campaign.file || !lock_player_storage())
+	if (campaign.file || original_profile.entry || !lock_player_storage())
 		return xbox::INVALID_HANDLE_VALUE;
 	bool existing = reserve && xbox::GetFileAttributes(path) != NONE;
 	if (reserve)

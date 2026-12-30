@@ -1272,13 +1272,64 @@ static void check_profile_save(char const *operation)
 	}
 	else
 	{
-		CHECK(player_profile_get_by_name(name, &profile, &index) && index != NONE);
-		if (snapshot || resume)
+		bool reopened = !SDL_strcmp(operation, "save-renamed");
+		wchar_t const *renamed = L"New";
+		CHECK(player_profile_get_by_name(reopened ? renamed : name, &profile, &index) && index != NONE);
+		if (reopened)
+		{
+			CHECK(!ustricmp(profile.name, renamed));
+			CHECK(!player_profile_get_by_name(name, NULL, NULL));
+		}
+		else if (snapshot || resume)
 			check_campaign_resume(index, snapshot);
 		else if (!SDL_strncmp(operation, "save-campaign-", 14))
 			check_campaign_save(index, operation);
 		else if (!SDL_strcmp(operation, "save-rename-failure"))
 			check_profile_rename_failure(index, profile);
+		else if (!SDL_strncmp(operation, "save-rename", 11))
+		{
+			bool short_write = !SDL_strcmp(operation, "save-rename-short");
+			bool reject = short_write || !SDL_strcmp(operation, "save-rename-reject");
+			bool unload = !SDL_strcmp(operation, "save-rename-unload");
+			CHECK(unload || reject || !SDL_strcmp(operation, "save-rename"));
+			bool campaign = game_state_persistent_storage_exists(index);
+			s_player_profile requested = profile;
+			ustrnzcpy(requested.name, renamed, NUMBEROF(requested.name));
+			s_saved_game_io_completion write = {};
+			CHECK(!player_profile_save_nonblocking(index ^ FLAG(_saved_game_file_index_salt_first_bit), &requested, &write));
+			if (short_write)
+			{
+				/* Fail the profile write after the last campaign chunk. */
+				CHECK(saved_game_file_write_nonblocking(index, renamed, &requested, sizeof(requested) - 1, &write));
+			}
+			else
+				CHECK(player_profile_save_nonblocking(index, &requested, &write));
+			if (unload)
+			{
+				saved_game_files_memory_dispose();
+				CHECK(!g_saved_game_main_menu_globals && g_saved_game_files_globals.saved_game_file_metadata_update_done);
+			}
+			async_yield_until_done(&write.done, false);
+			CHECK(write.success == !reject && g_saved_game_files_globals.saved_game_file_metadata_update_done);
+			/* Creation, image, auxiliary setup and cleanup. Each of the
+			   32 campaign chunks needs a read and a write callback. */
+			CHECK(retries == (reject && !short_write ? 2 : campaign ? 68 : 4));
+			retries = 0;
+			if (unload)
+			{
+				allow_sound_idle = false;
+				physical_memory_stage_pop(_memory_stage_map_configuration);
+				return;
+			}
+			long found;
+			CHECK(player_profile_get_by_name(reject ? name : renamed, NULL, &found) && found == index);
+			CHECK(!player_profile_get_by_name(reject ? renamed : name, NULL, NULL));
+			if (!reject)
+			{
+				CHECK(write.error == _saved_game_file_error_none);
+				profile = requested;
+			}
+		}
 		else if (!SDL_strcmp(operation, "save-blocking"))
 		{
 			CHECK(profile.controller_settings.look_sensitivity == 3);
