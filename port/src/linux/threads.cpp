@@ -74,6 +74,9 @@ struct s_signal
 	unsigned long wait(unsigned long timeout)
 	{
 		std::unique_lock guard(lock);
+		/* A zero timeout polls the signal without releasing the lock to wait. */
+		if (!timeout && !count)
+			return WAIT_TIMEOUT;
 		unsigned long before = generation;
 		auto signalled = [&] { return count || generation != before; };
 		if (timeout == INFINITE)

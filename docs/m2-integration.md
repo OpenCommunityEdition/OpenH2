@@ -233,7 +233,9 @@ uses [desktop services](../port/include/xbox/tu_threads.h) for the same
 calls it makes on Xbox. Windows uses the system APIs directly.
 [Linux](../port/src/linux/threads.cpp) uses recursive pthread mutexes,
 manual-reset events and bounded semaphores. An event wakes all waiting
-threads and stays set until reset. Releasing the semaphore returns the
+threads and stays set until reset. A zero timeout checks the count under
+the lock. The worker can poll an unset event without entering a timed
+wait while holding the disc lock. Releasing the semaphore returns the
 previous count under the same lock that updates it. A failed wait or
 abandoned mutex stops the native caller even with assertions disabled.
 The test observes the abandoned result at the service boundary.
