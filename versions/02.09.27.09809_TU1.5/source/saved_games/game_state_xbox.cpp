@@ -10,7 +10,19 @@
 #include "saved_games/saved_game_files.h"
 #include "tag_files/files.h"
 
+#ifdef OPENH2_NATIVE
+/* port: use the desktop file worker and the reserved physical pages. */
+#include "cseries/threads.h"
+#include "xbox/async.h"
+#include "xbox/files.h"
+#include "xbox/physical_memory.h"
+#include <new>
+#include <stdexcept>
+using namespace xbox;
+static auto const SwitchToThread = switch_to_thread;
+#else
 #include <xtl.h>
+#endif
 
 /* ---------- constants */
 
@@ -65,6 +77,11 @@ void *game_state_allocate_buffer(long cpu_size, long gpu_size)
 
 	void *result = _physical_memory_malloc(_memory_stage_game_initialize, "game state", cpu_size + gpu_size, 0, THIS_FILE, 80);
 
+#ifdef OPENH2_NATIVE
+	/* port: the caller clears the entire buffer immediately after allocation. */
+	if (!result)
+		throw std::bad_alloc();
+#endif
 	xbox_game_state_globals.buffer_allocated = true;
 	xbox_game_state_globals.buffer = result;
 	xbox_game_state_globals.buffer_size = cpu_size + gpu_size;
@@ -82,7 +99,16 @@ void game_state_free_buffer(void)
 {
 	match_assert(THIS_FILE, 107, xbox_game_state_globals.buffer_allocated);
 
+#ifdef OPENH2_NATIVE
+	/* port: finish any snapshot before the files close and the buffer size is cleared. */
+	game_state_yield_until_done();
+#endif
 	physical_memory_free(xbox_game_state_globals.buffer);
+#ifdef OPENH2_NATIVE
+	/* port: a relaunch may reserve different pages. */
+	xbox_game_state_globals.buffer = NULL;
+	xbox_game_state_globals.buffer_size = 0;
+#endif
 	xbox_game_state_globals.buffer_allocated = false;
 }
 
@@ -110,7 +136,22 @@ void game_state_create_or_open_file(void)
 			async_yield_until_done(&done, false);
 		}
 
+#ifdef OPENH2_NATIVE
+		/* port: a rejected pair must leave both slots available for retry. */
+		if (!success)
+		{
+			for (short i = 0; i < NUMBER_OF_SAVED_GAME_FILES; i++)
+			{
+				s_file_handle *file = &xbox_game_state_globals.files[i];
+				if (i <= file_index && file_handle_is_valid(*file))
+					CloseHandle(file->handle);
+				invalidate_file_handle(file);
+			}
+			throw std::runtime_error("Cannot open or size temporary game state files");
+		}
+#else
 		match_vassert(THIS_FILE, 150, success, csnzprintf(temporary, sizeof(temporary), "couldn't open or create saved game file (#%d)", GetLastError()));
+#endif
 	}
 
 	xbox_game_state_globals.file_open = true;
@@ -126,6 +167,11 @@ void game_state_close_file(void)
 
 		async_close_file(xbox_game_state_globals.files[file_index], _async_category_saved_games, _async_priority_blocking_generic, &done);
 		async_yield_until_done(&done, false);
+#ifdef OPENH2_NATIVE
+		/* port: the next launch can mount a different utility directory. */
+		invalidate_file_handle(&xbox_game_state_globals.files[file_index]);
+		xbox_game_state_globals.file_valid_for_read[file_index] = false;
+#endif
 	}
 
 	xbox_game_state_globals.file_open = false;
@@ -181,7 +227,12 @@ static void game_state_idle_save_game_block(void *buffer, void *user_data)
 	match_assert(THIS_FILE, 192, xbox_game_state_globals.stolen_buffer == buffer);
 	match_assert(THIS_FILE, 193, buffer != NULL);
 
+#ifdef OPENH2_NATIVE
+	/* port: read the byte count only after the worker publishes completion. */
+	if (xbox::async_test_completion_flag(&xbox_game_state_globals.write_done))
+#else
 	if (xbox_game_state_globals.write_done)
+#endif
 	{
 		xbox_game_state_globals.file_valid_for_read[xbox_game_state_globals.current_file_index] = xbox_game_state_globals.bytes_written == xbox_game_state_globals.buffer_size;
 		match_assert(THIS_FILE, 198, xbox_game_state_globals.file_valid_for_read[xbox_game_state_globals.current_file_index]);

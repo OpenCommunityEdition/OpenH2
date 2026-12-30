@@ -683,6 +683,36 @@ and animation cache must handle interruption after `animation_cache_open`.
 Verify queued reads and eviction, release the map pages and reopen in
 the same process with valid, empty arrays.
 
+### TU temporary game state files
+
+[`game_state_create_or_open_file`](../versions/02.09.27.09809_TU1.5/source/saved_games/game_state_xbox.cpp)
+queues two files on `N:` and sizes each to `0x40B000` bytes. The
+`0x3FE000` game state buffer occupies a separate physical allocation.
+The local TU executable requested the same sizes with simulated file
+and memory services. The [utility drive](../port/src/files/utility_drive.cpp)
+holds both files exclusively. Without a utility directory they survive
+until disc unmount. Neither file belongs to a player profile.
+
+Run `python port/build.py game --report-only --check-release`. The
+[worker test](../port/tests/tu_reads.cpp) holds each file in turn. A
+failed open must release any file already acquired and invalidate both
+handles. The test releases the caller's buffer, pops the stage and
+retries. It repeats across two private directories and a temporary mount.
+
+For the first slot the [test allocator](../port/tests/tu_cache_copy.h)
+declines the copy so the caller waits for the write. For the second it
+supplies physical pages in place of texture storage. The test pauses
+the worker, clears the live buffer and checks that both files read back
+their original bytes. A final queued copy must finish before shutdown
+releases the buffer and resets the slots. Sound idle calls are observed
+during blocking I/O.
+
+The calling [game state module](../versions/02.09.27.09809_TU1.5/source/saved_games/game_state.cpp)
+still needs a shell test that unwinds its own allocations on an open
+failure and retries in the same process. Repeat the copy under texture
+pressure and check actual campaign save and restore with live game
+callbacks before signing off storage.
+
 ### Updating the progress tables
 
 Download the two `native-game.json` artifacts from one successful workflow

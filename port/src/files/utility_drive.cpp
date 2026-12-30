@@ -26,7 +26,7 @@
 
 /* ---------- types */
 
-struct s_temporary_map
+struct s_temporary_slot
 {
 	FILE *file;
 	bool busy;
@@ -47,7 +47,8 @@ static char *root;
 static FILE *drive_lock;
 static bool secondary_mounted;
 static s_utility_slot map_files[k_utility_slot_count];
-static s_temporary_map temporary_maps[k_utility_slot_count];
+/* A disc-only mount has six map slots and the two game state files. */
+static s_temporary_slot temporary_slots[k_utility_slot_count + 2];
 s_utility_font utility_fonts[k_utility_font_slot_count];
 bool utility_font_directory;
 
@@ -321,11 +322,11 @@ void utility_drives_unmount(void)
 			fclose(font.file);
 		font = {};
 	}
-	for (s_temporary_map &map : temporary_maps)
+	for (s_temporary_slot &slot : temporary_slots)
 	{
-		if (map.file)
-			fclose(map.file);
-		map = {};
+		if (slot.file)
+			fclose(slot.file);
+		slot = {};
 	}
 	SDL_memset(map_files, 0, sizeof(map_files));
 	secondary_mounted = false;
@@ -421,21 +422,35 @@ FILE *utility_preferences_open(unsigned long *size)
 	return file;
 }
 
+static FILE *open_temporary_slot(long index, unsigned long *size)
+{
+	s_temporary_slot &slot = temporary_slots[index];
+	if (slot.busy)
+		return NULL;
+	slot.file = measure_file(slot.file ? slot.file : temporary_file(), size);
+	slot.busy = slot.file != NULL;
+	return slot.file;
+}
+
 FILE *utility_game_state_open(char const *path, unsigned long *capacity, unsigned long *size)
 {
-	if (!secondary_mounted || !path)
+	if (!path || !map_files[0].path[0] || (root && !secondary_mounted))
 		return NULL;
 
 	/* Only the two temporary files from game_state_create_or_open_file belong on N. */
-	char const *leaf;
+	long index;
 	if (!SDL_strcasecmp(path, "n:\\savegame0.bin"))
-		leaf = "n-savegame0.bin";
+		index = 0;
 	else if (!SDL_strcasecmp(path, "n:\\savegame1.bin"))
-		leaf = "n-savegame1.bin";
+		index = 1;
 	else
 		return NULL;
 
 	*capacity = 0x40B000;
+	if (!root)
+		return open_temporary_slot(k_utility_slot_count + index, size);
+
+	char const *leaf = index ? "n-savegame1.bin" : "n-savegame0.bin";
 	FILE *file = measure_file(open_utility_file(leaf, _open_always), size);
 	if (file && *size > *capacity)
 	{
@@ -469,14 +484,7 @@ FILE *utility_file_open(char const *path, unsigned long *capacity, unsigned long
 		return NULL;
 	*capacity = map_files[index].capacity;
 	if (!root)
-	{
-		s_temporary_map &map = temporary_maps[index];
-		if (map.busy)
-			return NULL;
-		map.file = measure_file(map.file ? map.file : temporary_file(), size);
-		map.busy = map.file != NULL;
-		return map.file;
-	}
+		return open_temporary_slot(index, size);
 
 	char *name = utility_path(path);
 	if (!name)
@@ -490,15 +498,15 @@ bool utility_file_close(FILE *file)
 {
 	if (!root)
 	{
-		for (s_temporary_map &map : temporary_maps)
+		for (s_temporary_slot &slot : temporary_slots)
 		{
-			if (map.file == file)
+			if (slot.file == file)
 			{
-				map.busy = false;
+				slot.busy = false;
 				if (!fseek(file, 0, SEEK_SET))
 					return true;
 				fclose(file);
-				map.file = NULL;
+				slot.file = NULL;
 				return false;
 			}
 		}
@@ -513,11 +521,11 @@ bool utility_file_delete(char const *path)
 		long index = utility_map_index(path);
 		if (index < 0)
 			return false;
-		s_temporary_map &map = temporary_maps[index];
-		if (!map.file || map.busy)
+		s_temporary_slot &slot = temporary_slots[index];
+		if (!slot.file || slot.busy)
 			return false;
-		bool deleted = !fclose(map.file);
-		map.file = NULL;
+		bool deleted = !fclose(slot.file);
+		slot.file = NULL;
 		return deleted;
 	}
 

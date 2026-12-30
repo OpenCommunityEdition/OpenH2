@@ -376,12 +376,25 @@ def tu_profile_io():
     ])
 
 
+def tu_game_state_files():
+    state = "saved_games/game_state_xbox.cpp"
+    return "\n".join([
+        tu_section(state, "#define THIS_FILE", "static s_xbox_game_state_globals xbox_game_state_globals;"),
+        *functions(state, "game_state_allocate_buffer game_state_free_buffer game_state_create_or_open_file "
+                   "game_state_close_file game_state_write_to_file game_state_read_from_file game_state_file_is_valid "
+                   "game_state_yield_until_done game_state_idle_save_game_block game_state_terminate_save_game_block",
+                   root=TU_SOURCE),
+        "#undef THIS_FILE",
+    ])
+
+
 def check_tu_reads(directory, compiled, cpp, sdl, library, unicode_object):
+    (directory / "tu_state_files.inc").write_text(tu_game_state_files(), encoding="utf-8")
     (directory / "tu_storage.inc").write_text(tu_profile_io(), encoding="utf-8")
     (directory / "saved_game_io.inc").write_text(saved_game_io(tu=True), encoding="utf-8")
     (directory / "tu_reads.inc").write_text(tu_reads(), encoding="utf-8")
     exe = directory / ("tu_reads.exe" if WINDOWS else "tu_reads")
-    paths = [*TU_MEMORY, *TU_STORAGE, "cseries/threads_windows.cpp", TU_SYSTEM,
+    paths = ["cache/physical_memory_map.cpp", *TU_MEMORY, *TU_STORAGE, "cseries/threads_windows.cpp", TU_SYSTEM,
              "memory/data_compress.cpp", "memory/memory_pool.cpp", "zlib/blam_zlib_memory.cpp"]
     paths.extend(path for path in compiled if path.startswith("zlib/") and path.endswith(".c") and path != "zlib/zip.c")
     objects = [compiled[path] for path in paths]

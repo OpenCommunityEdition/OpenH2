@@ -43,7 +43,7 @@ bool private_file_publish(char const *name, void const *data, size_t size, bool 
 bool private_disk_space(char const *directory, unsigned long *cluster_size, unsigned long long *available,
 	unsigned long long *total, unsigned long long *free_bytes);
 
-/* An empty directory name selects temporary map slots without persistent storage. */
+/* An empty directory name selects temporary map and game state files. */
 bool utility_drives_mount(char const *directory, s_utility_slot const (&slots)[k_utility_slot_count]);
 bool XMountSecondaryUtilityDrive(void);
 bool utility_saved_games_directory(char const *path);

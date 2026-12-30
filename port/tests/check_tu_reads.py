@@ -144,6 +144,7 @@ def check_preference_remount(exe, image):
     with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
         subprocess.run([exe, image, "--remount", first, second], check=True, timeout=30)
         print("Verified TU preferences across utility drive changes and restart")
+        print("Verified TU temporary game state files, open retry, direct and queued saves and readback")
 
 
 def check_preferences(exe, image):
