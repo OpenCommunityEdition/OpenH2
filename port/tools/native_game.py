@@ -404,7 +404,8 @@ def tu_game_state_startup():
     ])
 
 
-def check_tu_reads(directory, compiled, cpp, sdl, library, unicode_object):
+def check_tu_reads(directory, compiled, flags, sdl, library, unicode_object):
+    cpp = flags["cpp"]
     (directory / "tu_state_files.inc").write_text(tu_game_state_files(), encoding="utf-8")
     (directory / "tu_storage.inc").write_text(tu_profile_io(), encoding="utf-8")
     (directory / "saved_game_io.inc").write_text(saved_game_io(tu=True), encoding="utf-8")
@@ -413,7 +414,12 @@ def check_tu_reads(directory, compiled, cpp, sdl, library, unicode_object):
     paths = ["cache/physical_memory_map.cpp", *TU_MEMORY, *TU_STORAGE, "cseries/threads_windows.cpp", TU_SYSTEM,
              "memory/data_compress.cpp", "memory/memory_pool.cpp", "zlib/blam_zlib_memory.cpp"]
     paths.extend(path for path in compiled if path.startswith("zlib/") and path.endswith(".c") and path != "zlib/zip.c")
-    objects = [compiled[path] for path in paths]
+    # Only this worker test can reject a resize after a real file open.
+    files = "src/xbox/files.cpp"
+    test_files = directory / "test_files.o"
+    subprocess.run([*flags["native"], "-Dutility_file_resize=test_utility_file_resize", "-c", PORT / files,
+                    "-o", test_files], check=True)
+    objects = [test_files if path == files else compiled[path] for path in paths]
     objects.append(unicode_object)
     for source in (PORT / "tests/tu_async.cpp", PORT / SAVED_IO, PORT / "tests/tu_reads.cpp"):
         target = directory / (source.stem + ".o")
@@ -435,7 +441,8 @@ def check_tu_probe(directory, cpp, name, *objects):
     subprocess.run([sys.executable, PORT / f"tests/check_{name}.py", exe], timeout=30, check=True)
 
 
-def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
+def check_tu_callers(directory, objects, flags, sdl, library, runtime):
+    cpp = flags["cpp"]
     # Use complete game objects where possible. Smaller tests isolate the helpers they need.
     compiled = {path: directory / obj for obj, path in objects.items()}
     (directory / "tu_memset.inc").write_text("\n".join([
@@ -456,7 +463,7 @@ def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
     unicode_object = check_tu_profiles(directory, cpp)
     check_tu_variants(directory, cpp, unicode_object)
     shutil.copyfile(runtime, directory / runtime.name)
-    check_tu_reads(directory, compiled, cpp, sdl, library, unicode_object)
+    check_tu_reads(directory, compiled, flags, sdl, library, unicode_object)
     check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, "-DNDEBUG" in cpp)
 
 
@@ -1373,7 +1380,7 @@ def check_release_callers(debug_blocked, sdl, vulkan, library, runtime):
         if link["errors"]:
             raise SystemExit(f"Unexpected Release link errors: {link['errors'][:4]}")
         print("Isolated callers only. The read-only page assertion is Debug only.")
-        check_tu_callers(directory, objects, flags["cpp"], sdl, library, runtime)
+        check_tu_callers(directory, objects, flags, sdl, library, runtime)
 
 
 def build_game(report_only, previous, test_vulkan=False, *, verify_sep27=False, check_release=False):
@@ -1436,7 +1443,7 @@ def build_game(report_only, previous, test_vulkan=False, *, verify_sep27=False, 
         if verify_sep27:
             check_entry(directory, objects, flags, sdl, library, runtime, test_vulkan)
         else:
-            check_tu_callers(directory, objects, flags["cpp"], sdl, library, runtime)
+            check_tu_callers(directory, objects, flags, sdl, library, runtime)
         if not accept_build(report, report_only):
             if check_release:
                 check_release_callers(set(blocked), sdl, vulkan, library, runtime)

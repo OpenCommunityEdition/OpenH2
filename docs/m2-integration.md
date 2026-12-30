@@ -698,10 +698,12 @@ holds both files exclusively. Without a utility directory they survive
 until disc unmount. Neither file belongs to a player profile.
 
 Run `python port/build.py game --report-only --check-release`. The
-[worker test](../port/tests/tu_reads.cpp) holds each file in turn. A
-failed open must release any file already acquired and invalidate both
-handles. The test releases the caller's buffer, pops the stage and
-retries. It repeats across two private directories and a temporary mount.
+[worker test](../port/tests/tu_reads.cpp) holds each file in turn, then
+allows the open and rejects the resize. Only the test copy of the host
+file service redirects `utility_file_resize`. The TU caller must release
+all acquired handles and preserve the short file's length and contents. The test
+releases the caller's buffer, pops the stage and retries. It repeats
+across two private directories and a temporary mount.
 
 For the first slot the [test allocator](../port/tests/tu_cache_copy.h)
 declines the copy so the caller waits for the write. For the second it
@@ -734,8 +736,9 @@ accounts for the backup until disposal.
 Normal shutdown releases the buffer and closes both files before sound
 disposal. A rejected launch or returning halt also needs the worker to
 close the files before it stops. A propagated exception leaves that
-sequence to the caller. Repeat with a failed resize, live texture pressure
-and campaign save and restore in the linked game before signing off storage.
+sequence to the caller. Repeat the resize failure through the linked
+shell and check campaign save and restore under live texture pressure
+before signing off storage.
 
 ### Updating the progress tables
 
