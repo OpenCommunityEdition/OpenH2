@@ -366,23 +366,34 @@ def tu_profile_io():
     devices = "input/input_xbox.cpp"
     memory = "cseries/debug_memory.cpp"
     variants = "saved_games/game_variant.cpp"
+    queue = "saved_games/saved_game_files_async_windows.cpp"
     return "\n".join([
+        tu_section(queue, "#define THIS_FILE", "\n"),
+        tu_section(queue, "c_saved_game_metadata_updater::c_saved_game_metadata_updater(long saved_game_file_index, "
+                   "s_enumerated_saved_game_file const *original_save_file, wchar_t const *new_display_name,", "\n}"),
+        "#undef THIS_FILE",
         tu_section(CSERIES, "#define THIS_FILE", "\n"),
+        *functions(CSERIES, "get_language_display_name", root=TU_SOURCE),
         # TU undefines the Debug comparison macro before defining its wrapper.
         "#ifdef DEBUG",
         '#pragma push_macro("memcmp")', "#undef memcmp", tu_section(CSERIES, "int csmemcmp("),
         '#pragma pop_macro("memcmp")',
         '#pragma push_macro("strncmp")', "#undef strncmp", tu_section(CSERIES, "int strncmp_debug("),
-        '#pragma pop_macro("strncmp")', "#endif", "#undef THIS_FILE",
+        '#pragma pop_macro("strncmp")',
+        *functions(CSERIES, "memmove_guarded", root=TU_SOURCE),
+        "#endif", "#undef THIS_FILE",
         tu_file_references(),
         tu_section(variants, "struct s_game_variant_globals\n", "\n};"),
         tu_section(variants, "static s_game_variant_globals game_variant_globals;", "\n"),
         *functions(variants, "game_variants_initialize game_variants_dispose", root=TU_SOURCE),
         *functions("game/players.cpp", "player_appearance_initialize player_appearance_valid", root=TU_SOURCE),
-        tu_section(profiles, "#define THIS_FILE", "static void player_profile_fixup(s_player_profile *profile);"),
+        tu_section(profiles, "#define THIS_FILE", "static bool player_profile_write(long player_profile_index, "
+                   "s_player_profile *profile);"),
         *functions(profiles, "player_profiles_initialize player_profiles_dispose "
                    "player_profiles_enumerate_available_to_controller player_profile_get player_profile_get_by_name "
-                   "build_default_profile player_profile_read player_profile_fixup", root=TU_SOURCE),
+                   "build_default_profile player_profile_read player_profile_fixup player_profile_initialize_default "
+                   "player_profile_new player_profile_write player_profile_save_blocking player_profile_save_nonblocking",
+                   root=TU_SOURCE),
         "#undef THIS_FILE",
         *functions("saved_games/playlist.cpp", "playlists_initialize playlists_dispose", root=TU_SOURCE),
         tu_section(devices, "#define THIS_FILE", "key_stroke buffered_keys[MAXIMUM_BUFFERED_KEYSTROKES];\n};"),
@@ -409,6 +420,14 @@ def tu_profile_io():
                    "saved_game_file_get_display_name build_saved_game_file_index type_from_saved_game_file_index "
                    "salt_from_saved_game_file_index saved_game_file_read_nonblocking saved_game_file_read_blocking "
                    "saved_game_files_get_last_error saved_game_files_set_last_error saved_game_files_reset_last_error "
+                   "saved_game_files_initialize_from_main_menu enumerate_default_player_profiles "
+                   "create_enumerated_saved_game_file delete_enumerated_saved_game_file get_saved_game_full_display_name "
+                   "saved_game_files_get_certifiable_total_saved_game_files_count count_enumerated_profiles_in_mapfile "
+                   "append_cached_saved_game_file_entry remove_cached_saved_game_file_entry saved_game_file_size "
+                   "saved_game_files_compute_storage_block_count saved_game_files_compute_storage_block_count_direct "
+                   "saved_game_files_sufficient_storage_block_available saved_game_files_lock_file_for_metadata_update "
+                   "must_synchronize_metadata_display_name_with_name saved_game_file_write_nonblocking "
+                   "saved_game_file_write_blocking "
                    "saved_game_files_add_tracked_saved_game saved_game_files_refresh_tracked_saved_game "
                    "saved_game_files_remove_tracked_saved_game string_list_get_hardcoded_normal_string_by_language "
                    "get_hardcoded_default_player_profile_name_string get_hardcoded_player_profile_display_name_string "

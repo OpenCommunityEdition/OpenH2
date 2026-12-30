@@ -9,6 +9,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from check_tu_profiles import NAME, new_profile
 from test_retail_inventory import SECTOR, fixture
 from test_tu_cache import BAD_CHECKSUM_SLOTS, cached_header
 from retail_inventory import disc_files, hash_extent, read_at
@@ -269,7 +270,33 @@ def check_slots(exe, image, scenarios, replay_tags=None):
             print("Verified six TU slot copies and reads, including retry and short copy")
 
 
+def profile_files(temp):
+    profile, = Path(temp).glob("*.profile")
+    name, = Path(temp).glob("*.name")
+    if any(f.is_symlink() or not f.is_file() or f.resolve().parent != Path(temp).resolve() for f in (profile, name)):
+        raise ValueError("profile fixture outside the temporary folder")
+    if name != profile.with_suffix(".name") or any(Path(temp).glob("*.tmp")):
+        raise ValueError("unexpected profile files after save")
+    if name.read_bytes() != f"Profile: {NAME}\0".encode("utf-16le"):
+        raise ValueError("wrong profile display name")
+    return profile, name
+
+
 def check_profile_io(exe, image):
+    with tempfile.TemporaryDirectory() as temp:
+        original = None
+        for operation, sensitivity in (("new", 3), ("save-blocking", 7), ("save-queued", 8)):
+            subprocess.run([exe, image, "--profile", temp, operation], check=True, timeout=15)
+            profile, _ = profile_files(temp)
+            if original is None:
+                original = profile
+            elif profile != original:
+                raise ValueError("saving changed the profile directory")
+            record = profile.read_bytes()
+            if len(record) != 500 or record[:480] != new_profile(sensitivity):
+                raise ValueError(f"unexpected profile after {operation}")
+        print("Verified TU profile creation, first write rollback, blocking and queued saves")
+
     with tempfile.TemporaryDirectory() as temp:
         subprocess.run([exe, image, "--profile", temp, "collision"], check=True, timeout=15)
         name, = Path(temp).glob("*.name")
@@ -281,13 +308,8 @@ def check_profile_io(exe, image):
             subprocess.run([exe, image, "--profile", temp, operation], check=True, timeout=15)
 
         run("create")
-        profile, = Path(temp).glob("*.profile")
-        name = profile.with_suffix(".name")
-        if any(not f.is_file() or f.is_symlink() or f.resolve().parent != Path(temp).resolve() for f in (profile, name)):
-            raise ValueError("profile fixture outside the temporary folder")
+        profile, name = profile_files(temp)
         dashboard = name.read_bytes()
-        if dashboard != "Profile: Test \u03A9\0".encode("utf-16le"):
-            raise ValueError("wrong profile display name")
         before = profile.read_bytes()
         run("replace")
         after = profile.read_bytes()
