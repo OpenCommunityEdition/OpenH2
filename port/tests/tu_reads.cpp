@@ -22,6 +22,8 @@
 #include "main/levels.h"
 #include "main/game_preferences.h"
 #include "game/campaign.h"
+#include "game/players.h"
+#include "input/input_abstraction.h"
 #include "memory/secure_signature.h"
 #include "cache/cache_files_windows.h"
 #include "cache/texture_cache.h"
@@ -58,7 +60,7 @@ bool g_catch_exceptions = true;
 bool profile_global_enable = false;
 static bool expect_protection_fault;
 static bool expect_short_copy;
-static bool expect_missing_directory;
+static char const *expected_storage_error;
 static SDL_ThreadID main_thread;
 static long retries;
 static long completions;
@@ -91,10 +93,10 @@ unsigned long system_milliseconds(void) { return (unsigned long)SDL_GetTicks(); 
 
 void error(e_error_priority priority, char const *format, ...)
 {
-	if (expect_missing_directory)
+	if (expected_storage_error)
 	{
-		CHECK(priority == _error_silent && !SDL_strcmp(format, "failed to find/create '%s' directory"));
-		expect_missing_directory = false;
+		CHECK(priority == _error_silent && !SDL_strcmp(format, expected_storage_error));
+		expected_storage_error = NULL;
 		return;
 	}
 	CHECK(priority == _error_silent && (expect_short_copy || GetLastError() == ERROR_INVALID_HANDLE));
@@ -492,9 +494,10 @@ static void check_saved_game_memory(bool mounted)
 {
 	static_assert(sizeof(s_saved_game_files_main_menu_globals) == 442112);
 	s_saved_game_files_globals &state = g_saved_game_files_globals;
-	expect_missing_directory = !mounted;
+	if (!mounted)
+		expected_storage_error = "failed to find/create '%s' directory";
 	saved_game_files_initialize();
-	CHECK(!expect_missing_directory && state.initialized && game_variant_globals.initialized);
+	CHECK(!expected_storage_error && state.initialized && game_variant_globals.initialized);
 	CHECK(state.async_io_complete && state.saved_game_file_metadata_update_done);
 	CHECK(!state.memory_initialized_for_game && !state.cached_saved_game_files_valid);
 	CHECK(state.saved_game_defaults_index == NONE && state.saved_game_file_index_salt == 123);
@@ -750,12 +753,6 @@ static void check_saved_game_checksum(void)
 
 static void check_tracked_profile(s_player_profile const &expected)
 {
-	/* input_initialize makes the hard drive available before polling devices. */
-	SET_FLAG(input_globals.memory_unit_flags, _memory_unit_hard_drive, true);
-	physical_memory_initialize();
-	physical_memory_stage_push(_memory_stage_game_initialize);
-	saved_game_files_initialize();
-
 	long index = NONE;
 	e_map_memory_configuration const modes[] =
 	{
@@ -805,28 +802,86 @@ static void check_tracked_profile(s_player_profile const &expected)
 	}
 	saved_game_files_remove_tracked_saved_game(index);
 	CHECK(g_saved_game_files_globals.cached_saved_game_files.empty());
-	saved_game_files_dispose();
-	physical_memory_stage_pop(_memory_stage_game_initialize);
-	physical_memory_dispose();
-	SET_FLAG(input_globals.memory_unit_flags, _memory_unit_hard_drive, false);
 }
 
-static void check_profile(char const *path, char const *operation)
+static void check_preferred_profiles(char const *operation)
 {
+	bool missing = !SDL_strcmp(operation, "select-missing");
+	bool corrupt = !SDL_strcmp(operation, "select-corrupt");
+	bool save_names = !SDL_strcmp(operation, "create-other");
+	CHECK(save_names || missing || corrupt || !SDL_strcmp(operation, "select"));
+	global_preferences_initialize();
+	if (save_names)
+	{
+		global_preferences_set_last_used_player_profile(_controller0, L"test \u03A9");
+		global_preferences_set_last_used_player_profile(_controller1, L"Other");
+		global_preferences_flush();
+	}
+
+	physical_memory_stage_push(_memory_stage_map_configuration);
+	saved_game_files_memory_initialize(_map_memory_configuration_multiplayer);
+	if (missing)
+		expected_storage_error = "unrecognized saved game file in '%s'";
+	saved_game_files_make_up_to_date();
+	CHECK(!expected_storage_error);
+
+	/* A saved name resolves an index before the game reads any settings. */
+	long first = 0, second = NONE;
+	if (missing)
+		expected_storage_error = "failed to retrieve preferred player profile!!!";
+	global_preferences_get_last_used_player_profile(_controller0, &first);
+	CHECK(!expected_storage_error && (first == NONE) == missing);
+	global_preferences_get_last_used_player_profile(_controller1, &second);
+	CHECK(second != NONE && first != second);
+
+	allow_sound_idle = true;
+	s_player_profile other = {};
+	CHECK(player_profile_get(second, &other));
+	CHECK(!ustricmp(other.name, L"Other") && other.controller_settings.look_sensitivity == 7);
+	s_player_profile profile = other;
+	long index = second;
+	CHECK(!player_profile_get_by_name(L"Unknown", &profile, &index));
+	CHECK(index == NONE && !SDL_memcmp(&profile, &other, sizeof(profile)));
+
+	/* TU fixes up the existing profile after a failed transfer. */
+	if (corrupt)
+		profile.name[k_maximum_player_profile_name_length - 1] = L'X';
+	index = second;
+	CHECK(player_profile_get_by_name(L"test \u03A9", &profile, &index) == (!corrupt && !missing));
+	if (corrupt || missing)
+		CHECK(index == NONE && !SDL_memcmp(&profile, &other, sizeof(profile)));
+	else
+	{
+		CHECK(index == first && !ustricmp(profile.name, L"Test \u03A9"));
+		CHECK(profile.controller_settings.look_sensitivity == 8);
+	}
+
+	e_saved_game_file_error error = corrupt ? _saved_game_file_error_corrupt : _saved_game_file_error_none;
+	CHECK(saved_game_files_get_last_error() == error);
+	CHECK(player_profile_get_by_name(L"Other", &profile, &index));
+	CHECK(index == second && !SDL_memcmp(&profile, &other, sizeof(profile)));
+	CHECK(saved_game_files_get_last_error() == error);
+	saved_game_files_reset_last_error();
+	CHECK(saved_game_files_get_last_error() == _saved_game_file_error_none);
+	allow_sound_idle = false;
+	saved_game_files_memory_dispose();
+	physical_memory_stage_pop(_memory_stage_map_configuration);
+}
+
+static bool check_profile_record(char const *path, char const *operation, s_player_profile &expected)
+{
+	bool other = !SDL_strcmp(operation, "create-other");
 	bool collision = !SDL_strcmp(operation, "collision");
-	bool create = collision || !SDL_strcmp(operation, "create");
+	bool create = collision || other || !SDL_strcmp(operation, "create");
 	bool replace = !SDL_strcmp(operation, "replace");
 	bool corrupt = !SDL_strcmp(operation, "corrupt");
 	bool missing = !SDL_strcmp(operation, "missing");
 	CHECK(create || replace || corrupt || missing || !SDL_strcmp(operation, "read"));
-	CHECK(player_storage_mount(path));
-	CHECK(preferences_key_initialize());
-	check_saved_game_checksum();
 
 	s_enumerated_saved_game_file file = {};
 	file.type = _saved_game_file_type_player_profile;
 	char directory[20];
-	CHECK(XCreateSaveGame("u:\\", L"Profile: Test \u03A9", create ? CREATE_NEW : OPEN_EXISTING,
+	CHECK(XCreateSaveGame("u:\\", other ? L"Profile: Other" : L"Profile: Test \u03A9", create ? CREATE_NEW : OPEN_EXISTING,
 		0, directory, sizeof(directory)) == ERROR_SUCCESS);
 	file.directory_path.set(directory);
 	c_static_string<256> full;
@@ -835,8 +890,7 @@ static void check_profile(char const *path, char const *operation)
 	CHECK(file_reference_create_from_path(&saved_game_file, full, false));
 	CHECK(file_exists(&saved_game_file) == (!create && !missing));
 
-	s_player_profile expected = {};
-	ustrnzcpy(expected.name, L"Test \u03A9", k_maximum_player_profile_name_length);
+	ustrnzcpy(expected.name, other ? L"Other" : L"Test \u03A9", k_maximum_player_profile_name_length);
 	expected.controller_settings.look_sensitivity = replace || create ? 7 : 8;
 	e_saved_game_file_error error = corrupt ? _saved_game_file_error_corrupt :
 		(missing ? _saved_game_file_error_unknown : _saved_game_file_error_none);
@@ -882,8 +936,35 @@ static void check_profile(char const *path, char const *operation)
 	if (collision)
 		CHECK(XDeleteSaveGame("u:\\", L"Profile: Test \u03A9") == ERROR_SUCCESS);
 	CHECK(file_exists(&saved_game_file) == (!collision && !missing));
-	if (error == _saved_game_file_error_none)
-		check_tracked_profile(expected);
+	return error == _saved_game_file_error_none;
+}
+
+static void check_profile(char const *path, char const *operation)
+{
+	CHECK(player_storage_mount(path));
+	CHECK(preferences_key_initialize());
+	check_saved_game_checksum();
+
+	s_player_profile expected = {};
+	bool lookup = !SDL_strncmp(operation, "select", 6);
+	if (lookup || check_profile_record(path, operation, expected))
+	{
+		/* input_initialize makes the hard drive available before polling devices. */
+		SET_FLAG(input_globals.memory_unit_flags, _memory_unit_hard_drive, true);
+		physical_memory_initialize();
+		physical_memory_stage_push(_memory_stage_game_initialize);
+		saved_game_files_initialize();
+
+		if (lookup || !SDL_strcmp(operation, "create-other"))
+			check_preferred_profiles(operation);
+		else
+			check_tracked_profile(expected);
+
+		saved_game_files_dispose();
+		physical_memory_stage_pop(_memory_stage_game_initialize);
+		physical_memory_dispose();
+		SET_FLAG(input_globals.memory_unit_flags, _memory_unit_hard_drive, false);
+	}
 	CHECK(!async_tasks_in_queue() && !retries && !errors);
 }
 

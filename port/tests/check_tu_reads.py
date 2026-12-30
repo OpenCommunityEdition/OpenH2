@@ -306,6 +306,20 @@ def check_profile_io(exe, image):
             raise ValueError("unexpected profile publication")
         profile.write_bytes(after)
         run("read")
+
+        run("create-other")
+        run("select")
+        profile.write_bytes(after[:-1])
+        run("select-corrupt")
+        if profile.read_bytes() != after[:-1] or name.read_bytes() != dashboard:
+            raise ValueError("selecting a damaged profile changed the save")
+        profile.rename(profile.with_suffix(".short"))
+        run("select-missing")
+        if profile.exists() or name.read_bytes() != dashboard:
+            raise ValueError("selecting a missing profile changed the save")
+        profile.write_bytes(after)
+        run("select")
+        print("Verified TU preferred profiles across restart, failed loads and recovery")
         print("Verified TU queued profile I/O, worker failures and restart")
         print("Verified TU profile discovery, campaign reads and refreshed menu indices")
 
