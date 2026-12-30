@@ -7,10 +7,12 @@
 #include "xbox/shell_storage.h"
 #include "xbox/font_files.h"
 #include "saved_games/player_profile.h"
+#include "saved_games/game_state_xbox.h"
 #include "saved_games/saved_game_files_async_windows.h"
 #include "text/unicode.h"
 #include "files/utility_drive.h"
 #include "cache/retail.h"
+#include "cache/physical_memory_map.h"
 #include "scenario/scenario.h"
 #include "xbox/files.h"
 #include "xbox/async.h"
@@ -143,6 +145,7 @@ void system_debug_memory_internal(char const *, char const *file, long line)
 #include "tu_memset.inc"
 #include "tu_reads.inc"
 #include "tu_storage.inc"
+#include "tu_state_files.inc"
 
 /* ---------- private code */
 
@@ -431,6 +434,89 @@ static void check_temporary_slot(void)
 	CHECK(file != INVALID_HANDLE_VALUE && !GetFileSize(file, NULL) && CloseHandle(file));
 }
 
+static void check_game_state_files(void)
+{
+	s_xbox_game_state_globals &state = xbox_game_state_globals;
+	char const *paths[] = { "N:\\SAVEGAME0.BIN", "N:\\SAVEGAME1.BIN" };
+	physical_memory_initialize();
+
+	/* The caller owns the buffer even when one of the files is busy. */
+	for (char const *path : paths)
+	{
+		physical_memory_stage_push(_memory_stage_game_initialize);
+		game_state_allocate_buffer(0x3BE000, 0x40000);
+		HANDLE held = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, 0, NULL);
+		CHECK(held != INVALID_HANDLE_VALUE);
+		try
+		{
+			game_state_create_or_open_file();
+			CHECK(false);
+		}
+		catch (std::runtime_error const &)
+		{
+			CHECK(!state.file_open && !async_tasks_in_queue());
+			for (s_file_handle file : state.files)
+				CHECK(!file_handle_is_valid(file));
+		}
+		CHECK(CloseHandle(held));
+		game_state_free_buffer();
+		physical_memory_stage_pop(_memory_stage_game_initialize);
+	}
+
+	physical_memory_stage_push(_memory_stage_game_initialize);
+	void *buffer = game_state_allocate_buffer(0x3BE000, 0x40000);
+	CHECK(buffer && state.buffer == buffer && state.buffer_size == 0x3FE000);
+	game_state_create_or_open_file();
+	CHECK(state.file_open && !async_tasks_in_queue());
+	for (s_file_handle file : state.files)
+		CHECK(file_handle_is_valid(file) && GetFileSize(file.handle, NULL) == 0x40B000);
+	CHECK(CreateFileA(paths[1], GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, 0, NULL) == INVALID_HANDLE_VALUE);
+
+	/* Exercise the blocking fallback and a snapshot that outlives the live data. */
+	allow_sound_idle = true;
+	for (short i = 0; i < NUMBER_OF_SAVED_GAME_FILES; i++)
+	{
+		CHECK(!game_state_file_is_valid(i));
+		allow_save_copy = i == 1;
+		if (allow_save_copy)
+			pause_worker_on(_async_completion_retry);
+		SDL_memset(buffer, 0x51 + i, state.buffer_size);
+		game_state_write_to_file(i);
+		if (allow_save_copy)
+		{
+			CHECK(SDL_WaitSemaphoreTimeout(paused, 5000));
+			CHECK(state.stolen_buffer && !xbox::async_test_completion_flag(&state.write_done));
+		}
+		else
+			CHECK(!state.stolen_buffer && state.file_valid_for_read[i]);
+		SDL_memset(buffer, 0, state.buffer_size);
+		if (allow_save_copy)
+			SDL_SignalSemaphore(resume_worker);
+		CHECK(game_state_file_is_valid(i) && !state.stolen_buffer);
+		if (allow_save_copy)
+			dispose_worker_pause();
+	}
+	for (short i = 0; i < NUMBER_OF_SAVED_GAME_FILES; i++)
+	{
+		CHECK(game_state_read_from_file(i));
+		for (long offset = 0; offset < state.buffer_size; offset++)
+			CHECK(((byte *)buffer)[offset] == 0x51 + i);
+	}
+	allow_sound_idle = false;
+	game_state_write_to_file(0);
+	CHECK(state.stolen_buffer);
+	game_state_free_buffer();
+	game_state_close_file();
+	CHECK(!state.stolen_buffer && !state.file_valid_for_read[0] && !state.file_valid_for_read[1]);
+	allow_save_copy = false;
+	CHECK(!state.file_open && !state.buffer_allocated && !state.buffer && !state.buffer_size);
+	CHECK(!async_tasks_in_queue());
+	for (s_file_handle file : state.files)
+		CHECK(!file_handle_is_valid(file));
+	physical_memory_stage_pop(_memory_stage_game_initialize);
+	physical_memory_dispose();
+}
+
 static void check_preference_mount(char const *directory, long expected, long difficulty)
 {
 	CHECK(SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "OPENH2_UTILITY_ROOT", directory, true));
@@ -442,6 +528,7 @@ static void check_preference_mount(char const *directory, long expected, long di
 	if (!*directory)
 		check_temporary_slot();
 	async_initialize();
+	check_game_state_files();
 	global_preferences_initialize();
 	long solo;
 	global_preferences_get_last_campaign_difficulty(&solo);

@@ -36,7 +36,8 @@ void profile_exit_private(profile_section *section)
 	blocking_section = NULL;
 }
 
-void sound_idle(void) { abort(); }
+static bool allow_sound_idle;
+void sound_idle(void) { CHECK(allow_sound_idle && blocking_io); }
 
 /* Opening preferences or the cache must not resolve a profile or load a game variant. */
 bool player_profile_get_by_name(wchar_t const *, s_player_profile *, long *) { abort(); }

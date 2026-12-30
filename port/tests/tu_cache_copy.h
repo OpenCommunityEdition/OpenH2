@@ -4,12 +4,21 @@
 
 /* TU controls the copy buffer size and lifetime. Supply physical pages in place of texture storage. */
 static void *copy_buffer;
+static bool allow_save_copy;
 
 void *texture_cache_malloc(long size, e_texture_cache_allocation speed, char const *, long, void *user_data,
 	void (*idle)(void *, void *), void (*terminate)(void *, void *))
 {
 	CHECK(!copy_buffer && speed == _texture_cache_allocation_fast);
-	CHECK(!user_data && !idle && terminate == cache_file_copy_texture_cache_termination_proc);
+	CHECK(!user_data);
+	if (idle == game_state_idle_save_game_block)
+	{
+		CHECK(terminate == game_state_terminate_save_game_block && size == xbox_game_state_globals.buffer_size);
+		if (!allow_save_copy)
+			return NULL;
+		return _physical_memory_malloc(_memory_stage_game_initialize, "save copy", size, 0, __FILE__, __LINE__);
+	}
+	CHECK(!idle && terminate == cache_file_copy_texture_cache_termination_proc);
 	CHECK(size == (cache_file_copy_globals.current_request.action == _cache_file_load_action_precache_level
 		? 256 * 1024 : MEG));
 	copy_buffer = XPhysicalAlloc(size, 0x61000, 0, PAGE_READWRITE);
@@ -19,6 +28,12 @@ void *texture_cache_malloc(long size, e_texture_cache_allocation speed, char con
 
 void texture_cache_free(void *buffer, char const *, long)
 {
+	if (buffer && buffer == xbox_game_state_globals.stolen_buffer)
+	{
+		CHECK(xbox::async_test_completion_flag(&xbox_game_state_globals.write_done));
+		physical_memory_free(buffer);
+		return;
+	}
 	CHECK(copy_buffer && copy_buffer == buffer && XPhysicalFree(buffer));
 	copy_buffer = NULL;
 }
