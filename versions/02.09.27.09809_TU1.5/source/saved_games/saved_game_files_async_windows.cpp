@@ -181,7 +181,22 @@ bool saved_game_async_queue_write(c_saved_game_metadata_updater *metadata_update
 	completion->success = false;
 	completion->progress = -1.0f;
 
-	async_task_id = async_queue_simple_callback(saved_game_write_async_callback, &write_context, sizeof(write_context), _async_priority_important_non_blocking, &completion->done);
+#ifdef OPENH2_NATIVE
+	/* port: the worker can stop between locking the metadata and submitting the write. */
+	try
+	{
+#endif
+		async_task_id = async_queue_simple_callback(saved_game_write_async_callback, &write_context, sizeof(write_context), _async_priority_important_non_blocking, &completion->done);
+#ifdef OPENH2_NATIVE
+	}
+	catch (...)
+	{
+		metadata_updater->release_metadata_lock();
+		throw;
+	}
+	if (async_task_id == INVALID_ASYNC_TASK_ID)
+		metadata_updater->release_metadata_lock();
+#endif
 
 	return async_task_id != INVALID_ASYNC_TASK_ID;
 }
@@ -474,7 +489,12 @@ void c_saved_game_metadata_updater::cleanup_old_save(bool success)
 		xbox_memory_consumer_end();
 	}
 
+#ifdef OPENH2_NATIVE
+	/* port: pair the update with the waiting thread's acquire load. */
+	release_metadata_lock();
+#else
 	*m_done = true;
+#endif
 }
 
 void c_saved_game_metadata_updater::cleanup_files()

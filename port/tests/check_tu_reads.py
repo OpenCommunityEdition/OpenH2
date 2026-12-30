@@ -463,6 +463,16 @@ def check_profile_io(exe, image):
         run("create-other")
         run("select")
 
+        def profile_records():
+            return {path: path.read_bytes() for pattern in ("*.profile", "*.name") for path in Path(temp).glob(pattern)}
+
+        previous = profile_records()
+        run("save-rename-failure")
+        run("select")
+        if profile_records() != previous:
+            raise ValueError("failed rename changed a profile or its dashboard name")
+        print("Verified TU profile rename rejection and worker restart")
+
         campaign = profile.with_suffix(".auxilary.bin")
         body = b"\x51" * 0x1288 + b"\x62" * (0x3FE000 - 0x1288)
         key = (Path(temp) / "preferences.key").read_bytes()

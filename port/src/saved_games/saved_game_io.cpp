@@ -81,6 +81,14 @@ static bool same_profile(FILE *input, void const *data, wchar_t const *dashboard
 }
 
 #ifndef OPENH2_VERIFY_SEP27
+void c_saved_game_metadata_updater::release_metadata_lock()
+{
+	/* Ordinary saves have no metadata lock. Publish cache changes before
+	   another rename can borrow the menu's auxiliary buffer. */
+	if (m_done)
+		__atomic_store_n(m_done, true, __ATOMIC_RELEASE);
+}
+
 /* game_state.cpp writes a CPU and GPU snapshot followed by its signature. */
 enum { k_campaign_state_size = 0x3BE000 + 0x40000, k_campaign_header_size = 0x1288 };
 

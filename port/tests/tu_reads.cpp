@@ -1200,6 +1200,38 @@ static void check_campaign_save(long index, char const *operation)
 	retries = 0;
 }
 
+static void check_profile_rename_failure(long index, s_player_profile profile)
+{
+	long other;
+	CHECK(player_profile_get_by_name(L"Other", NULL, &other) && other != index);
+	ustrnzcpy(profile.name, L"Other", NUMBEROF(profile.name));
+
+	/* A stopped worker rejects the request after TU locks the metadata. */
+	s_saved_game_io_completion write = {};
+	async_dispose();
+	try
+	{
+		player_profile_save_nonblocking(index, &profile, &write);
+		CHECK(false);
+	}
+	catch (std::logic_error const &)
+	{
+		CHECK(!write.success && !write.done && g_saved_game_files_globals.saved_game_file_metadata_update_done);
+	}
+	async_initialize();
+
+	/* Retry against an existing name. TU reports the failed metadata
+	   update through success, leaving the file error clear. */
+	expected_storage_error = "XDeleteSaveGame() failed to delete empty saved game metadata "
+		"in rename_metadata_display_name()... ghost meta-data likely";
+	CHECK(player_profile_save_nonblocking(index, &profile, &write));
+	async_yield_until_done(&write.done, false);
+	CHECK(!expected_storage_error && !write.success && write.error == _saved_game_file_error_none);
+	CHECK(g_saved_game_files_globals.saved_game_file_metadata_update_done);
+	long found;
+	CHECK(player_profile_get_by_name(profile.name, NULL, &found) && found == other);
+}
+
 static void check_profile_save(char const *operation)
 {
 	bool snapshot = !SDL_strcmp(operation, "save-campaign-snapshot");
@@ -1245,6 +1277,8 @@ static void check_profile_save(char const *operation)
 			check_campaign_resume(index, snapshot);
 		else if (!SDL_strncmp(operation, "save-campaign-", 14))
 			check_campaign_save(index, operation);
+		else if (!SDL_strcmp(operation, "save-rename-failure"))
+			check_profile_rename_failure(index, profile);
 		else if (!SDL_strcmp(operation, "save-blocking"))
 		{
 			CHECK(profile.controller_settings.look_sensitivity == 3);
