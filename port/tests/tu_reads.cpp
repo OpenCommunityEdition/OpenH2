@@ -1120,6 +1120,38 @@ void test_before_profile_publish(bool replace)
 	}
 }
 
+static void check_campaign_save(long index, char const *operation)
+{
+	if (!SDL_strcmp(operation, "save-campaign-busy"))
+	{
+		CHECK(!game_state_make_valid_persistent_storage(index));
+		CHECK(retries == 3 && !game_state_persistent_storage_exists(index));
+	}
+	else if (!SDL_strcmp(operation, "save-campaign-reserve"))
+	{
+		bool exists = game_state_persistent_storage_exists(index);
+		CHECK(game_state_make_valid_persistent_storage(index));
+		CHECK(retries == (exists ? 0 : 3) && game_state_persistent_storage_exists(index));
+	}
+	else
+	{
+		bool reject = !SDL_strcmp(operation, "save-campaign-reject");
+		bool replace = !SDL_strcmp(operation, "save-campaign-replace");
+		CHECK(reject || replace || !SDL_strcmp(operation, "save-campaign-first"));
+		static byte snapshot[k_game_state_file_size];
+		SDL_memset(snapshot, 0x51, sizeof(game_state_header));
+		SDL_memset(snapshot + sizeof(game_state_header), replace ? 0x62 : 0x42,
+			sizeof(snapshot) - sizeof(game_state_header));
+		s_saved_game_io_completion write = {};
+		CHECK(game_state_write_to_persistent_storage_nonblocking(index, snapshot, sizeof(game_state_header),
+			sizeof(snapshot), &write));
+		async_yield_until_done(&write.done, false);
+		CHECK(write.success == !reject && retries == (reject ? 0 : 3));
+		CHECK(write.error == (reject ? _saved_game_file_error_unknown : _saved_game_file_error_none));
+	}
+	retries = 0;
+}
+
 static void check_profile_save(char const *operation)
 {
 	physical_memory_stage_push(_memory_stage_map_configuration);
@@ -1152,7 +1184,9 @@ static void check_profile_save(char const *operation)
 	else
 	{
 		CHECK(player_profile_get_by_name(name, &profile, &index) && index != NONE);
-		if (!SDL_strcmp(operation, "save-blocking"))
+		if (!SDL_strncmp(operation, "save-campaign-", 14))
+			check_campaign_save(index, operation);
+		else if (!SDL_strcmp(operation, "save-blocking"))
 		{
 			CHECK(profile.controller_settings.look_sensitivity == 3);
 			profile.controller_settings.look_sensitivity = 7;

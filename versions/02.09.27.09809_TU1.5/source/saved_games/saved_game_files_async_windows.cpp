@@ -838,7 +838,13 @@ static e_async_completion saved_game_write_auxilary_async_callback(
 	switch (context->state)
 	{
 	case _saved_game_write_auxilary_state_open:
+#ifdef OPENH2_NATIVE
+		/* port: stage campaign writes beside the previous checkpoint. */
+		context->file_handle = saved_game_open_auxilary_write(context->completion_reference->full_path,
+			context->header_size, context->data_size, context->clear_file);
+#else
 		context->file_handle = CreateFileA(context->completion_reference->full_path, GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, 0, NULL);
+#endif
 		if (context->file_handle != INVALID_HANDLE_VALUE)
 		{
 			if (context->clear_file)
@@ -872,6 +878,11 @@ static e_async_completion saved_game_write_auxilary_async_callback(
 				}
 			}
 
+#ifdef OPENH2_NATIVE
+			/* port: a failed signature request must release the staged file. */
+			if (context->state == _saved_game_write_auxilary_state_open)
+				break;
+#endif
 			/* clear the header, so that the file is not valid until it is complete */
 			{
 				void *write_buffer = async_get_buffer(task, NULL);
@@ -1001,7 +1012,16 @@ static e_async_completion saved_game_write_auxilary_async_callback(
 	{
 		if (context->file_handle != INVALID_HANDLE_VALUE)
 		{
+#ifdef OPENH2_NATIVE
+			/* port: report success only after publishing the complete record. */
+			if (!close_auxilary_write(context->file_handle, context->completion_reference->success))
+			{
+				context->completion_reference->success = false;
+				context->completion_reference->error = _saved_game_file_error_unknown;
+			}
+#else
 			CloseHandle(context->file_handle);
+#endif
 		}
 		if (context->signature_handle != INVALID_HANDLE_VALUE)
 		{

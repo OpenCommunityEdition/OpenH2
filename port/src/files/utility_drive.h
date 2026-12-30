@@ -42,6 +42,8 @@ FILE *private_file_lock(char const *name);
 FILE *private_file_create(char const *name);
 FILE *private_file_open_for_delete(char const *name);
 bool private_file_delete(char const *name, FILE *file);
+FILE *private_file_stage(char const *name, char **temporary);
+bool private_file_finish(char const *name, char *temporary, FILE *file, bool replace, bool commit);
 bool private_file_publish(char const *name, void const *data, size_t size, bool replace);
 bool private_disk_space(char const *directory, unsigned long *cluster_size, unsigned long long *available,
 	unsigned long long *total, unsigned long long *free_bytes);

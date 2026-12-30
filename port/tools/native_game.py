@@ -407,7 +407,7 @@ def tu_profile_io():
                    "enumerated_index_from_saved_game_file_index memory_unit_from_saved_game_file_index "
                    "get_cached_saved_game_file_entry saved_game_files_memory_dispose "
                    "saved_game_file_get_path_to_enclosing_directory saved_game_file_get_auxilary_file_path "
-                   "saved_game_file_read_auxilary_data_nonblocking "
+                   "saved_game_file_read_auxilary_data_nonblocking saved_game_file_write_auxilary_data_nonblocking "
                    "saved_game_file_get_file_name get_saved_game_full_path saved_game_files_update "
                    "saved_game_files_make_up_to_date saved_game_files_dirty_tracked_files "
                    "memory_unit_has_changed enumerate_memory_unit saved_game_files_build_ascii_memory_unit_pathname "
@@ -454,7 +454,8 @@ def tu_game_state_files(startup=False):
     if not startup:
         names += (" game_state_write_to_file game_state_read_from_file game_state_file_is_valid"
                   " game_state_get_persistent_storage_path game_state_persistent_storage_exists"
-                  " game_state_read_header_from_persistent_storage_nonblocking")
+                  " game_state_read_header_from_persistent_storage_nonblocking"
+                  " game_state_write_to_persistent_storage_nonblocking")
     return "\n".join([tu_section(state, start, end), *functions(state, names, root=TU_SOURCE), "#undef THIS_FILE"])
 
 
@@ -482,7 +483,9 @@ def check_tu_reads(directory, compiled, flags, sdl, library, unicode_object):
         tu_section(state, "#define THIS_FILE", "\n"),
         tu_section(state, "enum\n{\n\tk_game_state_cpu_size", "\n};"),
         tu_section(state, "struct game_state_header\n", "\n};"),
-        *functions(state, "game_state_read_persistent_storage_header_nonblocking", root=TU_SOURCE),
+        *functions(state, "game_state_read_persistent_storage_header_nonblocking "
+                   "game_state_write_to_persistent_storage_blocking game_state_make_valid_persistent_storage",
+                   root=TU_SOURCE),
         "#undef THIS_FILE", "#define NUMBER_OF_SAVED_GAME_FILES XBOX_SAVED_GAME_FILE_COUNT",
         tu_game_state_files(), "#undef NUMBER_OF_SAVED_GAME_FILES",
         "static_assert(int(NUMBER_OF_SAVED_GAME_FILES) == int(XBOX_SAVED_GAME_FILE_COUNT));",
