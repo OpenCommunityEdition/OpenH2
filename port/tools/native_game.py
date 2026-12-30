@@ -802,6 +802,7 @@ def compile_game(directory, units, files, sdl, vulkan, verify_sep27, *, release=
         flags["tiff"] += ["-I", PORT / "include/linux"]
     if verify_sep27:
         # The verification target uses the earlier signature interface and unmounted cache behaviour.
+        flags["storage"].append("-DOPENH2_VERIFY_SEP27")
         flags["storage_host"] = [*native, "-DOPENH2_VERIFY_SEP27"]
         check_abi(directory, flags)
     else:

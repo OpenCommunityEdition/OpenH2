@@ -19,7 +19,9 @@ struct XGAME_FIND_DATA
 	wchar_t szSaveGameName[128];
 };
 
+#ifndef OPENH2_VERIFY_SEP27
 bool read_game_variant_metadata_image(unsigned char (&image)[4096]);
+#endif
 HANDLE XFindFirstSaveGame(char const *root, XGAME_FIND_DATA *data);
 BOOL XFindNextSaveGame(HANDLE handle, XGAME_FIND_DATA *data);
 BOOL XFindClose(HANDLE handle);

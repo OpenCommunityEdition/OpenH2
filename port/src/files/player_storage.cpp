@@ -265,6 +265,7 @@ bool player_profile_exists(char const *path)
 
 namespace xbox
 {
+#ifndef OPENH2_VERIFY_SEP27
 bool read_game_variant_metadata_image(unsigned char (&image)[4096])
 {
 	/* The retail executable contains one exact copy of the TU dashboard image. */
@@ -278,6 +279,7 @@ bool read_game_variant_metadata_image(unsigned char (&image)[4096])
 	return dvd_resource_matches(image, sizeof(image), sha256) ||
 		SDL_SetError("Cannot verify the game variant image in default.xbe");
 }
+#endif
 
 DWORD XCreateSaveGame(char const *root, wchar_t const *name, DWORD disposition, DWORD flags, char *directory, DWORD size)
 {
