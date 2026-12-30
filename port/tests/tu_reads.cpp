@@ -10,7 +10,9 @@
 #include "input/input.h"
 #include "saved_games/player_profile.h"
 #include "saved_games/game_state.h"
+#include "saved_games/game_state_procs.h"
 #include "saved_games/game_state_xbox.h"
+#include "shell/shell.h"
 #include "game/game_options.h"
 #include "saved_games/saved_game_files_async_windows.h"
 #include "text/unicode.h"
@@ -40,6 +42,7 @@
 #include "memory/data_compress.h"
 #include "memory/memory_pool.h"
 
+#include <memory>
 #include <new>
 #include <stddef.h>
 #include <stdexcept>
@@ -160,6 +163,7 @@ void system_debug_memory_internal(char const *, char const *file, long line)
 #include "tu_reads.inc"
 #include "tu_storage.inc"
 #include "tu_state_files.inc"
+#include "tu_campaign_load.h"
 
 /* ---------- private code */
 
@@ -1179,6 +1183,15 @@ static void check_campaign_save(long index, char const *operation)
 
 static void check_profile_save(char const *operation)
 {
+	bool snapshot = !SDL_strcmp(operation, "save-campaign-snapshot");
+	bool resume = !SDL_strcmp(operation, "save-campaign-resume");
+	if (snapshot || resume)
+	{
+		game_state_globals.base_address = game_state_allocate_buffer(k_game_state_cpu_size, k_game_state_gpu_size);
+		game_state_globals.header = (game_state_header *)game_state_globals.base_address;
+		if (resume)
+			game_state_create_or_open_file();
+	}
 	physical_memory_stage_push(_memory_stage_map_configuration);
 	saved_game_files_memory_initialize(_map_memory_configuration_multiplayer);
 	saved_game_files_initialize_from_main_menu(1);
@@ -1209,7 +1222,9 @@ static void check_profile_save(char const *operation)
 	else
 	{
 		CHECK(player_profile_get_by_name(name, &profile, &index) && index != NONE);
-		if (!SDL_strncmp(operation, "save-campaign-", 14))
+		if (snapshot || resume)
+			check_campaign_resume(index, snapshot);
+		else if (!SDL_strncmp(operation, "save-campaign-", 14))
 			check_campaign_save(index, operation);
 		else if (!SDL_strcmp(operation, "save-blocking"))
 		{
@@ -1238,6 +1253,13 @@ static void check_profile_save(char const *operation)
 	allow_sound_idle = false;
 	saved_game_files_memory_dispose();
 	physical_memory_stage_pop(_memory_stage_map_configuration);
+	if (snapshot || resume)
+	{
+		game_state_free_buffer();
+		if (resume)
+			game_state_close_file();
+		game_state_globals = {};
+	}
 }
 
 /* Only the third controller holds the profile that moves during deletion.

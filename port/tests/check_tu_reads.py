@@ -367,6 +367,14 @@ def check_interrupted_profile(exe, image):
                 raise ValueError("campaign write replaced damaged data")
         print("Verified TU campaign reservation, queued saves and interrupted replacement")
 
+        campaign.write_bytes(current)
+        run("save-campaign-snapshot")
+        stored = record_bytes(campaign)
+        run("save-campaign-resume")
+        if record_bytes(campaign) != stored or record_bytes(profile) != replacement:
+            raise ValueError("campaign restore changed the saved checkpoint or profile")
+        print("Verified TU campaign load after restart with the desktop worker")
+
 
 def check_profile_io(exe, image):
     with tempfile.TemporaryDirectory() as temp:

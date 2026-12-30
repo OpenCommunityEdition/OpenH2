@@ -40,7 +40,6 @@ void texture_cache_free(void *buffer, char const *, long)
 
 /* No pending reads at close, developer display, live game or downloaded content. */
 void status_printf(char const *, ...) { abort(); }
-bool game_in_progress(void) { return false; }
 e_map_id network_get_last_session_map_id(void) { abort(); }
 bool multiplayer_game_hopper_map_is_downloadable(e_map_id) { abort(); }
 char const *levels_get_path(e_campaign_id, e_map_id) { abort(); }
