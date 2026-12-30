@@ -217,38 +217,51 @@ bool private_file_delete(char const *name, FILE *file)
 void test_before_profile_publish(bool replace);
 #endif
 
-/* Keep the old record until the complete replacement has reached disk.
-   A new dashboard name must never overwrite another save. */
+FILE *private_file_stage(char const *name, char **temporary)
+{
+	if (SDL_asprintf(temporary, "%s.%llu.tmp", name, (unsigned long long)SDL_GetTicksNS()) < 0)
+		return NULL;
+	FILE *file = private_file_create(*temporary);
+	if (!file)
+	{
+		SDL_free(*temporary);
+		*temporary = NULL;
+	}
+	return file;
+}
+
+/* Keep the previous file until the whole replacement has reached disk.
+   A new file must never overwrite another save. */
+bool private_file_finish(char const *name, char *temporary, FILE *file, bool replace, bool commit)
+{
+	bool published = false;
+	bool written = commit && utility_file_flush(file);
+	if (!fclose(file) && written)
+	{
+#ifdef OPENH2_TEST_PROFILE_PUBLISH
+		test_before_profile_publish(replace);
+#endif
+#ifdef _WIN32
+		wchar_t *from = wide_path(temporary);
+		wchar_t *to = wide_path(name);
+		published = from && to && MoveFileExW(from, to, MOVEFILE_WRITE_THROUGH | (replace ? MOVEFILE_REPLACE_EXISTING : 0));
+		SDL_free(from);
+		SDL_free(to);
+#else
+		published = renameat2(AT_FDCWD, temporary, AT_FDCWD, name, replace ? 0 : RENAME_NOREPLACE) == 0;
+#endif
+	}
+	if (!published)
+		SDL_RemovePath(temporary);
+	SDL_free(temporary);
+	return published;
+}
+
 bool private_file_publish(char const *name, void const *data, size_t size, bool replace)
 {
 	char *temporary;
-	if (SDL_asprintf(&temporary, "%s.%llu.tmp", name, (unsigned long long)SDL_GetTicksNS()) < 0)
-		return false;
-	FILE *file = private_file_create(temporary);
-	bool published = false;
-	if (file)
-	{
-		bool written = fwrite(data, 1, size, file) == size && utility_file_flush(file);
-		if (!fclose(file) && written)
-		{
-#ifdef OPENH2_TEST_PROFILE_PUBLISH
-			test_before_profile_publish(replace);
-#endif
-#ifdef _WIN32
-			wchar_t *from = wide_path(temporary);
-			wchar_t *to = wide_path(name);
-			published = from && to && MoveFileExW(from, to, MOVEFILE_WRITE_THROUGH | (replace ? MOVEFILE_REPLACE_EXISTING : 0));
-			SDL_free(from);
-			SDL_free(to);
-#else
-			published = renameat2(AT_FDCWD, temporary, AT_FDCWD, name, replace ? 0 : RENAME_NOREPLACE) == 0;
-#endif
-		}
-		if (!published)
-			SDL_RemovePath(temporary);
-	}
-	SDL_free(temporary);
-	return published;
+	FILE *file = private_file_stage(name, &temporary);
+	return file && private_file_finish(name, temporary, file, replace, fwrite(data, 1, size, file) == size);
 }
 
 bool private_disk_space(char const *directory, unsigned long *cluster_size, unsigned long long *available,

@@ -330,6 +330,43 @@ def check_interrupted_profile(exe, image):
             raise ValueError("retry changed an abandoned file")
         print("Verified TU restart after interrupted profile creation and replacement")
 
+        campaign = profile.with_suffix(".auxilary.bin")
+        key = (root / "preferences.key").read_bytes()
+
+        def snapshot(value):
+            body = b"\x51" * 0x1288 + bytes([value]) * (0x3FE000 - 0x1288)
+            return body + hmac.digest(key, body, "sha256")[:20]
+
+        # Publication must fail if the destination is already a directory.
+        campaign.mkdir()
+        run("save-campaign-busy")
+        if list(root.glob(campaign.name + ".*.tmp")):
+            raise ValueError("failed reservation left an unpublished record")
+        campaign.rmdir()
+        run("save-campaign-reserve", 91)
+        if campaign.exists():
+            raise ValueError("interrupted campaign reservation became visible")
+        run("save-campaign-reserve")
+        if record_bytes(campaign) != bytes(0x3FE000 + 20):
+            raise ValueError("campaign reservation is not empty")
+        run("save-campaign-first")
+        run("save-campaign-reserve")
+        if record_bytes(campaign) != snapshot(0x42):
+            raise ValueError("campaign reservation changed the previous checkpoint")
+        run("save-campaign-replace", 92)
+        if record_bytes(campaign) != snapshot(0x42):
+            raise ValueError("interrupted campaign replacement changed the previous checkpoint")
+        run("save-campaign-replace")
+        current = record_bytes(campaign)
+        if current != snapshot(0x62) or record_bytes(profile) != replacement:
+            raise ValueError("campaign replacement changed the profile or saved incorrect data")
+        for damaged in (current[:-1], current[:-21] + b"\0" + current[-20:]):
+            campaign.write_bytes(damaged)
+            run("save-campaign-reject")
+            if record_bytes(campaign) != damaged:
+                raise ValueError("campaign write replaced damaged data")
+        print("Verified TU campaign reservation, queued saves and interrupted replacement")
+
 
 def check_profile_io(exe, image):
     with tempfile.TemporaryDirectory() as temp:

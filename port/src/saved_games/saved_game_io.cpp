@@ -11,6 +11,9 @@
 #include "text/unicode.h"
 #include "xbox/preferences.h"
 #include "xbox/saved_game_io.h"
+#ifndef OPENH2_VERIFY_SEP27
+#include "xbox/saved_game_signature.h"
+#endif
 
 /* ---------- types */
 
@@ -54,8 +57,8 @@ static bool read_profile(FILE *input, s_profile_record *record)
 		!csmemcmp(&record->signature, &expected, sizeof(expected));
 }
 
-/* Deletion has no replacement data. Both operations must still verify
-   the stored profile and match the dashboard name. */
+/* Only profile edits supply a replacement. Campaign saves and deletion
+   still verify the profile and its dashboard name. */
 static bool same_profile(FILE *input, void const *data, wchar_t const *dashboard)
 {
 	s_profile_record previous;
@@ -78,6 +81,50 @@ static bool same_profile(FILE *input, void const *data, wchar_t const *dashboard
 }
 
 #ifndef OPENH2_VERIFY_SEP27
+/* game_state.cpp writes a CPU and GPU snapshot followed by its signature. */
+enum { k_campaign_state_size = 0x3BE000 + 0x40000, k_campaign_header_size = 0x1288 };
+
+static bool verify_campaign(FILE *profile, wchar_t const *name, FILE *previous)
+{
+	using namespace xbox;
+	if (!same_profile(profile, NULL, name))
+		return false;
+	if (!previous)
+		return true;
+
+	/* The level selector reserves an all-zero record before the first
+	   checkpoint. Otherwise only replace a complete local campaign. */
+	HANDLE handle = XCalculateSignatureBegin(0);
+	if (handle == INVALID_HANDLE_VALUE)
+		return false;
+	bool empty = true;
+	byte buffer[4096];
+	for (unsigned long remaining = k_campaign_state_size; remaining;)
+	{
+		unsigned long count = MIN(remaining, sizeof(buffer));
+		if (fread(buffer, 1, count, previous) != count || XCalculateSignatureUpdate(handle, buffer, count) != ERROR_SUCCESS)
+		{
+			XCalculateSignatureEnd(handle, NULL);
+			return false;
+		}
+		for (unsigned long i = 0; empty && i < count; i++)
+			empty = buffer[i] == 0;
+		remaining -= count;
+	}
+
+	s_secure_signature signature, expected, zero = {};
+	return XCalculateSignatureEnd(handle, &expected) == ERROR_SUCCESS &&
+		fread(&signature, 1, sizeof(signature), previous) == sizeof(signature) && fgetc(previous) == EOF && !ferror(previous) &&
+		(!csmemcmp(&signature, &expected, sizeof(signature)) || (empty && !csmemcmp(&signature, &zero, sizeof(signature))));
+}
+
+xbox::HANDLE saved_game_open_auxilary_write(char const *path, unsigned long header_size, unsigned long data_size, bool reserve)
+{
+	if (header_size != k_campaign_header_size || data_size != k_campaign_state_size - k_campaign_header_size)
+		return xbox::INVALID_HANDLE_VALUE;
+	return player_auxilary_create(path, k_campaign_state_size + sizeof(s_secure_signature), reserve, verify_campaign);
+}
+
 bool saved_game_delete_profile(s_enumerated_saved_game_file const &file, wchar_t const *name)
 {
 	c_static_string<256> path;

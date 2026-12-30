@@ -3,11 +3,13 @@
 #pragma once
 
 #include "cseries/cseries.h"
+#include "xbox/files.h"
 
 struct s_mini_saved_game_io_completion;
 
 #ifndef OPENH2_VERIFY_SEP27
 struct s_enumerated_saved_game_file;
+xbox::HANDLE saved_game_open_auxilary_write(char const *path, unsigned long header_size, unsigned long data_size, bool reserve);
 bool saved_game_delete_profile(s_enumerated_saved_game_file const &file, wchar_t const *name);
 wchar_t const *saved_game_get_profile_prefix(e_language language);
 #endif

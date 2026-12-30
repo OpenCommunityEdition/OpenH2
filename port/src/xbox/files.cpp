@@ -247,8 +247,11 @@ void close_dvd_files(void)
 	utility_drives_unmount();
 }
 
-BOOL CloseHandle(HANDLE handle)
+static BOOL close_file(HANDLE handle, bool commit)
 {
+#if !defined(OPENH2_NATIVE) || defined(OPENH2_VERIFY_SEP27)
+	(void)commit;
+#endif
 	c_dvd_lock lock;
 	for (s_open_file **link = &open_files; *link; link = &(*link)->next)
 	{
@@ -263,6 +266,10 @@ BOOL CloseHandle(HANDLE handle)
 				entry->font->size = entry->size;
 				entry->font->failed = entry->failed;
 			}
+#if defined(OPENH2_NATIVE) && !defined(OPENH2_VERIFY_SEP27)
+			else if (entry->type == _utility_file_auxilary && entry->writable)
+				success = player_auxilary_finish(entry->cache, commit && !entry->failed && entry->size == entry->capacity);
+#endif
 			else if (entry->cache)
 				success = utility_file_close(entry->cache);
 			SDL_free(entry);
@@ -274,6 +281,23 @@ BOOL CloseHandle(HANDLE handle)
 	SetLastError(ERROR_INVALID_HANDLE);
 	return false;
 }
+
+BOOL CloseHandle(HANDLE handle)
+{
+	return close_file(handle, false);
+}
+
+#if defined(OPENH2_NATIVE) && !defined(OPENH2_VERIFY_SEP27)
+HANDLE player_auxilary_write_handle(FILE *file, unsigned long capacity)
+{
+	return add_file(NULL, file, capacity, 0, false, _utility_file_auxilary, NULL, true);
+}
+
+BOOL close_auxilary_write(HANDLE handle, bool commit)
+{
+	return close_file(handle, commit);
+}
+#endif
 
 unsigned long GetFileSize(HANDLE handle, unsigned long *high)
 {

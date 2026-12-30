@@ -34,6 +34,20 @@ struct s_new_profile
 	FILE *file;
 };
 
+#ifndef OPENH2_VERIFY_SEP27
+/* Only one campaign writer may own the mounted player drive between
+   worker callbacks. Keep the previous file locked until publication. */
+struct s_campaign_write
+{
+	char *path;
+	char *temporary;
+	FILE *file;
+	FILE *previous;
+};
+
+static s_campaign_write campaign;
+#endif
+
 static s_new_profile new_profile;
 static char *player_root;
 static FILE *player_lock;
@@ -259,7 +273,7 @@ e_player_profile_write_result player_profile_publish(char const *path, void cons
 bool player_profile_delete(char const *path, wchar_t const *name, bool (*verify)(FILE *, void const *, wchar_t const *))
 {
 	c_dvd_lock lock;
-	if (!is_player_profile_path(path) || !lock_player_storage())
+	if (!is_player_profile_path(path) || campaign.file || !lock_player_storage())
 		return false;
 
 	/* A failed first save owns only its unpublished slot. */
@@ -332,6 +346,96 @@ FILE *player_auxilary_open(char const *path, unsigned long *size)
 	FILE *file = name ? private_file_open_read(name, size) : NULL;
 	SDL_free(name);
 	return file;
+}
+
+/* File length alone can leave a hole where the checkpoint must fit. */
+static bool reserve_campaign(FILE *file, unsigned long size)
+{
+	static byte const zero[32768] = {};
+	while (size)
+	{
+		unsigned long count = MIN(size, sizeof(zero));
+		if (fwrite(zero, 1, count, file) != count)
+			return false;
+		size -= count;
+	}
+	return true;
+}
+
+xbox::HANDLE player_auxilary_create(char const *path, unsigned long capacity, bool reserve,
+	bool (*verify)(FILE *profile, wchar_t const *name, FILE *previous))
+{
+	c_dvd_lock lock;
+	if (campaign.file || !lock_player_storage())
+		return xbox::INVALID_HANDLE_VALUE;
+	bool existing = reserve && xbox::GetFileAttributes(path) != NONE;
+	if (reserve)
+	{
+		/* A checkpoint needs its own staging space while the previous
+		   record or the initial reservation remains on disk. */
+		unsigned long cluster;
+		unsigned long long available, total, free_bytes;
+		if (!private_disk_space(player_root, &cluster, &available, &total, &free_bytes) || !cluster)
+			return xbox::INVALID_HANDLE_VALUE;
+		unsigned long long clusters = (capacity + (unsigned long long)cluster - 1) / cluster;
+		if (available / cluster < clusters * (existing ? 1 : 2))
+			return xbox::INVALID_HANDLE_VALUE;
+	}
+	if (existing)
+	{
+		/* Let TU check the length without opening a replacement. */
+		xbox::HANDLE handle = xbox::CreateFileA(path, xbox::GENERIC_READ, 0, NULL, xbox::OPEN_ALWAYS, 0, NULL);
+		if (handle != xbox::INVALID_HANDLE_VALUE && xbox::GetFileSize(handle, NULL) < capacity)
+		{
+			xbox::CloseHandle(handle);
+			return xbox::INVALID_HANDLE_VALUE;
+		}
+		return handle;
+	}
+	char *name = auxilary_path(path);
+	if (!name)
+		return xbox::INVALID_HANDLE_VALUE;
+
+	xbox::XGAME_FIND_DATA save;
+	char *record = save_path(path + 3, "profile");
+	FILE *profile = record ? private_file_open_read(record) : NULL;
+	SDL_free(record);
+	bool replace = private_file_exists(name);
+	FILE *previous = replace ? private_file_open_read(name) : NULL;
+	bool valid = profile && read_dashboard_name(path + 3, &save) &&
+		(!replace || (!reserve && previous)) && verify(profile, save.szSaveGameName, previous);
+	if (profile && fclose(profile))
+		valid = false;
+
+	char *temporary;
+	FILE *file = valid ? private_file_stage(name, &temporary) : NULL;
+	if (!file)
+	{
+		if (previous)
+			fclose(previous);
+		SDL_free(name);
+		return xbox::INVALID_HANDLE_VALUE;
+	}
+	campaign = { name, temporary, file, previous };
+	xbox::HANDLE handle = xbox::INVALID_HANDLE_VALUE;
+	if (!reserve || reserve_campaign(file, capacity))
+		handle = xbox::player_auxilary_write_handle(file, capacity);
+	if (handle == xbox::INVALID_HANDLE_VALUE)
+		player_auxilary_finish(file, false);
+	return handle;
+}
+
+bool player_auxilary_finish(FILE *file, bool commit)
+{
+	if (!file || file != campaign.file)
+		return false;
+	bool replace = campaign.previous != NULL;
+	if (replace && fclose(campaign.previous))
+		commit = false;
+	bool written = private_file_finish(campaign.path, campaign.temporary, file, replace, commit);
+	SDL_free(campaign.path);
+	campaign = {};
+	return written;
 }
 #endif
 

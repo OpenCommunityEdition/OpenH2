@@ -2,6 +2,7 @@
 #define __PLAYER_STORAGE_H__
 #pragma once
 
+#include "xbox/files.h"
 #include <stdio.h>
 
 /* ---------- types */
@@ -22,6 +23,14 @@ bool player_profile_exists(char const *path);
 bool player_profile_create(char const *path);
 #ifndef OPENH2_VERIFY_SEP27
 FILE *player_auxilary_open(char const *path, unsigned long *size);
+xbox::HANDLE player_auxilary_create(char const *path, unsigned long capacity, bool reserve,
+	bool (*verify)(FILE *profile, wchar_t const *name, FILE *previous));
+bool player_auxilary_finish(FILE *file, bool commit);
+namespace xbox
+{
+	HANDLE player_auxilary_write_handle(FILE *file, unsigned long capacity);
+}
+
 bool player_profile_delete(char const *path, wchar_t const *name, bool (*verify)(FILE *, void const *, wchar_t const *));
 #endif
 e_player_profile_write_result player_profile_publish(char const *path, void const *data, size_t size,

@@ -60,6 +60,7 @@ namespace xbox
 	BOOL WriteFile(HANDLE handle, void const *buffer, unsigned long count, unsigned long *bytes_written, void *overlapped);
 	BOOL FlushFileBuffers(HANDLE handle);
 	BOOL CloseHandle(HANDLE handle);
+	BOOL close_auxilary_write(HANDLE handle, bool commit);
 	unsigned long GetFileSize(HANDLE handle, unsigned long *high);
 	unsigned long SetFilePointer(HANDLE handle, long distance, long *high, unsigned long method);
 	BOOL ReadFile(HANDLE handle, void *buffer, unsigned long count, unsigned long *bytes_read, void *overlapped);

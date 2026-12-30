@@ -1120,6 +1120,63 @@ void test_before_profile_publish(bool replace)
 	}
 }
 
+static unsigned long long available_for_campaign;
+
+bool measured_disk_space(char const *directory, unsigned long *cluster_size, unsigned long long *available,
+	unsigned long long *total, unsigned long long *free_bytes);
+
+bool private_disk_space(char const *directory, unsigned long *cluster_size, unsigned long long *available,
+	unsigned long long *total, unsigned long long *free_bytes)
+{
+	if (!measured_disk_space(directory, cluster_size, available, total, free_bytes))
+		return false;
+	if (available_for_campaign)
+	{
+		*cluster_size = 4096;
+		*available = available_for_campaign;
+	}
+	return true;
+}
+
+static void check_campaign_save(long index, char const *operation)
+{
+	if (!SDL_strcmp(operation, "save-campaign-busy"))
+	{
+		CHECK(!game_state_make_valid_persistent_storage(index));
+		CHECK(retries == 3 && !game_state_persistent_storage_exists(index));
+	}
+	else if (!SDL_strcmp(operation, "save-campaign-reserve"))
+	{
+		bool exists = game_state_persistent_storage_exists(index);
+		unsigned long record = k_game_state_file_size + sizeof(s_secure_signature);
+		unsigned long rounded = ((record + 4095) / 4096) * 4096;
+		available_for_campaign = (exists ? 1 : 2) * rounded - 1;
+		CHECK(!game_state_make_valid_persistent_storage(index));
+		CHECK(!retries && game_state_persistent_storage_exists(index) == exists);
+		available_for_campaign++;
+		CHECK(game_state_make_valid_persistent_storage(index));
+		available_for_campaign = 0;
+		CHECK(retries == (exists ? 0 : 3) && game_state_persistent_storage_exists(index));
+	}
+	else
+	{
+		bool reject = !SDL_strcmp(operation, "save-campaign-reject");
+		bool replace = !SDL_strcmp(operation, "save-campaign-replace");
+		CHECK(reject || replace || !SDL_strcmp(operation, "save-campaign-first"));
+		static byte snapshot[k_game_state_file_size];
+		SDL_memset(snapshot, 0x51, sizeof(game_state_header));
+		SDL_memset(snapshot + sizeof(game_state_header), replace ? 0x62 : 0x42,
+			sizeof(snapshot) - sizeof(game_state_header));
+		s_saved_game_io_completion write = {};
+		CHECK(game_state_write_to_persistent_storage_nonblocking(index, snapshot, sizeof(game_state_header),
+			sizeof(snapshot), &write));
+		async_yield_until_done(&write.done, false);
+		CHECK(write.success == !reject && retries == (reject ? 0 : 3));
+		CHECK(write.error == (reject ? _saved_game_file_error_unknown : _saved_game_file_error_none));
+	}
+	retries = 0;
+}
+
 static void check_profile_save(char const *operation)
 {
 	physical_memory_stage_push(_memory_stage_map_configuration);
@@ -1152,7 +1209,9 @@ static void check_profile_save(char const *operation)
 	else
 	{
 		CHECK(player_profile_get_by_name(name, &profile, &index) && index != NONE);
-		if (!SDL_strcmp(operation, "save-blocking"))
+		if (!SDL_strncmp(operation, "save-campaign-", 14))
+			check_campaign_save(index, operation);
+		else if (!SDL_strcmp(operation, "save-blocking"))
 		{
 			CHECK(profile.controller_settings.look_sensitivity == 3);
 			profile.controller_settings.look_sensitivity = 7;
