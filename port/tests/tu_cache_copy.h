@@ -1,3 +1,5 @@
+#pragma once
+
 /* ---------- cache copy services */
 
 /* TU controls the copy buffer size and lifetime. Supply physical pages in place of texture storage. */
@@ -8,7 +10,8 @@ void *texture_cache_malloc(long size, e_texture_cache_allocation speed, char con
 {
 	CHECK(!copy_buffer && speed == _texture_cache_allocation_fast);
 	CHECK(!user_data && !idle && terminate == cache_file_copy_texture_cache_termination_proc);
-	CHECK(size == 0x100000);
+	CHECK(size == (cache_file_copy_globals.current_request.action == _cache_file_load_action_precache_level
+		? 256 * 1024 : MEG));
 	copy_buffer = XPhysicalAlloc(size, 0x61000, 0, PAGE_READWRITE);
 	CHECK(copy_buffer);
 	return copy_buffer;
@@ -34,17 +37,32 @@ void c_network_event::generate(char *, ...) { abort(); }
 
 /* ---------- complete map copies */
 
-static void check_map_copy(char const *path, bool cancel)
+enum e_test_copy_stop
+{
+	_keep_copying,
+	_stop_during_copy,
+	_stop_while_pending
+};
+
+static void check_map_copy(char const *path, e_test_copy_stop stop)
 {
 	CHECK(cache_files_get_file_status(path) == _cache_file_not_loaded);
 	CHECK(cache_files_copy_map_start_only(path, _cache_file_load_action_request_level));
 	CHECK(cache_files_get_file_status(path) == _cache_file_pending);
+	CHECK(cache_files_get_load_action(path) == _cache_file_load_action_request_level);
+	if (stop == _stop_while_pending)
+	{
+		cache_files_copy_stop(path);
+		CHECK(cache_files_get_file_status(path) == _cache_file_pending);
+		CHECK(cache_files_get_load_action(path) == _cache_file_load_action_precache_level);
+	}
+
 	s_cache_file_copy_globals &copy = cache_file_copy_globals;
 	e_map_file_index slot = k_no_cached_map_file_index;
 	while (cache_files_copy_in_progress())
 	{
 		cache_files_copy_do_work();
-		if (cancel && copy.copy_state == _cache_copy_state_verify_copy_map_data)
+		if (stop == _stop_during_copy && copy.copy_state == _cache_copy_state_verify_copy_map_data)
 		{
 			CHECK(SDL_WaitSemaphoreTimeout(paused, 5000));
 			CHECK(!xbox::async_test_completion_flag(&copy.copy_task_is_done));
@@ -59,7 +77,7 @@ static void check_map_copy(char const *path, bool cancel)
 	}
 	CHECK(!copy_buffer && !async_tasks_in_queue() && !errors);
 	CHECK(!file_handle_is_valid(copy.source_file_handle));
-	if (cancel)
+	if (stop == _stop_during_copy)
 	{
 		CHECK(copy.finish_reason == _cache_copy_finish_reason_canceled);
 		CHECK(slot >= k_first_cached_map_file && slot < k_cached_map_files_count);
@@ -106,14 +124,14 @@ static void check_map_copies(int count, char **paths)
 			resume_copy = SDL_CreateSemaphore(0);
 			CHECK(paused && resume_copy);
 			pause_next_copy = true;
-			check_map_copy(paths[i], true);
+			check_map_copy(paths[i], _stop_during_copy);
 			SDL_DestroySemaphore(paused);
 			SDL_DestroySemaphore(resume_copy);
 			paused = resume_copy = NULL;
 		}
-		check_map_copy(paths[i], false);
+		check_map_copy(paths[i], i == count - 1 ? _stop_while_pending : _keep_copying);
 	}
 	for (e_map_file_index i = k_first_cached_map_file; i < k_cached_map_files_count; i++)
 		CHECK(cache_map_file_is_loaded(i));
-	printf("Verified TU map publication, cancellation and retry on one worker, map count %d\n", count);
+	printf("Verified TU map publication, cancellation and pending precache on one worker, map count %d\n", count);
 }

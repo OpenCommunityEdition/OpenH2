@@ -75,8 +75,13 @@ acquires the completion flag before reading the worker's results.
 On the final map the test pauses the worker between the first read and
 write. It calls `cache_files_copy_stop` and checks that TU retains the
 buffer until the pending task finishes. The cancelled map must stay
-unavailable with a cleared header in memory and on disk. The same worker
-retries the request. After every successful copy,
+unavailable with a cleared header in memory and on disk.
+
+The test requests that map again and [stops it while pending](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L683-L703).
+TU keeps the name and clears the action. The request still runs as a
+precache with a 256 KiB buffer instead of the requested level's 1 MiB.
+The pinned executable with simulated services made the same decision
+for a generated menu map. After every successful copy,
 `cache_file_open`, `cache_file_read_ex` and `cache_file_close` read
 the complete body back for comparison with the disc. A fresh process must
 accept all six slots in 18 tasks.
@@ -205,7 +210,7 @@ the cancellation point.
 | A new request of equal or higher priority arrives | The current copy halts. A pending replacement waits for cleanup. An urgent read can overtake the background retry. |
 | Stop during a data block | The outstanding task finishes. The source closes and the buffer is released. The cleared slot header stays invalid. The open map remains available. |
 | Stop after the final header write, before completion is published | The synthetic slot stays unloaded in memory. A later header read finds the completed bytes on disk. |
-| Stop a pending request | Only its action is cleared. Its name survives and it runs as a precache. This is sep27 evidence. Recheck this decision in TU Debug. |
+| Stop a pending request | Only its action is cleared. Its name survives and it runs as a precache. See the separate [TU result](#tu-map-copies-on-one-worker). |
 | Missing source or damaged body | The original open or realtime checksum check fails. Three failed attempts exhaust the retry limit. |
 | Successful copy | The original state machine flushes data before writing the header. Open the new slot and compare every byte after its header against the DVD. |
 | Shutdown with a full queue | Reprioritise a queued read, drain all 150 entries, join, restart and reject the retired task ID. |
