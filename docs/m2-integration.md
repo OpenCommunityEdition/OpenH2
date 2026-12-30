@@ -748,6 +748,37 @@ and checks that short or changed records survive a rejected save. It uses
 generated profiles and snapshots. Power loss and restore during play with real
 texture memory remain open.
 
+### TU campaign resume after restart
+
+The [campaign dialog](../versions/02.09.27.09809_TU1.5/source/interface/screens/screen_campaign_options_dialog.cpp#L218)
+gets the map and difficulty from the saved header. After loading the map,
+[main_game_campaign_loaded](../versions/02.09.27.09809_TU1.5/source/main/main_game.cpp#L1045-L1061)
+records the level. A local TU executable replay with simulated menu and
+restore services confirmed the following choices.
+
+| Campaign start | What TU requested |
+| --- | --- |
+| Solo, new game | Read the resume setting and skip the checkpoint. |
+| Co-op | Skip the resume setting and the checkpoint. |
+| Solo, resume | Read the selected profile index and pass it to the restore caller. |
+
+Run the [desktop checks](#native-game-target) in Debug and Release.
+The [driver](../port/tests/check_tu_reads.py) saves a generated campaign
+and starts a second process. The [worker test](../port/tests/tu_campaign_load.h)
+uses TU physical memory, the signed record and the original
+[restore caller](../versions/02.09.27.09809_TU1.5/source/saved_games/game_state.cpp#L475-L551).
+A different difficulty leaves the active game alone. Retrying with matching
+options restores the entire snapshot between the two load callbacks.
+TU writes the restored state to its second temporary slot. The test clears
+the live buffer and reads that slot back. The profile and persistent
+checkpoint on disk stay unchanged.
+
+The test supplies the menu selection and observes calls for ending the
+network session, switching the BSP and notifying game systems. It uses a
+fixed simulation tick and forces the blocking save path. Repeat in the
+linked game with a real solo save on both desktops. Compare player state,
+simulation ticks and random seeds after resume.
+
 ### TU saved game memory
 
 The [game system](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L256)

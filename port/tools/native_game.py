@@ -187,6 +187,15 @@ def sep27_includes(directory):
     (directory / "unicode.inc").write_text(unicode_strings(), encoding="utf-8")
 
 
+def tu_game_state_layout(state):
+    return [
+        tu_section(state, "enum _game_state_test_option\n", "\n};"),
+        tu_section(state, "struct game_state_header\n", "\n};"),
+        tu_section(state, "struct s_game_state_globals\n", "\n};"),
+        tu_section(state, "static s_game_state_globals game_state_globals;", "\n"),
+    ]
+
+
 def check_tu_time(directory, compiled, cpp):
     game = "game/game.cpp"
     (directory / "tu_time.inc").write_text("\n".join([
@@ -203,10 +212,7 @@ def check_tu_time(directory, compiled, cpp):
         tu_section(CSERIES, "#define THIS_FILE", "\n"),
         "#ifdef DEBUG", tu_section(CSERIES, "void *csmemcpy("), "#endif",
         "enum { " + tu_section(state, "NUMBER_OF_SAVED_GAME_FILES =", "\n") + " };",
-        tu_section(state, "enum _game_state_test_option\n", "\n};"),
-        tu_section(state, "struct game_state_header\n", "\n};"),
-        tu_section(state, "struct s_game_state_globals\n", "\n};"),
-        tu_section(state, "static s_game_state_globals game_state_globals;", "\n"),
+        *tu_game_state_layout(state),
         tu_section(state, "void game_state_save(void)\n{"),
         tu_section(state, "void game_state_prepare_for_revert(void)\n{"),
     ]), encoding="utf-8")
@@ -482,7 +488,7 @@ def check_tu_reads(directory, compiled, flags, sdl, library, unicode_object):
     (directory / "tu_state_files.inc").write_text("\n".join([
         tu_section(state, "#define THIS_FILE", "\n"),
         tu_section(state, "enum\n{\n\tk_game_state_cpu_size", "\n};"),
-        tu_section(state, "struct game_state_header\n", "\n};"),
+        *tu_game_state_layout(state),
         *functions(state, "game_state_read_persistent_storage_header_nonblocking "
                    "game_state_write_to_persistent_storage_blocking game_state_make_valid_persistent_storage",
                    root=TU_SOURCE),
@@ -493,6 +499,29 @@ def check_tu_reads(directory, compiled, flags, sdl, library, unicode_object):
     (directory / "tu_storage.inc").write_text(tu_profile_io(), encoding="utf-8")
     (directory / "tu_metadata.inc").write_text(
         tu_section("saved_games/saved_game_files.cpp", "bool saved_game_create_metadata_image("), encoding="utf-8")
+    game = "game/game.cpp"
+    shell = "shell/shell.cpp"
+    (directory / "tu_campaign_load.inc").write_text("\n".join([
+        "#ifdef DEBUG", tu_section("scenario/scenario.cpp", "#define THIS_FILE", "\n"),
+        *functions("scenario/scenario.cpp", "global_scenario_get", root=TU_SOURCE),
+        "#undef THIS_FILE", "#endif",
+        tu_section(CSERIES, "extern char const g_zero_buffer[", "\n"),
+        tu_section(shell, "struct s_compatible_build\n", "\n};"),
+        tu_section(shell, "static s_compatible_build const k_compatible_builds[]", "\n};"),
+        *functions(shell, "shell_build_string_is_compatible", root=TU_SOURCE),
+        tu_section(game, "#define THIS_FILE", "\n"),
+        tu_section(game, "enum\n{\n\tk_maximum_structure_bsps", "\n};"),
+        *functions(game, "game_is_campaign game_options_verify game_options_match", root=TU_SOURCE),
+        "#undef THIS_FILE", tu_section(state, "#define THIS_FILE", "\n"),
+        tu_section(state, "bool recover_saved_games_hack;", "\n"),
+        tu_section(state, "static bool const k_tracked_build", "\n"),
+        *functions(state, "game_state_save game_state_query_persistent_storage_header "
+                   "game_state_read_persistent_snapshot game_state_header_valid game_state_header_matches game_state_verify "
+                   "game_state_header_prepare_to_load game_state_try_and_load_from_persistent_storage", root=TU_SOURCE),
+        "#undef THIS_FILE", tu_section("main/main_game.cpp", "#define THIS_FILE", "\n"),
+        *functions("main/main_game.cpp", "main_game_campaign_loaded", root=TU_SOURCE),
+        "#undef THIS_FILE",
+    ]), encoding="utf-8")
     (directory / "tu_reads.inc").write_text(tu_reads(), encoding="utf-8")
     exe = directory / ("tu_reads.exe" if WINDOWS else "tu_reads")
     paths = ["cache/physical_memory_map.cpp", "cseries/sort.cpp", "cseries/threads_windows.cpp",
