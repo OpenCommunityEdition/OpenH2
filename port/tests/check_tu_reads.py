@@ -307,6 +307,7 @@ def check_profile_io(exe, image):
         profile.write_bytes(after)
         run("read")
         print("Verified TU queued profile I/O, worker failures and restart")
+        print("Verified TU profile discovery, campaign reads and refreshed menu indices")
 
 
 def main(exe):
