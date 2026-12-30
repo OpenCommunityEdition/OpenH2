@@ -24,6 +24,7 @@
 #include "game/campaign.h"
 #include "game/players.h"
 #include "input/input_abstraction.h"
+#include "math/random_math.h"
 #include "memory/secure_signature.h"
 #include "cache/cache_files_windows.h"
 #include "cache/texture_cache.h"
@@ -939,15 +940,103 @@ static bool check_profile_record(char const *path, char const *operation, s_play
 	return error == _saved_game_file_error_none;
 }
 
+/* The menu supplies a string list. TU owns the display names and separator. */
+bool multilingual_unicode_string_list_test_string(long tag, string_id id)
+{
+	CHECK(tag == 1);
+	if (id == _string_id_default_player_profile_name)
+		return true;
+	for (e_saved_game_file_type type = _saved_game_file_type_player_profile; type < k_number_of_saved_game_file_types; type++)
+		if (id == saved_game_file_get_display_id(type))
+			return true;
+	return false;
+}
+
+char const *string_id_get_string_const(string_id) { abort(); }
+void error(e_error_category, e_error_priority, char const *, ...) { abort(); }
+
+static unsigned long profile_seed;
+unsigned long *get_local_random_seed_address(void) { return &profile_seed; }
+void random_seed_debug(unsigned long *seed, char const *, char const *, char const *, unsigned long)
+{
+	CHECK(seed == &profile_seed);
+}
+
+static void check_profile_save(char const *operation)
+{
+	physical_memory_stage_push(_memory_stage_map_configuration);
+	saved_game_files_memory_initialize(_map_memory_configuration_multiplayer);
+	saved_game_files_initialize_from_main_menu(1);
+	saved_game_files_make_up_to_date();
+	allow_sound_idle = true;
+
+	wchar_t name[] = L"Test \u03A9";
+	long index;
+	s_player_profile profile = {};
+	if (!SDL_strcmp(operation, "new"))
+	{
+		/* Without the installation key the worker cannot publish the first write. */
+		profile_seed = 42;
+		expected_storage_error = "failed to open newly created player profile";
+		CHECK(player_profile_new(_controller0, name) == NONE);
+		CHECK(!expected_storage_error && saved_game_files_get_last_error() == _saved_game_file_error_unknown);
+		CHECK(!player_profile_get_by_name(name, NULL, &index) && index == NONE);
+		CHECK(count_enumerated_profiles_in_mapfile(_memory_unit_hard_drive) == 0);
+
+		CHECK(preferences_key_initialize());
+		profile_seed = 42;
+		index = player_profile_new(_controller0, name);
+		CHECK(index == (123L << _saved_game_file_index_salt_first_bit) && profile_seed == 110225632);
+		CHECK(saved_game_files_get_last_error() == _saved_game_file_error_none);
+		CHECK(player_profile_get(index, &profile));
+		CHECK(!ustricmp(profile.name, name) && profile.controller_settings.look_sensitivity == 3);
+	}
+	else
+	{
+		CHECK(player_profile_get_by_name(name, &profile, &index) && index != NONE);
+		if (!SDL_strcmp(operation, "save-blocking"))
+		{
+			CHECK(profile.controller_settings.look_sensitivity == 3);
+			profile.controller_settings.look_sensitivity = 7;
+			CHECK(player_profile_save_blocking(index, &profile));
+		}
+		else
+		{
+			CHECK(!SDL_strcmp(operation, "save-queued") && profile.controller_settings.look_sensitivity == 7);
+			profile.controller_settings.look_sensitivity = 8;
+			s_saved_game_io_completion write = {};
+			{
+				c_dvd_lock lock;
+				CHECK(player_profile_save_nonblocking(index, &profile, &write));
+				CHECK(!write.done && !write.success && write.progress == -1.0f);
+			}
+			async_yield_until_done(&write.done, false);
+			CHECK(write.done && write.success && write.error == _saved_game_file_error_none);
+		}
+		s_player_profile saved = {};
+		CHECK(player_profile_get(index, &saved));
+		CHECK(!SDL_memcmp(&profile, &saved, sizeof(profile)));
+	}
+
+	allow_sound_idle = false;
+	saved_game_files_memory_dispose();
+	physical_memory_stage_pop(_memory_stage_map_configuration);
+}
+
 static void check_profile(char const *path, char const *operation)
 {
 	CHECK(player_storage_mount(path));
-	CHECK(preferences_key_initialize());
-	check_saved_game_checksum();
+	bool create = !SDL_strcmp(operation, "new");
+	bool save = create || !SDL_strncmp(operation, "save-", 5);
+	bool lookup = !SDL_strncmp(operation, "select", 6);
+	if (!create)
+	{
+		CHECK(preferences_key_initialize());
+		check_saved_game_checksum();
+	}
 
 	s_player_profile expected = {};
-	bool lookup = !SDL_strncmp(operation, "select", 6);
-	if (lookup || check_profile_record(path, operation, expected))
+	if (save || lookup || check_profile_record(path, operation, expected))
 	{
 		/* input_initialize makes the hard drive available before polling devices. */
 		SET_FLAG(input_globals.memory_unit_flags, _memory_unit_hard_drive, true);
@@ -955,7 +1044,9 @@ static void check_profile(char const *path, char const *operation)
 		physical_memory_stage_push(_memory_stage_game_initialize);
 		saved_game_files_initialize();
 
-		if (lookup || !SDL_strcmp(operation, "create-other"))
+		if (save)
+			check_profile_save(operation);
+		else if (lookup || !SDL_strcmp(operation, "create-other"))
 			check_preferred_profiles(operation);
 		else
 			check_tracked_profile(expected);

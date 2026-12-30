@@ -529,11 +529,36 @@ leaves those four bytes in the temporary buffer. The desktop reader verifies
 the record before copying any data. In both cases `player_profile_read`
 skips the failed copy and fixes up the existing profile as described above.
 
-The on-disk test follows the [TU creation sequence](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L600-L604)
+The direct worker test follows the [TU creation sequence](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L600-L604)
 through the full path, file reference and [native file creation](../port/src/files/file_references.cpp).
 It checks file visibility before each case and after the queued work and
-any rollback. Repeat from menu enumeration through profile selection and
-rollback in M2.8. Test campaign checkpoints separately.
+any rollback. The next case starts with the TU player profile calls.
+Test campaign checkpoints separately.
+
+### TU profile creation and retry
+
+The [desktop check](../port/tests/tu_reads.cpp) calls
+`saved_game_files_initialize_from_main_menu` with a simulated list of
+string IDs. TU supplies the dashboard text and default profile. The test
+sets the local random seed to 42 to repeat the colour and emblem choices.
+
+1. Call [player_profile_new](../versions/02.09.27.09809_TU1.5/source/saved_games/player_profile.cpp#L50-L85)
+   before the test installation can sign a record. The worker fails the
+   write. TU reports the failure, removes the unfinished slot and returns
+   `NONE`. Initialise the test key and retry the same name without restarting.
+2. Reopen the saved profile in a new process. Change look sensitivity from
+   3 to 7 through `player_profile_save_blocking`.
+3. Restart again and change sensitivity to 8 with `player_profile_save_nonblocking`.
+   Hold the worker lock to observe the pending write, then release it and
+   wait for completion before reading back the profile.
+
+After each process the [disk check](../port/tests/check_tu_reads.py) expects
+one name and one record in the same slot. It compares all 480 profile bytes
+against the [TU profile results](../port/tests/check_tu_profiles.py).
+A local TU executable replay with simulated directory and queue services
+confirmed deletion after a failed first write and reuse of the slot on retry.
+The test covers an unpublished save. Deleting an existing profile, renaming
+it and recovering from an interrupted process still need separate checks.
 
 ### TU saved game files
 
@@ -623,7 +648,7 @@ then waits for the desktop worker to load the selected record.
 A local TU executable replay confirmed the two lookups, failed transfers,
 error reset and missing entry with simulated directory and queue services.
 The desktop checks use generated saves. M2.8 still needs selection through
-the menu, editing, deletion and rollback in the game.
+the menu and a repeat of creation, editing, deletion and rollback in the game.
 
 ### TU global preferences
 

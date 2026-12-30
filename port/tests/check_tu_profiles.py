@@ -9,6 +9,16 @@ from pathlib import Path
 NAME = "Test \u03A9"
 
 
+def new_profile(sensitivity):
+    # The six colour and emblem draws start at seed 42.
+    profile = bytearray(480)
+    profile[8:20] = NAME.encode("utf-16le")
+    profile[0xEC:0xFC] = b"\xff" * 16
+    profile[0x102] = sensitivity
+    profile[0x118:0x11F] = bytes([9, 15, 8, 9, 0, 43, 17])
+    return profile
+
+
 def expected():
     profile = bytearray(480)
     profile[4] = 1
@@ -18,12 +28,8 @@ def expected():
     profile[8:18] = "Guest".encode("utf-16le")
     yield "1 0", bytes(profile)
 
-    # A new profile is no longer a guest. The six colour and emblem
-    # draws start at seed 42. All four difficulty slots start at NONE.
-    profile[4] = 0
-    profile[8:20] = NAME.encode("utf-16le")
-    profile[0xEC:0xFC] = b"\xff" * 16
-    profile[0x118:0x11F] = bytes([9, 15, 8, 9, 0, 43, 17])
+    # A new profile is no longer a guest. All four difficulty slots start at NONE.
+    profile = new_profile(3)
     yield "create write wait 11 0", bytes(profile)
     yield "read wait 11 0", bytes(profile)
     profile[0x102] = 7
