@@ -30,6 +30,10 @@ static bool platform_ready;
 
 /* ---------- code */
 
+struct profile_section;
+void profile_enter_private(profile_section *) { abort(); }
+void profile_exit_private(profile_section *) { abort(); }
+
 #ifdef DEBUG
 bool is_debugger_present(void) { return false; }
 void display_assert(char const *, char const *, long, bool) { CHECK(false); }

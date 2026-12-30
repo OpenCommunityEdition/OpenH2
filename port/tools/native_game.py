@@ -36,7 +36,6 @@ TU_MEMORY = ["src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp",
              "src/xbox/system_pages.cpp", f"src/{TARGET}/system_pages.cpp"]
 TU_SYSTEM = f"src/{TARGET}/system.cpp"
 TU_THREADS = [] if WINDOWS else ["src/linux/threads.cpp"]
-TU_WORKER = ["cseries/async.cpp", ASYNC_HELPERS, "cseries/async_task_buffer.cpp", *TU_THREADS]
 TU_MATH = ["math/real_math.cpp", "math/matrix_math.cpp"]
 XMEM = "src/xbox/xmem.cpp"
 SIGNATURE = "src/xbox/secure_signature.cpp"
@@ -70,6 +69,8 @@ RUNTIME_STATE = SEP27["replacements"]["cseries/runtime_state_windows.cpp"]
 CSERIES_PARTIAL = "generated/cseries_partial.cpp"
 PATHS_PARTIAL = "generated/file_paths.cpp"
 PREFERENCES = "main/game_preferences.cpp"
+TU_STORAGE = [*MANIFEST["files"], SHELL_STORAGE, PLAYER_STORAGE, PREFERENCES, SIGNATURE,
+              ASYNC_HELPERS, "cseries/async_task_buffer.cpp", *TU_THREADS]
 CSERIES_FUNCTIONS = {
     "cseries/threads_windows.cpp": "threads_initialize threads_dispose",
     CSERIES: ("cseries_initialize cseries_dispose csstrnzcat csstrnlen csstrnzcpy csstrtok csstrnlwr "
@@ -371,9 +372,7 @@ def check_tu_reads(directory, compiled, cpp, sdl, library, unicode_object):
     (directory / "saved_game_io.inc").write_text(saved_game_io(tu=True), encoding="utf-8")
     (directory / "tu_reads.inc").write_text(tu_reads(), encoding="utf-8")
     exe = directory / ("tu_reads.exe" if WINDOWS else "tu_reads")
-    paths = [*TU_MEMORY, *MANIFEST["files"], PREFERENCES, SIGNATURE, SHELL_STORAGE, PLAYER_STORAGE,
-             ASYNC_HELPERS, "cseries/async_task_buffer.cpp",
-             "cseries/threads_windows.cpp", *TU_THREADS, TU_SYSTEM,
+    paths = [*TU_MEMORY, *TU_STORAGE, "cseries/threads_windows.cpp", TU_SYSTEM,
              "memory/data_compress.cpp", "memory/memory_pool.cpp", "zlib/blam_zlib_memory.cpp"]
     paths.extend(path for path in compiled if path.startswith("zlib/") and path.endswith(".c") and path != "zlib/zip.c")
     objects = [compiled[path] for path in paths]
@@ -420,7 +419,7 @@ def check_tu_callers(directory, objects, cpp, sdl, library, runtime):
     check_tu_variants(directory, cpp, unicode_object)
     shutil.copyfile(runtime, directory / runtime.name)
     check_tu_reads(directory, compiled, cpp, sdl, library, unicode_object)
-    check_tu_shell(directory, compiled, cpp, sdl, library, "-DNDEBUG" in cpp)
+    check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, "-DNDEBUG" in cpp)
 
 
 def tu_sound_startup():
@@ -456,15 +455,22 @@ def tu_sound_startup():
     ])
 
 
-def check_tu_debug_memory(directory, compiled, cpp, sdl, library):
-    sys.path.insert(0, str(PORT / "tests"))
+def tu_launch_environment(folder):
     from test_retail_inventory import fixture
 
+    folder.mkdir(exist_ok=True)
+    image = folder / "fixture.iso"
+    image.write_bytes(fixture())
+    return dict(os.environ, OPENH2_RETAIL_ISO=str(image), OPENH2_UTILITY_ROOT=str(folder),
+                OPENH2_PLAYER_ROOT=str(folder), OPENH2_LAUNCH_TITLE="")
+
+
+def check_tu_debug_memory(directory, compiled, cpp, sdl, library, unicode_object):
     paths = ["shell/shell.cpp", "sound/sound_xbox_shell.cpp", TITLE_LAUNCH,
              CSERIES, "cseries/debug_memory.cpp", "cseries/cseries_system_memory.cpp",
              "cseries/runtime_state.cpp", "cseries/runtime_state_windows.cpp", "cache/physical_memory_map.cpp",
              "memory/constant_pool.cpp", "memory/hashtable.cpp", "memory/memory_pool.cpp", "memory/data.cpp",
-             "memory/crc.cpp", CODE_PAGES, TU_SYSTEM, XMEM, *TU_MEMORY, *TU_MATH, *MANIFEST["files"], *TU_WORKER]
+             "memory/crc.cpp", CODE_PAGES, TU_SYSTEM, XMEM, *TU_MEMORY, *TU_MATH, *TU_STORAGE, "cseries/async.cpp"]
     exe = directory / ("tu_debug_memory.exe" if WINDOWS else "tu_debug_memory")
     # Supply only the OS byte counters in this test copy. Keep TU's tracked totals.
     system = directory / "memory_counters.o"
@@ -474,14 +480,13 @@ def check_tu_debug_memory(directory, compiled, cpp, sdl, library):
     subprocess.run([*cpp, "-I", directory, "-I", PORT / "src", "-I", sdl / "include", "-c",
                     PORT / "tests/tu_debug_memory.cpp", "-o", test], check=True)
     subprocess.run([*link_command(), *(compiled[p] for p in paths), directory / "restart_entry.o",
-                    directory / "shell_threads.o", system, test, library, "-o", exe], check=True)
+                    directory / "shell_threads.o", system, test, unicode_object, library, "-o", exe], check=True)
     check_image(exe, sys.platform)
     with tempfile.TemporaryDirectory() as temp:
-        image = Path(temp) / "fixture.iso"
-        image.write_bytes(fixture())
+        env = tu_launch_environment(Path(temp))
         dump = Path(temp) / "heap_dump.txt"
         dump.write_bytes(b"old report\n")
-        subprocess.run([exe, image, temp], cwd=temp, timeout=15, check=True)
+        subprocess.run([exe, env["OPENH2_RETAIL_ISO"], temp], env=env, cwd=temp, timeout=15, check=True)
         report = dump.read_bytes()
         if (b"old report" in report or report.count(b"Total Allocated: 1024 bytes") != 2 or
                 report.count(b"current sizes: 1024 bytes") != 2 or
@@ -508,7 +513,8 @@ def tu_voice_memory():
     ])
 
 
-def check_tu_shell(directory, compiled, cpp, sdl, library, release):
+def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, release):
+    sys.path.insert(0, str(PORT / "tests"))
     paths = ["cache/physical_memory_map.cpp", *TU_MEMORY]
     (directory / "tu_memcpy.inc").write_text("\n".join([
         "#ifdef DEBUG", tu_section(CSERIES, "void *csmemcpy("), "#endif",
@@ -562,29 +568,38 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
     # Both entry tests observe the two empty lifecycle hooks. Keep the worker's thread calls intact.
     subprocess.run([*cpp, "-Dthreads_initialize=tu_threads_initialize", "-Dthreads_dispose=tu_threads_dispose",
                     "-c", TU_SOURCE / "cseries/threads_windows.cpp", "-o", directory / "shell_threads.o"], check=True)
-    paths.extend([TU_SYSTEM, *TU_WORKER, *MANIFEST["files"]])
+    paths.extend([TU_SYSTEM, *TU_STORAGE, "cseries/async.cpp"])
     (directory / "tu_paths.inc").write_text(tu_file_references(), encoding="utf-8")
     exe = directory / ("tu_entry.exe" if WINDOWS else "tu_entry")
     entry_test = [*cpp, "-I", directory, "-I", PORT / "src", "-I", sdl / "include"]
     subprocess.run([*entry_test, "-c", PORT / "tests/tu_entry.cpp",
                     "-o", directory / "tu_entry.o"], check=True)
-    subprocess.run([*link_command(), *(compiled[p] for p in paths), "tu_entry.o", "shell_threads.o", library, "-o", exe],
+    subprocess.run([*link_command(), *(compiled[p] for p in paths), "tu_entry.o", "shell_threads.o",
+                    unicode_object, library, "-o", exe],
                    cwd=directory, check=True)
     check_image(exe, sys.platform)
+    env = dict(os.environ, OPENH2_RETAIL_ISO=str(directory / "missing.iso"),
+               OPENH2_UTILITY_ROOT="", OPENH2_PLAYER_ROOT="")
+    failure = subprocess.run([exe], env=env, cwd=directory, timeout=15, capture_output=True, text=True)
+    if failure.returncode != 1 or failure.stdout or "cannot open OPENH2_RETAIL_ISO" not in failure.stderr:
+        raise ValueError("TU entry did not reject the missing disc before startup")
     for mode, title in (("normal", ""), ("normal", "XDEMOS"), ("reject", "xdemos"), ("fault", "")):
-        env = dict(os.environ, OPENH2_TEST_ENTRY=mode, OPENH2_LAUNCH_TITLE=title)
+        env = tu_launch_environment(directory / (mode + title))
+        if mode == "normal" and not title:
+            env.update(OPENH2_UTILITY_ROOT="", OPENH2_PLAYER_ROOT="")
+        env.update(OPENH2_TEST_ENTRY=mode, OPENH2_LAUNCH_TITLE=title)
         result = subprocess.run([exe], env=env, cwd=directory, timeout=15, check=True, stdout=subprocess.PIPE, text=True)
         if result.stdout.strip() != "TU system_exit verified":
             raise ValueError(f"TU {mode} launch did not verify disposal")
-    print("Verified TU shell order, runtime state, title launch, sound memory, allocator routing, readiness, fault and disposal")
+    print("Verified TU shell order, storage, runtime state, title launch, sound memory, allocator routing, readiness, fault and disposal")
 
     # Give only this test copy of the entry a callable name. Keep the original
-    # game object and the four process launches above unchanged.
+    # game object and standalone launches above unchanged.
     restart = directory / ("tu_restart.exe" if WINDOWS else "tu_restart")
     subprocess.run([*cpp, "-Dmain=tu_main", "-c", TU_SOURCE / ENTRY,
                     "-o", directory / "restart_entry.o"], check=True)
     if not release:
-        check_tu_debug_memory(directory, compiled, cpp, sdl, library)
+        check_tu_debug_memory(directory, compiled, cpp, sdl, library, unicode_object)
     subprocess.run([*entry_test, "-DOPENH2_TEST_RESTART",
                     "-c", PORT / "tests/tu_entry.cpp", "-o", directory / "restart.o"], check=True)
     (directory / "tu_voice.inc").write_text(tu_voice_memory(), encoding="utf-8")
@@ -592,16 +607,22 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
                     "-o", directory / "voice.o"], check=True)
     paths.extend([XMEM, "memory/memory_pool.cpp", "cache/texture_cache.cpp"])
     subprocess.run([*link_command(), *(compiled[p] for p in paths if p != ENTRY),
-                    "voice.o", "restart_entry.o", "restart.o", "shell_threads.o", library, "-o", restart], cwd=directory, check=True)
+                    "voice.o", "restart_entry.o", "restart.o", "shell_threads.o", unicode_object,
+                    library, "-o", restart], cwd=directory, check=True)
     check_image(restart, sys.platform)
     if release:
         # The real early exit must preserve the occupied page and prevent shell startup.
-        failure = subprocess.run([restart, "occupied"], cwd=directory, timeout=20, capture_output=True, text=True)
+        failure = subprocess.run([restart, "occupied"], env=tu_launch_environment(directory / "occupied"),
+                                 cwd=directory, timeout=20, capture_output=True, text=True)
         if (failure.returncode != 1 or failure.stdout.strip() != "TU reservation failure verified" or
                 "initial physical allocation failed" not in failure.stderr):
             raise ValueError(f"Unexpected TU reservation failure: {failure}")
         print("Verified Release termination before shell startup with the occupied page intact")
-    result = subprocess.run([restart], cwd=directory, timeout=20, check=True, stdout=subprocess.PIPE, text=True)
+    env = tu_launch_environment(directory / "remount")
+    if "OPENH2_TEST_ISO" in os.environ:
+        env["OPENH2_RETAIL_ISO"] = str(Path(os.environ["OPENH2_TEST_ISO"]).resolve())
+    result = subprocess.run([restart], env=env, cwd=directory, timeout=20, check=True,
+                            stdout=subprocess.PIPE, text=True)
     if result.stdout.splitlines() != ["TU system_exit verified"] * 12 + ["TU restart verified"]:
         raise ValueError("unexpected TU restart or exit sequence")
     print("Verified TU voice memory and floating-point state across map modes")

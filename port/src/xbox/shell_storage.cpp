@@ -1,6 +1,6 @@
 /* ---------- headers */
 
-#include "xbox/shell.h"
+#include "xbox/shell_storage.h"
 #include "cache/retail.h"
 #include "files/dvd.h"
 #include "files/player_storage.h"

@@ -4,8 +4,7 @@
 #include "files/player_storage.h"
 #include "xbox/preferences.h"
 #include "xbox/saved_games.h"
-#include "xbox/shell.h"
-#include "saved_games/game_variant.h"
+#include "xbox/shell_storage.h"
 #include "saved_games/player_profile.h"
 #include "saved_games/saved_game_files_async_windows.h"
 #include "text/unicode.h"
@@ -18,7 +17,6 @@
 #include "tag_files/string_ids.h"
 #include "main/levels.h"
 #include "main/game_preferences.h"
-#include "game/game_engine_util.h"
 #include "game/campaign.h"
 #include "memory/secure_signature.h"
 #include "cache/cache_files_windows.h"
@@ -48,6 +46,8 @@ using namespace xbox;
 
 #define CHECK(test) do { if (!(test)) { fprintf(stderr, "line %d failed: %s (%s)\n", __LINE__, #test, SDL_GetError()); exit(1); } } while (0)
 
+#include "tu_storage_calls.h"
+
 /* ---------- globals */
 
 bool g_catch_exceptions = true;
@@ -65,33 +65,6 @@ static long pause_on = NONE;
 /* ---------- test services */
 
 void check_tu_async(void);
-static profile_section *blocking_section;
-static bool blocking_io;
-
-void profile_attribute_enter_private(long system, long subsystem)
-{
-	CHECK(!blocking_io && system == _profile_system_frame && subsystem == _profile_frame_subsystem_blocking_io);
-	blocking_io = true;
-}
-
-void profile_attribute_exit_private(long system, long subsystem)
-{
-	CHECK(blocking_io && !blocking_section && system == _profile_system_frame && subsystem == _profile_frame_subsystem_blocking_io);
-	blocking_io = false;
-}
-
-void profile_enter_private(profile_section *section)
-{
-	CHECK(blocking_io && !blocking_section && section);
-	blocking_section = section;
-}
-
-void profile_exit_private(profile_section *section)
-{
-	CHECK(blocking_io && blocking_section == section);
-	blocking_section = NULL;
-}
-void sound_idle(void) { abort(); }
 
 void display_assert(char const *, char const *file, long line, bool fatal)
 {
@@ -155,12 +128,6 @@ void async_io_observe(e_async_completion result, long)
 c_normal_allocation *g_normal_allocation;
 bool data_mine_tracking_event(e_data_mine_event) { abort(); }
 void data_mine_upload_file(char const *, char const *) { abort(); }
-
-/* Opening the cache must not resolve a profile or load a game variant. */
-bool player_profile_get_by_name(wchar_t const *, s_player_profile *, long *) { abort(); }
-bool game_variant_get_by_name(wchar_t const *, s_game_variant *, long *) { abort(); }
-s_game_variant *build_default_game_variant(s_game_variant *, e_game_variant_type) { abort(); }
-bool game_engine_variant_is_valid(s_game_variant const *) { abort(); }
 
 char temporary[256];
 e_language get_current_language(void) { return _language_english; }

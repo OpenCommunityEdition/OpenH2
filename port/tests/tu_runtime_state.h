@@ -17,11 +17,7 @@
 
 /* ---------- code */
 
-/* Runtime sound arrays are unprotected and profiling is off during startup. */
-struct profile_section;
 bool profile_global_enable = false;
-void profile_enter_private(profile_section *) { abort(); }
-void profile_exit_private(profile_section *) { abort(); }
 
 #ifndef OPENH2_TEST_RESTART
 /* Only the restart test links the TU memory pool for voice. */

@@ -39,7 +39,7 @@ disc and temporary data local.
 
 | Path | TU Debug result |
 | --- | --- |
-| [Entry](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L48-L112) and [shell](../versions/02.09.27.09809_TU1.5/source/shell/shell.cpp#L47-L107) | `main` entered `shell_initialize` and opened tags before the harness stopped at `main_loop`. The harness supplied launch, preferences, readiness, device and other unrelated startup callbacks. It called disposal separately. |
+| [Entry](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L49-L120) and [shell](../versions/02.09.27.09809_TU1.5/source/shell/shell.cpp#L47-L107) | `main` entered `shell_initialize` and opened tags before the harness stopped at `main_loop`. The harness supplied launch, preferences, readiness, device and other unrelated startup callbacks. It called disposal separately. |
 | [Physical memory](../versions/02.09.27.09809_TU1.5/source/cache/physical_memory_map.cpp#L192-L213) | TU requested `0x30E4000` bytes at physical `0x61000` read-only. The allocator enables writes before the Debug fill. The replay checks page permissions for tag transfers. The earlier writable Shipping reservation would miss this transition. |
 | [Fatal startup](m2-physical-memory.md#fatal-startup) | A warning returned normally. A failed physical reservation reached assertion 173 before the shell exception handler. Both runs simulated a returning dump request. The TU executable then entered the halt routine. |
 | [Squad status and joins](m0-network-services.md#tu-debug-join-checks) | The pinned TU executable and x86 probe agreed on protocol 2, Debug type 2, build and minimum 9809, 30 build decisions and 19 remote join checks. No packets were sent. |

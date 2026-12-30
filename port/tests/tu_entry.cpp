@@ -13,7 +13,6 @@
 #include "xbox/physical_pages.h"
 #include "xbox/tu_shell.h"
 #include "xbox/tu_system.h"
-#include "files/utility_drive.h"
 #include "xbox/tu_cseries.h"
 #include "tu_runtime_state.h"
 #include "tu_shell_calls.h"
@@ -141,7 +140,8 @@ void errors_initialize(void)
 {
 	CHECK(!thread_valid(async_thread));
 	CHECK(next_call == 2 && cseries_step++ == 3 && !profile_global_enable);
-	CHECK(!utility_saved_games_directory("n:\\sgf"));
+	char const *directory = SDL_getenv("OPENH2_UTILITY_ROOT");
+	CHECK(utility_saved_games_directory("n:\\sgf") == (directory && *directory));
 	check_cseries();
 	long size;
 	byte const *base = (byte const *)runtime_state_get_buffer_address(&size);
@@ -548,6 +548,7 @@ void system_exit(int code)
 	}
 #endif
 	CHECK(code == EXIT_SUCCESS && halted == (fault != 0));
+	CHECK(!dvd_file_count() && !utility_saved_games_directory("n:\\sgf"));
 	if (!ready || fault)
 		check_worker_disposed();
 	CHECK(next_call == (!ready ? 12 : fault ? fault : 26));
@@ -642,6 +643,8 @@ int main(int argc, char **argv)
 	catch (int code)
 	{
 		CHECK(code == NONE && !expect_collision && !XQueryMemoryProtect(occupied) && *occupied == 37);
+		CHECK(dvd_file_count());
+		shell_platform_unmount();
 	}
 	CHECK(physical_pages_free(occupied, k_physical_memory_page_size));
 #ifdef __linux__
@@ -685,6 +688,8 @@ int main(int argc, char **argv)
 		CHECK(thread_valid(async_thread));
 		async_dispose();
 		check_worker_disposed();
+		CHECK(dvd_file_count());
+		shell_platform_unmount();
 		runtime_state_shell_dispose();
 		check_runtime_disposed();
 		CHECK(physical_memory_get_remaining() && XQueryMemoryProtect((void *)0x80061000) == PAGE_READONLY);
