@@ -34,6 +34,9 @@ public:
 #ifdef OPENH2_NATIVE
 	/* port: a rejected submission has no worker to release the metadata lock. */
 	void release_metadata_lock();
+
+	/* port: keep the original until the desktop profile write finishes. */
+	void finish_metadata_update(bool success);
 #endif
 
 private:
@@ -48,6 +51,10 @@ private:
 		_update_state_done
 	};
 
+#ifdef OPENH2_NATIVE
+	/* port: open the verified campaign and its unpublished copy together. */
+	bool begin_profile_rename(bool *out_start_auxilary_copy);
+#endif
 	bool create_saved_game();
 	bool update_metadata_image();
 	bool create_auxilary_data(bool *out_start_auxilary_copy);

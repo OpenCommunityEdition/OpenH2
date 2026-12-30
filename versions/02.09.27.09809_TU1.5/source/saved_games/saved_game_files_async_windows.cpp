@@ -230,6 +230,10 @@ static e_async_completion saved_game_write_async_callback(s_async_task *task, vo
 			{
 				saved_game_write_file_async_internal(&saved_game_file, context->buffer, context->size, context->non_roamable, context->completion_reference);
 			}
+#ifdef OPENH2_NATIVE
+			/* port: publish the new profile before removing its predecessor. */
+			metadata_updater->finish_metadata_update(context->completion_reference->success);
+#endif
 		}
 	}
 	else if (saved_game_file_error != _saved_game_file_error_none)
@@ -313,6 +317,11 @@ bool c_saved_game_metadata_updater::create_saved_game()
 		e_memory_unit memory_unit = memory_unit_from_saved_game_file_index(m_saved_game_file_index);
 		char drive[8];
 
+#ifdef OPENH2_NATIVE
+		/* port: only a directory returned by this call belongs to the rename. */
+		if (type == _saved_game_file_type_player_profile)
+			m_save_file.directory_path.clear();
+#endif
 		DEBUG_XBOX_MEMORY_CONSUMER("XCreateSaveGame", 265);
 		error_code = XCreateSaveGame(saved_game_files_build_ascii_memory_unit_pathname(memory_unit, drive, sizeof(drive)), full_game_display_name, CREATE_NEW, 0, directory_path, sizeof(directory_path));
 		xbox_memory_consumer_end();
@@ -326,6 +335,14 @@ bool c_saved_game_metadata_updater::create_saved_game()
 		unsigned long file_error_code;
 
 		get_saved_game_full_path(new_directory_path, type, &new_path);
+#ifdef OPENH2_NATIVE
+		/* port: the private profile writer sets the final size with the signature. */
+		if (type == _saved_game_file_type_player_profile)
+		{
+			m_save_file.directory_path = new_directory_path;
+			return file_reference_create_from_path(&new_file, new_path, false) && file_create(&new_file);
+		}
+#endif
 
 		if (file_reference_create_from_path(&new_file, new_path, false) &&
 			file_create(&new_file) &&
@@ -356,6 +373,12 @@ bool c_saved_game_metadata_updater::update_metadata_image()
 bool c_saved_game_metadata_updater::create_auxilary_data(bool *out_start_auxilary_copy)
 {
 	match_assert(THIS_FILE, 314, out_start_auxilary_copy);
+
+#ifdef OPENH2_NATIVE
+	/* port: distinguish a missing campaign from an unreadable one. */
+	if (m_save_file.type == _saved_game_file_type_player_profile)
+		return begin_profile_rename(out_start_auxilary_copy);
+#endif
 
 	bool success = false;
 	c_static_string<256> auxilary_source_path(m_original_directory_path);
@@ -465,7 +488,13 @@ void c_saved_game_metadata_updater::cleanup_old_save(bool success)
 		get_saved_game_full_display_name(m_save_file.display_name, type, m_save_file.original_language, &full_display_name);
 
 		DEBUG_XBOX_MEMORY_CONSUMER("XDeleteSaveGame", 424);
+#ifdef OPENH2_NATIVE
+		/* port: remove only the open files verified before copying. */
+		if (type == _saved_game_file_type_player_profile ? !player_profile_finish_rename() :
+			XDeleteSaveGame(ascii_drive, full_display_name) != ERROR_SUCCESS)
+#else
 		if (XDeleteSaveGame(ascii_drive, full_display_name) != ERROR_SUCCESS)
+#endif
 		{
 			error(_error_silent, "XDeleteSaveGame() failed to delete old saved game metadata in rename_metadata_display_name()... ghost meta-data likely");
 		}
@@ -482,7 +511,13 @@ void c_saved_game_metadata_updater::cleanup_old_save(bool success)
 		get_saved_game_full_display_name(m_new_display_name, type, get_current_language(), &full_display_name);
 
 		DEBUG_XBOX_MEMORY_CONSUMER("XDeleteSaveGame", 445);
+#ifdef OPENH2_NATIVE
+		/* port: a rejected directory request owns no unpublished profile. */
+		if ((type == _saved_game_file_type_player_profile && !m_save_file.directory_path.get_string()[0]) ||
+			XDeleteSaveGame(ascii_drive, full_display_name) != ERROR_SUCCESS)
+#else
 		if (XDeleteSaveGame(ascii_drive, full_display_name) != ERROR_SUCCESS)
+#endif
 		{
 			error(_error_silent, "XDeleteSaveGame() failed to delete empty saved game metadata in rename_metadata_display_name()... ghost meta-data likely");
 		}
@@ -600,7 +635,11 @@ bool c_saved_game_metadata_updater::update(e_saved_game_file_error *out_file_err
 		break;
 
 	case _update_state_cleanup_old_save:
-		cleanup_old_save(true);
+#ifdef OPENH2_NATIVE
+		/* port: the desktop profile is still private until the next callback. */
+		if (m_save_file.type != _saved_game_file_type_player_profile)
+#endif
+			cleanup_old_save(true);
 		m_state = _update_state_done;
 		break;
 

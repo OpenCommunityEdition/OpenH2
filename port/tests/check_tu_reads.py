@@ -375,6 +375,16 @@ def check_interrupted_profile(exe, image):
             raise ValueError("campaign restore changed the saved checkpoint or profile")
         print("Verified TU campaign load after restart with the desktop worker")
 
+        # Stop after the checkpoint copy, immediately before publishing the new name.
+        run("save-rename", 91)
+        run("save-campaign-resume")
+        if list(root.glob("*.name")) != [name] or record_bytes(name) != display or record_bytes(profile) != replacement:
+            raise ValueError("interrupted rename changed the visible profile")
+        copy, = (p for p in root.glob("*.auxilary.bin") if p != campaign)
+        if record_bytes(campaign) != stored or record_bytes(copy) != stored:
+            raise ValueError("interrupted rename changed the checkpoint")
+        print("Verified TU restart after interrupted profile rename")
+
         run("delete-before-name", 93)
         run("save-campaign-resume")
         if record_bytes(name) != display or record_bytes(profile) != replacement or record_bytes(campaign) != stored:
@@ -409,7 +419,55 @@ def check_interrupted_profile(exe, image):
         print("Verified TU restart after interrupted profile removal")
 
 
+def check_profile_rename(exe, image):
+    for state in ("none", "reserved", "saved"):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+
+            def run(operation):
+                subprocess.run([exe, image, "--profile", temp, operation], check=True, timeout=15)
+
+            run("new")
+            profile, name = profile_files(temp)
+            original = profile.read_bytes()
+            campaign = profile.with_suffix(".auxilary.bin")
+            checkpoint = None
+            if state != "none":
+                run("save-campaign-reserve")
+                if state == "saved":
+                    run("save-campaign-first")
+                checkpoint = campaign.read_bytes()
+                for record in (checkpoint[:-1], checkpoint + b"\0", checkpoint):
+                    campaign.write_bytes(record)
+                    run("save-rename-short" if record == checkpoint else "save-rename-reject")
+                    if profile_files(temp) != (profile, name) or profile.read_bytes() != original:
+                        raise ValueError("failed rename changed the original profile")
+                    if list(root.glob("*.auxilary.bin")) != [campaign] or campaign.read_bytes() != record:
+                        raise ValueError("failed rename changed the campaign")
+
+            run("save-rename-unload" if state == "reserved" else "save-rename")
+            run("save-renamed")
+            target, = root.glob("*.profile")
+            entry, = root.glob("*.name")
+            if target == profile or entry != target.with_suffix(".name") or any(root.glob("*.tmp")):
+                raise ValueError("unexpected profile directory after rename")
+            if entry.read_bytes() != "Profile: New\0".encode("utf-16le"):
+                raise ValueError("incorrect renamed dashboard entry")
+            expected = bytearray(original[:480])
+            expected[8:20] = "New".encode("utf-16le").ljust(12, b"\0")
+            if target.read_bytes()[:480] != expected:
+                raise ValueError("renaming changed other profile settings")
+            files = list(root.glob("*.auxilary.bin"))
+            if checkpoint is None:
+                if files:
+                    raise ValueError("renaming created a campaign")
+            elif files != [target.with_suffix(".auxilary.bin")] or files[0].read_bytes() != checkpoint:
+                raise ValueError("renaming changed campaign data")
+    print("Verified TU profile rename and campaign transfer across restart")
+
+
 def check_profile_io(exe, image):
+    check_profile_rename(exe, image)
     with tempfile.TemporaryDirectory() as temp:
         original = None
         for operation, sensitivity in (("new", 3), ("save-blocking", 7), ("save-queued", 8)):

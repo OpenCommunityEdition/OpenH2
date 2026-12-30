@@ -28,9 +28,12 @@ xbox::HANDLE player_auxilary_create(char const *path, unsigned long capacity, bo
 bool player_auxilary_finish(FILE *file, bool commit);
 namespace xbox
 {
+	HANDLE player_profile_copy_handle(FILE *file, unsigned long size, bool writable);
 	HANDLE player_auxilary_write_handle(FILE *file, unsigned long capacity);
 }
 
+bool player_profile_begin_rename(char const *path, wchar_t const *name, unsigned long size,
+	xbox::HANDLE *source, xbox::HANDLE *destination, bool (*verify)(FILE *, wchar_t const *, FILE *));
 bool player_profile_delete(char const *path, wchar_t const *name, bool (*verify)(FILE *, wchar_t const *, FILE *));
 #endif
 e_player_profile_write_result player_profile_publish(char const *path, void const *data, size_t size,

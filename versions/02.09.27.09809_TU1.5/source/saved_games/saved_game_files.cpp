@@ -253,6 +253,11 @@ void saved_game_files_initialize_for_new_map(void)
 
 void saved_game_files_dispose_from_old_map(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: the pending rename still needs the menu's display name prefixes. */
+	if (g_saved_game_main_menu_globals)
+		async_yield_until_done(&g_saved_game_files_globals.saved_game_file_metadata_update_done, false);
+#endif
 	g_saved_game_files_globals.saved_game_defaults_index = NONE;
 }
 
@@ -275,6 +280,11 @@ static void wait_for_async_io_completion(void)
 {
 	async_yield_until_done(&g_saved_game_files_globals.async_io_complete, true);
 	match_assert(THIS_FILE, 210, g_saved_game_files_globals.async_io_complete);
+#ifdef OPENH2_NATIVE
+	/* port: creation, deletion, campaign paths and shutdown depend on the updated directory. */
+	if (g_saved_game_main_menu_globals)
+		async_yield_until_done(&g_saved_game_files_globals.saved_game_file_metadata_update_done, false);
+#endif
 }
 
 void saved_game_files_update(void)
@@ -370,6 +380,10 @@ void saved_game_files_memory_dispose(void)
 {
 	if (g_saved_game_main_menu_globals != NULL)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: the rename worker borrows the menu buffer and updates the tracked entry. */
+		async_yield_until_done(&g_saved_game_files_globals.saved_game_file_metadata_update_done, false);
+#endif
 		for (long file_index = 0, file_count = g_saved_game_files_globals.cached_saved_game_files.count(); file_index < file_count; file_index++)
 		{
 			s_in_game_saved_game_file *tracked_file = g_saved_game_files_globals.cached_saved_game_files.get(file_index);
@@ -398,6 +412,11 @@ void saved_game_files_memory_dispose_from_automation(void)
 {
 	if (!g_saved_game_files_globals.memory_initialized_for_game)
 	{
+#ifdef OPENH2_NATIVE
+		/* port: automation can own the same buffer as the game menu. */
+		if (g_saved_game_main_menu_globals)
+			async_yield_until_done(&g_saved_game_files_globals.saved_game_file_metadata_update_done, false);
+#endif
 		saved_game_files_memory_dispose_internal(g_normal_allocation);
 	}
 }
@@ -2032,6 +2051,17 @@ bool saved_game_file_write_nonblocking(long saved_game_file_index, wchar_t const
 	c_saved_game_metadata_updater *metadata_updater = NULL;
 	s_enumerated_saved_game_file file;
 
+#ifdef OPENH2_NATIVE
+	/* port: resolve the profile in this menu generation after any earlier rename. */
+	if (g_saved_game_main_menu_globals &&
+		type_from_saved_game_file_index(saved_game_file_index) == _saved_game_file_type_player_profile)
+	{
+		if (memory_unit_from_saved_game_file_index(saved_game_file_index) != _memory_unit_hard_drive ||
+			salt_from_saved_game_file_index(saved_game_file_index) != g_saved_game_main_menu_globals->saved_game_file_index_salt)
+			return false;
+		async_yield_until_done(&g_saved_game_files_globals.saved_game_file_metadata_update_done, false);
+	}
+#endif
 	if (get_cached_saved_game_file_entry(saved_game_file_index, &file))
 	{
 		if (must_synchronize_metadata_display_name_with_name(saved_game_file_index, new_display_name))
