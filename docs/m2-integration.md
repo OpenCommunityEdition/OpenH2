@@ -494,7 +494,7 @@ names the record Guest. Initialising the default alone leaves the name empty.
 
 | Operation | TU result |
 | --- | --- |
-| Blocking read or write | [Wait for completion](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L928-L965) only after the queue accepts the request. Ask to idle sound while waiting. A failed completion sets the last error. A successful retry leaves that error set. |
+| Blocking read or write | [Wait for completion](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L934-L971) only after the queue accepts the request. Ask to idle sound while waiting. A failed completion sets the last error. A successful retry leaves that error set. |
 | Nonblocking save | Return with the caller's buffer and completion still pending. Both save paths reject `NONE` without queuing. |
 | Initial write fails | Report the failure, request deletion of the new slot and return `NONE`. |
 | Read fails after filling the temporary buffer | [Skip the copy but still run fixup](../versions/02.09.27.09809_TU1.5/source/saved_games/player_profile.cpp#L391-L425). Terminate the existing name, reset an invalid subtitle setting and [clear invalid appearance](../versions/02.09.27.09809_TU1.5/source/game/players.cpp#L5751-L5769). The old sensitivity of 9 survives. A successful retry loads 8. |
@@ -529,11 +529,34 @@ leaves those four bytes in the temporary buffer. The desktop reader verifies
 the record before copying any data. In both cases `player_profile_read`
 skips the failed copy and fixes up the existing profile as described above.
 
-The on-disk test follows the [TU creation sequence](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L576-L580)
+The on-disk test follows the [TU creation sequence](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L582-L586)
 through the full path, file reference and [native file creation](../port/src/files/file_references.cpp).
 It checks file visibility before each case and after the queued work and
 any rollback. Repeat from menu enumeration through profile selection and
 rollback in M2.8. Test campaign checkpoints separately.
+
+### TU saved game memory
+
+The [game system](../versions/02.09.27.09809_TU1.5/source/game/game.cpp#L256)
+starts player profiles, variants and playlists. If the utility drive has no
+`n:\sgf` directory and creation fails, TU reports a silent error and continues.
+The [map callbacks](../versions/02.09.27.09809_TU1.5/source/main/main_game.cpp#L126)
+own the larger menu allocation. Only the multiplayer configuration, which
+also serves the main menu, requests it.
+
+A local replay of the pinned TU executable simulated file, language,
+allocation and wait services. Both with and without the directory, TU
+requested 442,112 bytes twice across the six configurations and a return
+to the menu. The first menu used index salt 123 and the second used 124.
+The salt distinguishes files enumerated on different visits.
+
+The [desktop test](../port/tests/tu_reads.cpp) calls the same TU functions
+with the temporary save slots open and checks that each map stage releases
+its memory. A separate allocator returns null to check that native
+construction stops before publishing a menu pointer or advancing the salt.
+Run `python port/build.py game --report-only --check-release`.
+This checks empty menu storage. M2.8 still needs discovery, selection
+and retention of tracked profiles across map changes in the game.
 
 ### TU global preferences
 

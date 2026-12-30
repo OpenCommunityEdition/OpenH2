@@ -362,6 +362,7 @@ def tu_file_references():
 
 def tu_profile_io():
     saves = "saved_games/saved_game_files.cpp"
+    variants = "saved_games/game_variant.cpp"
     return "\n".join([
         tu_section(CSERIES, "#define THIS_FILE", "\n"),
         # TU undefines the Debug comparison macro before defining its wrapper.
@@ -369,9 +370,24 @@ def tu_profile_io():
         '#pragma push_macro("memcmp")', "#undef memcmp", tu_section(CSERIES, "int csmemcmp("),
         '#pragma pop_macro("memcmp")', "#endif", "#undef THIS_FILE",
         tu_file_references(),
-        tu_section(saves, "#define THIS_FILE", "\n"),
+        tu_section(variants, "struct s_game_variant_globals\n", "\n};"),
+        tu_section(variants, "static s_game_variant_globals game_variant_globals;", "\n"),
+        *functions(variants, "game_variants_initialize game_variants_dispose", root=TU_SOURCE),
+        *functions("saved_games/player_profile.cpp", "player_profiles_initialize player_profiles_dispose", root=TU_SOURCE),
+        *functions("saved_games/playlist.cpp", "playlists_initialize playlists_dispose", root=TU_SOURCE),
+        tu_section(saves, "#define THIS_FILE", "k_first_saved_game_file_index_salt = 123\n};"),
         tu_section(saves, "wchar_t const *k_dashboard_separator_string =", "\n"),
-        *functions(saves, "saved_game_file_get_file_name get_saved_game_full_path", root=TU_SOURCE),
+        tu_section(saves, "struct s_saved_game_file_default\n", "e_language current_language;\n};"),
+        tu_section(saves, "s_saved_game_files_main_menu_globals *g_saved_game_main_menu_globals =", "\n"),
+        tu_section(saves, "s_saved_game_files_globals g_saved_game_files_globals =", "\n"),
+        *functions(saves, "find_and_create_directory_if_necessary wait_for_async_io_completion "
+                   "saved_game_files_initialize saved_game_files_dispose saved_game_files_memory_initialize_internal "
+                   "saved_game_files_memory_dispose_internal saved_game_files_memory_initialize "
+                   "saved_game_is_default_from_saved_game_file_index "
+                   "enumerated_index_from_saved_game_file_index memory_unit_from_saved_game_file_index "
+                   "get_cached_saved_game_file_entry saved_game_files_memory_dispose "
+                   "saved_game_file_get_file_name get_saved_game_full_path",
+                   root=TU_SOURCE),
         "#undef THIS_FILE",
     ])
 

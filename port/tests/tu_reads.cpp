@@ -6,6 +6,7 @@
 #include "xbox/saved_games.h"
 #include "xbox/shell_storage.h"
 #include "xbox/font_files.h"
+#include "input/input.h"
 #include "saved_games/player_profile.h"
 #include "saved_games/game_state_xbox.h"
 #include "saved_games/saved_game_files_async_windows.h"
@@ -57,6 +58,7 @@ bool g_catch_exceptions = true;
 bool profile_global_enable = false;
 static bool expect_protection_fault;
 static bool expect_short_copy;
+static bool expect_missing_directory;
 static SDL_ThreadID main_thread;
 static long retries;
 static long completions;
@@ -87,8 +89,14 @@ bool is_debugger_present(void) { return false; }
 __int64 c_stop_watch::get_absolute_time() { return SDL_GetPerformanceCounter(); }
 unsigned long system_milliseconds(void) { return (unsigned long)SDL_GetTicks(); }
 
-void error(e_error_priority priority, char const *, ...)
+void error(e_error_priority priority, char const *format, ...)
 {
+	if (expect_missing_directory)
+	{
+		CHECK(priority == _error_silent && !SDL_strcmp(format, "failed to find/create '%s' directory"));
+		expect_missing_directory = false;
+		return;
+	}
 	CHECK(priority == _error_silent && (expect_short_copy || GetLastError() == ERROR_INVALID_HANDLE));
 	errors++;
 }
@@ -468,7 +476,78 @@ static void check_game_state_open_failure(void)
 	physical_memory_stage_pop(_memory_stage_game_initialize);
 }
 
-static void check_game_state_files(void)
+class c_failed_menu_allocation : public c_allocation_base
+{
+public:
+	void *ALLOCATE(unsigned int size, char const *, long, char const *, char const *, char const *) override
+	{
+		CHECK(size == sizeof(s_saved_game_files_main_menu_globals));
+		return NULL;
+	}
+
+	void DEALLOCATE(void *, char const *, long) override { abort(); }
+};
+
+static void check_saved_game_memory(bool mounted)
+{
+	static_assert(sizeof(s_saved_game_files_main_menu_globals) == 442112);
+	s_saved_game_files_globals &state = g_saved_game_files_globals;
+	expect_missing_directory = !mounted;
+	saved_game_files_initialize();
+	CHECK(!expect_missing_directory && state.initialized && game_variant_globals.initialized);
+	CHECK(state.async_io_complete && state.saved_game_file_metadata_update_done);
+	CHECK(!state.memory_initialized_for_game && !state.cached_saved_game_files_valid);
+	CHECK(state.saved_game_defaults_index == NONE && state.saved_game_file_index_salt == 123);
+
+	c_failed_menu_allocation failed;
+	try
+	{
+		saved_game_files_memory_initialize_internal(&failed);
+		CHECK(false);
+	}
+	catch (std::bad_alloc const &)
+	{
+		CHECK(!g_saved_game_main_menu_globals && state.saved_game_file_index_salt == 123);
+	}
+
+	e_map_memory_configuration const modes[] =
+	{
+		_map_memory_configuration_none, _map_memory_configuration_multiplayer,
+		_map_memory_configuration_online_campaign, _map_memory_configuration_online_coop_campaign,
+		_map_memory_configuration_campaign, _map_memory_configuration_coop_campaign,
+		_map_memory_configuration_multiplayer
+	};
+	long remaining = physical_memory_get_remaining();
+	long menu_size = physical_memory_round_up_allocation_size(sizeof(s_saved_game_files_main_menu_globals));
+	long salt = 123;
+	for (e_map_memory_configuration mode : modes)
+	{
+		physical_memory_stage_push(_memory_stage_map_configuration);
+		saved_game_files_memory_initialize(mode);
+		CHECK(state.memory_initialized_for_game);
+		if (mode == _map_memory_configuration_multiplayer)
+		{
+			CHECK(g_saved_game_main_menu_globals && g_saved_game_main_menu_globals->saved_game_file_index_salt == salt);
+			CHECK(physical_memory_get_remaining() == remaining - menu_size);
+			CHECK(state.memory_units_dirty.test(_memory_unit_hard_drive));
+			state.memory_units_dirty.set(_memory_unit_hard_drive, false);
+			salt++;
+		}
+		else
+			CHECK(!g_saved_game_main_menu_globals && physical_memory_get_remaining() == remaining);
+		CHECK(state.saved_game_file_index_salt == salt);
+		saved_game_files_memory_dispose();
+		CHECK(!g_saved_game_main_menu_globals && !state.memory_initialized_for_game);
+		CHECK(state.cached_saved_game_files_valid == (salt > 123));
+		CHECK(!physical_memory_get_next_journal_entry(_memory_stage_map_configuration, NULL));
+		physical_memory_stage_pop(_memory_stage_map_configuration);
+		CHECK(physical_memory_get_remaining() == remaining);
+	}
+	saved_game_files_dispose();
+	CHECK(!state.initialized && !game_variant_globals.initialized && !async_tasks_in_queue());
+}
+
+static void check_game_state_files(bool mounted)
 {
 	s_xbox_game_state_globals &state = xbox_game_state_globals;
 	char const *paths[] = { "N:\\SAVEGAME0.BIN", "N:\\SAVEGAME1.BIN" };
@@ -504,6 +583,8 @@ static void check_game_state_files(void)
 	for (s_file_handle file : state.files)
 		CHECK(file_handle_is_valid(file) && GetFileSize(file.handle, NULL) == 0x40B000);
 	CHECK(CreateFileA(paths[1], GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, 0, NULL) == INVALID_HANDLE_VALUE);
+
+	check_saved_game_memory(mounted);
 
 	/* Exercise the blocking fallback and a snapshot that outlives the live data. */
 	allow_sound_idle = true;
@@ -561,7 +642,7 @@ static void check_preference_mount(char const *directory, long expected, long di
 	if (!*directory)
 		check_temporary_slot();
 	async_initialize();
-	check_game_state_files();
+	check_game_state_files(*directory != 0);
 	global_preferences_initialize();
 	long solo;
 	global_preferences_get_last_campaign_difficulty(&solo);
