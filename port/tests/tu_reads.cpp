@@ -1120,6 +1120,24 @@ void test_before_profile_publish(bool replace)
 	}
 }
 
+static unsigned long long available_for_campaign;
+
+bool measured_disk_space(char const *directory, unsigned long *cluster_size, unsigned long long *available,
+	unsigned long long *total, unsigned long long *free_bytes);
+
+bool private_disk_space(char const *directory, unsigned long *cluster_size, unsigned long long *available,
+	unsigned long long *total, unsigned long long *free_bytes)
+{
+	if (!measured_disk_space(directory, cluster_size, available, total, free_bytes))
+		return false;
+	if (available_for_campaign)
+	{
+		*cluster_size = 4096;
+		*available = available_for_campaign;
+	}
+	return true;
+}
+
 static void check_campaign_save(long index, char const *operation)
 {
 	if (!SDL_strcmp(operation, "save-campaign-busy"))
@@ -1130,7 +1148,14 @@ static void check_campaign_save(long index, char const *operation)
 	else if (!SDL_strcmp(operation, "save-campaign-reserve"))
 	{
 		bool exists = game_state_persistent_storage_exists(index);
+		unsigned long record = k_game_state_file_size + sizeof(s_secure_signature);
+		unsigned long rounded = ((record + 4095) / 4096) * 4096;
+		available_for_campaign = (exists ? 1 : 2) * rounded - 1;
+		CHECK(!game_state_make_valid_persistent_storage(index));
+		CHECK(!retries && game_state_persistent_storage_exists(index) == exists);
+		available_for_campaign++;
 		CHECK(game_state_make_valid_persistent_storage(index));
+		available_for_campaign = 0;
 		CHECK(retries == (exists ? 0 : 3) && game_state_persistent_storage_exists(index));
 	}
 	else

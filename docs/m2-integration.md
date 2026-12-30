@@ -723,6 +723,14 @@ a full-size file. Each new reservation contains 4,186,112 zero bytes and
 a 20-byte zero signature. The desktop fills the space before publication
 to detect short writes even on file systems that allow sparse files.
 
+Keeping the previous checkpoint costs one extra 4,186,132-byte record,
+rounded up to a whole file system cluster. Level selection checks the
+space available to the player for both records on the first reservation
+and one extra record thereafter. The test simulates a shortage of one byte
+then retries at the exact limit with 4 KiB clusters. Space can change during
+play. Repeat selection and the first save on a nearly full volume on both
+desktops before signing off storage.
+
 When saving, the [TU worker](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L787)
 clears the header, writes the body, restores the header and writes the
 signature last. The [desktop drive](../port/src/files/player_storage.cpp)

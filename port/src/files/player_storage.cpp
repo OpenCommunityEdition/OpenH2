@@ -368,7 +368,20 @@ xbox::HANDLE player_auxilary_create(char const *path, unsigned long capacity, bo
 	c_dvd_lock lock;
 	if (campaign.file || !lock_player_storage())
 		return xbox::INVALID_HANDLE_VALUE;
-	if (reserve && xbox::GetFileAttributes(path) != NONE)
+	bool existing = reserve && xbox::GetFileAttributes(path) != NONE;
+	if (reserve)
+	{
+		/* A checkpoint needs its own staging space while the previous
+		   record or the initial reservation remains on disk. */
+		unsigned long cluster;
+		unsigned long long available, total, free_bytes;
+		if (!private_disk_space(player_root, &cluster, &available, &total, &free_bytes) || !cluster)
+			return xbox::INVALID_HANDLE_VALUE;
+		unsigned long long clusters = (capacity + (unsigned long long)cluster - 1) / cluster;
+		if (available / cluster < clusters * (existing ? 1 : 2))
+			return xbox::INVALID_HANDLE_VALUE;
+	}
+	if (existing)
 	{
 		/* Let TU check the length without opening a replacement. */
 		xbox::HANDLE handle = xbox::CreateFileA(path, xbox::GENERIC_READ, 0, NULL, xbox::OPEN_ALWAYS, 0, NULL);
