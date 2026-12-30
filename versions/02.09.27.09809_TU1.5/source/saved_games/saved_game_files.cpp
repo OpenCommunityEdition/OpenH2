@@ -2005,7 +2005,13 @@ void saved_game_files_lock_file_for_metadata_update(long saved_game_file_index, 
 	unsigned long current_thread_id = GetCurrentThreadId();
 
 	match_assert(THIS_FILE, 2318, out_done_flag);
+#ifdef OPENH2_NATIVE
+	/* port: the previous worker can finish while the next rename checks its owner. */
+	match_assert(THIS_FILE, 2319, __atomic_load_n(&g_saved_game_files_globals.saved_game_file_metadata_update_done, __ATOMIC_ACQUIRE) ||
+		g_saved_game_files_globals.locked_thread_id==current_thread_id);
+#else
 	match_assert(THIS_FILE, 2319, g_saved_game_files_globals.saved_game_file_metadata_update_done || g_saved_game_files_globals.locked_thread_id==current_thread_id);
+#endif
 
 	async_yield_until_done(&g_saved_game_files_globals.saved_game_file_metadata_update_done, true);
 

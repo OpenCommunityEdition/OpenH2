@@ -521,7 +521,7 @@ Reading and writing a local playlist on disk still need verification.
 
 ### TU profile I/O on disk
 
-The same desktop command runs [the TU queue and callbacks](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L118-L229)
+The same desktop command runs [the TU queue and callbacks](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L118-L243)
 on the [TU file worker](m2-file-reads.md#tu-worker-order-and-shutdown). The [driver](../port/tests/check_tu_reads.py)
 uses a generated disc and private temporary folders. It runs a new process
 for each operation. [The test](../port/tests/tu_reads.cpp) supplies a same-name
@@ -540,7 +540,7 @@ console saves are outside this test.
 The [local replay](../port/tests/check_tu_profiles.py) also calls the TU
 read callback with a simulated open failure and a failed transfer that
 copies four bytes first. TU reports unknown (4) and corrupt (3) respectively.
-The [original reader](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1035-L1082)
+The [original reader](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1055-L1102)
 leaves those four bytes in the temporary buffer. The desktop reader verifies
 the record before copying any data. In both cases `player_profile_read`
 skips the failed copy and fixes up the existing profile as described above.
@@ -668,7 +668,7 @@ end-to-end coverage.
 
 The full [TU file queue](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp)
 now uses desktop file and saved game declarations in native builds.
-The TU [auxiliary read callback](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L660-L785)
+The TU [auxiliary read callback](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L680-L805)
 can yield between reading the header and reading the body. The
 [desktop signature service](../port/src/xbox/secure_signature.cpp)
 keeps one HMAC-SHA256 operation per request. The game carries a 32-bit
@@ -691,15 +691,34 @@ The [disk test](#tu-profile-io-on-disk) links the complete TU queue object
 and runs its metadata updater for same-name saves. Only a virtual
 `U:\<id>\profile` with a twelve-digit hexadecimal directory goes through
 the [desktop profile service](../port/src/saved_games/saved_game_io.cpp).
-The [write callback's file transfer](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1084-L1129)
+The [write callback's file transfer](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1104-L1149)
 publishes the profile and its signature together. The worker checks the
-existing dashboard name using [TU's profile prefix](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2269-L2275)
+existing dashboard name using [TU's profile prefix](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2275-L2281)
 without consulting a menu that may have unloaded. A failed transfer returns
 to the queue without retrying through generic file I/O.
 
 The test stops if a profile takes the generic file path. M2.8 still needs
 title and variant transfers and live campaign recovery through their
 own callers. Menu selection and renamed saves need separate checks.
+
+### TU profile rename failures
+
+When the requested name differs, the [TU writer](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp)
+locks the menu's shared buffer before submitting the save. The
+[metadata updater](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp)
+releases it after updating the directory or cleaning up a failed rename.
+On desktop the worker can stop before it accepts the request. The submitting
+thread then releases the lock and propagates the original error.
+
+Run the [desktop checks](#native-game-target). The
+[worker test](../port/tests/tu_reads.cpp) stops the queue, attempts a
+rename and restarts the worker before retrying with an occupied name.
+A local TU executable replay with simulated directory calls confirmed the
+duplicate-name result. The operation fails, the lock becomes available
+and the file error is clear. Check the completion's success flag.
+The [driver](../port/tests/check_tu_reads.py) reopens both profiles
+and compares their files. Successful renaming with a campaign still needs
+the desktop transfer and a live menu check.
 
 ### TU campaign save reads
 
@@ -713,7 +732,7 @@ reading only. A missing campaign stays missing.
 Even a menu request for just the header reads the whole record. A local
 TU executable replay with simulated file and signature services made
 130 reads. It read 4,744 header bytes, 128 chunks of up to 32 KiB and
-a 20-byte signature. The [TU queue](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L660-L785)
+a 20-byte signature. The [TU queue](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L680-L805)
 reports completion and success separately. Its error field can still say
 `_saved_game_file_error_unknown` on success.
 
@@ -743,7 +762,7 @@ then retries at the exact limit with 4 KiB clusters. Space can change during
 play. Repeat selection and the first save on a nearly full volume on both
 desktops before signing off storage.
 
-When saving, the [TU worker](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L787)
+When saving, the [TU worker](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L807)
 clears the header, writes the body, restores the header and writes the
 signature last. The [desktop drive](../port/src/files/player_storage.cpp)
 stages those writes in a separate file. The [record checks](../port/src/saved_games/saved_game_io.cpp)

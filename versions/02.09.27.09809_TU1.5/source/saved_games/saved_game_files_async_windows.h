@@ -31,6 +31,10 @@ public:
 
 	bool update(e_saved_game_file_error *out_file_error);
 	void get_full_file_path(c_static_string<256> *out_full_path);
+#ifdef OPENH2_NATIVE
+	/* port: a rejected submission has no worker to release the metadata lock. */
+	void release_metadata_lock();
+#endif
 
 private:
 	enum e_update_state
