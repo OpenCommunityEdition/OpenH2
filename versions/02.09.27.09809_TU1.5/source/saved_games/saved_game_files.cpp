@@ -389,7 +389,13 @@ static void saved_game_files_memory_initialize_internal(c_allocation_base *alloc
 	match_assert(THIS_FILE, 444, allocation);
 
 	void *storage = allocation->ALLOCATE(sizeof(s_saved_game_files_main_menu_globals), THIS_FILE, 446, "saved game globals", "main menu", NULL);
+#ifdef OPENH2_NATIVE
+	/* port: stop before constructing the menu globals without storage. */
+	if (!storage)
+		throw std::bad_alloc();
+#else
 	match_assert(THIS_FILE, 447, storage);
+#endif
 
 	g_saved_game_main_menu_globals = new(storage) s_saved_game_files_main_menu_globals;
 	g_saved_game_main_menu_globals->saved_game_file_index_salt = g_saved_game_files_globals.saved_game_file_index_salt;
