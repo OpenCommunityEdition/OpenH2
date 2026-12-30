@@ -18,7 +18,16 @@
 #include "tag_files/files.h"
 #include "tag_files/tag_files.h"
 
+#ifdef OPENH2_NATIVE
+/* port: use the mounted disc, utility slots and desktop thread services. */
+#include "cseries/threads.h"
+#include "xbox/async.h"
+#include "xbox/files.h"
+using namespace xbox;
+static auto const SwitchToThread = switch_to_thread;
+#else
 #include <xtl.h>
+#endif
 
 /* ---------- constants */
 
@@ -863,7 +872,12 @@ void cache_files_copy_do_work(void)
 {
 	bool success = true;
 
+#ifdef OPENH2_NATIVE
+	/* port: acquire the worker's results before advancing the copy state. */
+	if (xbox::async_test_completion_flag(&cache_file_copy_globals.copy_task_is_done))
+#else
 	if (cache_file_copy_globals.copy_task_is_done)
+#endif
 	{
 		success = cache_file_copy_do_action();
 	}

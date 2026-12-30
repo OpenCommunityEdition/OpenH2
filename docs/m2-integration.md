@@ -1250,8 +1250,8 @@ and stop at the first missing behaviour. Report the caller and input.
    provider before closing M2.10.
 3. In M2.8 run cold and warm starts using actual preferences, isolated saves and
    utility slots. Repeat cancellation, damaged input, short reads, worker
-   shutdown, failed loads and remount under texture pressure. Verify the
-   pending precache decision against TU Debug. Preserve original validation
+   shutdown, failed loads and remount under texture pressure. Repeat the
+   [TU pending precache check](m2-file-reads.md#tu-map-copies-on-one-worker) on the game worker. Preserve original validation
    after bounding untrusted inputs. Keep process-exit results separate
    from any claims about power loss. Exercise all eight real map memory
    callback pairs.

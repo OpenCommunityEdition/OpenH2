@@ -10,7 +10,7 @@ the [local replay inputs](m0-retail.md#repeat-the-tu-checks). It checks the
 disc hash before reading the 15 campaign and 12 multiplayer maps.
 
 The [x86 test](../port/tests/tu_reads.cpp) supplies four open DVD handles to
-[TU `cache_file_read_ex`](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L309-L343).
+[TU `cache_file_read_ex`](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L318-L353).
 It compares the active, menu, multiplayer shared and campaign shared headers
 with direct reads. The [SDL worker](../port/src/cseries/async_io.cpp)
 uses the TU queue routines and the same complete [file callbacks](../versions/02.09.27.09809_TU1.5/source/cseries/async_helpers.cpp)
@@ -40,13 +40,13 @@ on exit. Build and language preferences are held constant.
 The worker completes 24 tasks on a cold launch. Each slot needs a create,
 size query, resize and header write. To isolate discovery from map copying,
 the driver then supplies just the first 2,048 bytes of each slot. It fills
-the path as [the TU copy caller does](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L998).
+the path as [the TU copy caller does](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L1012).
 Warm discovery uses 18 tasks. Each slot needs a create, size query and read.
 The test checks every accepted header against disk and every rejected header
 against zeroes. Each warm launch must leave all six disk headers unchanged.
 The disc stays read-only.
 
-[Slot validation](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L417-L548)
+[Slot validation](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L426-L557)
 depends on the slot order. For each independent checksum change, both the
 [executable replay](../port/tests/check_tu_startup.py) and the native worker
 check all six results. These are the rejected slots in the Windows disc test.
@@ -62,6 +62,34 @@ For each shared file the map uses, TU assigns the result of that check to
 survives a stale multiplayer shared slot in this test. Restoring each checksum
 returns all six slots to use. These results cover discovery. They do not
 establish that dependent resources load successfully during play.
+
+## TU map copies on one worker
+
+The [copy test](../port/tests/tu_cache_copy.h) starts with an empty utility
+directory. It verifies the disc, then requests the menu and both shared
+files before the scenarios. The [TU copy loop](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L871-L1311)
+chooses a slot, clears its old header, checks each copied block and publishes
+the new header after the realtime checksum agrees. The desktop caller
+acquires the completion flag before reading the worker's results.
+
+On the final map the test pauses the worker between the first read and
+write. It calls `cache_files_copy_stop` and checks that TU retains the
+buffer until the pending task finishes. The cancelled map must stay
+unavailable with a cleared header in memory and on disk.
+
+The test requests that map again and [stops it while pending](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L683-L703).
+TU keeps the name and clears the action. The request still runs as a
+precache with a 256 KiB buffer instead of the requested level's 1 MiB.
+The pinned executable with simulated services made the same decision
+for a generated menu map. After every successful copy,
+`cache_file_open`, `cache_file_read_ex` and `cache_file_close` read
+the complete body back for comparison with the disc. A fresh process must
+accept all six slots in 18 tasks.
+
+The generated disc contains six maps. The private run uses all 30 files.
+The test supplies physical pages for the texture buffer and runs outside
+a game session. It still needs the game worker, texture eviction and live
+tag loading together. The following loader replay is a separate check.
 
 ## TU tag reads through the worker
 
@@ -182,7 +210,7 @@ the cancellation point.
 | A new request of equal or higher priority arrives | The current copy halts. A pending replacement waits for cleanup. An urgent read can overtake the background retry. |
 | Stop during a data block | The outstanding task finishes. The source closes and the buffer is released. The cleared slot header stays invalid. The open map remains available. |
 | Stop after the final header write, before completion is published | The synthetic slot stays unloaded in memory. A later header read finds the completed bytes on disk. |
-| Stop a pending request | Only its action is cleared. Its name survives and it runs as a precache. This is sep27 evidence. Recheck this decision in TU Debug. |
+| Stop a pending request | Only its action is cleared. Its name survives and it runs as a precache. See the separate [TU result](#tu-map-copies-on-one-worker). |
 | Missing source or damaged body | The original open or realtime checksum check fails. Three failed attempts exhaust the retry limit. |
 | Successful copy | The original state machine flushes data before writing the header. Open the new slot and compare every byte after its header against the DVD. |
 | Shutdown with a full queue | Reprioritise a queued read, drain all 150 entries, join, restart and reject the retired task ID. |
