@@ -409,6 +409,28 @@ static void check_preferences(char const *operation)
 	CHECK(!async_tasks_in_queue() && !retries && !errors);
 }
 
+static void check_temporary_slot(void)
+{
+	auto open_slot = [](char const *path)
+	{
+		return CreateFileA(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, FILE_FLAG_NO_BUFFERING, NULL);
+	};
+	HANDLE file = open_slot("n:\\cache004.map");
+	CHECK(file != INVALID_HANDLE_VALUE && !GetFileSize(file, NULL));
+	CHECK(open_slot("N:/CACHE004.MAP") == INVALID_HANDLE_VALUE);
+	CHECK(open_slot("z:\\cache004.map") == INVALID_HANDLE_VALUE);
+	CHECK(!DeleteFileA("N:/CACHE004.MAP"));
+	unsigned long count;
+	CHECK(WriteFile(file, "A", 1, &count, NULL) && count == 1 && CloseHandle(file));
+	file = open_slot("N:/CACHE004.MAP");
+	char data;
+	CHECK(file != INVALID_HANDLE_VALUE && GetFileSize(file, NULL) == 1);
+	CHECK(ReadFile(file, &data, 1, &count, NULL) && count == 1 && data == 'A');
+	CHECK(CloseHandle(file) && DeleteFileA("n:\\cache004.map"));
+	file = open_slot("n:\\cache004.map");
+	CHECK(file != INVALID_HANDLE_VALUE && !GetFileSize(file, NULL) && CloseHandle(file));
+}
+
 static void check_preference_mount(char const *directory, long expected, long difficulty)
 {
 	CHECK(SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "OPENH2_UTILITY_ROOT", directory, true));
@@ -417,6 +439,8 @@ static void check_preference_mount(char const *directory, long expected, long di
 	CHECK(file_reference_create_from_path(&index, "n:\\sgf", true) && !file_exists(&index));
 	CHECK(XMountSecondaryUtilityDrive() == (*directory != 0));
 	CHECK(file_exists(&index) == (*directory != 0));
+	if (!*directory)
+		check_temporary_slot();
 	async_initialize();
 	global_preferences_initialize();
 	long solo;

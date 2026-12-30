@@ -26,9 +26,15 @@ bool shell_platform_mount(void)
 		if (!directory || !*directory)
 		{
 			fprintf(stderr, "OpenH2: no OPENH2_UTILITY_ROOT, preferences will not persist\n");
+#ifdef OPENH2_VERIFY_SEP27
 			return true;
+#else
+			/* TU expects usable map handles even without a persistent drive. */
+			if (retail_mount_utility_drives(directory))
+				return true;
+#endif
 		}
-		if (retail_mount_utility_drives(directory) && preferences_key_initialize() &&
+		else if (retail_mount_utility_drives(directory) && preferences_key_initialize() &&
 			player_storage_mount(SDL_getenv("OPENH2_PLAYER_ROOT")))
 			return true;
 	}

@@ -23,7 +23,7 @@ def functions(path, names, *, root=SOURCE):
         # The tag tools define their own readers after the Xbox implementation.
         text = text.replace(section(path, "#ifdef TAG_BUILD", "#endif // TAG_BUILD"), "")
     for name in names.split():
-        pattern = rf"^[\w *:]*\b{re.escape(name)}\([^\n]*\)(?: const)?\n\{{\n.*?^\}}"
+        pattern = rf"^(?:static __declspec\(noinline\) )?[\w *:]*\b{re.escape(name)}\([^\n]*\)(?: const)?\n\{{\n.*?^\}}"
         matches = re.findall(pattern, text, re.M | re.S)
         if len(matches) != 1:
             raise ValueError(f"Expected one definition of {name} in {path}")
@@ -49,13 +49,18 @@ def cache_startup():
         *functions(cache, "cache_file_header_verify tag_files_open tag_files_close"),
         section(maps, "#define THIS_FILE", "\n};"),
         section(maps, "#define PRIMARY_UTILITY_DRIVE_ROOT", "static s_cache_file_copy_globals cache_file_copy_globals;"),
-        *functions(maps, "cache_files_initialize cache_files_dispose cache_files_delete_if_language_has_changed "
-                   "cache_files_delete_if_build_number_has_changed cache_files_delete_all cached_map_files_delete "
-                   "cached_map_files_open_all cached_map_file_get_shared cached_map_file_get cached_map_file_get_handle "
-                   "copy_and_strip_suffix canonicalize_map_path cache_file_get_maximum_size cache_file_read_header_from_dvd "
-                   "cache_map_file_is_loaded cached_map_file_get_size find_map_file_table_entry cached_map_file_get_shared_index "
-                   "cached_map_file_get_path_explicit_drive cached_map_file_get_path cached_map_file_read_header"),
+        *map_startup_functions(SOURCE),
     ]
+
+
+def map_startup_functions(root):
+    maps = "cache/cache_files_windows.cpp"
+    return functions(maps, "cache_files_initialize cache_files_dispose cache_files_delete_if_language_has_changed "
+                     "cache_files_delete_if_build_number_has_changed cache_files_delete_all cached_map_files_delete "
+                     "cached_map_files_open_all cached_map_file_get_shared cached_map_file_get cached_map_file_get_handle "
+                     "copy_and_strip_suffix canonicalize_map_path cache_file_get_maximum_size cache_file_read_header_from_dvd "
+                     "cache_map_file_is_loaded cached_map_file_get_size find_map_file_table_entry cached_map_file_get_shared_index "
+                     "cached_map_file_get_path_explicit_drive cached_map_file_get_path cached_map_file_read_header", root=root)
 
 
 def input_startup():

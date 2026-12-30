@@ -77,6 +77,8 @@ with a private utility directory and a fresh x86 process for each launch.
 Allow 1.5 GiB for six fixed-size slots. The driver removes its temporary files
 on exit. Each launch reads [TU preferences](m2-integration.md#tu-global-preferences)
 before opening tags and flushes the current language and build after closing them.
+The [TU shell test](m2-integration.md#tu-tag-file-startup-and-shutdown)
+also checks temporary slots and handle lifetime across restarts.
 
 The TU executable with simulated file services requested deletion of all
 six slots on both utility drives for each changed field. Matching values

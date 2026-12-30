@@ -72,7 +72,7 @@ void stack_walk(short) { abort(); }
 void system_stack_dump(unsigned long) { abort(); }
 unsigned long XGetLanguage(void) { return XC_LANGUAGE_ENGLISH; }
 unsigned long XGetGameRegion(void) { abort(); }
-void error(e_error_priority, char const *, ...) { abort(); }
+static void check_other_error(char const *) { abort(); }
 bool data_mine_tracking_event(e_data_mine_event) { abort(); }
 void data_mine_upload_file(char const *, char const *) { abort(); }
 
@@ -198,6 +198,7 @@ static void launch(bool initialized, long stop)
 		debug_memory_manager_dispose();
 	}
 	check_font_cache_disposed();
+	check_map_slots(false);
 	CHECK(clock_reads == 1);
 	CHECK(next_call == (!ready ? 12 : fault ? fault : 26));
 	check_totals(0, 0);

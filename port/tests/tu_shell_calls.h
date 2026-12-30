@@ -10,9 +10,17 @@
 #include "game/campaign.h"
 #include "text/font_fallback.h"
 #include "xbox/shell_storage.h"
+#include "cache/cache_files.h"
+#include "shell/shell.h"
 #include "tu_storage_calls.h"
 #include "tu_paths.inc"
 #include "tu_font.inc"
+
+#include <stdarg.h>
+
+decltype(tag_files_open) host_tag_files_open;
+decltype(tag_files_close) host_tag_files_close;
+void check_map_slots(bool mounted);
 
 /* ---------- constants */
 
@@ -20,6 +28,7 @@ enum
 {
 	k_fault_at_errors_initialize = 3,
 	k_before_font_cache = 4,
+	k_before_tag_files = 7,
 	/* The TU allocation trace includes the table header, buckets and entries. */
 	k_font_hash_table_size = 0x303C
 };
@@ -27,6 +36,7 @@ enum
 /* ---------- globals */
 
 static long next_call;
+static long next_empty_slot;
 static bool ready;
 static long fault;
 static s_event_handle finish;
@@ -73,7 +83,6 @@ OBSERVE(sound_dispose)
 OBSERVE(input_dispose)
 OBSERVE(rasterizer_dispose)
 OBSERVE(animation_cache_delete)
-OBSERVE(tag_files_close)
 #undef OBSERVE
 
 /* Keep the console's registrations for the lifetime of this test process. */
@@ -137,6 +146,30 @@ static void check_font_table(void)
 	}
 }
 
+static void check_other_error(char const *message);
+
+void error(e_error_priority priority, char const *format, ...)
+{
+	CHECK(priority == _error_log);
+	char message[256];
+	va_list args;
+	va_start(args, format);
+	int length = vsnprintf(message, sizeof(message), format, args);
+	va_end(args);
+	CHECK(length >= 0 && length < (int)sizeof(message));
+	if (next_call == k_before_tag_files)
+	{
+		char expected[128];
+		CHECK(next_empty_slot < k_utility_slot_count);
+		SDL_snprintf(expected, sizeof(expected), "the cache file '%c:\\cache%03ld.map' does not have valid signatures",
+			next_empty_slot < 2 ? 'z' : 'n', next_empty_slot);
+		CHECK(!strcmp(expected, message));
+		next_empty_slot++;
+	}
+	else
+		check_other_error(message);
+}
+
 void tag_files_open(void)
 {
 	static bool saved = !strcmp(SDL_getenv("OPENH2_TEST_TU_FONTS"), "warm");
@@ -147,6 +180,14 @@ void tag_files_open(void)
 	CHECK(solo == (saved ? _campaign_difficulty_level_hard : _campaign_difficulty_level_normal));
 	called("global_preferences_initialize");
 	check_font_table();
+	called("font_initialize");
+	/* TU reports the empty headers on warm startup. The populated fixture supplies slots 0 through 2. */
+	next_empty_slot = !strcmp(SDL_getenv("OPENH2_TEST_MAP_SLOTS"), "111000") ? 3 : 0;
+	host_tag_files_open();
+	CHECK(next_empty_slot == (saved ? k_utility_slot_count : 0));
+	CHECK(global_preferences_get_last_language() == get_current_language());
+	CHECK(global_preferences_get_build_number() == BUILD_NUMBER);
+	check_map_slots(true);
 
 	/* Flush a test change here so restart can check it without running a frame. */
 	global_preferences_set_last_campaign_difficulty(_campaign_difficulty_level_hard);
@@ -176,8 +217,13 @@ void tag_files_open(void)
 	CHECK(async_read_position(file, cache.pixel_base_address, 4, 0, _async_category_text,
 		_async_priority_important_non_blocking, &text_bytes, &text_done) != INVALID_ASYNC_TASK_ID);
 	CHECK(async_category_in_queue(_async_category_text) && !text_done);
-	called("font_initialize");
 	called("tag_files_open");
+}
+
+void tag_files_close(void)
+{
+	host_tag_files_close();
+	called("tag_files_close");
 }
 
 static void check_font_cache_disposed(void)
