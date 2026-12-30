@@ -551,9 +551,27 @@ signatures and signed version 7 records take the default path. The key
 setup refuses oversized files and nonempty records without a key.
 Separate [slot checks](m2-file-reads.md#tu-persistent-slots)
 use the saved build and language. The test explicitly flushes to simulate a
-later save. Repeat with the actual shell, font startup, frame updates and
-unmount in M2.8. Verify a second mount in the same process before accepting
-restart. The menu and full game remain untested.
+later save.
+
+### TU storage remount
+
+The [desktop mount](../port/src/xbox/shell_storage.cpp) opens the disc
+read-only and verifies its title and map headers before mounting storage.
+The test calls the mount directly. It rejects a file in place of a player
+directory, then retries with the same utility directory. Without a utility
+directory, preferences last only for that session.
+
+The worker must stop before `shell_platform_unmount` clears the TU
+preferences, releases player storage and its local key, and closes the
+files. Otherwise a second initialization can return the first drive's
+settings and keep a stale handle. In one process the test writes different
+solo difficulties to two utility directories. Between mounts a third
+difficulty must stay available for the session without changing either
+drive. Each drive must recover its own value after remount. The worker
+drains queued updates on shutdown.
+
+Repeat from the original entry with font startup, frame updates, failures
+and restart in M2.8. The menu and full game remain untested.
 
 ### Updating the progress tables
 
@@ -863,7 +881,7 @@ the sound manager and live mixer to verify actual audio during a wait.
 ### DVD and global preferences
 
 After code protection, [sep27 main](../versions/02.09.27.09809/source/shell/shell_xbox.cpp)
-calls [shell_platform_mount](../port/src/xbox/shell.cpp) on desktop. It opens the
+calls [shell_platform_mount](../port/src/xbox/shell_storage.cpp) on desktop. It opens the
 image read-only and checks the title, map headers and shared references with
 [retail_verify](../port/src/cache/retail.cpp) before opening writable storage or
 starting a worker. Use the [inventory](m0-retail.md#disc-inventory) for exact
@@ -1367,7 +1385,7 @@ The [fixture](../port/tests/player_profiles.py) supplies its own directory
 and key material from the temporary preference store. It checks two menu
 allocations per boot and repeats them after a same-process restart.
 
-1. The [shell](../port/src/xbox/shell.cpp) mounts `OPENH2_PLAYER_ROOT` as
+1. The [shell](../port/src/xbox/shell_storage.cpp) mounts `OPENH2_PLAYER_ROOT` as
    `U:` when a utility directory and its preference key are available.
    Omitting the player root leaves built-in profiles available. The worker
    stops before the shell releases the root and key.

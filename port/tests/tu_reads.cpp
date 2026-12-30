@@ -4,6 +4,7 @@
 #include "files/player_storage.h"
 #include "xbox/preferences.h"
 #include "xbox/saved_games.h"
+#include "xbox/shell.h"
 #include "saved_games/game_variant.h"
 #include "saved_games/player_profile.h"
 #include "saved_games/saved_game_files_async_windows.h"
@@ -432,6 +433,32 @@ static void check_preferences(char const *operation)
 	CHECK(!async_tasks_in_queue() && !retries && !errors);
 }
 
+static void check_preference_mount(char const *directory, long expected, long difficulty)
+{
+	CHECK(SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "OPENH2_UTILITY_ROOT", directory, true));
+	CHECK(shell_platform_mount());
+	CHECK(!utility_saved_games_directory("n:\\sgf"));
+	CHECK(XMountSecondaryUtilityDrive() == (*directory != 0));
+	async_initialize();
+	global_preferences_initialize();
+	long solo;
+	global_preferences_get_last_campaign_difficulty(&solo);
+	CHECK(solo == expected);
+
+	if (difficulty != NONE)
+	{
+		global_preferences_flush();
+		global_preferences_set_last_campaign_difficulty(difficulty);
+		global_preferences_update();
+		global_preferences_get_last_campaign_difficulty(&solo);
+		CHECK(solo == difficulty);
+	}
+	/* Let shutdown retire the queued update before releasing the old drive. */
+	async_dispose();
+	shell_platform_unmount();
+	CHECK(!dvd_file_count() && !utility_saved_games_directory("n:\\sgf"));
+}
+
 static void check_profile(char const *path, char const *operation)
 {
 	bool collision = !SDL_strcmp(operation, "collision");
@@ -574,6 +601,22 @@ int main(int argc, char **argv)
 {
 	CHECK(argc >= 3);
 	main_thread = SDL_GetCurrentThreadID();
+	if (argc == 5 && !SDL_strcmp(argv[2], "--remount"))
+	{
+		/* Reject a file as a player directory after mounting the utility drive. */
+		SDL_Environment *environment = SDL_GetEnvironment();
+		CHECK(SDL_SetEnvironmentVariable(environment, "OPENH2_RETAIL_ISO", argv[1], true));
+		CHECK(SDL_SetEnvironmentVariable(environment, "OPENH2_UTILITY_ROOT", argv[3], true));
+		CHECK(SDL_SetEnvironmentVariable(environment, "OPENH2_PLAYER_ROOT", argv[1], true));
+		CHECK(!shell_platform_mount() && !dvd_file_count());
+		CHECK(SDL_SetEnvironmentVariable(environment, "OPENH2_PLAYER_ROOT", argv[3], true));
+		check_preference_mount(argv[3], _campaign_difficulty_level_normal, _campaign_difficulty_level_hard);
+		check_preference_mount("", _campaign_difficulty_level_normal, _campaign_difficulty_level_impossible);
+		check_preference_mount(argv[4], _campaign_difficulty_level_normal, _campaign_difficulty_level_easy);
+		check_preference_mount(argv[3], _campaign_difficulty_level_hard, NONE);
+		check_preference_mount(argv[4], _campaign_difficulty_level_easy, NONE);
+		return 0;
+	}
 	if (argc == 5 && (!SDL_strcmp(argv[2], "--profile") || !SDL_strcmp(argv[2], "--preferences")))
 	{
 		CHECK(dvd_open(argv[1]));
@@ -584,9 +627,7 @@ int main(int argc, char **argv)
 		else
 			check_profile(argv[3], argv[4]);
 		async_dispose();
-		preferences_key_dispose();
-		player_storage_unmount();
-		dvd_close();
+		shell_platform_unmount();
 		return 0;
 	}
 	bool copy = argc > 4 && !SDL_strcmp(argv[2], "--copy");
@@ -617,8 +658,7 @@ int main(int argc, char **argv)
 		tag_files_close();
 		global_preferences_flush();
 		async_dispose();
-		preferences_key_dispose();
-		dvd_close();
+		shell_platform_unmount();
 		return 0;
 	}
 	check_tu_async();

@@ -96,6 +96,14 @@ void global_preferences_initialize(void)
 	global_preferences_init();
 }
 
+#ifdef OPENH2_NATIVE
+/* port: unmount follows worker shutdown. A later mount must open its own preferences. */
+void global_preferences_reset(void)
+{
+	g_global_preferences = {};
+}
+#endif
+
 void global_preferences_dispose(void)
 {
 	global_preferences_update();
