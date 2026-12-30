@@ -434,33 +434,66 @@ static void check_temporary_slot(void)
 	CHECK(file != INVALID_HANDLE_VALUE && !GetFileSize(file, NULL) && CloseHandle(file));
 }
 
+/* Count only game state resizes. The worker publishes completion before the caller checks the count. */
+static long fail_resize;
+
+bool test_utility_file_resize(FILE *file, unsigned long size)
+{
+	if (size == k_game_state_temporary_storage_file_size && fail_resize)
+	{
+		CHECK(SDL_GetCurrentThreadID() != main_thread);
+		fail_resize--;
+		if (!fail_resize)
+			return false;
+	}
+	return utility_file_resize(file, size);
+}
+
+static void check_game_state_open_failure(void)
+{
+	physical_memory_stage_push(_memory_stage_game_initialize);
+	game_state_allocate_buffer(0x3BE000, 0x40000);
+	try
+	{
+		game_state_create_or_open_file();
+		CHECK(false);
+	}
+	catch (std::runtime_error const &)
+	{
+		CHECK(!xbox_game_state_globals.file_open && !async_tasks_in_queue());
+		for (s_file_handle file : xbox_game_state_globals.files)
+			CHECK(!file_handle_is_valid(file));
+	}
+	game_state_free_buffer();
+	physical_memory_stage_pop(_memory_stage_game_initialize);
+}
+
 static void check_game_state_files(void)
 {
 	s_xbox_game_state_globals &state = xbox_game_state_globals;
 	char const *paths[] = { "N:\\SAVEGAME0.BIN", "N:\\SAVEGAME1.BIN" };
+	static_assert(NUMBEROF(paths) == NUMBER_OF_SAVED_GAME_FILES);
 	physical_memory_initialize();
 
-	/* The caller owns the buffer even when one of the files is busy. */
-	for (char const *path : paths)
+	for (short i = 0; i < NUMBER_OF_SAVED_GAME_FILES; i++)
 	{
-		physical_memory_stage_push(_memory_stage_game_initialize);
-		game_state_allocate_buffer(0x3BE000, 0x40000);
-		HANDLE held = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, 0, NULL);
+		/* First hold this slot open, then let the worker open it and reject the resize. */
+		HANDLE held = CreateFileA(paths[i], GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, 0, NULL);
 		CHECK(held != INVALID_HANDLE_VALUE);
-		try
-		{
-			game_state_create_or_open_file();
-			CHECK(false);
-		}
-		catch (std::runtime_error const &)
-		{
-			CHECK(!state.file_open && !async_tasks_in_queue());
-			for (s_file_handle file : state.files)
-				CHECK(!file_handle_is_valid(file));
-		}
-		CHECK(CloseHandle(held));
-		game_state_free_buffer();
-		physical_memory_stage_pop(_memory_stage_game_initialize);
+		check_game_state_open_failure();
+		unsigned long count;
+		byte marker = 0x41 + i;
+		CHECK(WriteFile(held, &marker, 1, &count, NULL) && count == 1);
+		CHECK(SetEndOfFile(held) && CloseHandle(held));
+
+		fail_resize = i + 1;
+		check_game_state_open_failure();
+		CHECK(!fail_resize);
+		HANDLE reopened = CreateFileA(paths[i], GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, 0, NULL);
+		CHECK(reopened != INVALID_HANDLE_VALUE && GetFileSize(reopened, NULL) == 1);
+		byte data;
+		CHECK(ReadFile(reopened, &data, 1, &count, NULL) && count == 1 && data == marker);
+		CHECK(CloseHandle(reopened));
 	}
 
 	physical_memory_stage_push(_memory_stage_game_initialize);
