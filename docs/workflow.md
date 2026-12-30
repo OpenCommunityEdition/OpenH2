@@ -150,6 +150,41 @@ then checks the local branch again and deletes only that exact ref. A failure
 can leave the local branch in place after remote deletion. Inspect both
 sides and preserve any new work. Check the push workflow separately.
 
+## W4 team trial
+
+For a change with separate implementation and test work, agree on the
+inputs, outputs and failure cases before assigning files. Keep small
+changes with one author. See the [team rules](../CODINGSTANDARDS.md#parallel-work-and-review).
+
+For this trial, one engineer implemented the [timing calculation](../port/tools/workflow_times.py)
+and a second independently wrote [synthetic tests](../port/tests/test_workflow_times.py).
+The lead checked both files together, ran the tests and compared three
+hosted runs with the individual job records. A separate reviewer checks
+the entire PR. No contributor approves their own work.
+
+To repeat the comparison for a W1 or later PR, use the authenticated
+request function described above. Check the run ID against the PR and
+reviewed head. Use the full history of that run, including failed attempts.
+
+```powershell
+$project = 'repos/OpenCommunityEdition/OpenH2'
+$run = & $request "$project/actions/runs/$id"
+$attempts = foreach ($i in 1..$run.run_attempt) {
+    & $request "$project/actions/runs/$id/attempts/$i/jobs?per_page=100"
+}
+@{run = $run; attempts = @($attempts)} | ConvertTo-Json -Depth 30 -Compress |
+    python -B "$tools/workflow_times.py"
+if ($LASTEXITCODE) { throw 'Inspect the attempts and job records' }
+```
+
+All results are in seconds. `elapsed` includes the initial queue and waits
+between attempts. `queue` measures time to the platform's first job.
+`span` then runs through its final gate. `runner` sums job durations,
+including concurrent jobs. `attempts` gives runner use for each attempt.
+Partial reruns, missing timestamps and incomplete jobs need separate
+investigation. Record superseded commits separately. Timing never replaces
+[PR verification](#w3-review-and-cleanup).
+
 ## Coverage required at every stage
 
 Use the [original steps](https://github.com/OpenCommunityEdition/OpenH2/blob/246aa520546c36b34cd6bfd92cf0eb00885b07c4/.github/workflows/port.yml)
