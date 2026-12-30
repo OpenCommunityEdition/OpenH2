@@ -3,31 +3,11 @@
 
 import contextlib
 import os
-import shutil
 import struct
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
-
-
-def check_runner_space(growth_mib, directory=None):
-    """Check the isolated GitHub runner before a replay or allocator trial."""
-    if os.environ.get("GITHUB_ACTIONS") != "true":
-        return
-    # Each job gets a fresh host. The replay and benchmark run sequentially.
-    growth = growth_mib << 20
-    used = 0 if directory is None else sum(p.stat().st_size for p in directory.rglob("*") if p.is_file())
-    if used + growth >= (5 << 30):
-        raise SystemExit("Benchmark output would reach 5 GiB")
-    volumes = {Path.home(), Path.cwd(), Path(tempfile.gettempdir())}
-    if sys.platform == "win32":
-        volumes.add(Path(os.environ["SystemRoot"]).anchor)
-    for path in volumes:
-        free = shutil.disk_usage(path).free
-        if free - growth < (50 << 30):
-            raise SystemExit(f"Need 50 GiB free after {growth_mib} MiB of temporary files, "
-                             f"found {free / 2**30:.2f} GiB at {path}")
 
 
 def check_image(path, platform):

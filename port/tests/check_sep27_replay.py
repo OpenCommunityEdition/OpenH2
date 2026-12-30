@@ -10,7 +10,8 @@ from pathlib import Path
 from comparison_cases import matchmaking, simulation
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from check_x86 import check_runner_space, run_probe, sep27_section as section
+from check_x86 import run_probe, sep27_section as section
+from runner_space import runner_case
 from compare import run
 
 
@@ -103,8 +104,8 @@ def check_scoring(values):
 
 
 def main():
-    check_runner_space(128)
-    values = iter(map(int, run_probe(source()).split()))
+    with runner_case(128):
+        values = iter(map(int, run_probe(source()).split()))
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True,
                                        cwd=Path(__file__).resolve().parent).strip()
     for build, field in ((simulation, "random_seed"), (matchmaking, "skill_level")):
@@ -113,8 +114,7 @@ def main():
         candidate["configuration"] = "isolated sep27 Profile"
         for record in candidate["records"]:
             record[field] = next(values)
-        check_runner_space(8)
-        with tempfile.TemporaryDirectory() as directory:
+        with runner_case(8), tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             a, b = root / "reference.json", root / "candidate.json"
             a.write_text(json.dumps(reference), encoding="utf-8")

@@ -20,7 +20,7 @@ jobs:
         include:
           - platform: Windows
             host: windows/desktop_host.exe
-            runner: windows-2025
+            runner: windows-2022
             python: python
           - platform: Linux
             host: linux/desktop_host
@@ -46,6 +46,8 @@ jobs:
         run: ${{ matrix.python }} port/tests/check_sep27_replay.py
       - name: Check sep27 Profile build identifiers and compatibility on x86
         run: ${{ matrix.python }} port/tools/check_retail_build.py --profile-only
+      - name: Check space before staging allocator inputs
+        run: ${{ matrix.python }} port/tools/runner_space.py 256
       - name: Fetch pinned allocator inputs for the M0 benchmark
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
