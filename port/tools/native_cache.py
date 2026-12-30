@@ -15,8 +15,7 @@ def configure(directory, cache_dir, compiler, release):
     # Never inherit remote storage, relaxed dependency checks or compiler wrappers.
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("CCACHE_")}
     mode = "release" if release else "debug"
-    env.update(CCACHE_DIR=str(cache_dir.resolve() / "openh2-tu-x86"),
-               CCACHE_CONFIGPATH=str(directory / "ccache.conf"),
+    env.update(CCACHE_CONFIGPATH=str(directory / "ccache.conf"),
                CCACHE_STATSLOG=str(directory / "ccache.stats"),
                CCACHE_NAMESPACE=f"tu15-{sys.platform}-x86-{mode}",
                CCACHE_MAXSIZE="128MiB", CCACHE_NODIRECT="1")
@@ -24,14 +23,19 @@ def configure(directory, cache_dir, compiler, release):
     clang = shutil.which(compiler)
     if launcher and clang:
         try:
+            cache = cache_dir.resolve() / "openh2-tu-x86"
+            env["CCACHE_DIR"] = str(cache)
             version = subprocess.check_output([launcher, "--version"], text=True, env=env)
             if version.partition("\n")[0] == "ccache version 4.14.4":
-                cache = Path(env["CCACHE_DIR"])
                 if cache.resolve() != cache:
                     raise OSError("Expected a dedicated local cache directory")
                 cache.mkdir(parents=True, exist_ok=True)
-                # Hash the selected compiler once per configuration. Reprocess
-                # all includes for every unit, including generated headers.
+                # A compiler alias to ccache is common on Linux. Let ccache
+                # identify the actual compiler it dispatches to in that case.
+                if os.path.samefile(launcher, clang):
+                    env["CCACHE_COMPILERCHECK"] = "content"
+                    return [launcher], env
+                # Hash the selected compiler once per configuration.
                 digest = hashlib.sha256()
                 with Path(clang).open("rb") as stream:
                     for block in iter(lambda: stream.read(1024 * 1024), b""):

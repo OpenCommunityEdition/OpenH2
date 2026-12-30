@@ -67,5 +67,8 @@ class NativeCache(unittest.TestCase):
                 Path(tools["clang++"]).write_bytes(b"updated")
                 _, changed = setup("changed")
                 self.assertNotEqual(debug["CCACHE_COMPILERCHECK"], changed["CCACHE_COMPILERCHECK"])
+                tools["clang++"] = tools["ccache"]
+                _, alias = setup("alias")
+                self.assertEqual(alias["CCACHE_COMPILERCHECK"], "content")
                 version.return_value = "ccache version 4.14.3\n"
                 self.assertEqual(setup("old"), ([], None))
