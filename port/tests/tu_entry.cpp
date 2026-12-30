@@ -12,6 +12,8 @@
 #include "xbox/physical_memory.h"
 #include "xbox/physical_pages.h"
 #include "xbox/tu_shell.h"
+#include "xbox/tu_system.h"
+#include "files/utility_drive.h"
 #include "xbox/tu_cseries.h"
 #include "tu_runtime_state.h"
 #include "tu_shell_calls.h"
@@ -59,7 +61,7 @@ void debug_memory_manager_initialize(void)
 
 void debug_memory_free_for_exit(void)
 {
-	CHECK(next_call == 25 && cseries_step++ == 4);
+	CHECK(next_call == 24 && !thread_valid(async_thread) && cseries_step++ == 4);
 }
 
 void debug_memory_manager_dispose(void)
@@ -74,6 +76,8 @@ void *system_malloc_tracked(unsigned int, char const *, long, char const *, char
 void system_free_tracked(void *, char const *, long) { abort(); }
 #endif
 
+unsigned long system_milliseconds(void) { return system_tick_count(); }
+
 void threads_initialize(void)
 {
 	CHECK(cseries_step++ == 1);
@@ -84,12 +88,6 @@ void profile_initialize(void)
 {
 	CHECK(next_call == 2 && cseries_step++ == 2);
 	profile_global_enable = true;
-}
-
-bool XMountSecondaryUtilityDrive(void)
-{
-	CHECK(next_call == 2 && cseries_step++ == 3 && !profile_global_enable);
-	return false;
 }
 
 unsigned long XGetLanguage(void) { return XC_LANGUAGE_JAPANESE; }
@@ -141,7 +139,9 @@ static void check_cseries(void)
 
 void errors_initialize(void)
 {
-	CHECK(cseries_step == 4);
+	CHECK(!thread_valid(async_thread));
+	CHECK(next_call == 2 && cseries_step++ == 3 && !profile_global_enable);
+	CHECK(!utility_saved_games_directory("n:\\sgf"));
 	check_cseries();
 	long size;
 	byte const *base = (byte const *)runtime_state_get_buffer_address(&size);
@@ -165,6 +165,7 @@ void threads_dispose(void)
 #else
 	CHECK(cseries_step == 4);
 #endif
+	check_worker_disposed();
 	check_runtime_disposed();
 	called("cseries_dispose");
 }
@@ -180,7 +181,9 @@ bool rasterizer_preinitialize(void)
 	char const *mode = SDL_getenv("OPENH2_TEST_ENTRY");
 	ready = strcmp(mode, "reject") != 0;
 	fault = 0;
-	if (!strcmp(mode, "startup"))
+	if (!strcmp(mode, "early"))
+		fault = k_fault_at_errors_initialize;
+	else if (!strcmp(mode, "startup"))
 		fault = 14; /* sound_initialize */
 	else if (!strcmp(mode, "fault"))
 		fault = 15; /* main_loop */
@@ -253,6 +256,7 @@ void debug_track_nonheap_alloc(void const *base, unsigned int size, debug_memory
 void debug_track_nonheap_free(void const *base, char const *, long line)
 {
 	CHECK(base && base == tracked_runtime && line == 61);
+	CHECK(!thread_valid(async_thread) && (fault == k_fault_at_errors_initialize || worker_done));
 	tracked_runtime = NULL;
 }
 
@@ -544,6 +548,8 @@ void system_exit(int code)
 	}
 #endif
 	CHECK(code == EXIT_SUCCESS && halted == (fault != 0));
+	if (!ready || fault)
+		check_worker_disposed();
 	CHECK(next_call == (!ready ? 12 : fault ? fault : 26));
 	check_runtime_disposed();
 	CHECK(!physical_memory_get_remaining() && !XQueryMemoryProtect((void *)0x80061000));
@@ -652,6 +658,8 @@ int main(int argc, char **argv)
 	}
 #endif
 
+	launch("early", "ordinary");
+	launch("normal", "ordinary");
 	launch("normal", "XDEMOS");
 	launch("reject", "xdemos");
 	launch("normal", "ordinary");
@@ -674,6 +682,9 @@ int main(int argc, char **argv)
 		CHECK(value == 1 && !halted && next_call == 15);
 		long size;
 		CHECK(runtime_state_get_buffer_address(&size) && size == k_sound_memory_end);
+		CHECK(thread_valid(async_thread));
+		async_dispose();
+		check_worker_disposed();
 		runtime_state_shell_dispose();
 		check_runtime_disposed();
 		CHECK(physical_memory_get_remaining() && XQueryMemoryProtect((void *)0x80061000) == PAGE_READONLY);

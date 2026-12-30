@@ -36,6 +36,7 @@ TU_MEMORY = ["src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp",
              "src/xbox/system_pages.cpp", f"src/{TARGET}/system_pages.cpp"]
 TU_SYSTEM = f"src/{TARGET}/system.cpp"
 TU_THREADS = [] if WINDOWS else ["src/linux/threads.cpp"]
+TU_WORKER = ["cseries/async.cpp", ASYNC_HELPERS, "cseries/async_task_buffer.cpp", *TU_THREADS]
 TU_MATH = ["math/real_math.cpp", "math/matrix_math.cpp"]
 XMEM = "src/xbox/xmem.cpp"
 SEP27 = MANIFEST["sep27_verification"]
@@ -327,16 +328,10 @@ def tu_reads():
     ])
 
 
-def tu_profile_io():
+def tu_file_references():
     files = "tag_files/files.cpp"
     paths = "tag_files/files_windows.cpp"
-    saves = "saved_games/saved_game_files.cpp"
     return "\n".join([
-        tu_section(CSERIES, "#define THIS_FILE", "\n"),
-        # TU undefines the Debug comparison macro before defining its wrapper.
-        "#ifdef DEBUG",
-        '#pragma push_macro("memcmp")', "#undef memcmp", tu_section(CSERIES, "int csmemcmp("),
-        '#pragma pop_macro("memcmp")', "#endif", "#undef THIS_FILE",
         tu_section(files, "#define THIS_FILE", "\n"),
         tu_section(files, "char file_location_volume_names[", ";"),
         "#ifdef DEBUG", tu_section(files, "file_reference_info *file_reference_get_info("), "#endif",
@@ -349,6 +344,18 @@ def tu_profile_io():
         *functions(paths, "string_is_absolute_path file_location_get_full_path file_path_add_name "
                    "file_path_remove_name file_path_add_extension file_path_split", root=TU_SOURCE),
         "#undef THIS_FILE",
+    ])
+
+
+def tu_profile_io():
+    saves = "saved_games/saved_game_files.cpp"
+    return "\n".join([
+        tu_section(CSERIES, "#define THIS_FILE", "\n"),
+        # TU undefines the Debug comparison macro before defining its wrapper.
+        "#ifdef DEBUG",
+        '#pragma push_macro("memcmp")', "#undef memcmp", tu_section(CSERIES, "int csmemcmp("),
+        '#pragma pop_macro("memcmp")', "#endif", "#undef THIS_FILE",
+        tu_file_references(),
         tu_section(saves, "#define THIS_FILE", "\n"),
         tu_section(saves, "wchar_t const *k_dashboard_separator_string =", "\n"),
         *functions(saves, "saved_game_file_get_file_name get_saved_game_full_path", root=TU_SOURCE),
@@ -454,17 +461,17 @@ def check_tu_debug_memory(directory, compiled, cpp, sdl, library):
              CSERIES, "cseries/debug_memory.cpp", "cseries/cseries_system_memory.cpp",
              "cseries/runtime_state.cpp", "cseries/runtime_state_windows.cpp", "cache/physical_memory_map.cpp",
              "memory/constant_pool.cpp", "memory/hashtable.cpp", "memory/memory_pool.cpp", "memory/data.cpp",
-             "memory/crc.cpp", CODE_PAGES, TU_SYSTEM, XMEM, *TU_MEMORY, *TU_MATH, *MANIFEST["files"]]
+             "memory/crc.cpp", CODE_PAGES, TU_SYSTEM, XMEM, *TU_MEMORY, *TU_MATH, *MANIFEST["files"], *TU_WORKER]
     exe = directory / ("tu_debug_memory.exe" if WINDOWS else "tu_debug_memory")
     # Supply only the OS byte counters in this test copy. Keep TU's tracked totals.
     system = directory / "memory_counters.o"
     subprocess.run([*cpp, "-Dsystem_memory_status=test_memory_status", "-c",
                     TU_SOURCE / "cseries/cseries_windows.cpp", "-o", system], check=True)
     test = directory / "tu_debug_memory.o"
-    subprocess.run([*cpp, "-I", PORT / "src", "-I", sdl / "include", "-c",
+    subprocess.run([*cpp, "-I", directory, "-I", PORT / "src", "-I", sdl / "include", "-c",
                     PORT / "tests/tu_debug_memory.cpp", "-o", test], check=True)
     subprocess.run([*link_command(), *(compiled[p] for p in paths), directory / "restart_entry.o",
-                    system, test, library, "-o", exe], check=True)
+                    directory / "shell_threads.o", system, test, library, "-o", exe], check=True)
     check_image(exe, sys.platform)
     with tempfile.TemporaryDirectory() as temp:
         image = Path(temp) / "fixture.iso"
@@ -549,11 +556,16 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
     check_image(system, sys.platform)
     subprocess.run([system], cwd=directory, timeout=15, check=True)
 
+    # Both entry tests observe the two empty lifecycle hooks. Keep the worker's thread calls intact.
+    subprocess.run([*cpp, "-Dthreads_initialize=tu_threads_initialize", "-Dthreads_dispose=tu_threads_dispose",
+                    "-c", TU_SOURCE / "cseries/threads_windows.cpp", "-o", directory / "shell_threads.o"], check=True)
+    paths.extend([TU_SYSTEM, *TU_WORKER, *MANIFEST["files"]])
+    (directory / "tu_paths.inc").write_text(tu_file_references(), encoding="utf-8")
     exe = directory / ("tu_entry.exe" if WINDOWS else "tu_entry")
     entry_test = [*cpp, "-I", directory, "-I", PORT / "src", "-I", sdl / "include"]
     subprocess.run([*entry_test, "-c", PORT / "tests/tu_entry.cpp",
                     "-o", directory / "tu_entry.o"], check=True)
-    subprocess.run([*link_command(), *(compiled[p] for p in paths), "tu_entry.o", library, "-o", exe],
+    subprocess.run([*link_command(), *(compiled[p] for p in paths), "tu_entry.o", "shell_threads.o", library, "-o", exe],
                    cwd=directory, check=True)
     check_image(exe, sys.platform)
     for mode, title in (("normal", ""), ("normal", "XDEMOS"), ("reject", "xdemos"), ("fault", "")):
@@ -577,7 +589,7 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
                     "-o", directory / "voice.o"], check=True)
     paths.extend([XMEM, "memory/memory_pool.cpp", "cache/texture_cache.cpp"])
     subprocess.run([*link_command(), *(compiled[p] for p in paths if p != ENTRY),
-                    "voice.o", "restart_entry.o", "restart.o", library, "-o", restart], cwd=directory, check=True)
+                    "voice.o", "restart_entry.o", "restart.o", "shell_threads.o", library, "-o", restart], cwd=directory, check=True)
     check_image(restart, sys.platform)
     if release:
         # The real early exit must preserve the occupied page and prevent shell startup.
@@ -587,10 +599,10 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, release):
             raise ValueError(f"Unexpected TU reservation failure: {failure}")
         print("Verified Release termination before shell startup with the occupied page intact")
     result = subprocess.run([restart], cwd=directory, timeout=20, check=True, stdout=subprocess.PIPE, text=True)
-    if result.stdout.splitlines() != ["TU system_exit verified"] * 10 + ["TU restart verified"]:
+    if result.stdout.splitlines() != ["TU system_exit verified"] * 12 + ["TU restart verified"]:
         raise ValueError("unexpected TU restart or exit sequence")
     print("Verified TU voice memory and floating-point state across map modes")
-    print("Verified TU restart after rejection, startup, loop and disposal faults and propagated exception")
+    print("Verified TU worker shutdown and restart after rejection, startup, loop and disposal faults and propagated exception")
 
 
 def check_tu_zlib(directory, objects):

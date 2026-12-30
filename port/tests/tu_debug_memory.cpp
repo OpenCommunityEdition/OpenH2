@@ -59,7 +59,10 @@ void threads_dispose(void)
 	CHECK(threads_started);
 	threads_started = false;
 	if (next_call)
+	{
+		check_worker_disposed();
 		called("cseries_dispose");
+	}
 }
 
 void profile_initialize(void) { profile_global_enable = true; }
@@ -110,6 +113,7 @@ bool rasterizer_preinitialize(void)
 
 void errors_initialize(void)
 {
+	CHECK(!thread_valid(async_thread));
 	check_totals(0, code_size + k_runtime_state_size);
 	called("errors_initialize");
 }
@@ -168,12 +172,17 @@ static void launch(bool initialized, long stop)
 	{
 		CHECK(tu_main() == EXIT_SUCCESS);
 		CHECK(halts == (stop ? 2 : 1));
+		if (!initialized || stop)
+			check_worker_disposed();
 	}
 	catch (int code)
 	{
 		/* An uncaught loop exception leaves both the stage and tracker with the caller. */
 		CHECK(code == 1 && !g_catch_exceptions && stop == 15 && !halts);
 		check_totals(0, code_size + k_runtime_state_size);
+		CHECK(thread_valid(async_thread));
+		async_dispose();
+		check_worker_disposed();
 		runtime_state_shell_dispose();
 		physical_memory_stage_pop(_memory_stage_game_initialize);
 		physical_memory_dispose();
@@ -192,6 +201,7 @@ int main(int argc, char **argv)
 	s_utility_slot slots[k_utility_slot_count] = {};
 	CHECK(argc == 3 && !utility_heap_dump_open(true));
 	CHECK(dvd_open(argv[1]) && utility_drives_mount(argv[2], slots));
+	CHECK(!utility_saved_games_directory("n:\\sgf"));
 	FILE *file = utility_heap_dump_open(false);
 	CHECK(file && !fclose(file));
 	for (int i = 0; i < 2; i++)
@@ -202,6 +212,7 @@ int main(int argc, char **argv)
 		check_totals(0, 0);
 		cseries_initialize();
 		CHECK(threads_started && !profile_global_enable);
+		CHECK(utility_saved_games_directory("n:\\sgf"));
 		check_totals(0, 0);
 		void *p = debug_malloc(128, 4, "test.cpp", 102, "test", NULL, NULL);
 		CHECK(p && !((unsigned long)p & 15));
@@ -245,6 +256,7 @@ int main(int argc, char **argv)
 		check_totals(0, 0);
 		debug_memory_manager_dispose();
 	}
+	launch(true, k_fault_at_errors_initialize);
 	launch(true, 0);
 	launch(false, 0);
 	launch(true, 14); /* sound_initialize */

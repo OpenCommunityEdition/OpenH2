@@ -1,10 +1,23 @@
 #pragma once
 
+/* ---------- headers */
+
+#include "cseries/async_helpers.h"
+#include "main/console.h"
+#include "tu_paths.inc"
+
+/* ---------- constants */
+
+enum { k_fault_at_errors_initialize = 3 };
+
 /* ---------- globals */
 
 static long next_call;
 static bool ready;
 static long fault;
+static s_event_handle finish;
+static bool volatile worker_done;
+extern s_thread_handle async_thread;
 
 /* ---------- code */
 
@@ -23,13 +36,19 @@ static void called(char const *name)
 	};
 	CHECK(next_call < NUMBEROF(calls) && !strcmp(name, calls[next_call]));
 	next_call++;
+
+	/* Hold one request until the last normal service, rejection or fault. */
+	if ((next_call == fault && fault != k_fault_at_errors_initialize) ||
+		!strcmp(name, "font_dispose") || (!ready && !strcmp(name, "rasterizer_is_initialized")))
+	{
+		CHECK(event_valid(finish) && !worker_done);
+		event_set(finish);
+	}
 	if (next_call == fault)
 		throw 1;
 }
 
 #define OBSERVE(name) void name(void) { called(#name); }
-OBSERVE(async_initialize)
-OBSERVE(global_preferences_initialize)
 OBSERVE(font_initialize)
 OBSERVE(tag_files_open)
 OBSERVE(animation_cache_new)
@@ -43,12 +62,64 @@ OBSERVE(animation_cache_delete)
 OBSERVE(tag_files_close)
 OBSERVE(errors_dispose)
 OBSERVE(font_dispose)
-OBSERVE(async_dispose)
 #undef OBSERVE
+
+/* The test submits a callback without idling the game or profiling a wait. */
+void sound_idle(void) { abort(); }
+void profile_attribute_enter_private(long, long) { abort(); }
+void profile_attribute_exit_private(long, long) { abort(); }
+
+/* Keep the console's registrations for the lifetime of this test process. */
+void status_lines_initialize(s_status_line *lines, bool *flag, long count)
+{
+	CHECK(!lines->in_use && flag && count > 0);
+	lines->in_use = flag;
+}
+
+static e_async_completion check_runtime_buffer(s_async_task *task, void *data, long size)
+{
+	CHECK(!is_main_thread() && event_wait_timeout(finish, 5000));
+	long used;
+	void const *base = runtime_state_get_buffer_address(&used);
+	CHECK(base && size == sizeof(base) && !csmemcmp(&base, data, size));
+	return _async_completion_done;
+}
+
+void global_preferences_initialize(void)
+{
+	CHECK(thread_valid(async_thread) && !async_tasks_in_queue());
+	called("async_initialize");
+
+	long used;
+	void const *base = runtime_state_get_buffer_address(&used);
+	CHECK(base && !event_valid(finish));
+	finish = event_create();
+	CHECK(event_valid(finish));
+	CHECK(async_queue_simple_callback(check_runtime_buffer, &base, sizeof(base), _async_priority_important_non_blocking,
+		&worker_done) != NONE);
+	CHECK(async_tasks_in_queue() == 1);
+	called("global_preferences_initialize");
+}
+
+static void check_worker_disposed(void)
+{
+	CHECK(!thread_valid(async_thread));
+	if (fault == k_fault_at_errors_initialize)
+	{
+		CHECK(!event_valid(finish));
+		return;
+	}
+	CHECK(worker_done && event_valid(finish));
+	event_dispose(finish);
+	finish = k_invalid_event_handle;
+	if (ready && !fault)
+		called("async_dispose");
+}
 
 /* TU calls these at the end of real_math_initialize and from real_math_dispose. */
 void periodic_functions_initialize(void)
 {
+	CHECK(!thread_valid(async_thread));
 	unsigned short control;
 	__asm__ volatile("fnstcw %0" : "=m"(control));
 #ifdef DEBUG
