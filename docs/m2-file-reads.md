@@ -12,9 +12,9 @@ disc hash before reading the 15 campaign and 12 multiplayer maps.
 The [x86 test](../port/tests/tu_reads.cpp) supplies four open DVD handles to
 [TU `cache_file_read_ex`](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L318-L353).
 It compares the active, menu, multiplayer shared and campaign shared headers
-with direct reads. The [SDL worker](../port/src/cseries/async_io.cpp)
-uses the TU queue routines and the same complete [file callbacks](../versions/02.09.27.09809_TU1.5/source/cseries/async_helpers.cpp)
-as the game target.
+with direct reads. The [TU worker](../versions/02.09.27.09809_TU1.5/source/cseries/async.cpp)
+runs the complete [file callbacks](../versions/02.09.27.09809_TU1.5/source/cseries/async_helpers.cpp)
+on a desktop thread.
 The caller waits for completion before checking the bytes or closing a handle.
 
 | Case | Expected result |
@@ -29,6 +29,35 @@ also ran in the pinned TU executable with simulated kernel reads. It checked
 every page before submitting the task. The x86 test repeats after joining
 the worker, freeing the pages and remounting the disc in the same process.
 The Windows run passed on the reference ISO.
+
+## TU worker order and shutdown
+
+The [queue test](../port/tests/tu_async.cpp) includes the full worker to
+hold dispatch until all four tasks are ready. The pinned executable ran
+the same sequence with simulated thread, semaphore and callback services.
+Both assign IDs 0, 257, 514 and 771. Raising the third request to blocking
+priority puts it ahead of the second. It retries once, then finishes.
+The last three completions are 257, 0 and 771. A retired ID can no longer
+change priority.
+
+On desktop the worker leaves a request visible while running its callback.
+The callback uses a private copy so another request can compare offsets
+during a transfer. On retry the worker puts the updated offset back under
+the queue lock. A completion flag publishes the result to polling callers.
+The test observes transfers outside the disc and queue locks.
+
+The shell owns the worker lifetime. Desktop disposal stops submissions,
+wakes an idle worker or lets a busy one drain, then joins it before
+releasing its locks and detaching the transfer buffer. A test callback
+waits for shutdown before requesting a retry. It must finish before
+disposal returns. The next run starts with an empty queue and fresh
+counters. The test also checks the byte counters across the signed and
+unsigned 32-bit limits.
+
+The test supplies status lines and observes blocking I/O profile calls.
+It leaves sound idle disabled. Check the worker through the [TU entry
+and restart paths](m2-integration.md#tu-entry-faults-and-restart) before
+relying on cleanup after a rejected or interrupted launch.
 
 ## TU persistent slots
 
@@ -88,8 +117,7 @@ accept all six slots in 18 tasks.
 
 The generated disc contains six maps. The private run uses all 30 files.
 The test supplies physical pages for the texture buffer and runs outside
-a game session. It still needs the game worker, texture eviction and live
-tag loading together. The following loader replay is a separate check.
+a game session. Repeat under texture eviction with the live tag loader. The following loader replay is a separate check.
 
 ## TU tag reads through the worker
 

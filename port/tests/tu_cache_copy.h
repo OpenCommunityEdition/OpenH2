@@ -24,7 +24,6 @@ void texture_cache_free(void *buffer, char const *, long)
 }
 
 /* No pending reads at close, developer display, live game or downloaded content. */
-bool switch_to_thread(void) { abort(); }
 void status_printf(char const *, ...) { abort(); }
 bool game_in_progress(void) { return false; }
 e_map_id network_get_last_session_map_id(void) { abort(); }

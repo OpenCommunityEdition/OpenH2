@@ -243,9 +243,12 @@ Run `python port/build.py game --report-only --check-release`. The
 [thread test](../port/tests/tu_threads.cpp) checks main thread identity,
 the 150-task limit, timeouts, recursive locking and two workers across
 two initialisation cycles. It waits for both workers before closing their handles.
-Closing a thread handle alone lets it continue running. The original
-async queue still needs an explicit stop, wake and wait before releasing
-its locks. Repeat under game load with files, tags and storage active.
+Closing a thread handle alone lets it continue running. The [TU file
+worker](m2-file-reads.md#tu-worker-order-and-shutdown) drains and joins
+before releasing its locks. The entry test still observes async calls.
+Check worker shutdown before releasing shell memory on rejection, a
+returning halt and caller cleanup after propagation. Repeat under game
+load with files, tags and storage active.
 
 ### TU runtime state
 
@@ -482,7 +485,7 @@ The generated definitions belong to the test only.
 ### TU profile I/O on disk
 
 The same desktop command runs [the TU queue and callbacks](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L109-L222)
-on the [file worker](../port/src/cseries/async_io.cpp). The [driver](../port/tests/check_tu_reads.py)
+on the [TU file worker](m2-file-reads.md#tu-worker-order-and-shutdown). The [driver](../port/tests/check_tu_reads.py)
 uses a generated disc and private temporary folders. It runs a new process
 for each operation. [The test](../port/tests/tu_reads.cpp) supplies a same-name
 metadata request and a generated 480-byte profile. The [native record](../port/src/saved_games/saved_game_io.cpp)

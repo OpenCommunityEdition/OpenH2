@@ -54,7 +54,9 @@ Invalid arguments exit with status 2.
    including the build, version, size, scenario, tag range, signatures
    and active shared creation dates. Keep the original
    [TU header checks](m0-retail.md#observed-on-windows) in the load path.
-   Native TU worker, cancellation, cache and save tests remain open.
+   The [TU worker tests](m2-file-reads.md#tu-worker-order-and-shutdown)
+   cover cancellation, cache slots and [profile I/O](m2-integration.md#tu-profile-io-on-disk)
+   in isolation. Repeat during gameplay and checkpoint recovery.
 
 ## Local identity
 
