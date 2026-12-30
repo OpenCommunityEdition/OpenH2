@@ -13,10 +13,14 @@
 #include "text/font_fallback.h"
 #include "text/font_group.h"
 
-#include <xtl.h>
 #ifdef OPENH2_NATIVE
-/* port: check table names and lengths before use. */
+/* port: use the mounted disc and utility files for the original font reads. */
+#include "xbox/files.h"
+#include "xbox/font_files.h"
 #include <string.h>
+using namespace xbox;
+#else
+#include <xtl.h>
 #endif
 
 /* ---------- constants */
@@ -196,6 +200,15 @@ static void font_close_files(void)
 	g_fonts_initialized = false;
 }
 
+/* port: an interrupted shell can skip font_dispose. The next disc may have a different table. */
+void font_reset(void)
+{
+	font_close_files();
+	csmemset(font_header_globals, 0, sizeof(font_header_globals));
+	g_font_table_language = _language_invalid;
+	font_files_reset();
+}
+
 /* port: keep the fallback cache usable if the host returns from a media error. */
 static void font_load_failed(void)
 {
@@ -248,7 +261,7 @@ void font_initialize(void)
 #ifdef OPENH2_NATIVE
 		/* port: the utility copy includes the terminator and the read can be truncated. */
 		if (!async_success || !file_size || file_size > sizeof(buffer) - 1 ||
-			buffer[file_size - 1] || !font_table_valid(buffer, file_size - 1))
+			buffer[file_size - 1] || !font_table_valid(buffer, file_size - 1) || !font_table_matches(buffer, file_size))
 		{
 			font_load_failed();
 			return;
@@ -293,7 +306,8 @@ void font_initialize(void)
 						font_load(internal_font_index, name, true);
 #ifdef OPENH2_NATIVE
 						/* port: discard partial font assignments after a failed blocking read. */
-						if (!font_header_globals[internal_font_index].loading_started)
+						if (!font_header_globals[internal_font_index].loading_started ||
+							!font_header_matches(internal_font_index, &font_header_globals[internal_font_index].public_header))
 						{
 							font_load_failed();
 							return;
@@ -393,6 +407,10 @@ static bool cache_files_copy_fonts(void)
 	last_font_language = global_preferences_get_last_font_language();
 	copy_fonts = file_compare_last_modification_dates(&last_modification_date, &font_modification_date) != 0;
 	copy_fonts = copy_fonts || last_font_language != get_font_table_language();
+#ifdef OPENH2_NATIVE
+	/* port: a desktop cache can be removed separately from the preferences. */
+	copy_fonts = copy_fonts || !font_files_cached();
+#endif
 
 	if (copy_fonts)
 	{
@@ -487,6 +505,12 @@ static bool cache_files_copy_fonts(void)
 			async_yield_until_done_attributed(&done, false, _yield_for_font_cache);
 		}
 
+#ifdef OPENH2_NATIVE
+		/* port: publish the new date only after the host has the complete set. */
+		success = font_files_cached();
+		if (!success)
+			goto cleanup;
+#endif
 		global_preferences_set_last_font_language(get_font_table_language());
 		global_preferences_set_last_fonts_modification_date(&font_modification_date);
 	}
@@ -591,6 +615,11 @@ static bool get_font_modification_date(s_file_last_modification_date *modificati
 		char text[k_maximum_font_table_size];
 
 		success = read_font_table(&font_table_file, sizeof(text), text);
+#ifdef OPENH2_NATIVE
+		/* port: prepare the utility slots from the disc. Unlisted IDs keep their fallback. */
+		if (success)
+			success = font_files_prepare(font_table_name, text, true);
+#endif
 		if (success)
 		{
 			s_file_reference font_file_references[k_public_font_id_count];

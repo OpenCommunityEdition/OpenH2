@@ -549,6 +549,7 @@ void system_exit(int code)
 #endif
 	CHECK(code == EXIT_SUCCESS && halted == (fault != 0));
 	CHECK(!dvd_file_count() && !utility_saved_games_directory("n:\\sgf"));
+	CHECK(font_get_font_index(_main_menu_font) == _font_index_fallback);
 	if (!ready || fault)
 		check_worker_disposed();
 	CHECK(next_call == (!ready ? 12 : fault ? fault : 26));
@@ -663,7 +664,16 @@ int main(int argc, char **argv)
 
 	launch("early", "ordinary");
 	launch("normal", "ordinary");
+	/* Remount a disc without the Japanese table, then restore the first disc. */
+	SDL_Environment *environment = SDL_GetEnvironment();
+	char *image = SDL_strdup(SDL_getenv("OPENH2_RETAIL_ISO"));
+	bool retail = !strcmp(SDL_getenv("OPENH2_TEST_TU_FONTS"), "retail");
+	CHECK(image && SDL_SetEnvironmentVariable(environment, "OPENH2_RETAIL_ISO", SDL_getenv("OPENH2_TEST_PARTIAL_ISO"), true));
+	CHECK(SDL_SetEnvironmentVariable(environment, "OPENH2_TEST_TU_FONTS", "partial", true));
 	launch("normal", "XDEMOS");
+	CHECK(SDL_SetEnvironmentVariable(environment, "OPENH2_RETAIL_ISO", image, true));
+	CHECK(SDL_SetEnvironmentVariable(environment, "OPENH2_TEST_TU_FONTS", retail ? "retail" : "full", true));
+	SDL_free(image);
 	launch("reject", "xdemos");
 	launch("normal", "ordinary");
 	launch("startup", "XDEMOS");

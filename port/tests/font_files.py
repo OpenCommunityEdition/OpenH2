@@ -1,4 +1,4 @@
-"""Synthetic font tables and public headers for the sep27 shell."""
+"""Synthetic font tables and public headers for the desktop shell checks."""
 
 import os
 import struct
@@ -53,6 +53,27 @@ def check_copies(image, storage, suffix=""):
                 raise ValueError(f"Incorrect font copy in slot {i}")
 
 
+def check_warm_copies(image, storage, launch, suffix=""):
+    check_copies(image, storage, suffix)
+    slots = sorted(storage.glob("z-font*.dat"))
+    if len(slots) != 3 or any(p.is_symlink() or p.resolve().parent != storage.resolve() for p in slots):
+        raise ValueError("Expected three local font slots for the generated table")
+    for path in slots:
+        os.utime(path, (1_000_000_000, 1_000_000_000))
+    launch()
+    if any(path.stat().st_mtime != 1_000_000_000 for path in slots):
+        raise ValueError("Warm start rewrote the font cache")
+    for path, offset in zip(slots, (0, 512, None)):
+        if offset is None:
+            path.unlink()
+        else:
+            with path.open("r+b") as stream:
+                stream.seek(offset)
+                stream.write(b"!")
+        launch()
+        check_copies(image, storage, suffix)
+
+
 def check_fonts(run, directory, env, retail):
     with tempfile.TemporaryDirectory(dir=directory) as folder:
         storage = Path(folder)
@@ -61,22 +82,7 @@ def check_fonts(run, directory, env, retail):
         cold = dict(env, OPENH2_TEST_FONT_SAVE="1", OPENH2_TEST_FONT_FIXTURE="1")
         warm = dict(cold, OPENH2_TEST_FONT_WARM="1")
         run(cold, image=image, storage=storage)
-        check_copies(image, storage)
-        slots = sorted(storage.glob("z-font*.dat"))
-        for path in slots:
-            os.utime(path, (1_000_000_000, 1_000_000_000))
-        run(warm, image=image, storage=storage)
-        if any(path.stat().st_mtime != 1_000_000_000 for path in slots):
-            raise ValueError("Warm start rewrote the font cache")
-        for path, offset in zip(slots, (0, 512, None)):
-            if offset is None:
-                path.unlink()
-            else:
-                with path.open("r+b") as stream:
-                    stream.seek(offset)
-                    stream.write(b"!")
-            run(warm, image=image, storage=storage)
-            check_copies(image, storage)
+        check_warm_copies(image, storage, lambda: run(warm, image=image, storage=storage))
         run(dict(warm, SDL_PREFERRED_LOCALES="de"), image=image, storage=storage)
         check_copies(image, storage)
         run(dict(env, OPENH2_TEST_FONT_WARM="1", SDL_PREFERRED_LOCALES="ja"), image=image, storage=storage)
@@ -89,10 +95,13 @@ def check_fonts(run, directory, env, retail):
 
         for failure in ("table", "header"):
             reject(font_image(), dict(env, OPENH2_TEST_FONT_READ=failure))
-        slots[1].unlink()
-        slots[1].mkdir()
+        slot = storage / "z-font01.dat"
+        if slot.is_symlink() or slot.resolve().parent != storage.resolve():
+            raise ValueError("Expected a local font slot")
+        slot.unlink()
+        slot.mkdir()
         reject(font_image())
-        slots[1].rmdir()
+        slot.rmdir()
         reject(font_image(first=font_file(10, 0)[:-1]))
         for offset, value in ((12, 0), (12, 0x7FFFFFFF), (24, -1), (32, 97)):
             first = font_file(10, 0)

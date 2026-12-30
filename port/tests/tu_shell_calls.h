@@ -7,6 +7,8 @@
 #include "files/dvd.h"
 #include "files/utility_drive.h"
 #include "main/game_preferences.h"
+#include "game/campaign.h"
+#include "text/font_fallback.h"
 #include "xbox/shell_storage.h"
 #include "tu_storage_calls.h"
 #include "tu_paths.inc"
@@ -65,7 +67,6 @@ OBSERVE(rasterizer_dispose)
 OBSERVE(animation_cache_delete)
 OBSERVE(tag_files_close)
 OBSERVE(errors_dispose)
-OBSERVE(font_dispose)
 #undef OBSERVE
 
 /* Keep the console's registrations for the lifetime of this test process. */
@@ -85,18 +86,65 @@ static e_async_completion check_runtime_buffer(s_async_task *task, void *data, l
 	return _async_completion_done;
 }
 
-void font_initialize(void)
+/* The shell reaches the cache after the blocking TU font loads. */
+s_font_header const *k_fallback_font_header = NULL;
+void damaged_media_halt_and_display_error(void) { abort(); }
+void font_cache_flush(void) { abort(); }
+void font_cache_idle(void) { abort(); }
+
+void font_cache_delete(void)
 {
-	/* Flush a test change here so restart can check it without running a frame. */
-	static bool saved;
+	called("font_dispose");
+}
+
+static void check_font_table(void)
+{
+	char const *mode = SDL_getenv("OPENH2_TEST_TU_FONTS");
+	bool partial = !strcmp(mode, "partial");
+	e_language language = partial ? _language_english : get_current_language();
+	CHECK(global_preferences_get_last_font_language() == language);
+	s_file_last_modification_date date;
+	global_preferences_get_last_fonts_modification_date(&date);
+	Uint64 creation = dvd_creation_date();
+	CHECK(!memcmp(&date, &creation, sizeof(date)));
+
+	for (long i = 0; i < k_public_font_id_count; i++)
+	{
+		e_font_id id = (e_font_id)i;
+		e_font_index index = font_get_font_index(id);
+		if (partial && i >= 3)
+		{
+			CHECK(index == _font_index_fallback);
+			continue;
+		}
+		CHECK(index >= 0 && index < k_maximum_font_index_count);
+		CHECK(file_handle_is_valid(font_index_get_file(index)));
+		CHECK(font_get_header(id) && font_get_header(id)->version == k_font_version);
+		CHECK(font_get_line_height(id) > 0);
+		if (strcmp(mode, "retail"))
+		{
+			CHECK(index == (i & 1));
+			CHECK(font_get_line_height(id) == (partial || language == _language_japanese ? 15 - index : 14 + index));
+		}
+	}
+}
+
+void font_cache_new(void)
+{
+	static bool saved = !strcmp(SDL_getenv("OPENH2_TEST_TU_FONTS"), "warm");
 	CHECK(thread_valid(async_thread) && dvd_file_count() && !blocking_io && !blocking_section);
 	called("async_initialize");
-	CHECK(global_preferences_get_last_font_language() == (saved ? _language_english : _language_invalid));
-	global_preferences_set_last_font_language(_language_english);
+	long solo;
+	global_preferences_get_last_campaign_difficulty(&solo);
+	CHECK(solo == (saved ? _campaign_difficulty_level_hard : _campaign_difficulty_level_normal));
+	called("global_preferences_initialize");
+	check_font_table();
+
+	/* Flush a test change here so restart can check it without running a frame. */
+	global_preferences_set_last_campaign_difficulty(_campaign_difficulty_level_hard);
 	global_preferences_flush();
 	CHECK(!async_tasks_in_queue());
 	saved = utility_saved_games_directory("n:\\sgf");
-	called("global_preferences_initialize");
 
 	long used;
 	void const *base = runtime_state_get_buffer_address(&used);

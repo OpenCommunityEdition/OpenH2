@@ -577,14 +577,36 @@ The native TU entry mounts storage before starting the engine. A missing
 disc returns failure before startup. The shell test checks startup with
 and without a utility directory. Restarts use a temporary directory and
 a generated disc or the read-only retail image set by `OPENH2_TEST_ISO`.
-The font observer checks the worker and loaded preferences. It changes
-the font language and forces a save so the next launch can check the
-value. Actual font copy and save timing remain unverified.
+At font cache creation the test checks loaded preferences and changes
+the solo difficulty. It forces a save to check the next launch. Frame
+updates and normal menu save timing remain unverified.
 Normal shutdown, rejection and a returning halt must all close the disc
 and secondary drive after the worker stops.
 
-Repeat with the actual font group and frame updates in M2.8. The menu
-and full game remain untested.
+### TU font files
+
+The [TU shell](../versions/02.09.27.09809_TU1.5/source/shell/shell.cpp)
+calls the full [font group](../versions/02.09.27.09809_TU1.5/source/text/font_group.cpp)
+after preferences. The [desktop service](../port/src/files/font_files.cpp)
+prepares one utility file for the table and one per distinct font. TU
+copies them through the worker. A missing or incomplete cache needs a
+fresh copy even when the saved language and date match. The disc stays
+read-only. Normal disposal closes the handles. Unmount clears the table
+selection after the worker stops, including after a returning halt.
+
+The [entry test](../port/tests/tu_shell_calls.h) checks the selected
+language, date, open files, font IDs and line heights before the cache
+allocations. A generated Japanese table assigns eleven IDs to two files.
+Without that table, the second fixture selects English. Its three entries
+use two files and the other eight IDs keep the fallback index. The local
+TU executable produced the same mappings with simulated reads and font
+loads. The restart test switches discs in both directions in one process.
+It compares each utility copy with its source, including the table terminator. A warm launch must
+preserve file timestamps. Changing the copied table or header, or losing
+one file, must restore the set on the next launch.
+
+The test observes cache creation and deletion. Character and pixel storage,
+fallback glyphs, drawing and the full menu still need integration.
 
 ### Updating the progress tables
 
