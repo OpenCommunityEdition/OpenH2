@@ -4,6 +4,7 @@
 #include "files/player_storage.h"
 #include "xbox/preferences.h"
 #include "xbox/saved_games.h"
+#include "saved_games/game_variant.h"
 #include "saved_games/player_profile.h"
 #include "saved_games/saved_game_files_async_windows.h"
 #include "text/unicode.h"
@@ -15,6 +16,10 @@
 #include "xbox/physical_memory.h"
 #include "tag_files/string_ids.h"
 #include "main/levels.h"
+#include "main/game_preferences.h"
+#include "game/game_engine_util.h"
+#include "game/campaign.h"
+#include "memory/secure_signature.h"
 #include "cache/cache_files_windows.h"
 #include "cache/texture_cache.h"
 #include "cseries/async_helpers.h"
@@ -53,8 +58,8 @@ static long retries;
 static long completions;
 static long errors;
 static SDL_Semaphore *paused;
-static SDL_Semaphore *resume_copy;
-static bool pause_next_copy;
+static SDL_Semaphore *resume_worker;
+static long pause_on = NONE;
 
 /* ---------- test services */
 
@@ -111,19 +116,33 @@ void error(e_error_priority priority, char const *, ...)
 	errors++;
 }
 
+static void pause_worker_on(e_async_completion result)
+{
+	paused = SDL_CreateSemaphore(0);
+	resume_worker = SDL_CreateSemaphore(0);
+	CHECK(paused && resume_worker);
+	pause_on = result;
+}
+
+static void dispose_worker_pause(void)
+{
+	CHECK(pause_on == NONE && !async_tasks_in_queue());
+	SDL_DestroySemaphore(paused);
+	SDL_DestroySemaphore(resume_worker);
+	paused = resume_worker = NULL;
+}
+
 void async_io_observe(e_async_completion result, long)
 {
 	CHECK(SDL_GetCurrentThreadID() != main_thread);
-	if (result == _async_completion_retry)
+	if (result == pause_on)
 	{
-		retries++;
-		if (pause_next_copy)
-		{
-			pause_next_copy = false;
-			SDL_SignalSemaphore(paused);
-			CHECK(SDL_WaitSemaphoreTimeout(resume_copy, 5000));
-		}
+		pause_on = NONE;
+		SDL_SignalSemaphore(paused);
+		CHECK(SDL_WaitSemaphoreTimeout(resume_worker, 5000));
 	}
+	if (result == _async_completion_retry)
+		retries++;
 	else
 	{
 		CHECK(result == _async_completion_done);
@@ -136,13 +155,14 @@ c_normal_allocation *g_normal_allocation;
 bool data_mine_tracking_event(e_data_mine_event) { abort(); }
 void data_mine_upload_file(char const *, char const *) { abort(); }
 
-/* Isolate preference storage. The saved build and language match this launch. */
+/* Opening the cache must not resolve a profile or load a game variant. */
+bool player_profile_get_by_name(wchar_t const *, s_player_profile *, long *) { abort(); }
+bool game_variant_get_by_name(wchar_t const *, s_game_variant *, long *) { abort(); }
+s_game_variant *build_default_game_variant(s_game_variant *, e_game_variant_type) { abort(); }
+bool game_engine_variant_is_valid(s_game_variant const *) { abort(); }
+
 char temporary[256];
 e_language get_current_language(void) { return _language_english; }
-e_language global_preferences_get_last_language(void) { return _language_english; }
-void global_preferences_set_last_language(e_language) { CHECK(false); }
-long global_preferences_get_build_number(void) { return 9809; }
-void global_preferences_set_build_number(long) { CHECK(false); }
 void system_debug_memory_internal(char const *, char const *file, long line)
 {
 	CHECK(line == 323 && SDL_strstr(file, "cache_files_windows.cpp"));
@@ -357,6 +377,61 @@ static void check_slots(void)
 	printf(" %ld\n", completions);
 }
 
+static void check_preferences(char const *operation)
+{
+	if (!SDL_strcmp(operation, "unavailable"))
+	{
+		CHECK(!preferences_key_initialize());
+		return;
+	}
+	CHECK(preferences_key_initialize());
+	CHECK(!secure_signature_process_begin(1 << _secure_signature_content_bit));
+	CHECK(!secure_signature_process_begin(1 << _secure_signature_save_game_bit));
+	global_preferences_initialize();
+	long solo, coop;
+	global_preferences_get_last_campaign_difficulty(&solo);
+	global_preferences_get_last_campaign_difficulty_coop(&coop);
+	if (!SDL_strcmp(operation, "defaults"))
+	{
+		CHECK(global_preferences_get_last_language() == _language_invalid);
+		CHECK(global_preferences_get_last_font_language() == _language_invalid);
+		CHECK(!global_preferences_get_build_number());
+		CHECK(solo == _campaign_difficulty_level_normal && coop == _campaign_difficulty_level_normal);
+
+		/* Hold completion of the solo write while co-op changes. */
+		global_preferences_flush();
+		pause_worker_on(_async_completion_done);
+		global_preferences_set_last_campaign_difficulty(_campaign_difficulty_level_hard);
+		global_preferences_update();
+		CHECK(SDL_WaitSemaphoreTimeout(paused, 5000));
+		global_preferences_set_last_campaign_difficulty_coop(_campaign_difficulty_level_impossible);
+		global_preferences_update();
+		CHECK(async_tasks_in_queue() == 1);
+		SDL_SignalSemaphore(resume_worker);
+		global_preferences_initialize();
+		global_preferences_get_last_campaign_difficulty_coop(&coop);
+		CHECK(coop == _campaign_difficulty_level_impossible);
+	}
+	else if (!SDL_strcmp(operation, "reload"))
+		CHECK(solo == _campaign_difficulty_level_hard && coop == _campaign_difficulty_level_impossible);
+	else
+	{
+		CHECK(global_preferences_get_last_language() == _language_english);
+		CHECK(global_preferences_get_build_number() == BUILD_NUMBER);
+		if (!SDL_strcmp(operation, "language"))
+			global_preferences_set_last_language(_language_japanese);
+		else
+		{
+			CHECK(!SDL_strcmp(operation, "build"));
+			global_preferences_set_build_number(BUILD_NUMBER - 1);
+		}
+	}
+	global_preferences_flush();
+	if (paused)
+		dispose_worker_pause();
+	CHECK(!async_tasks_in_queue() && !retries && !errors);
+}
+
 static void check_profile(char const *path, char const *operation)
 {
 	bool collision = !SDL_strcmp(operation, "collision");
@@ -499,12 +574,15 @@ int main(int argc, char **argv)
 {
 	CHECK(argc >= 3);
 	main_thread = SDL_GetCurrentThreadID();
-	if (argc == 5 && !SDL_strcmp(argv[2], "--profile"))
+	if (argc == 5 && (!SDL_strcmp(argv[2], "--profile") || !SDL_strcmp(argv[2], "--preferences")))
 	{
 		CHECK(dvd_open(argv[1]));
 		CHECK(retail_mount_utility_drives(argv[3]) && XMountSecondaryUtilityDrive());
 		async_initialize();
-		check_profile(argv[3], argv[4]);
+		if (!SDL_strcmp(argv[2], "--preferences"))
+			check_preferences(argv[4]);
+		else
+			check_profile(argv[3], argv[4]);
 		async_dispose();
 		preferences_key_dispose();
 		player_storage_unmount();
@@ -522,7 +600,14 @@ int main(int argc, char **argv)
 		}
 		async_initialize();
 		CHECK(retail_mount_utility_drives(argv[3]) && XMountSecondaryUtilityDrive());
+		CHECK(preferences_key_initialize());
+		global_preferences_initialize();
+		/* Finish the initial resize before counting the cache requests. */
+		global_preferences_flush();
+		completions = 0;
 		tag_files_open();
+		CHECK(global_preferences_get_build_number() == BUILD_NUMBER);
+		CHECK(global_preferences_get_last_language() == _language_english);
 		if (copy)
 			check_map_copies(argc - 4, argv + 4);
 		else if (!SDL_strcmp(argv[2], "--read"))
@@ -530,7 +615,9 @@ int main(int argc, char **argv)
 		else
 			check_slots();
 		tag_files_close();
+		global_preferences_flush();
 		async_dispose();
+		preferences_key_dispose();
 		dvd_close();
 		return 0;
 	}

@@ -390,7 +390,7 @@ s_utility_font *utility_font_find(char const *path)
 FILE *utility_preferences_open(unsigned long *size)
 {
 	FILE *file = measure_file(open_utility_file("z-preferences.dat", _open_always), size);
-	/* A short record belongs to sep27's recovery path. Never truncate
+	/* A short record belongs to the game's recovery path. Never truncate
 	   a larger file to fit the native preference record. */
 	if (file && *size > k_global_preferences_file_size)
 	{

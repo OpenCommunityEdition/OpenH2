@@ -70,7 +70,7 @@ static void check_map_copy(char const *path, e_test_copy_stop stop)
 			cache_files_copy_stop(path);
 			cache_files_copy_do_work();
 			CHECK(copy.copy_state == _cache_copy_state_halt && copy_buffer);
-			SDL_SignalSemaphore(resume_copy);
+			SDL_SignalSemaphore(resume_worker);
 		}
 		async_yield_until_done(&copy.copy_task_is_done, false);
 	}
@@ -119,14 +119,9 @@ static void check_map_copies(int count, char **paths)
 	{
 		if (i == count - 1)
 		{
-			paused = SDL_CreateSemaphore(0);
-			resume_copy = SDL_CreateSemaphore(0);
-			CHECK(paused && resume_copy);
-			pause_next_copy = true;
+			pause_worker_on(_async_completion_retry);
 			check_map_copy(paths[i], _stop_during_copy);
-			SDL_DestroySemaphore(paused);
-			SDL_DestroySemaphore(resume_copy);
-			paused = resume_copy = NULL;
+			dispose_worker_pause();
 		}
 		check_map_copy(paths[i], i == count - 1 ? _stop_while_pending : _keep_copying);
 	}

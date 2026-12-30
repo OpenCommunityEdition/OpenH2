@@ -73,8 +73,16 @@ void preferences_key_dispose(void)
 	state = _signature_unavailable;
 }
 
+#ifdef OPENH2_VERIFY_SEP27
 bool secure_signature_process_begin(void)
 {
+#else
+bool secure_signature_process_begin(long flags)
+{
+	/* Only local preferences use this service. Content and online records need their own providers. */
+	if (flags != ((1 << _secure_signature_save_game_bit) | (1 << _secure_signature_non_roamable_bit)))
+		return false;
+#endif
 	if (state != _signature_ready)
 		return false;
 	state = _signature_started;

@@ -27,7 +27,8 @@ class NativeGame(unittest.TestCase):
                          ["src/xbox/physical_memory.cpp", f"src/{TARGET}/physical_pages.cpp",
                           "src/xbox/system_pages.cpp", f"src/{TARGET}/system_pages.cpp",
                           f"src/{TARGET}/system.cpp",
-                          f"src/{TARGET}/code_pages.cpp", "src/xbox/title_launch.cpp", "src/xbox/xmem.cpp"] +
+                          f"src/{TARGET}/code_pages.cpp", "src/xbox/title_launch.cpp", "src/xbox/xmem.cpp",
+                          "src/xbox/secure_signature.cpp"] +
                          (["src/linux/threads.cpp"] if TARGET == "linux" else []))
         with patch("native_game.TU_MANIFEST", PROFILE), self.assertRaises(ValueError):
             tu_inputs()

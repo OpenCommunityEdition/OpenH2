@@ -2,7 +2,7 @@
 #define __XBOX_PREFERENCES_H__
 #pragma once
 
-/* Shipping global_preferences_init reads a signature and version 8 data. */
+/* TU global_preferences_init reads a 20-byte signature and 488 bytes of version 8 data. */
 enum { k_global_preferences_file_size = 0x1FC };
 
 void global_preferences_reset(void);

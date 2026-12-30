@@ -64,9 +64,16 @@ callback through normal and interrupted launches.
 The same command runs [`tag_files_open` and `tag_files_close`](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L705-L715)
 with a private utility directory and a fresh x86 process for each launch.
 Allow 1.5 GiB for six fixed-size slots. The driver removes its temporary files
-on exit. Build and language preferences are held constant.
+on exit. Each launch reads [TU preferences](m2-integration.md#tu-global-preferences)
+before opening tags and flushes the current language and build after closing them.
 
-The worker completes 24 tasks on a cold launch. Each slot needs a create,
+The TU executable with simulated file services requested deletion of all
+six slots on both utility drives for each changed field. Matching values
+kept the slots. The native test changes language and build separately
+through the TU setters. Each change must leave six empty headers on the
+next launch. Restoring the headers must allow warm discovery again.
+
+Counting only cache operations, the worker completes 24 tasks on a cold launch. Each slot needs a create,
 size query, resize and header write. To isolate discovery from map copying,
 the driver then supplies just the first 2,048 bytes of each slot. It fills
 the path as [the TU copy caller does](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L1012).
