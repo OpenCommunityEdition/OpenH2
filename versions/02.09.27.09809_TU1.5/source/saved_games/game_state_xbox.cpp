@@ -159,6 +159,11 @@ void game_state_create_or_open_file(void)
 
 void game_state_close_file(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: the failed open path already closed any acquired file. */
+	if (!xbox_game_state_globals.file_open)
+		return;
+#endif
 	match_assert(THIS_FILE, 164, xbox_game_state_globals.file_open);
 
 	for (short file_index = 0; file_index < NUMBER_OF_SAVED_GAME_FILES; file_index++)

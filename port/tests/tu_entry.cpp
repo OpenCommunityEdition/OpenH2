@@ -122,10 +122,20 @@ void debug_memory_manager_dispose(void)
 void *debug_malloc(unsigned int size, long alignment, char const *, long, char const *, char const *, char const *)
 {
 	CHECK(!alignment);
+	if (next_call == k_before_game_state && !strcmp(SDL_getenv("OPENH2_TEST_ENTRY"), "backup"))
+	{
+		CHECK(size == 2 * k_game_state_file_size);
+		fault = next_call;
+		return NULL;
+	}
 	return system_malloc(size);
 }
 
-void debug_free(void *pointer, char const *, long) { system_free(pointer); }
+void debug_free(void *pointer, char const *, long)
+{
+	if (pointer)
+		system_free(pointer);
+}
 void *system_malloc_tracked(unsigned int, char const *, long, char const *, char const *, char const *) { abort(); }
 void system_free_tracked(void *, char const *, long) { abort(); }
 #endif
@@ -244,6 +254,8 @@ bool rasterizer_preinitialize(void)
 	fault = 0;
 	if (!strcmp(mode, "early"))
 		fault = k_fault_at_errors_initialize;
+	else if (!strcmp(mode, "busy"))
+		fault = k_before_game_state;
 	else if (!strcmp(mode, "startup"))
 		fault = 14; /* sound_initialize */
 	else if (!strcmp(mode, "fault"))
@@ -585,10 +597,10 @@ static void check_title(void)
 	memset(text, 'x', sizeof(text));
 	text[sizeof(data.Data)] = 0;
 	CHECK(SDL_SetEnvironmentVariable(environment, "OPENH2_LAUNCH_TITLE", text, true));
-	CHECK(XGetLaunchInfo(&type, &data) != ERROR_SUCCESS);
+	CHECK(XGetLaunchInfo(&type, &data) != ::ERROR_SUCCESS);
 	text[sizeof(data.Data) - 1] = 0;
 	CHECK(SDL_SetEnvironmentVariable(environment, "OPENH2_LAUNCH_TITLE", text, true));
-	CHECK(XGetLaunchInfo(&type, &data) == ERROR_SUCCESS && type == LDT_TITLE);
+	CHECK(XGetLaunchInfo(&type, &data) == ::ERROR_SUCCESS && type == LDT_TITLE);
 	CHECK(!strcmp((char const *)data.Data, text));
 #endif
 }
@@ -604,6 +616,7 @@ void system_exit(int code)
 #endif
 	CHECK(code == EXIT_SUCCESS && halted == (fault != 0));
 	CHECK(!dvd_file_count() && !utility_saved_games_directory("n:\\sgf"));
+	check_game_state_disposed();
 	check_animation_cache_disposed();
 	check_font_cache_disposed();
 	check_map_slots(false);
@@ -740,6 +753,15 @@ int main(int argc, char **argv)
 	SDL_free(image);
 	launch("reject", "xdemos");
 	launch("normal", "ordinary");
+	launch("busy", "ordinary");
+	launch("normal", "ordinary");
+#ifdef DEBUG
+	launch("backup", "ordinary");
+#else
+	launch("pressure", "ordinary");
+#endif
+	CHECK(fault == k_before_game_state && halted);
+	launch("normal", "ordinary");
 	launch("startup", "XDEMOS");
 	launch("normal", "ordinary");
 	launch("shutdown", "XDEMOS");
@@ -760,6 +782,8 @@ int main(int argc, char **argv)
 		long size;
 		CHECK(runtime_state_get_buffer_address(&size) && size == k_sound_memory_end);
 		CHECK(thread_valid(async_thread));
+		game_state_dispose();
+		check_game_state_disposed();
 		async_dispose();
 		check_worker_disposed();
 		animation_cache_delete();

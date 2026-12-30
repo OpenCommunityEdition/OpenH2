@@ -140,11 +140,16 @@ static long cache_heap_size(void)
 		lruv_allocation_size(k_maximum_animation_blocks);
 }
 
+static long shell_heap_size(void)
+{
+	return cache_heap_size() + 2 * k_game_state_file_size;
+}
+
 void sound_initialize(void)
 {
 	void *block = XMemAlloc(256, 0x00830002);
 	CHECK(block && XMemSize(block, 0x00830002) == 256);
-	check_totals(cache_heap_size(), code_size + k_runtime_state_size + 256);
+	check_totals(shell_heap_size(), code_size + k_runtime_state_size + 256);
 	XMemFree(block, 0x00830002);
 	called("sound_initialize");
 }
@@ -159,7 +164,10 @@ void main_halt_and_catch_fire(void)
 	if (fault && !halts)
 	{
 		CHECK(next_call == fault);
-		check_totals(fault == k_fault_at_errors_initialize ? 0 : cache_heap_size(), code_size + k_runtime_state_size);
+		long heap = fault == k_fault_at_errors_initialize ? 0 : cache_heap_size();
+		if (game_state_globals.initialized)
+			heap = shell_heap_size();
+		check_totals(heap, code_size + k_runtime_state_size);
 	}
 	else
 	{
@@ -189,8 +197,9 @@ static void launch(bool initialized, long stop)
 	{
 		/* An uncaught loop exception leaves both the stage and tracker with the caller. */
 		CHECK(code == 1 && !g_catch_exceptions && stop == 15 && !halts);
-		check_totals(cache_heap_size(), code_size + k_runtime_state_size);
+		check_totals(shell_heap_size(), code_size + k_runtime_state_size);
 		CHECK(thread_valid(async_thread));
+		game_state_dispose();
 		async_dispose();
 		check_worker_disposed();
 		animation_cache_delete();
@@ -201,6 +210,7 @@ static void launch(bool initialized, long stop)
 		physical_memory_dispose();
 		debug_memory_manager_dispose();
 	}
+	check_game_state_disposed();
 	check_animation_cache_disposed();
 	check_font_cache_disposed();
 	check_map_slots(false);
@@ -274,6 +284,7 @@ int main(int argc, char **argv)
 	}
 	dvd_close();
 	launch(true, k_fault_at_errors_initialize);
+	launch(true, k_before_game_state);
 	launch(true, 0);
 	launch(false, 0);
 	launch(true, 14); /* sound_initialize */

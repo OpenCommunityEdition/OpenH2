@@ -9,7 +9,7 @@ TU physical and system allocators and page service objects it compiled for the g
 In Debug the test isolates TU’s `csmemset` and `csmemcpy` from `cseries.cpp` and catches
 fatal assertions at `system_exit`. These test functions stay outside the game.
 
-1. [TU startup](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L49-L64)
+1. [TU startup](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L51-L69)
    calls [physical_memory_initialize](../versions/02.09.27.09809_TU1.5/source/cache/physical_memory_map.cpp#L87-L108).
    The [replay](m0-retail.md#observed-on-windows) observed a read-only
    reservation. The old desktop service rejected that request.

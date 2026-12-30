@@ -60,7 +60,7 @@ The native game still cannot link. The first interactive menu is planned for M3.
 
 ### Native compilation
 
-The [Windows and Linux builds](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52696814468)
+The [Windows and Linux builds](https://github.com/OpenCommunityEdition/OpenH2/actions/runs/52715855326)
 attempt to compile all [810 TU 1.5 Debug source files](config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json).
 Only complete x86 objects count. Host services, isolated tests and replacements
 contribute nothing to these totals. The [link reports](docs/m2-integration.md#reading-the-native-report) list missing definitions.
@@ -68,8 +68,8 @@ The percentages measure compilation only.
 
 | Target | Source files compiled | % | Files | Blocked |
 | --- | --- | ---: | ---: | ---: |
-| Windows x86 | `███████████████░░░░░` | 77.65% | 629 / 810 | 181 |
-| Linux x86 | `██████████████░░░░░░` | 74.57% | 604 / 810 | 206 |
+| Windows x86 | `███████████████░░░░░` | 77.78% | 630 / 810 | 180 |
+| Linux x86 | `██████████████░░░░░░` | 74.81% | 606 / 810 | 204 |
 
 <details>
 <summary>Progress by source folder</summary>
@@ -103,14 +103,14 @@ The percentages measure compilation only.
 | `libtiff` | `█████████████░░░░░░░` | 15 / 22 | `███████████░░░░░░░░░` | 13 / 22 |
 | `main` | `██████████████████░░` | 10 / 11 | `████████████████░░░░` | 9 / 11 |
 | `math` | `██████████████████░░` | 11 / 12 | `██████████████████░░` | 11 / 12 |
-| `memory` | `█████████████████░░░` | 16 / 18 | `████████████████░░░░` | 15 / 18 |
+| `memory` | `█████████████████░░░` | 16 / 18 | `█████████████████░░░` | 16 / 18 |
 | `models` | `████████████████████` | 5 / 5 | `████████████████████` | 5 / 5 |
 | `networking` | `██████████████████░░` | 92 / 101 | `████████████████░░░░` | 82 / 101 |
 | `objects` | `████████████░░░░░░░░` | 11 / 18 | `████████████░░░░░░░░` | 11 / 18 |
 | `physics` | `██████░░░░░░░░░░░░░░` | 15 / 45 | `██████░░░░░░░░░░░░░░` | 15 / 45 |
 | `rasterizer` | `████░░░░░░░░░░░░░░░░` | 11 / 54 | `████░░░░░░░░░░░░░░░░` | 11 / 54 |
 | `render` | `████████████░░░░░░░░` | 16 / 25 | `████████████░░░░░░░░` | 15 / 25 |
-| `saved_games` | `████████████░░░░░░░░` | 5 / 8 | `██████████░░░░░░░░░░` | 4 / 8 |
+| `saved_games` | `███████████████░░░░░` | 6 / 8 | `████████████░░░░░░░░` | 5 / 8 |
 | `scenario` | `████████████████░░░░` | 4 / 5 | `████████████████░░░░` | 4 / 5 |
 | `shaders` | `████████████████████` | 2 / 2 | `████████████████████` | 2 / 2 |
 | `shell` | `█████████████░░░░░░░` | 2 / 3 | `█████████████░░░░░░░` | 2 / 3 |
@@ -140,6 +140,7 @@ The percentages measure compilation only.
 | [TU Debug join checks](docs/m0-network-services.md#tu-debug-join-checks) | Check 30 remote builds and 19 cases covering session class, invitations, slots and squad state before joining. |
 | [TU Debug ranking and playlists](docs/m0-network-services.md#tu-debug-ranking-and-playlists) | Check XP changes, skill thresholds, seven built-in playlists and candidate ordering without a server. |
 | [TU Debug profiles](docs/m2-integration.md#tu-profile-records-and-completion) | Check profile creation, lookup, saves and failed reads with storage in memory. |
+| [TU Debug game state](docs/m2-integration.md#tu-game-state-startup-and-shutdown) | Open both temporary save files, read back direct and queued writes, and restart after a busy file. |
 | [TU Debug rendering](docs/m0-comparisons.md#tu-frame-and-layer-order) | Check frame order, split-screen detail and layer selection with simulated graphics calls. |
 | [TU Debug audio](docs/m0-mcpx.md#tu-debug-audio-decisions) | Compare Doppler pitch for moving sources and listeners. Replay the initial device calls locally. |
 | [TU Debug simulation clock](docs/m0-comparisons.md#tu-clock-and-campaign-seed) | Compare time and campaign random state through pauses, slow frames and changes in available network ticks. |
