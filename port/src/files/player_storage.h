@@ -20,6 +20,9 @@ bool player_storage_mount(char const *directory);
 void player_storage_unmount(void);
 bool player_profile_exists(char const *path);
 bool player_profile_create(char const *path);
+#ifndef OPENH2_VERIFY_SEP27
+bool player_profile_delete(char const *path, wchar_t const *name, bool (*verify)(FILE *, void const *, wchar_t const *));
+#endif
 e_player_profile_write_result player_profile_publish(char const *path, void const *data, size_t size,
 	bool (*verify)(FILE *file, void const *data, wchar_t const *dashboard));
 FILE *player_profile_open(char const *path);

@@ -1122,12 +1122,55 @@ static void check_profile_save(char const *operation)
 	physical_memory_stage_pop(_memory_stage_map_configuration);
 }
 
+static void check_profile_delete(char const *operation)
+{
+	physical_memory_stage_push(_memory_stage_map_configuration);
+	saved_game_files_memory_initialize(_map_memory_configuration_multiplayer);
+	saved_game_files_initialize_from_main_menu(1);
+	saved_game_files_make_up_to_date();
+	allow_sound_idle = true;
+
+	long indices[2];
+	word count = NUMBEROF(indices);
+	player_profiles_enumerate_available_to_controller(k_any_controller, &count, indices, false);
+	if (!SDL_strcmp(operation, "delete-damaged"))
+	{
+		long index;
+		CHECK(count == 2 && player_profile_get_by_name(L"Test \u03A9", NULL, &index));
+		expected_storage_error = "XDeleteSaveGame() failed... ghost meta data likely";
+		delete_enumerated_saved_game_file(index);
+		CHECK(!expected_storage_error && count_enumerated_profiles_in_mapfile(_memory_unit_hard_drive) == 1);
+	}
+	else
+	{
+		s_player_profile before = {}, after = {};
+		if (!SDL_strcmp(operation, "delete-first"))
+		{
+			CHECK(count == 2 && player_profile_get(indices[1], &before));
+			/* The same slot from another menu generation cannot own this save. */
+			delete_enumerated_saved_game_file(indices[0] ^ FLAG(_saved_game_file_index_salt_first_bit));
+			CHECK(count_enumerated_profiles_in_mapfile(_memory_unit_hard_drive) == 2);
+			delete_enumerated_saved_game_file(indices[0]);
+			CHECK(saved_game_file_fixup_index_post_delete(indices[0], indices[1]) == indices[0]);
+			CHECK(player_profile_get(indices[0], &after) && !SDL_memcmp(&before, &after, sizeof(after)));
+		}
+		else
+			CHECK(!SDL_strcmp(operation, "delete-restart") && count == 1 && player_profile_get(indices[0], &after));
+		CHECK(count_enumerated_profiles_in_mapfile(_memory_unit_hard_drive) == 1);
+	}
+
+	allow_sound_idle = false;
+	saved_game_files_memory_dispose();
+	physical_memory_stage_pop(_memory_stage_map_configuration);
+}
+
 static void check_profile(char const *path, char const *operation)
 {
 	CHECK(player_storage_mount(path));
 	bool create = !SDL_strcmp(operation, "new");
 	bool save = create || !SDL_strncmp(operation, "save-", 5);
 	bool lookup = !SDL_strncmp(operation, "select", 6);
+	bool deleting = !SDL_strncmp(operation, "delete-", 7);
 	if (!create)
 	{
 		CHECK(preferences_key_initialize());
@@ -1135,7 +1178,7 @@ static void check_profile(char const *path, char const *operation)
 	}
 
 	s_player_profile expected = {};
-	if (save || lookup || check_profile_record(path, operation, expected))
+	if (save || lookup || deleting || check_profile_record(path, operation, expected))
 	{
 		/* input_initialize makes the hard drive available before polling devices. */
 		SET_FLAG(input_globals.memory_unit_flags, _memory_unit_hard_drive, true);
@@ -1143,7 +1186,9 @@ static void check_profile(char const *path, char const *operation)
 		physical_memory_stage_push(_memory_stage_game_initialize);
 		saved_game_files_initialize();
 
-		if (save)
+		if (deleting)
+			check_profile_delete(operation);
+		else if (save)
 			check_profile_save(operation);
 		else if (lookup || !SDL_strcmp(operation, "create-other"))
 			check_preferred_profiles(operation);

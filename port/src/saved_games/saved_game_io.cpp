@@ -54,12 +54,14 @@ static bool read_profile(FILE *input, s_profile_record *record)
 		!csmemcmp(&record->signature, &expected, sizeof(expected));
 }
 
+/* Deletion has no replacement data. Both operations must still verify
+   the stored profile and match the dashboard name. */
 static bool same_profile(FILE *input, void const *data, wchar_t const *dashboard)
 {
 	s_profile_record previous;
 	s_profile_record const *record = (s_profile_record const *)data;
 	if (!read_profile(input, &previous) ||
-		ustrncmp(previous.profile.name, record->profile.name, k_maximum_player_profile_name_length))
+		(record && ustrncmp(previous.profile.name, record->profile.name, k_maximum_player_profile_name_length)))
 		return false;
 
 	/* A queued write can outlive the menu. Use the game's localized prefixes
@@ -70,10 +72,20 @@ static bool same_profile(FILE *input, void const *data, wchar_t const *dashboard
 		prefix.append(k_dashboard_separator_string);
 		long length = prefix.length();
 		if (!ustrncmp(dashboard, prefix, length))
-			return !ustrncmp(dashboard + length, record->profile.name, k_maximum_player_profile_name_length);
+			return !ustrncmp(dashboard + length, previous.profile.name, k_maximum_player_profile_name_length);
 	}
 	return false;
 }
+
+#ifndef OPENH2_VERIFY_SEP27
+bool saved_game_delete_profile(s_enumerated_saved_game_file const &file, wchar_t const *name)
+{
+	c_static_string<256> path;
+	return file.type == _saved_game_file_type_player_profile &&
+		get_saved_game_full_path(file.directory_path, file.type, &path) &&
+		player_profile_delete(path, name, same_profile);
+}
+#endif
 
 void saved_game_read_profile(char const *path, void *data, long size,
 	bool non_roamable, s_mini_saved_game_io_completion *completion)

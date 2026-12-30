@@ -675,6 +675,13 @@ void delete_enumerated_saved_game_file(long saved_game_file_index)
 		e_memory_unit memory_unit = memory_unit_from_saved_game_file_index(saved_game_file_index);
 		s_enumerated_saved_game_file file;
 
+#ifdef OPENH2_NATIVE
+		/* port: a desktop profile index belongs to one menu enumeration. */
+		if (saved_game_file_type == _saved_game_file_type_player_profile &&
+			(!g_saved_game_main_menu_globals || memory_unit != _memory_unit_hard_drive ||
+			 salt_from_saved_game_file_index(saved_game_file_index) != g_saved_game_main_menu_globals->saved_game_file_index_salt))
+			return;
+#endif
 		if (get_cached_saved_game_file_entry(saved_game_file_index, &file))
 		{
 			if (!saved_game_is_default_from_saved_game_file_index(saved_game_file_index))
@@ -689,7 +696,14 @@ void delete_enumerated_saved_game_file(long saved_game_file_index)
 					get_saved_game_full_display_name(file.display_name, saved_game_file_type, file.original_language, &full_display_name);
 
 					DEBUG_XBOX_MEMORY_CONSUMER("XDeleteSaveGame", 776);
+#ifdef OPENH2_NATIVE
+					/* port: a name alone cannot identify a published desktop profile. */
+					if (saved_game_file_type == _saved_game_file_type_player_profile ?
+						saved_game_delete_profile(file, full_display_name) :
+						XDeleteSaveGame(saved_game_files_build_ascii_memory_unit_pathname(memory_unit, root_path, sizeof(root_path)), full_display_name) == ERROR_SUCCESS)
+#else
 					if (XDeleteSaveGame(saved_game_files_build_ascii_memory_unit_pathname(memory_unit, root_path, sizeof(root_path)), full_display_name) == ERROR_SUCCESS)
+#endif
 					{
 					}
 					else

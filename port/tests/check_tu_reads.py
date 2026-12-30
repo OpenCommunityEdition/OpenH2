@@ -382,14 +382,31 @@ def check_profile_io(exe, image):
         run("select")
         profile.write_bytes(after[:-1])
         run("select-corrupt")
+        run("delete-damaged")
         if profile.read_bytes() != after[:-1] or name.read_bytes() != dashboard:
-            raise ValueError("selecting a damaged profile changed the save")
+            raise ValueError("selection or deletion changed a damaged save")
         profile.rename(profile.with_suffix(".short"))
         run("select-missing")
         if profile.exists() or name.read_bytes() != dashboard:
             raise ValueError("selecting a missing profile changed the save")
         profile.write_bytes(after)
         run("select")
+        first, second = sorted(Path(temp).glob("*.profile"))
+        other = second if first == profile else first
+        swapped = other.read_bytes()
+        profile.write_bytes(swapped)
+        run("delete-damaged")
+        if profile.read_bytes() != swapped or name.read_bytes() != dashboard or other.read_bytes() != swapped:
+            raise ValueError("deleting a mismatched profile changed a save")
+        profile.write_bytes(after)
+        survivor = second.read_bytes(), second.with_suffix(".name").read_bytes()
+        run("delete-first")
+        run("delete-restart")
+        if first.exists() or first.with_suffix(".name").exists():
+            raise ValueError("deleted profile is still present")
+        if (second.read_bytes(), second.with_suffix(".name").read_bytes()) != survivor:
+            raise ValueError("deletion changed the surviving profile")
+        print("Verified TU profile deletion, index fixup and restart")
         print("Verified TU preferred profiles across restart, failed loads and recovery")
         print("Verified TU queued profile I/O, worker failures and restart")
         print("Verified TU profile discovery, campaign reads and refreshed menu indices")

@@ -87,8 +87,13 @@ static bool valid_dashboard_name(wchar_t const *name, size_t bytes)
 	return !name[end];
 }
 
-/* Read one bounded, terminated UTF-16LE name. Discovery and replacement
-   must agree about which dashboard entries are usable. */
+/* Read one bounded, terminated UTF-16LE name from the opened entry. */
+static bool read_dashboard_name(FILE *file, xbox::XGAME_FIND_DATA *data)
+{
+	size_t bytes = fread(data->szSaveGameName, 1, sizeof(data->szSaveGameName), file);
+	return fgetc(file) == EOF && !ferror(file) && valid_dashboard_name(data->szSaveGameName, bytes);
+}
+
 static bool read_dashboard_name(char const *id, xbox::XGAME_FIND_DATA *data)
 {
 	char *path = save_path(id, "name");
@@ -99,8 +104,7 @@ static bool read_dashboard_name(char const *id, xbox::XGAME_FIND_DATA *data)
 		SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Cannot open private dashboard name %.*s.name", k_id_length, id);
 		return false;
 	}
-	size_t bytes = fread(data->szSaveGameName, 1, sizeof(data->szSaveGameName), file);
-	bool valid = fgetc(file) == EOF && !ferror(file) && valid_dashboard_name(data->szSaveGameName, bytes);
+	bool valid = read_dashboard_name(file, data);
 	if (fclose(file) || !valid)
 	{
 		SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Invalid UTF-16 dashboard name %.*s.name", k_id_length, id);
@@ -250,6 +254,45 @@ e_player_profile_write_result player_profile_publish(char const *path, void cons
 	SDL_free(name);
 	return result;
 }
+
+#ifndef OPENH2_VERIFY_SEP27
+bool player_profile_delete(char const *path, wchar_t const *name, bool (*verify)(FILE *, void const *, wchar_t const *))
+{
+	c_dvd_lock lock;
+	if (!is_player_profile_path(path) || !lock_player_storage())
+		return false;
+
+	/* A failed first save owns only its unpublished slot. */
+	if (new_profile.path)
+	{
+		if (SDL_strncmp(path + 3, new_profile.save.szSaveGameDirectory + 3, k_id_length) ||
+			ustricmp(name, new_profile.save.szSaveGameName))
+			return false;
+		discard_new_profile();
+		return true;
+	}
+
+	char *dashboard = save_path(path + 3, "name");
+	char *record = profile_path(path);
+	FILE *entry = dashboard ? private_file_open_for_delete(dashboard) : NULL;
+	FILE *input = record ? private_file_open_for_delete(record) : NULL;
+	xbox::XGAME_FIND_DATA save;
+	/* Hide the name first. An interruption can leave an unlisted record,
+	   just as it can before the first save publishes its dashboard name. */
+	bool deleted = entry && input && read_dashboard_name(entry, &save) &&
+		!ustrncmp(name, save.szSaveGameName, SDL_arraysize(save.szSaveGameName)) &&
+		verify(input, NULL, name) && private_file_delete(dashboard, entry);
+	if (entry)
+		fclose(entry);
+	if (deleted)
+		deleted = private_file_delete(record, input);
+	if (input)
+		fclose(input);
+	SDL_free(dashboard);
+	SDL_free(record);
+	return deleted;
+}
+#endif
 
 FILE *player_profile_open(char const *path)
 {
