@@ -653,6 +653,36 @@ exception. The shell test uses the TU startup routines. Separate
 [slot and copy tests](m2-file-reads.md#tu-persistent-slots) exercise
 the full cache file module. Finding the menu header does not start the menu.
 
+### TU animation cache startup and shutdown
+
+After tag files open, the [TU shell](../versions/02.09.27.09809_TU1.5/source/shell/shell.cpp#L68-L72)
+calls [`animation_cache_new`](../versions/02.09.27.09809_TU1.5/source/cache/xbox_animation_cache.cpp).
+It creates arrays for 512 animation blocks and 128 predictions, then
+an empty page cache with 2 KiB pages. The map supplies storage later.
+A local TU executable replay with simulated allocation and file services
+requested 8,332, 1,628 and 12,540 bytes, registered 27 status lines and
+released the three blocks in request order.
+
+Run `python port/build.py game --report-only --check-release`. The
+[entry test](../port/tests/tu_entry.cpp) checks the requests and fails each
+allocation in turn. Both native configurations stop on a missing array.
+The page cache already reports allocation failure. The console keeps
+its status lines across launches, so the native cache registers them
+once. The relative animation log resolves to the read-only disc.
+
+Normal shutdown calls `animation_cache_delete` after rasterizer disposal.
+If startup is rejected or a caught fault skips disposal, the
+[desktop entry](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp)
+joins the worker before releasing the cache. A propagated exception
+leaves cleanup to the caller. The [Debug test](../port/tests/tu_debug_memory.cpp)
+checks the combined font and animation allocations through restart.
+
+These checks end before a map opens. During map integration, the
+[map loader](../versions/02.09.27.09809_TU1.5/source/main/main_game.cpp#L586-L639)
+and animation cache must handle interruption after `animation_cache_open`.
+Verify queued reads and eviction, release the map pages and reopen in
+the same process with valid, empty arrays.
+
 ### Updating the progress tables
 
 Download the two `native-game.json` artifacts from one successful workflow

@@ -7,6 +7,7 @@
 #include "xbox/tu_shell.h"
 #include "xbox/shell_storage.h"
 /* port: drain outstanding work before releasing an interrupted shell's memory. */
+#include "cache/animation_cache.h"
 #include "cseries/async.h"
 #include "cseries/runtime_state.h"
 #else
@@ -103,6 +104,8 @@ int main(void)
 	if (!shell_disposed)
 	{
 		async_dispose();
+		/* port: rejected startup and faults can skip shell_dispose. */
+		animation_cache_delete();
 		runtime_state_shell_dispose();
 	}
 	/* port: both paths have joined the file worker. */

@@ -44,37 +44,44 @@ static long debug_calls;
 
 #ifndef OPENH2_TEST_RESTART
 /* TU requests in order. Native pixel records also keep a four-byte read count. */
-static unsigned int const font_sizes[] = { 0x708C, 0xC6C, k_font_hash_table_size, 0x7800, 0x208C, 0x30FC };
-static void *font_blocks[NUMBEROF(font_sizes)];
-static long font_count;
+static unsigned int const cache_sizes[] =
+{
+	0x708C, 0xC6C, k_font_hash_table_size, 0x7800, 0x208C, 0x30FC,
+	0x208C, 0x65C, 0x30FC
+};
+static void *cache_blocks[NUMBEROF(cache_sizes)];
+static long cache_count;
 static long fail_at;
 decltype(system_malloc) entry_system_malloc;
 decltype(system_free) entry_system_free;
 
 void *system_malloc(unsigned int size)
 {
-	if (next_call != k_before_font_cache || !font_cache_globals.status_lines[0].in_use)
+	bool font = next_call == k_before_font_cache && font_cache_globals.status_lines[0].in_use;
+	if (!font && next_call != k_before_animation_cache)
 		return entry_system_malloc(size);
 
-	CHECK(font_count < NUMBEROF(font_sizes) && size == font_sizes[font_count]);
-	if (++font_count == fail_at)
+	CHECK(cache_count < NUMBEROF(cache_sizes) && size == cache_sizes[cache_count]);
+	if (++cache_count == fail_at)
 	{
 		fault = next_call;
+		if (fault == k_before_animation_cache)
+			event_set(finish);
 		return NULL;
 	}
 	void *block = entry_system_malloc(size);
 	CHECK(block);
-	font_blocks[font_count - 1] = block;
+	cache_blocks[cache_count - 1] = block;
 	return block;
 }
 
 void system_free(void *block)
 {
-	for (void *&allocation : font_blocks)
+	for (void *&allocation : cache_blocks)
 	{
 		if (allocation && allocation == block)
 		{
-			if (!fail_at && block == font_cache_globals.pixel_base_address)
+			if (event_valid(finish) && block == font_cache_globals.pixel_base_address)
 				CHECK(async_test_completion_flag((void *)&text_done) && text_bytes == 4);
 			allocation = NULL;
 			break;
@@ -111,7 +118,7 @@ void debug_memory_manager_dispose(void)
 	check_runtime_disposed();
 }
 
-/* The separate debug memory test exercises TU tracking for the same cache. */
+/* The separate debug memory test exercises TU tracking for both caches. */
 void *debug_malloc(unsigned int size, long alignment, char const *, long, char const *, char const *, char const *)
 {
 	CHECK(!alignment);
@@ -122,6 +129,8 @@ void debug_free(void *pointer, char const *, long) { system_free(pointer); }
 void *system_malloc_tracked(unsigned int, char const *, long, char const *, char const *, char const *) { abort(); }
 void system_free_tracked(void *, char const *, long) { abort(); }
 #endif
+
+__int64 profile_get_time(void) { abort(); }
 
 unsigned long system_milliseconds(void) { return system_tick_count(); }
 
@@ -228,8 +237,8 @@ bool rasterizer_preinitialize(void)
 #endif
 	char const *mode = SDL_getenv("OPENH2_TEST_ENTRY");
 #ifndef OPENH2_TEST_RESTART
-	if (!strncmp(mode, "font-", 5))
-		fail_at = SDL_atoi(mode + 5);
+	if (!strncmp(mode, "cache-", 6))
+		fail_at = SDL_atoi(mode + 6);
 #endif
 	ready = strcmp(mode, "reject") != 0;
 	fault = 0;
@@ -595,12 +604,13 @@ void system_exit(int code)
 #endif
 	CHECK(code == EXIT_SUCCESS && halted == (fault != 0));
 	CHECK(!dvd_file_count() && !utility_saved_games_directory("n:\\sgf"));
+	check_animation_cache_disposed();
 	check_font_cache_disposed();
 	check_map_slots(false);
 #ifndef OPENH2_TEST_RESTART
-	CHECK(font_count == (fail_at ? fail_at : NUMBEROF(font_sizes)));
-	CHECK(!fail_at || (halted && fault == k_before_font_cache));
-	for (void *block : font_blocks)
+	CHECK(cache_count == (fail_at ? fail_at : NUMBEROF(cache_sizes)));
+	CHECK(!fail_at || (halted && fault == (fail_at <= 6 ? k_before_font_cache : k_before_animation_cache)));
+	for (void *block : cache_blocks)
 		CHECK(!block);
 #endif
 	CHECK(font_get_font_index(_main_menu_font) == _font_index_fallback);
@@ -752,6 +762,8 @@ int main(int argc, char **argv)
 		CHECK(thread_valid(async_thread));
 		async_dispose();
 		check_worker_disposed();
+		animation_cache_delete();
+		check_animation_cache_disposed();
 		CHECK(dvd_file_count());
 		shell_platform_unmount();
 		check_map_slots(false);

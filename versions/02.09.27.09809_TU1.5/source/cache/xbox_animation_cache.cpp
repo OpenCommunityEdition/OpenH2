@@ -22,6 +22,10 @@
 #include "tag_files/tag_groups.h"
 
 #include <stdarg.h>
+#ifdef OPENH2_NATIVE
+/* port: propagate allocation failure to the shell. */
+#include <new>
+#endif
 
 /* ---------- constants */
 
@@ -260,7 +264,11 @@ public:
 
 	void init()
 	{
-		status_lines_initialize(m_status_lines, &animation_cache_debug_options.status, NUMBEROF(m_status_lines));
+#ifdef OPENH2_NATIVE
+		/* port: the console keeps registered lines across desktop launches. */
+		if (!m_status_lines[0].in_use)
+#endif
+			status_lines_initialize(m_status_lines, &animation_cache_debug_options.status, NUMBEROF(m_status_lines));
 		csmemset(m_stats, 0, sizeof(m_stats));
 		csmemset(m_requests, 0, sizeof(m_requests));
 		m_log_file_open = false;
@@ -470,10 +478,22 @@ void animation_cache_new(void)
 		g_animation_cache_initialized = true;
 
 		xbox_animation_cache_globals.animation_blocks = data_new("xbox animation", k_maximum_animation_blocks, sizeof(s_animation_block_datum), 0, THIS_FILE, 563, g_normal_allocation);
+#ifdef OPENH2_NATIVE
+		/* port: report a missing array to the shell in both desktop builds. */
+		if (!xbox_animation_cache_globals.animation_blocks)
+			throw std::bad_alloc();
+#else
 		match_assert(THIS_FILE, 564, xbox_animation_cache_globals.animation_blocks);
+#endif
 
 		xbox_animation_cache_globals.predicted_animation = data_new("xbox predicted animations", k_maximum_predicted_animations, sizeof(s_animation_predict_datum), 0, THIS_FILE, 570, g_normal_allocation);
+#ifdef OPENH2_NATIVE
+		/* port: report a missing array to the shell in both desktop builds. */
+		if (!xbox_animation_cache_globals.predicted_animation)
+			throw std::bad_alloc();
+#else
 		match_assert(THIS_FILE, 571, xbox_animation_cache_globals.predicted_animation);
+#endif
 
 		xbox_animation_cache_globals.cache = lruv_new("xbox animation cache", 0, k_animation_cache_page_size_bits, k_maximum_animation_blocks, animation_cache_delete_block_proc, animation_cache_locked_block_proc, NULL, THIS_FILE, 582, g_normal_allocation);
 		lruv_debug_register(xbox_animation_cache_globals.cache);
