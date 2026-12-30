@@ -202,6 +202,7 @@ FILE *private_file_open_for_delete(char const *name)
 bool private_file_delete(char const *name, FILE *file)
 {
 #ifdef _WIN32
+	(void)name; /* Windows removes the opened file by handle. */
 	HANDLE handle = (HANDLE)_get_osfhandle(_fileno(file));
 	FILE_DISPOSITION_INFO info = { TRUE };
 	return SetFileInformationByHandle(handle, FileDispositionInfo, &info, sizeof(info)) != FALSE;
