@@ -534,11 +534,11 @@ def check_tu_reads(directory, compiled, flags, sdl, library, unicode_object):
     test_files = directory / "test_files.o"
     subprocess.run([*flags["native"], "-Dutility_file_resize=test_utility_file_resize", "-c", PORT / files,
                     "-o", test_files], check=True)
-    # Simulate low space and interrupted publication only in the isolated worker.
+    # Simulate low space and interrupted writes and removals only in the isolated worker.
     drive = "src/files/utility_drive.cpp"
     test_drive = directory / "test_drive.o"
     subprocess.run([*flags["native"], "-DOPENH2_TEST_PROFILE_PUBLISH", "-Dprivate_disk_space=measured_disk_space",
-                    "-c", PORT / drive, "-o", test_drive], check=True)
+                    "-Dprivate_file_delete=remove_test_file", "-c", PORT / drive, "-o", test_drive], check=True)
     worker = {**compiled, files: test_files, drive: test_drive}
     objects = [worker[path] for path in paths]
     objects.append(unicode_object)
