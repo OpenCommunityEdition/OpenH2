@@ -671,16 +671,17 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, relea
                 "initial physical allocation failed" not in failure.stderr):
             raise ValueError(f"Unexpected TU reservation failure: {failure}")
         print("Verified Release termination before shell startup with the occupied page intact")
-    env = tu_launch_environment(directory / "remount")
-    env["OPENH2_TEST_PARTIAL_ISO"] = str(directory / "normal" / "fixture.iso")
-    if "OPENH2_TEST_ISO" in os.environ:
-        env["OPENH2_TEST_TU_FONTS"] = "retail"
-        env["OPENH2_RETAIL_ISO"] = str(Path(os.environ["OPENH2_TEST_ISO"]).resolve())
-    result = subprocess.run([restart], env=env, cwd=directory, timeout=20, check=True,
-                            stdout=subprocess.PIPE, text=True)
-    if result.stdout.splitlines() != ["TU system_exit verified"] * 12 + ["TU restart verified"]:
-        raise ValueError("unexpected TU restart or exit sequence")
-    check_copies(Path(env["OPENH2_RETAIL_ISO"]), directory / "remount", "_jpn")
+    with tempfile.TemporaryDirectory() as temp:
+        env = tu_launch_environment(Path(temp))
+        env["OPENH2_TEST_PARTIAL_ISO"] = str(directory / "normal" / "fixture.iso")
+        if "OPENH2_TEST_ISO" in os.environ:
+            env["OPENH2_TEST_TU_FONTS"] = "retail"
+            env["OPENH2_RETAIL_ISO"] = str(Path(os.environ["OPENH2_TEST_ISO"]).resolve())
+        result = subprocess.run([restart], env=env, cwd=directory, timeout=20, check=True,
+                                stdout=subprocess.PIPE, text=True)
+        if result.stdout.splitlines() != ["TU system_exit verified"] * 12 + ["TU restart verified"]:
+            raise ValueError("unexpected TU restart or exit sequence")
+        check_copies(Path(env["OPENH2_RETAIL_ISO"]), Path(temp), "_jpn")
     print("Verified TU font selection, duplicate IDs, fallback and utility copies across restart")
     print("Verified TU voice memory and floating-point state across map modes")
     print("Verified TU worker shutdown and restart after rejection, startup, loop and disposal faults and propagated exception")
