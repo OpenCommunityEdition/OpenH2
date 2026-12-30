@@ -13,7 +13,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "tools"))
-from check_x86 import check_image, compiler
+from check_x86 import check_image, check_runner_space, compiler
 
 SOURCE = HERE.parents[2] / "versions/02.09.27.09809/source"
 KIRK = "75c48a9959e816cf8410e22a317778d2ecd3c321"
@@ -57,6 +57,7 @@ def prepare(repo, root):
 
 
 def run(repo):
+    check_runner_space(256)
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         prepare(repo, root)
@@ -77,6 +78,7 @@ def run(repo):
         results = {}
         for trial in range(6):
             for exe in programs:
+                check_runner_space(8, root)
                 output = subprocess.check_output([exe, str(trial)], cwd=root, text=True, timeout=90)
                 print(output, end="", flush=True)
                 for line in output.splitlines():

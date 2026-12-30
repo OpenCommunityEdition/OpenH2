@@ -229,6 +229,11 @@ out of CI. Follow the [publication rules](../AGENTS.md#contributions-and-review)
 security changes. Publish only diagnostics cleared for public use. Arrange real Linux
 GPU, audio, controller, retail data and mixed-machine tests alongside hosted Linux checks.
 
+The [runner check](../port/tools/check_x86.py) reserves 50 GiB on the
+system, workspace and temporary volumes before the September replay
+and each allocator trial. Keep temporary benchmark output below 5 GiB
+per isolated runner. A failed space check blocks the job.
+
 ### Native Debug and Release builds
 
 Build both configurations from the same TU 1.5 Debug game code. These are native
