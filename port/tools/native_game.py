@@ -56,13 +56,14 @@ PERIODIC = "math/periodic_functions.cpp"
 CODE_PAGES = f"src/{TARGET}/code_pages.cpp"
 TITLE_LAUNCH = "src/xbox/title_launch.cpp"
 SHELL = "src/xbox/shell.cpp"
+SHELL_STORAGE = "src/xbox/shell_storage.cpp"
 PRECISION = "src/math/real_math.cpp"
 FONT_GROUP = "text/font_group.cpp"
 SYSTEM_MEMORY = "src/cseries/system_memory.cpp"
 FILE_REFERENCES = "src/files/file_references.cpp"
 FONT_FILES = "src/files/font_files.cpp"
 LANGUAGE = "src/cseries/language.cpp"
-STARTUP = [CODE_PAGES, SHELL, PREINITIALIZE, INPUT, SOUND, SYSTEM_TIME, PRECISION, FILE_REFERENCES,
+STARTUP = [CODE_PAGES, SHELL, SHELL_STORAGE, PREINITIALIZE, INPUT, SOUND, SYSTEM_TIME, PRECISION, FILE_REFERENCES,
            FONT_FILES, LANGUAGE, SYSTEM_MEMORY, UNICODE, PLAYER_STORAGE, SAVED_IO]
 CSERIES = "cseries/cseries.cpp"
 RUNTIME_STATE = SEP27["replacements"]["cseries/runtime_state_windows.cpp"]
@@ -100,7 +101,8 @@ def tu_inputs():
     units = manifest_units(TU_MANIFEST, TU_SOURCE, "tu_object")
     if len(units) != 810 or units.get(ENTRY, {}).get("group") != "executable":
         raise ValueError("Review the TU 1.5 Debug manifest and entry")
-    files = [*HOST, *TU_MEMORY, TU_SYSTEM, CODE_PAGES, TITLE_LAUNCH, XMEM, SIGNATURE, *TU_THREADS]
+    files = [*HOST, *TU_MEMORY, TU_SYSTEM, CODE_PAGES, TITLE_LAUNCH, XMEM, SIGNATURE,
+             SHELL_STORAGE, PLAYER_STORAGE, *TU_THREADS]
     check_port_sources(files)
     return units, files
 
@@ -369,14 +371,14 @@ def check_tu_reads(directory, compiled, cpp, sdl, library, unicode_object):
     (directory / "saved_game_io.inc").write_text(saved_game_io(tu=True), encoding="utf-8")
     (directory / "tu_reads.inc").write_text(tu_reads(), encoding="utf-8")
     exe = directory / ("tu_reads.exe" if WINDOWS else "tu_reads")
-    paths = [*TU_MEMORY, *MANIFEST["files"], PREFERENCES, SIGNATURE, ASYNC_HELPERS, "cseries/async_task_buffer.cpp",
+    paths = [*TU_MEMORY, *MANIFEST["files"], PREFERENCES, SIGNATURE, SHELL_STORAGE, PLAYER_STORAGE,
+             ASYNC_HELPERS, "cseries/async_task_buffer.cpp",
              "cseries/threads_windows.cpp", *TU_THREADS, TU_SYSTEM,
              "memory/data_compress.cpp", "memory/memory_pool.cpp", "zlib/blam_zlib_memory.cpp"]
     paths.extend(path for path in compiled if path.startswith("zlib/") and path.endswith(".c") and path != "zlib/zip.c")
     objects = [compiled[path] for path in paths]
     objects.append(unicode_object)
-    for source in (PORT / "tests/tu_async.cpp", PORT / SAVED_IO, PORT / PLAYER_STORAGE,
-                   PORT / "tests/tu_reads.cpp"):
+    for source in (PORT / "tests/tu_async.cpp", PORT / SAVED_IO, PORT / "tests/tu_reads.cpp"):
         target = directory / (source.stem + ".o")
         subprocess.run([*cpp, "-DOPENH2_TEST_ASYNC", "-I", directory, "-I", PORT / "src", "-I", sdl / "include",
                         "-c", source, "-o", target], check=True)
@@ -654,8 +656,8 @@ def compile_game(directory, units, files, sdl, vulkan, verify_sep27, *, release=
     if not WINDOWS:
         flags["tiff"] += ["-I", PORT / "include/linux"]
     if verify_sep27:
-        # Only the September verification target uses the no-argument signature interface.
-        flags["signature"] = [*native, "-DOPENH2_VERIFY_SEP27"]
+        # The verification target uses the earlier signature interface and font cleanup.
+        flags["storage_host"] = [*native, "-DOPENH2_VERIFY_SEP27"]
         check_abi(directory, flags)
     else:
         flags["async"] = [*cpp, "-I", sdl / "include", "-I", PORT / "src"]
@@ -676,11 +678,12 @@ def compile_game(directory, units, files, sdl, vulkan, verify_sep27, *, release=
                 kind = "zlib"
         else:
             source = PORT / path
-            kind = {SIGNATURE: "signature" if verify_sep27 else "native",
-                    ASYNC: "queue", SHELL: "queue", INPUT: "queue", FILE_REFERENCES: "queue", FONT_FILES: "queue",
+            kind = {ASYNC: "queue", SHELL: "queue", INPUT: "queue", FILE_REFERENCES: "queue", FONT_FILES: "queue",
                     LANGUAGE: "queue", SOUND: "startup", UNICODE: "startup",
                     PLAYER_STORAGE: "storage", SAVED_IO: "startup",
                     PREINITIALIZE: "cpp", PRECISION: "cpp"}.get(path, "native")
+            if verify_sep27 and path in (SIGNATURE, SHELL_STORAGE):
+                kind = "storage_host"
         result = subprocess.run([*flags[kind], "-c", source, "-o", target], capture_output=True,
                                 text=True, errors="replace")
         if result.returncode:

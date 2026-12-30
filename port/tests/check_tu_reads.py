@@ -139,6 +139,12 @@ def preferences(exe, image, temp, operation):
     subprocess.run([exe, image, "--preferences", temp, operation], check=True, timeout=15)
 
 
+def check_preference_remount(exe, image):
+    with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
+        subprocess.run([exe, image, "--remount", first, second], check=True, timeout=30)
+        print("Verified TU preferences across utility drive changes and restart")
+
+
 def check_preferences(exe, image):
     with tempfile.TemporaryDirectory() as temp:
         record = Path(temp) / "z-preferences.dat"
@@ -314,6 +320,7 @@ def main(exe):
         image.write_bytes(slot_fixture())
         check_profile_io(exe, image)
         check_preferences(exe, image)
+        check_preference_remount(exe, image)
         check_slots(exe, image, ["arena", "test", "second"])
         check_copies(exe, image)
 
