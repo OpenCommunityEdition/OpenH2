@@ -66,8 +66,6 @@ void threads_dispose(void)
 }
 
 void profile_initialize(void) { profile_global_enable = true; }
-void profile_enter_private(profile_section *) { abort(); }
-void profile_exit_private(profile_section *) { abort(); }
 void editor_save_progress(void) { abort(); }
 void call_fatal_error_callbacks(void) { abort(); }
 void stack_walk(short) { abort(); }
@@ -183,6 +181,8 @@ static void launch(bool initialized, long stop)
 		CHECK(thread_valid(async_thread));
 		async_dispose();
 		check_worker_disposed();
+		CHECK(dvd_file_count());
+		shell_platform_unmount();
 		runtime_state_shell_dispose();
 		physical_memory_stage_pop(_memory_stage_game_initialize);
 		physical_memory_dispose();
@@ -256,6 +256,7 @@ int main(int argc, char **argv)
 		check_totals(0, 0);
 		debug_memory_manager_dispose();
 	}
+	dvd_close();
 	launch(true, k_fault_at_errors_initialize);
 	launch(true, 0);
 	launch(false, 0);
@@ -266,7 +267,7 @@ int main(int argc, char **argv)
 	launch(true, 15);
 	g_catch_exceptions = true;
 	launch(true, 0);
-	dvd_close();
+	CHECK(!dvd_file_count());
 	puts("Verified TU debug memory tracking");
 	return EXIT_SUCCESS;
 }

@@ -4,6 +4,11 @@
 
 #include "cseries/async_helpers.h"
 #include "main/console.h"
+#include "files/dvd.h"
+#include "files/utility_drive.h"
+#include "main/game_preferences.h"
+#include "xbox/shell_storage.h"
+#include "tu_storage_calls.h"
 #include "tu_paths.inc"
 
 /* ---------- constants */
@@ -49,7 +54,6 @@ static void called(char const *name)
 }
 
 #define OBSERVE(name) void name(void) { called(#name); }
-OBSERVE(font_initialize)
 OBSERVE(tag_files_open)
 OBSERVE(animation_cache_new)
 OBSERVE(game_state_initialize)
@@ -64,11 +68,6 @@ OBSERVE(errors_dispose)
 OBSERVE(font_dispose)
 #undef OBSERVE
 
-/* The test submits a callback without idling the game or profiling a wait. */
-void sound_idle(void) { abort(); }
-void profile_attribute_enter_private(long, long) { abort(); }
-void profile_attribute_exit_private(long, long) { abort(); }
-
 /* Keep the console's registrations for the lifetime of this test process. */
 void status_lines_initialize(s_status_line *lines, bool *flag, long count)
 {
@@ -79,16 +78,25 @@ void status_lines_initialize(s_status_line *lines, bool *flag, long count)
 static e_async_completion check_runtime_buffer(s_async_task *task, void *data, long size)
 {
 	CHECK(!is_main_thread() && event_wait_timeout(finish, 5000));
+	CHECK(dvd_file_count());
 	long used;
 	void const *base = runtime_state_get_buffer_address(&used);
 	CHECK(base && size == sizeof(base) && !csmemcmp(&base, data, size));
 	return _async_completion_done;
 }
 
-void global_preferences_initialize(void)
+void font_initialize(void)
 {
-	CHECK(thread_valid(async_thread) && !async_tasks_in_queue());
+	/* Flush a test change here so restart can check it without running a frame. */
+	static bool saved;
+	CHECK(thread_valid(async_thread) && dvd_file_count() && !blocking_io && !blocking_section);
 	called("async_initialize");
+	CHECK(global_preferences_get_last_font_language() == (saved ? _language_english : _language_invalid));
+	global_preferences_set_last_font_language(_language_english);
+	global_preferences_flush();
+	CHECK(!async_tasks_in_queue());
+	saved = utility_saved_games_directory("n:\\sgf");
+	called("global_preferences_initialize");
 
 	long used;
 	void const *base = runtime_state_get_buffer_address(&used);
@@ -98,7 +106,7 @@ void global_preferences_initialize(void)
 	CHECK(async_queue_simple_callback(check_runtime_buffer, &base, sizeof(base), _async_priority_important_non_blocking,
 		&worker_done) != NONE);
 	CHECK(async_tasks_in_queue() == 1);
-	called("global_preferences_initialize");
+	called("font_initialize");
 }
 
 static void check_worker_disposed(void)

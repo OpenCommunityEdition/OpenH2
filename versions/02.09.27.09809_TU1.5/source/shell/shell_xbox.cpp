@@ -3,8 +3,9 @@
 #include "cseries/cseries.h"
 #include "cache/physical_memory_map.h"
 #ifdef OPENH2_NATIVE
-/* port: the desktop supplies launch data and executable mappings. */
+/* port: the desktop supplies storage, launch data and executable mappings. */
 #include "xbox/tu_shell.h"
+#include "xbox/shell_storage.h"
 /* port: drain outstanding work before releasing an interrupted shell's memory. */
 #include "cseries/async.h"
 #include "cseries/runtime_state.h"
@@ -47,6 +48,11 @@ static char faked_xbox_command_line[8] = { 0 };
 
 int main(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: check the disc and acquire storage before starting any game services. */
+	if (!shell_platform_mount())
+		return EXIT_FAILURE;
+#endif
 	system_debug_memory_internal("initial call into main()", THIS_FILE, 101);
 	system_debug_memory_internal("before write_protect_code()", THIS_FILE, 103);
 	write_protect_code();
@@ -99,6 +105,8 @@ int main(void)
 		async_dispose();
 		runtime_state_shell_dispose();
 	}
+	/* port: both paths have joined the file worker. */
+	shell_platform_unmount();
 #endif
 	physical_memory_stage_pop(_memory_stage_game_initialize);
 	physical_memory_dispose();

@@ -3,7 +3,7 @@
 **Build the desktop game from [TU 1.5 Debug](phase-1.md#establish-the-reference).**
 The [R3 audit](m0-retail.md#r3--tu-behaviour-with-retail-data) exercises the
 TU executable with retail data. Both desktops in native Debug compile the
-[entry unit](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L48-L112)
+[entry unit](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L49-L120)
 and run LLD. Missing definitions prevent a game executable. Track the remaining [work packages](phase-1.md#m2-work-packages).
 
 ## Native game target
@@ -107,10 +107,10 @@ The game link runs first. Test observers never resolve game dependencies.
   This includes the original string helpers, assertion display in Debug,
   page protection, startup and disposal. The test observes the two empty
   thread lifecycle hooks, profiling and memory tracking. The file worker
-  uses the TU thread and wait calls. The secondary drive stays unavailable
-  without a utility directory. The Debug memory test also checks access
-  with a mounted directory. The entry test supplies console language and
-  region inputs and observes the stack dump request.
+  uses the TU thread and wait calls. The [desktop mount](#tu-storage-remount)
+  makes the configured directory available before cseries opens the
+  secondary drive. The entry test supplies console language and region
+  inputs and observes the stack dump request.
   The native game still needs those platform settings and diagnostics.
 - The test records startup and disposal order. Failed rasterizer readiness
   skips the loop. A C++ exception in the test loop enters a returning halt
@@ -334,10 +334,10 @@ Platform locale selection and other format conversions need separate checks.
 
 Run `python port/build.py game --report-only --check-release` to exercise both modes.
 The driver builds one extra [entry test](../port/tests/tu_entry.cpp) per mode.
-Only the extra copy of [the TU entry](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L48-L112)
+Only the extra copy of [the TU entry](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L49-L120)
 has a callable name. Debug runs 14 launches in one process. Release runs
 the occupied-page case in a separate process before the other 13 launches.
-The game inventory and the four standalone launches still use the original
+The game inventory and the standalone launches still use the original
 entry object. Between launches the driver resets its observations and changes
 the launch title. It leaves the game's command line and memory state intact
 for the next launch to check.
@@ -348,22 +348,23 @@ for the next launch to check.
 | Readiness rejected | No input, sound, loop or normal shell teardown. The entry releases runtime state and the reservation. |
 | Throw in `errors_initialize` | The returning halt releases runtime state without starting a worker. The next launch starts normally. |
 | Throw in `sound_initialize`, `main_loop` or `sound_dispose` | The halt observer sees the exact last call. A returning halt skips any remaining shell disposal. The entry releases runtime state and the reservation. |
-| Throw in the loop with `g_catch_exceptions` off | The exception propagates without a halt, stage pop, release or exit. The caller drains the worker, then releases runtime state, the outstanding stage and the reservation before launching again. |
+| Throw in the loop with `g_catch_exceptions` off | The exception propagates without a halt, stage pop, release or exit. The caller drains the worker, unmounts storage and releases runtime state, the outstanding stage and the reservation before launching again. |
 | Repeat normally after each case | The title, call order, code mapping and memory protections are checked again. Twelve launches reach the successful exit observer. |
 
 The [shell test](../port/tests/tu_shell_calls.h) submits a callback at
-the preferences step. The callback waits for font disposal, a readiness
-rejection or the selected fault, then checks that the same runtime buffer
-is still available. The worker must finish and its handle must close before
-the next launch. Debug also checks this at the runtime deallocation call.
+font startup after the test flushes preferences. The callback waits for
+font disposal, a readiness rejection or the selected fault. It then checks
+that the disc and the same runtime buffer are still available. The worker
+must finish and its handle must close before the next launch. Debug also
+checks this at the runtime deallocation call.
 
 The TU executable with simulated services created the thread before
 preferences. On normal exit it closed the thread, semaphore and both
 mutexes after font disposal and before releasing runtime state. On
 rejection it skipped shell disposal. Desktop shutdown also drains the
 worker on rejection or a returning halt so no callback outlives the buffer.
-Only the propagated exception needs the caller to join the worker and
-release the stage in this test.
+On a propagated exception the caller also owns the mount. The Debug
+reservation test releases its mount after catching the early exit request.
 Debug runs the original [assertion display](../versions/02.09.27.09809_TU1.5/source/cseries/cseries.cpp#L157-L216).
 The test observes most shell services, the halt, the stack dump request and `system_exit`.
 See [fatal startup](m2-physical-memory.md#fatal-startup) for the comparison and
@@ -557,7 +558,7 @@ later save.
 
 The [desktop mount](../port/src/xbox/shell_storage.cpp) opens the disc
 read-only and verifies its title and map headers before mounting storage.
-The test calls the mount directly. It rejects a file in place of a player
+The storage test calls the mount directly. It rejects a file in place of a player
 directory, then retries with the same utility directory. Without a utility
 directory, preferences last only for that session.
 
@@ -570,8 +571,18 @@ difficulty must stay available for the session without changing either
 drive. Each drive must recover its own value after remount. The worker
 drains queued updates on shutdown.
 
-Repeat from the original entry with font startup, frame updates, failures
-and restart in M2.8. The menu and full game remain untested.
+The native TU entry mounts storage before starting the engine. A missing
+disc returns failure before startup. The shell test checks startup with
+and without a utility directory. Restarts use a temporary directory and
+a generated disc or the read-only retail image set by `OPENH2_TEST_ISO`.
+The font observer checks the worker and loaded preferences. It changes
+the font language and forces a save so the next launch can check the
+value. Actual font copy and save timing remain unverified.
+Normal shutdown, rejection and a returning halt must all close the disc
+and secondary drive after the worker stops.
+
+Repeat with the actual font group and frame updates in M2.8. The menu
+and full game remain untested.
 
 ### Updating the progress tables
 
@@ -1302,7 +1313,7 @@ establish crash recovery on Xbox hardware.
 
 ### Remaining checks
 
-Follow the [TU entry point](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L48-L112),
+Follow the [TU entry point](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L49-L120),
 [shell](../versions/02.09.27.09809_TU1.5/source/shell/shell.cpp#L47-L107)
 and [main loop](../versions/02.09.27.09809_TU1.5/source/main/main.cpp#L135).
 Use the [TU startup replay](m0-retail.md#repeat-the-tu-checks)
