@@ -15,6 +15,9 @@
 #include "tu_storage_calls.h"
 #include "tu_paths.inc"
 #include "tu_cache.inc"
+#define game_state_initialize host_game_state_initialize
+#include "tu_state_startup.inc"
+#undef game_state_initialize
 
 #include <stdarg.h>
 
@@ -30,6 +33,7 @@ enum
 	k_before_font_cache = 4,
 	k_before_tag_files = 7,
 	k_before_animation_cache = 8,
+	k_before_game_state = 9,
 	/* The TU allocation trace includes the table header, buckets and entries. */
 	k_font_hash_table_size = 0x303C
 };
@@ -65,6 +69,10 @@ static void called(char const *name)
 	CHECK(next_call < NUMBEROF(calls) && !strcmp(name, calls[next_call]));
 	next_call++;
 
+	/* A held game state file provides the real failure after animation startup. */
+	if (next_call == k_before_game_state && fault == next_call)
+		return;
+
 	/* Hold one request until the last normal service, rejection or fault. */
 	if ((next_call == fault && fault != k_fault_at_errors_initialize) ||
 		!strcmp(name, "errors_dispose") || (!ready && !strcmp(name, "rasterizer_is_initialized")))
@@ -78,8 +86,6 @@ static void called(char const *name)
 
 #define OBSERVE(name) void name(void) { called(#name); }
 OBSERVE(rasterizer_initialize)
-OBSERVE(game_state_dispose)
-OBSERVE(sound_dispose)
 OBSERVE(input_dispose)
 OBSERVE(rasterizer_dispose)
 #undef OBSERVE
@@ -97,6 +103,29 @@ static void check_animation_cache_disposed(void)
 	CHECK(!cache.animation_blocks && !cache.predicted_animation && !cache.cache);
 }
 
+#ifndef OPENH2_TEST_RESTART
+/* Only the voice test borrows texture storage. Startup has no save in flight. */
+void texture_cache_free(void *, char const *, long) { abort(); }
+#endif
+
+static void check_game_state_disposed(void)
+{
+	s_game_state_globals &state = game_state_globals;
+	CHECK(!state.initialized && !state.base_address && !state.header && !g_gamestate_allocation);
+	CHECK(!state.cpu_allocation_size && !state.gpu_allocation_size && !state.allocation_size_checksum);
+#ifdef DEBUG
+	CHECK(!state.game_state_backup_address);
+#endif
+	CHECK(!xbox_game_state_globals.buffer_allocated && !xbox_game_state_globals.file_open);
+}
+
+void sound_dispose(void)
+{
+	check_game_state_disposed();
+	called("game_state_dispose");
+	called("sound_dispose");
+}
+
 void game_state_initialize(void)
 {
 	s_xbox_animation_cache_globals &cache = xbox_animation_cache_globals;
@@ -112,6 +141,52 @@ void game_state_initialize(void)
 	CHECK(lruv->delete_block_proc == animation_cache_delete_block_proc);
 	CHECK(lruv->locked_block_proc == animation_cache_locked_block_proc);
 	called("animation_cache_new");
+	check_game_state_disposed();
+	HANDLE held = INVALID_HANDLE_VALUE;
+	if (fault == k_before_game_state)
+	{
+		held = CreateFileA("N:\\SAVEGAME1.BIN", GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, 0, NULL);
+		CHECK(held != INVALID_HANDLE_VALUE);
+	}
+#ifndef DEBUG
+	if (!strcmp(SDL_getenv("OPENH2_TEST_ENTRY"), "pressure"))
+	{
+		/* Freed pages remain reserved until the shell pops this stage. */
+		long size = physical_memory_get_remaining() - k_game_state_file_size + k_physical_memory_page_size;
+		void *pages = _physical_memory_malloc(_memory_stage_game_initialize, "test", size, 0, __FILE__, __LINE__);
+		CHECK(pages);
+		physical_memory_free(pages);
+		CHECK(physical_memory_get_remaining() == k_game_state_file_size - k_physical_memory_page_size);
+		fault = k_before_game_state;
+	}
+#endif
+	try
+	{
+		host_game_state_initialize();
+	}
+	catch (...)
+	{
+		if (held != INVALID_HANDLE_VALUE)
+			CHECK(CloseHandle(held));
+		check_game_state_disposed();
+		event_set(finish);
+		throw;
+	}
+	CHECK(held == INVALID_HANDLE_VALUE && fault != k_before_game_state);
+	s_game_state_globals &state = game_state_globals;
+	CHECK(state.initialized && state.base_address == xbox_game_state_globals.buffer);
+	CHECK(state.header && state.header == state.base_address && xbox_game_state_globals.file_open);
+	static_assert(sizeof(game_state_header) == 0x1288 && sizeof(c_gamestate_allocation) == 4);
+	CHECK(g_gamestate_allocation == (void *)(state.header + 1));
+	CHECK(state.cpu_allocation_size == 0x128C && !state.gpu_allocation_size);
+#ifdef DEBUG
+	CHECK(state.game_state_backup_address);
+#endif
+	for (s_file_handle file : xbox_game_state_globals.files)
+		CHECK(file_handle_is_valid(file) && GetFileSize(file.handle, NULL) == k_game_state_temporary_storage_file_size);
+	/* game_initialize calls the initializer a second time before allocating game globals. */
+	host_game_state_initialize();
+	CHECK(state.cpu_allocation_size == 0x128C && state.allocation_size_checksum == 0x6520A449);
 	called("game_state_initialize");
 }
 
@@ -129,7 +204,10 @@ void status_lines_initialize(s_status_line *lines, bool *flag, long count)
 
 static e_async_completion check_runtime_buffer(s_async_task *task, void *data, long size)
 {
-	CHECK(!is_main_thread() && event_wait_timeout(finish, 5000));
+	CHECK(!is_main_thread());
+	/* Let blocking game state opens and closes pass this pending read. */
+	if (!event_wait_timeout(finish, 0))
+		return _async_completion_retry;
 	CHECK(dvd_file_count());
 	long used;
 	void const *base = runtime_state_get_buffer_address(&used);

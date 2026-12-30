@@ -10,6 +10,7 @@
 #include "cache/animation_cache.h"
 #include "cseries/async.h"
 #include "cseries/runtime_state.h"
+#include "saved_games/game_state.h"
 #else
 #include "cseries/cseries_windows_debug.h"
 #endif
@@ -103,6 +104,8 @@ int main(void)
 	/* port: queued callbacks can still own pointers into the runtime buffer. */
 	if (!shell_disposed)
 	{
+		/* port: closing the game state files needs the running worker. */
+		game_state_dispose();
 		async_dispose();
 		/* port: rejected startup and faults can skip shell_dispose. */
 		animation_cache_delete();

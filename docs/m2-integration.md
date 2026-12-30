@@ -3,7 +3,7 @@
 **Build the desktop game from [TU 1.5 Debug](phase-1.md#establish-the-reference).**
 The [R3 audit](m0-retail.md#r3--tu-behaviour-with-retail-data) exercises the
 TU executable with retail data. Both desktops in native Debug compile the
-[entry unit](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L49-L120)
+[entry unit](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L51-L126)
 and run LLD. Missing definitions prevent a game executable. Track the remaining [work packages](phase-1.md#m2-work-packages).
 
 ## Native game target
@@ -194,11 +194,12 @@ the tracking table, strings and reserve. It refuses to release the table
 while a client still owns a block. A new launch samples the clock and
 memory again.
 
-The same test links the callable TU entry and shell for eight launches.
-It checks the executable and runtime buffer totals through normal exit,
-readiness rejection and four caught faults. The [shared call order](../port/tests/tu_shell_calls.h)
-selects faults during error and sound startup, the loop and sound disposal. A
-propagated loop exception leaves cleanup to the caller before a final
+The same test links the callable TU entry and shell for nine launches.
+It checks the executable, runtime buffer, caches and game state backup
+through normal exit, readiness rejection and five caught faults.
+The [shell test](../port/tests/tu_shell_calls.h) holds a game state file
+open and selects faults during error and sound startup, the loop and
+sound disposal. A propagated loop exception leaves cleanup to the caller before a final
 normal launch. The test observes halt calls and supplies device and
 loop callbacks. Repeat the worker checks with real halt handling
 in the linked game.
@@ -232,7 +233,9 @@ uses [desktop services](../port/include/xbox/tu_threads.h) for the same
 calls it makes on Xbox. Windows uses the system APIs directly.
 [Linux](../port/src/linux/threads.cpp) uses recursive pthread mutexes,
 manual-reset events and bounded semaphores. An event wakes all waiting
-threads and stays set until reset. Releasing the semaphore returns the
+threads and stays set until reset. A zero timeout checks the count under
+the lock. The worker can poll an unset event without entering a timed
+wait while holding the disc lock. Releasing the semaphore returns the
 previous count under the same lock that updates it. A failed wait or
 abandoned mutex stops the native caller even with assertions disabled.
 The test observes the abandoned result at the service boundary.
@@ -334,9 +337,9 @@ Platform locale selection and other format conversions need separate checks.
 
 Run `python port/build.py game --report-only --check-release` to exercise both modes.
 The driver builds one extra [entry test](../port/tests/tu_entry.cpp) per mode.
-Only the extra copy of [the TU entry](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L49-L120)
-has a callable name. Debug runs 14 launches in one process. Release runs
-the occupied-page case in a separate process before the other 13 launches.
+Only the extra copy of [the TU entry](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L51-L126)
+has a callable name. Debug runs 18 launches in one process. Release runs
+the occupied-page case in a separate process before the other 17 launches.
 The game inventory and the standalone launches still use the original
 entry object. Between launches the driver resets its observations and changes
 the launch title. It leaves the game's command line and memory state intact
@@ -347,13 +350,14 @@ for the next launch to check.
 | A page already occupies the reservation | Debug catches the exit request from assertion 173 and checks the original byte. Release terminates before shell startup. The parent checks the exit status, diagnostic and confirmation that the page is intact. |
 | Readiness rejected | No input, sound, loop or normal shell teardown. The entry releases runtime state and the reservation. |
 | Throw in `errors_initialize` | The returning halt releases runtime state without starting a worker. The next launch starts normally. |
+| Busy second game state file or allocation failure | The shell releases partial allocations. Debug rejects a missing backup. Release runs one page short of the required buffer. Both retry after the stage is popped. |
 | Throw in `sound_initialize`, `main_loop` or `sound_dispose` | The halt observer sees the exact last call. A returning halt skips any remaining shell disposal. The entry releases runtime state and the reservation. |
-| Throw in the loop with `g_catch_exceptions` off | The exception propagates without a halt, stage pop, release or exit. The caller drains the worker, unmounts storage and releases runtime state, the outstanding stage and the reservation before launching again. |
-| Repeat normally after each case | The title, call order, code mapping and memory protections are checked again. Twelve launches reach the successful exit observer. |
+| Throw in the loop with `g_catch_exceptions` off | The exception propagates without a halt, stage pop, release or exit. The caller disposes game state, drains the worker, unmounts storage and releases runtime state, the outstanding stage and the reservation before launching again. |
+| Repeat normally after each case | The title, call order, code mapping and memory protections are checked again. Sixteen launches reach the successful exit observer in each mode. |
 
 The [shell test](../port/tests/tu_shell_calls.h) calls the original
 `tag_files_open` after font startup, flushes preferences and queues a callback
-followed by a text read. The callback waits for `errors_dispose`, a
+followed by a text read. The callback returns `_async_completion_retry` until `errors_dispose`, a
 readiness rejection or the selected fault. It then checks that the disc
 and the same runtime buffer are still available. On normal exit font
 disposal waits for the read before freeing the pixel storage. The worker
@@ -707,11 +711,31 @@ their original bytes. A final queued copy must finish before shutdown
 releases the buffer and resets the slots. Sound idle calls are observed
 during blocking I/O.
 
-The calling [game state module](../versions/02.09.27.09809_TU1.5/source/saved_games/game_state.cpp)
-still needs a shell test that unwinds its own allocations on an open
-failure and retries in the same process. Repeat the copy under texture
-pressure and check actual campaign save and restore with live game
-callbacks before signing off storage.
+### TU game state startup and shutdown
+
+The [shell](../versions/02.09.27.09809_TU1.5/source/shell/shell.cpp)
+calls [`game_state_initialize`](../versions/02.09.27.09809_TU1.5/source/saved_games/game_state.cpp)
+between animation and rasterizer startup. A local replay of the TU
+executable with simulated services requested a 4,744-byte header,
+two backup copies in one Debug allocation and a four-byte allocator.
+The header and allocator share the game state buffer. A second
+initialization from [`game_initialize`](../versions/02.09.27.09809_TU1.5/source/game/game.cpp)
+keeps the allocation checksum at `0x6520A449`. The desktop leaves the
+DVD allocation log unwritten so the Xbox drive name cannot select a host file.
+
+Run `python port/build.py game --report-only --check-release`. The
+[shell test](../port/tests/tu_shell_calls.h) lets blocking opens and
+closes run ahead of the pending text read. Holding the second save
+file forces partial startup to unwind. Debug also tests a failed backup
+allocation. Release leaves one page too few for the buffer. The
+[restart test](../port/tests/tu_entry.cpp) retries in the same process. The [Debug tracker](../port/tests/tu_debug_memory.cpp)
+accounts for the backup until disposal.
+
+Normal shutdown releases the buffer and closes both files before sound
+disposal. A rejected launch or returning halt also needs the worker to
+close the files before it stops. A propagated exception leaves that
+sequence to the caller. Repeat with a failed resize, live texture pressure
+and campaign save and restore in the linked game before signing off storage.
 
 ### Updating the progress tables
 
@@ -1442,7 +1466,7 @@ establish crash recovery on Xbox hardware.
 
 ### Remaining checks
 
-Follow the [TU entry point](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L49-L120),
+Follow the [TU entry point](../versions/02.09.27.09809_TU1.5/source/shell/shell_xbox.cpp#L51-L126),
 [shell](../versions/02.09.27.09809_TU1.5/source/shell/shell.cpp#L47-L107)
 and [main loop](../versions/02.09.27.09809_TU1.5/source/main/main.cpp#L135).
 Use the [TU startup replay](m0-retail.md#repeat-the-tu-checks)

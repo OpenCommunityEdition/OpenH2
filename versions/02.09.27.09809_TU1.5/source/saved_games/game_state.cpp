@@ -150,7 +150,10 @@ static s_game_state_globals game_state_globals;
 
 static bool const k_tracked_build = true;
 
+#ifndef OPENH2_NATIVE
+/* port: the allocation log targets the read-only DVD. */
 static FILE *g_game_state_allocation_file = NULL;
+#endif
 
 /* ---------- code */
 
@@ -161,7 +164,14 @@ void game_state_reset_mapping(long game_state_proc_flags)
 
 void game_state_initialize(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: unwind partial startup before returning the failure to the shell. */
+	if (game_state_globals.initialized)
+		return;
+	try
+#else
 	if (!game_state_globals.initialized)
+#endif
 	{
 		crc_new(&game_state_globals.allocation_size_checksum);
 
@@ -176,7 +186,13 @@ void game_state_initialize(void)
 
 #ifdef DEBUG
 		game_state_globals.game_state_backup_address = match_malloc(THIS_FILE, 249, 2 * k_game_state_file_size);
+#ifdef OPENH2_NATIVE
+		/* port: the backup must exist before the game starts using it. */
+		if (!game_state_globals.game_state_backup_address)
+			throw std::bad_alloc();
+#else
 		match_assert(THIS_FILE, 250, game_state_globals.game_state_backup_address);
+#endif
 
 		game_state_globals.last_recent_backup_time = 0;
 		game_state_globals.last_old_backup_time = 0;
@@ -195,11 +211,25 @@ void game_state_initialize(void)
 		g_gamestate_allocation = (c_gamestate_allocation *)game_state_malloc("gamestate allocation", NULL, sizeof(c_gamestate_allocation));
 		game_state_restore_internal(0);
 	}
+#ifdef OPENH2_NATIVE
+	/* port: disposal also releases partially acquired resources. */
+	catch (...)
+	{
+		game_state_dispose();
+		throw;
+	}
+#endif
 }
 
 void game_state_dispose(void)
 {
+#ifdef OPENH2_NATIVE
+	/* port: startup may have acquired the pages without completing both opens. */
+	g_gamestate_allocation = NULL;
+	if (game_state_globals.base_address)
+#else
 	if (game_state_globals.initialized)
+#endif
 	{
 		game_state_free_buffer();
 		game_state_close_file();
@@ -209,6 +239,11 @@ void game_state_dispose(void)
 
 		csmemset(&game_state_globals, 0, sizeof(game_state_globals));
 	}
+#ifdef OPENH2_NATIVE
+	/* port: allocation failure leaves only the initial checksum. */
+	else
+		game_state_globals.allocation_size_checksum = 0;
+#endif
 }
 
 void game_state_initialize_for_new_map(void)
@@ -1179,6 +1214,8 @@ static bool game_state_header_matches(game_state_header const *current_header, g
 
 static void game_state_allocation_record(char const *name, char const *type, long size, bool gpu)
 {
+#ifndef OPENH2_NATIVE
+	/* port: never resolve the DVD log path against the host filesystem. */
 	if (g_game_state_allocation_file == NULL)
 	{
 		g_game_state_allocation_file = fopen("d:\\gamestate.txt", "w");
@@ -1188,6 +1225,7 @@ static void game_state_allocation_record(char const *name, char const *type, lon
 		fprintf(g_game_state_allocation_file, "% 40s% 20s% 10d%s\n", name, type, size, gpu ? "*" : "");
 		fflush(g_game_state_allocation_file);
 	}
+#endif
 }
 
 void game_state_set_revert_time(long game_state_proc_flags)

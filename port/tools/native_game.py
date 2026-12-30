@@ -376,15 +376,31 @@ def tu_profile_io():
     ])
 
 
-def tu_game_state_files():
+def tu_game_state_files(startup=False):
     state = "saved_games/game_state_xbox.cpp"
+    end = "static s_xbox_game_state_globals xbox_game_state_globals;"
+    names = ("game_state_allocate_buffer game_state_free_buffer game_state_create_or_open_file game_state_close_file "
+             "game_state_yield_until_done game_state_idle_save_game_block game_state_terminate_save_game_block")
+    start = "/* ---------- headers */" if startup else "#define THIS_FILE"
+    if not startup:
+        names += " game_state_write_to_file game_state_read_from_file game_state_file_is_valid"
+    return "\n".join([tu_section(state, start, end), *functions(state, names, root=TU_SOURCE), "#undef THIS_FILE"])
+
+
+def tu_game_state_startup():
+    # Keep map callbacks and persistent saves out of the isolated startup link.
+    state = "saved_games/game_state.cpp"
     return "\n".join([
-        tu_section(state, "#define THIS_FILE", "static s_xbox_game_state_globals xbox_game_state_globals;"),
-        *functions(state, "game_state_allocate_buffer game_state_free_buffer game_state_create_or_open_file "
-                   "game_state_close_file game_state_write_to_file game_state_read_from_file game_state_file_is_valid "
-                   "game_state_yield_until_done game_state_idle_save_game_block game_state_terminate_save_game_block",
+        tu_section(state, "/* ---------- headers */", "static s_game_state_globals game_state_globals;"),
+        *functions(state, "game_state_initialize game_state_dispose game_state_malloc game_state_allocation_record "
+                   "c_gamestate_allocation::ALLOCATE c_gamestate_allocation::DEALLOCATE game_state_restore_internal",
                    root=TU_SOURCE),
         "#undef THIS_FILE",
+        # Keep both private counts in the combined test and check that they agree.
+        "#define NUMBER_OF_SAVED_GAME_FILES XBOX_SAVED_GAME_FILE_COUNT",
+        tu_game_state_files(startup=True),
+        "#undef NUMBER_OF_SAVED_GAME_FILES",
+        "static_assert(int(NUMBER_OF_SAVED_GAME_FILES) == int(XBOX_SAVED_GAME_FILE_COUNT));",
     ])
 
 
@@ -604,6 +620,7 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, relea
                     "-c", TU_SOURCE / "cseries/threads_windows.cpp", "-o", directory / "shell_threads.o"], check=True)
     paths.extend([TU_SYSTEM, *TU_STORAGE, "cseries/async.cpp", *TU_FONTS])
     animation = "cache/xbox_animation_cache.cpp"
+    (directory / "tu_state_startup.inc").write_text(tu_game_state_startup(), encoding="utf-8")
     (directory / "tu_cache.inc").write_text("\n".join([
         entry_font_cache(TU_SOURCE),
         tu_section(animation, "/* ---------- headers */", "c_animation_cache_profile g_animation_cache_profile_data;"),
@@ -700,10 +717,11 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, relea
             env["OPENH2_RETAIL_ISO"] = str(Path(os.environ["OPENH2_TEST_ISO"]).resolve())
         result = subprocess.run([restart], env=env, cwd=directory, timeout=20, check=True,
                                 stdout=subprocess.PIPE, text=True)
-        if result.stdout.splitlines() != ["TU system_exit verified"] * 12 + ["TU restart verified"]:
+        if result.stdout.splitlines() != ["TU system_exit verified"] * 16 + ["TU restart verified"]:
             raise ValueError("unexpected TU restart or exit sequence")
         check_copies(Path(env["OPENH2_RETAIL_ISO"]), Path(temp), "_jpn")
     print("Verified TU font selection, duplicate IDs, fallback and utility copies across restart")
+    print("Verified TU game state startup, busy file and allocation recovery and shutdown")
     print("Verified TU voice memory and floating-point state across map modes")
     print("Verified TU worker shutdown and restart after rejection, startup, loop and disposal faults and propagated exception")
 
