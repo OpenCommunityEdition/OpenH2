@@ -5,6 +5,7 @@
 #include "cseries/profile.h"
 #include "saved_games/game_variant.h"
 #include "game/game_engine_util.h"
+#include "interface/user_interface_controller.h"
 #include "saved_games/player_profile.h"
 
 /* ---------- test services */

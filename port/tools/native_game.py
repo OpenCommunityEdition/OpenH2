@@ -382,6 +382,7 @@ def tu_profile_io():
         tu_section(variants, "static s_game_variant_globals game_variant_globals;", "\n"),
         *functions(variants, "game_variants_initialize game_variants_dispose", root=TU_SOURCE),
         *functions("game/players.cpp", "player_appearance_initialize player_appearance_valid", root=TU_SOURCE),
+        *functions("interface/user_interface.cpp", "user_interface_delete_saved_game_file", root=TU_SOURCE),
         tu_section(profiles, "#define THIS_FILE", "static bool player_profile_write(long player_profile_index, "
                    "s_player_profile *profile);"),
         *functions(profiles, "player_profiles_initialize player_profiles_dispose "

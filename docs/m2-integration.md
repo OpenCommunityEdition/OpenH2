@@ -601,9 +601,15 @@ directory and exact dashboard name. The [record reader](../port/src/saved_games/
 verifies the signed profile and its name before either file is removed.
 A failed first write can discard only its own unpublished slot.
 
-The worker test deletes the first of two generated profiles and applies
-`saved_game_file_fixup_index_post_delete` to the second. The second record
-must remain readable at its new index and unchanged on disk after restart.
+The [TU menu caller](../versions/02.09.27.09809_TU1.5/source/interface/user_interface.cpp#L1846-L1866)
+deletes the first of two generated profiles before checking all four controllers.
+The [test](../port/tests/tu_reads.cpp) supplies controller services. Two slots
+are signed out, the second has a default profile and the third has the surviving
+profile. Only the third receives a new index. Its 480 bytes must stay unchanged
+and the same profile must remain readable after restart. A local TU executable
+replay with simulated storage and controller calls confirmed the call order,
+index and profile copy.
+
 An index with a different salt must leave the cache alone. Within a single
 menu, TU reuses indices after deletion and callers must still apply the fixup.
 
