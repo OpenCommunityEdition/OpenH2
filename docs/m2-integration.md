@@ -540,7 +540,7 @@ console saves are outside this test.
 The [local replay](../port/tests/check_tu_profiles.py) also calls the TU
 read callback with a simulated open failure and a failed transfer that
 copies four bytes first. TU reports unknown (4) and corrupt (3) respectively.
-The [original reader](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1094-L1141)
+The [original reader](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1094-L1143)
 leaves those four bytes in the temporary buffer. The desktop reader verifies
 the record before copying any data. In both cases `player_profile_read`
 skips the failed copy and fixes up the existing profile as described above.
@@ -691,7 +691,7 @@ The [disk test](#tu-profile-io-on-disk) links the complete TU queue object
 and runs its metadata updater for saves and renames. Only a virtual
 `U:\<id>\profile` with a twelve-digit hexadecimal directory goes through
 the [desktop profile service](../port/src/saved_games/saved_game_io.cpp).
-The [write callback's file transfer](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1143-L1188)
+The [write callback's file transfer](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1145-L1190)
 publishes the profile and its signature together. The worker checks the
 existing dashboard name using [TU's profile prefix](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2305-L2311)
 without consulting a menu that may have unloaded. A failed transfer returns
