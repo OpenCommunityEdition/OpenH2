@@ -385,9 +385,15 @@ def tu_profile_io():
         *functions(CSERIES, "memmove_guarded", root=TU_SOURCE),
         "#endif", "#undef THIS_FILE",
         tu_file_references(),
+        *functions("game/game_engine_util.cpp", "build_default_game_variant game_engine_variant_is_valid "
+                   "game_engine_variant_validate", root=TU_SOURCE),
+        tu_section(variants, "#define THIS_FILE", "\n"),
         tu_section(variants, "struct s_game_variant_globals\n", "\n};"),
         tu_section(variants, "static s_game_variant_globals game_variant_globals;", "\n"),
-        *functions(variants, "game_variants_initialize game_variants_dispose", root=TU_SOURCE),
+        *functions(variants, "game_variants_initialize game_variants_dispose "
+                   "game_variants_enumerate_available_to_controller game_variant_get "
+                   "game_variant_get_blocking game_variant_get_by_name", root=TU_SOURCE),
+        "#undef THIS_FILE",
         *functions("game/players.cpp", "player_appearance_initialize player_appearance_valid", root=TU_SOURCE),
         *functions("interface/user_interface.cpp", "user_interface_delete_saved_game_file", root=TU_SOURCE),
         tu_section(profiles, "#define THIS_FILE", "static bool player_profile_write(long player_profile_index, "
@@ -402,7 +408,7 @@ def tu_profile_io():
         tu_section(devices, "static s_input_globals input_globals;", "\n"),
         *functions(devices, "input_gamepad_has_memory_unit", root=TU_SOURCE),
         "#undef THIS_FILE",
-        # Keep title and variant I/O out of the isolated menu link.
+        # Keep title I/O and variant creation out of the isolated menu link.
         tu_section(saves, "/* ---------- headers */", "s_saved_game_files_globals g_saved_game_files_globals = { 0 };"),
         tu_section(saves, "c_saved_game_file_initializer::c_saved_game_file_initializer("),
         tu_section(saves, "c_saved_game_file_enumerator::c_saved_game_file_enumerator("),
@@ -759,6 +765,7 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, relea
     ]), encoding="utf-8")
     (directory / "tu_paths.inc").write_text("\n".join([
         tu_file_references(),
+        *functions("saved_games/saved_game_files.cpp", "saved_game_file_get_file_name", root=TU_SOURCE),
         tu_section("tag_files/files.cpp", "#define THIS_FILE", "\n"),
         *functions("tag_files/files.cpp", "file_reference_copy find_files", root=TU_SOURCE),
         "#undef THIS_FILE",

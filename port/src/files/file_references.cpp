@@ -27,7 +27,13 @@ bool file_exists(s_file_reference const *file)
 	if (utility_saved_games_directory(path))
 		return true;
 	if (!SDL_strncasecmp(path, "u:", 2))
+	{
+#ifndef OPENH2_VERIFY_SEP27
+		return player_profile_exists(path) || player_variant_exists(path);
+#else
 		return player_profile_exists(path);
+#endif
+	}
 	s_utility_font *font = utility_font_find(path);
 	return font ? font->present : dvd_find_file(path) != NULL;
 }

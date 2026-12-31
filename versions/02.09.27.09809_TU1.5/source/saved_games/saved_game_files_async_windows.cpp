@@ -1105,10 +1105,12 @@ void saved_game_read_file_async_internal(
 	match_assert(THIS_FILE, 1103, completion);
 
 #ifdef OPENH2_NATIVE
-	/* port: verify a complete desktop profile before copying its settings. */
+	/* port: verify a complete desktop record before copying its settings. */
 	char path[k_maximum_filename_length];
 	if (is_player_profile_path(file_reference_get_fullpath(file, path)))
 		return saved_game_read_profile(path, data, data_size, non_roamable, completion);
+	if (is_player_variant_path(path))
+		return saved_game_read_variant(path, data, data_size, non_roamable, completion);
 #endif
 
 	if (file_open(file, FLAG(_permission_read_bit) | FLAG(_file_open_silent_bit), &error))

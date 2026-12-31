@@ -22,6 +22,8 @@ void player_storage_unmount(void);
 bool player_profile_exists(char const *path);
 bool player_profile_create(char const *path);
 #ifndef OPENH2_VERIFY_SEP27
+bool player_variant_exists(char const *path);
+FILE *player_variant_open(char const *path);
 FILE *player_auxilary_open(char const *path, unsigned long *size);
 xbox::HANDLE player_auxilary_create(char const *path, unsigned long capacity, bool reserve,
 	bool (*verify)(FILE *profile, wchar_t const *name, FILE *previous));
