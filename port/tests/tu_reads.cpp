@@ -1604,6 +1604,17 @@ static void check_variant_image_collision(char const *root)
 {
 	wchar_t const *display = L"Slayer: Test \u03A9";
 	char directory[20];
+	/* Force an ID collision with an orphaned name belonging to a different save. */
+	SDL_srand(42);
+	CHECK(XCreateSaveGame("u:\\", display, CREATE_NEW, 0, directory, sizeof(directory)) == ERROR_SUCCESS);
+	CHECK(XDeleteSaveGame("u:\\", display) == ERROR_SUCCESS);
+	char *dashboard;
+	CHECK(SDL_asprintf(&dashboard, "%s/%.12s.name", root, directory + 3) > 0);
+	wchar_t const other[] = L"Slayer: Other";
+	CHECK(private_file_publish(dashboard, other, sizeof(other), false));
+	SDL_free(dashboard);
+	SDL_srand(42);
+	CHECK(XCreateSaveGame("u:\\", display, CREATE_NEW, 0, directory, sizeof(directory)) == ERROR_ACCESS_DENIED);
 	CHECK(XCreateSaveGame("u:\\", display, CREATE_NEW, 0, directory, sizeof(directory)) == ERROR_SUCCESS);
 	c_static_string<256> full_path(directory);
 	full_path.append("slayer");

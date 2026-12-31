@@ -103,6 +103,14 @@ static char *profile_path(char const *path)
 }
 
 #ifndef OPENH2_VERIFY_SEP27
+static bool save_file_missing(char const *id, char const *leaf)
+{
+	char *path = save_path(id, leaf);
+	bool missing = path && private_file_missing(path);
+	SDL_free(path);
+	return missing;
+}
+
 /* TU probes each file type by name. Only use the engine's canonical
    leaf on disk, even for a case-insensitive match on the player drive. */
 static char const *variant_file_name(char const *path)
@@ -369,9 +377,7 @@ static e_player_save_result publish_saved_game(char const *id, char const *leaf,
 		else
 		{
 			/* A new profile must never inherit a previous campaign. */
-			char *auxilary = save_path(id, "auxilary.bin");
-			written = written && auxilary && private_file_missing(auxilary);
-			SDL_free(auxilary);
+			written = written && save_file_missing(id, "auxilary.bin");
 		}
 #endif
 		char *dashboard = save_path(id, "name");
@@ -706,18 +712,16 @@ DWORD XCreateSaveGame(char const *root, wchar_t const *name, DWORD disposition, 
 	if (disposition == OPEN_EXISTING)
 		return ERROR_FILE_NOT_FOUND;
 
-	/* An interrupted save can leave a record without a dashboard entry.
-	   Never reuse that ID for a different type on the same drive. */
+	/* A partial slot may contain only the dashboard name. Reusing it
+	   would make a new record visible before its first write. */
 	SDL_snprintf(directory, size, "u:\\%08X%04X\\", SDL_rand_bits(), SDL_rand_bits() & 0xFFFF);
 #ifndef OPENH2_VERIFY_SEP27
-	for (long i = _saved_game_file_type_player_profile; i <= k_last_game_variant_saved_game_file_type; i++)
-	{
-		char *record = save_path(directory + 3, saved_game_file_get_file_name((e_saved_game_file_type)i));
-		bool available = record && private_file_missing(record);
-		SDL_free(record);
-		if (!available)
+	char const *id = directory + 3;
+	if (!save_file_missing(id, "name") || !save_file_missing(id, "SaveImage.xbx") || !save_file_missing(id, "auxilary.bin"))
+		return ERROR_ACCESS_DENIED;
+	for (long i = 0; i < k_number_of_saved_game_file_types; i++)
+		if (!save_file_missing(id, saved_game_file_get_file_name((e_saved_game_file_type)i)))
 			return ERROR_ACCESS_DENIED;
-	}
 #endif
 	SDL_strlcpy(new_save.save.szSaveGameDirectory, directory, sizeof(new_save.save.szSaveGameDirectory));
 	SDL_memcpy(new_save.save.szSaveGameName, name, (length + 1) * sizeof(*name));

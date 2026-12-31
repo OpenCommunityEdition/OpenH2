@@ -470,9 +470,11 @@ def check_variant_creation(exe, image, retail=False):
     if not retail:
         with tempfile.TemporaryDirectory() as temp:
             subprocess.run([exe, image, "--profile", temp, "variant-collision"], check=True, timeout=15)
-            occupied, = Path(temp).glob("????????????.*")
-            if not occupied.name.endswith(".SaveImage.xbx") or occupied.read_bytes() != b"busy":
-                raise ValueError("image collision changed a file owned by another save")
+            occupied, = Path(temp).glob("*.SaveImage.xbx")
+            dashboard, = Path(temp).glob("*.name")
+            if (set(Path(temp).glob("????????????.*")) != {occupied, dashboard} or occupied.read_bytes() != b"busy" or
+                    dashboard.read_bytes() != "Slayer: Other\0".encode("utf-16le")):
+                raise ValueError("slot collision changed a file owned by another save")
 
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)

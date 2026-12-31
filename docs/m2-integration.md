@@ -745,8 +745,8 @@ For example, a new Slayer variant has `.slayer`, `.SaveImage.xbx` and
 the unpublished files that the request created.
 
 The [worker checks](../port/tests/check_tu_reads.py) use generated image
-bytes only in the isolated test. They cover a missing image, an occupied
-image path, a failed first write, retry and reopening by name in another
+bytes only in the isolated test. They cover a missing image, an orphaned name,
+an occupied image path, a failed first write, retry and reopening by name in another
 process. With the local disc, the same Slayer creation and restart use the
 verified retail resource. Repeat creation for all seven supported game types
 in the linked menu, including failure and retry on each desktop.
