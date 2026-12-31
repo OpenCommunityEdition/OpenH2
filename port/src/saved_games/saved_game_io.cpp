@@ -133,9 +133,11 @@ static bool same_variant(FILE *input, void const *data, wchar_t const *dashboard
 {
 	s_game_variant previous;
 	s_game_variant const &variant = ((s_variant_record const *)data)->variant;
-	return read_record(input, &previous, sizeof(previous)) && previous.game_engine_index == variant.game_engine_index &&
-		!ustrncmp(previous.name, variant.name, k_game_variant_name_length) &&
-		same_dashboard_name(game_variant_get_file_type(&variant), dashboard, variant.name, k_game_variant_name_length);
+	/* Only an unpublished slot has no previous record. */
+	if (input && (!read_record(input, &previous, sizeof(previous)) || previous.game_engine_index != variant.game_engine_index ||
+		ustrncmp(previous.name, variant.name, k_game_variant_name_length)))
+		return false;
+	return same_dashboard_name(game_variant_get_file_type(&variant), dashboard, variant.name, k_game_variant_name_length);
 }
 
 void c_saved_game_metadata_updater::release_metadata_lock()

@@ -466,6 +466,47 @@ def check_profile_rename(exe, image):
     print("Verified TU profile rename and campaign transfer across restart")
 
 
+def check_variant_creation(exe, image, retail=False):
+    if not retail:
+        with tempfile.TemporaryDirectory() as temp:
+            subprocess.run([exe, image, "--profile", temp, "variant-collision"], check=True, timeout=15)
+            occupied, = Path(temp).glob("????????????.*")
+            if not occupied.name.endswith(".SaveImage.xbx") or occupied.read_bytes() != b"busy":
+                raise ValueError("image collision changed a file owned by another save")
+
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+
+        def run(operation):
+            subprocess.run([exe, image, "--profile", temp, operation], check=True, timeout=15)
+
+        if retail:
+            with image.open("rb") as stream:
+                executable = disc_files(stream, stream.seek(0, 2))[1]["default.xbe"]
+                expected = read_at(stream, executable[0] + 0x444B18, 4096)
+        else:
+            run("variant-missing")
+            if any(root.glob("????????????.*")):
+                raise ValueError("missing variant image left a partial slot")
+            expected = bytes(range(256)) * 16
+        run("variant-retail" if retail else "variant-new")
+        record, = root.glob("*.slayer")
+        name = record.with_suffix(".name")
+        icon = record.with_suffix(".SaveImage.xbx")
+        if set(root.glob("????????????.*")) != {record, name, icon} or icon.read_bytes() != expected:
+            raise ValueError("variant image or rollback differs from the requested slot")
+        if name.read_bytes() != f"Slayer: {NAME}\0".encode("utf-16le"):
+            raise ValueError("unexpected variant dashboard name")
+        key = (root / "preferences.key").read_bytes()
+        data = record.read_bytes()
+        if len(data) != 324 or data[304:] != hmac.digest(key, data[:304], "sha256")[:20]:
+            raise ValueError("incorrect variant record")
+        run("variant-load")
+        if record.read_bytes() != data or icon.read_bytes() != expected:
+            raise ValueError("reopening a variant changed its files")
+        print("Verified TU variant creation, image, failed first write and restart", "retail" if retail else "fixture")
+
+
 def check_variants(exe, image):
     types = (("slayer", "Showdown", 2), ("koth", "King of the Hill", 4), ("race", "Race", 5),
              ("oddball", "Oddball", 3), ("juggernaut", "Juggernaut", 7), ("headhunter", "Headhunter", 6),
@@ -699,6 +740,7 @@ def main(exe):
             stream.truncate(start * SECTOR + size)
         subprocess.run([exe, image, "--variant-image", "changed"], check=True, timeout=15)
         image.write_bytes(slot_fixture())
+        check_variant_creation(exe, image)
         check_variants(exe, image)
         check_profile_io(exe, image)
         check_interrupted_profile(exe, image)
@@ -715,6 +757,7 @@ def main(exe):
                 raise ValueError("Expected the reference retail ISO")
         subprocess.run([exe, image, "--variant-image", "retail"], check=True, timeout=15)
         print("Verified TU game variant image on the retail disc")
+        check_variant_creation(exe, image, retail=True)
         replay()
         check(exe, image, 27)
         check_slots(exe, image, ["ascension", "00a_introduction", "01a_tutorial"], replay_tags)

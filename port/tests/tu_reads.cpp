@@ -724,45 +724,36 @@ bool file_write(s_file_reference *, unsigned long, void const *) { abort(); }
 bool file_read_from_position(s_file_reference *, unsigned long, unsigned long, bool, void *) { abort(); }
 bool file_write_to_position(s_file_reference *, unsigned long, unsigned long, void const *) { abort(); }
 
-/* Observe TU writes in memory until variant files have a desktop owner. */
+/* Only the generated creation fixture supplies substitute image bytes.
+   The mounted disc checks always use the production resource reader. */
+static bool generated_image;
 static byte const *expected_image;
 static long image_operations;
 
-static bool image_create(s_file_reference *file)
+static bool image_read(byte (&image)[k_metadata_image_size])
 {
-	char path[k_maximum_filename_length];
-	CHECK(expected_image && image_operations++ == 0);
-	CHECK(!SDL_strcmp(file_reference_get_fullpath(file, path), "u:\\000000000001\\SaveImage.xbx"));
+	if (!generated_image)
+		return read_game_variant_metadata_image(image);
+	for (long i = 0; i < k_metadata_image_size; i++)
+		image[i] = (byte)i;
 	return true;
 }
 
-static bool image_open(s_file_reference *, unsigned long flags, unsigned long *)
+static bool image_write(char const *path, e_saved_game_file_type type, byte const (&image)[k_metadata_image_size])
 {
-	CHECK(image_operations++ == 1 && flags == FLAG(_permission_write_bit));
+	image_operations++;
+	if (!expected_image)
+		return write_game_variant_metadata_image(path, type, image);
+	CHECK(image_operations == 1 && !SDL_strcmp(path, "u:\\000000000001\\SaveImage.xbx"));
+	CHECK(!SDL_memcmp(image, expected_image, sizeof(image)));
 	return true;
 }
 
-static bool image_write(s_file_reference *, unsigned long count, void const *data)
-{
-	CHECK(image_operations++ == 2 && count == k_metadata_image_size && !SDL_memcmp(data, expected_image, count));
-	return true;
-}
-
-static bool image_close(s_file_reference *)
-{
-	CHECK(image_operations++ == 3);
-	return true;
-}
-
-#define file_create image_create
-#define file_open image_open
-#define file_write image_write
-#define file_close image_close
+#define read_game_variant_metadata_image image_read
+#define write_game_variant_metadata_image image_write
 #include "tu_metadata.inc"
-#undef file_close
-#undef file_write
-#undef file_open
-#undef file_create
+#undef write_game_variant_metadata_image
+#undef read_game_variant_metadata_image
 
 static void check_variant_image(char const *source)
 {
@@ -791,7 +782,7 @@ static void check_variant_image(char const *source)
 		expected_image = variant && found ? image : NULL;
 		image_operations = 0;
 		CHECK(saved_game_create_metadata_image("u:\\000000000001\\", type) == (!variant || found));
-		CHECK(image_operations == (expected_image ? 4 : 0));
+		CHECK(image_operations == (expected_image ? 1 : 0));
 	}
 	expected_image = NULL;
 }
@@ -1609,6 +1600,67 @@ static void check_variants(char const *operation)
 	physical_memory_stage_pop(_memory_stage_map_configuration);
 }
 
+static void check_variant_image_collision(char const *root)
+{
+	wchar_t const *display = L"Slayer: Test \u03A9";
+	char directory[20];
+	CHECK(XCreateSaveGame("u:\\", display, CREATE_NEW, 0, directory, sizeof(directory)) == ERROR_SUCCESS);
+	c_static_string<256> full_path(directory);
+	full_path.append("slayer");
+	s_file_reference file;
+	CHECK(file_reference_create_from_path(&file, full_path, false) && file_create(&file));
+	CHECK(!saved_game_create_metadata_image(directory, _saved_game_file_type_game_variant_ctf));
+	char *occupied;
+	CHECK(SDL_asprintf(&occupied, "%s/%.12s.SaveImage.xbx", root, directory + 3) > 0);
+	CHECK(private_file_publish(occupied, "busy", 4, false));
+	SDL_free(occupied);
+	CHECK(!saved_game_create_metadata_image(directory, _saved_game_file_type_game_variant_slayer));
+	CHECK(XDeleteSaveGame("u:\\", display) == ERROR_SUCCESS);
+}
+
+static void check_variant_creation(char const *path, char const *operation)
+{
+	bool collision = !SDL_strcmp(operation, "variant-collision");
+	generated_image = collision || !SDL_strcmp(operation, "variant-new");
+	physical_memory_stage_push(_memory_stage_map_configuration);
+	saved_game_files_memory_initialize(_map_memory_configuration_multiplayer);
+	saved_game_files_initialize_from_main_menu(1);
+	saved_game_files_make_up_to_date();
+	allow_sound_idle = true;
+	wchar_t name[] = L"Test \u03A9";
+	long index = NONE;
+	if (collision)
+		check_variant_image_collision(path);
+	else if (!SDL_strcmp(operation, "variant-missing"))
+	{
+		CHECK(game_variant_new(_controller0, _saved_game_file_type_game_variant_slayer, name) == NONE);
+		CHECK(!game_variant_get_by_name(name, NULL, &index));
+	}
+	else
+	{
+		if (SDL_strcmp(operation, "variant-load"))
+		{
+			/* Fail the first transfer after the image has been written. */
+			expected_storage_error = "failed to open newly created variant";
+			CHECK(game_variant_new(_controller0, _saved_game_file_type_game_variant_slayer, name) == NONE);
+			CHECK(!expected_storage_error && !game_variant_get_by_name(name, NULL, &index));
+			CHECK(preferences_key_initialize());
+			index = game_variant_new(_controller0, _saved_game_file_type_game_variant_slayer, name);
+			CHECK(index != NONE && saved_game_files_get_last_error() == _saved_game_file_error_none);
+		}
+		s_game_variant variant = {};
+		long found;
+		CHECK(game_variant_get_by_name(name, &variant, &found));
+		CHECK(!SDL_strcmp(operation, "variant-load") || found == index);
+		CHECK(variant.game_engine_index == _game_engine_type_slayer && !ustricmp(variant.name, name));
+		CHECK(!TEST_FLAG(variant.flags, _game_variant_built_in_bit));
+	}
+	generated_image = false;
+	allow_sound_idle = false;
+	saved_game_files_memory_dispose();
+	physical_memory_stage_pop(_memory_stage_map_configuration);
+}
+
 static void check_profile(char const *path, char const *operation)
 {
 	CHECK(player_storage_mount(path));
@@ -1617,14 +1669,15 @@ static void check_profile(char const *path, char const *operation)
 	bool lookup = !SDL_strncmp(operation, "select", 6);
 	bool deleting = !SDL_strncmp(operation, "delete-", 7);
 	bool variants = !SDL_strncmp(operation, "variants-", 9);
-	if (!create)
+	bool creation = !SDL_strncmp(operation, "variant-", 8);
+	if (!create && (!creation || !SDL_strcmp(operation, "variant-load")))
 	{
 		CHECK(preferences_key_initialize());
 		check_saved_game_checksum();
 	}
 
 	s_player_profile expected = {};
-	if (save || lookup || deleting || variants || check_profile_record(path, operation, expected))
+	if (save || lookup || deleting || variants || creation || check_profile_record(path, operation, expected))
 	{
 		/* input_initialize makes the hard drive available before polling devices. */
 		SET_FLAG(input_globals.memory_unit_flags, _memory_unit_hard_drive, true);
@@ -1632,7 +1685,9 @@ static void check_profile(char const *path, char const *operation)
 		physical_memory_stage_push(_memory_stage_game_initialize);
 		saved_game_files_initialize();
 
-		if (variants)
+		if (creation)
+			check_variant_creation(path, operation);
+		else if (variants)
 			check_variants(operation);
 		else if (deleting)
 			check_profile_delete(operation);
