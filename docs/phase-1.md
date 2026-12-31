@@ -38,8 +38,8 @@ NV2A draws and render targets remain in M2.9.
 | Day 25 · stretch | Interactive menu with sound and independent controls |
 | Day 30 · stretch | First player control in a campaign mission |
 | Day 60 · engineering target | [M6 stock Xbox parity sign-off](#m6-release-rehearsal) on Windows and Linux x86 |
-| After M6 | [M7](#m7-essential-desktop-enhancements) completes MCC, Vista and desktop options in that order |
-| After M7 | [M8](#m8-android-arm64) completes Android ARM64 and verifies all nine platform and data source combinations before [publication](#publication) |
+| After M6 | [M7](#m7-essential-desktop-enhancements) completes MCC, Vista, simultaneous installations and desktop enhancements in order |
+| After M7 | [M8](#m8-android-arm64) completes Android ARM64 and verifies all 21 [platform and installation combinations](#installation-matrix) before [publication](#publication) |
 
 Day 1 is the start of M0. The targets assume continuous work. Reforecast after M2 and at each
 review using measured progress on the game link, rendering, audio, physics and live services.
@@ -49,11 +49,12 @@ All builds stay internal until the [release gates](#public-release-decision) pas
 
 ## Day-one player experience
 
-**Bring your own game.** Each package must run with any one of the original Xbox retail ISO,
-local Halo 2 data from The Master Chief Collection (MCC) or a local Halo 2 for Windows Vista
-installation. Explain this before download. Follow OpenCE's first-run flow in the executable.
+**Bring your own game.** Support the original Xbox retail ISO, local Halo 2 data from
+The Master Chief Collection (MCC) and Halo 2 for Windows Vista individually and together.
+Explain this before download. Follow OpenCE's first-run flow in the executable.
 Reuse verified local data or a remembered source. If neither is usable, prompt for the
-Xbox ISO, validate it read-only and remember a successful choice. Let players retry a bad
+Xbox ISO through M6. Extend the picker to all supported sources in M7. Validate selections
+read-only and remember successful choices. Let players retry a bad
 selection or cancel cleanly. Keep any extracted files in private local storage. Isolate [map
 copies](m2-file-reads.md#threaded-map-copies) from the installation. Never bundle or download
 the game files.
@@ -72,7 +73,8 @@ service. Offline and System Link play require no account, internet or API.
 | Play across machines | Play over System Link without internet access. Play online through Blam-Network, including mixed-platform groups and [16-player sessions](../versions/02.09.27.09809_TU1.5/source/game/game.h) where allowed. |
 | Find friends and stay together | Use the original menus for sign-in, guests, friends, recent players, presence, invitations, parties, clans, messages, voice, privacy and feedback. Keep the party together between games where Xbox does. |
 | Compete and track results | Use Quickmatch, Optimatch, custom lobbies, ranked, unranked and clan playlists. See correct results, ranks, leaderboards and service notices after restarting. |
-| Configure desktop play | Use the [M7 options](#m7-essential-desktop-enhancements) or retain the verified Xbox presentation and default controls. |
+| Choose content | Browse one [map catalogue](#m73-simultaneous-installations-and-custom-maps) across enabled installations, including compatible custom maps. Keep the same profiles, settings and Blam-Network identity. |
+| Configure desktop play | Use [in-game settings](#m74-ui-extensions-and-desktop-options) or `config.toml`, or retain the verified Xbox presentation and default controls. |
 
 Track later title updates and map packs separately from launch content. Verify the original
 content and update flows without redistributing assets.
@@ -118,7 +120,7 @@ Budget M7 and M8 separately after stock sign-off.
 | M4 · First playable mission | Compare one complete mission on both desktops and emulated TU Debug where supported. Include combat, driving, scripts, a BSP transition, death, checkpoint restore and return to menu. | Record repeatable inputs, timing and captures. Verify tick order after optimisation. |
 | M5 · Full coverage | Complete the campaign and all multiplayer cases in the [matrix](#parity-review). Run solo and co-op, local multiplayer, System Link and online coverage concurrently where independent. | Resource lifetime, shared paths and distinct regression cases. |
 | [M6 · Stock parity](#m6-release-rehearsal) | Close every M0–M6 case on clean desktop packages and rehearse release. Freeze the verified stock baseline. | Combined diff, fixes, distribution and service recovery. |
-| [M7 · Desktop completion](#m7-essential-desktop-enhancements) | Pass all three sources independently on both desktops, then verify stock and enhanced modes. | Conversion boundaries and unchanged simulation. |
+| [M7 · Desktop completion](#m7-essential-desktop-enhancements) | Pass all seven installation combinations on both desktops, then verify stock and enhanced modes. | Conversion boundaries and unchanged simulation. |
 | [M8 · Android and final verification](#m8-android-arm64) | Complete the physical device checks and repeat release verification on all three platforms. | Guest layout, lifecycle, mixed peers and exact packages. |
 
 ### M2 work packages
@@ -193,6 +195,25 @@ select PAL50.
    linked menu, mission and multiplayer checks in M3–M5. Freeze the stock traces
    in M6 before adding [interpolated frames](#m7-frame-presentation).
 
+### Stock menu and loading screen
+
+Keep the TU 1.5 Debug menu and its semantics as the 1:1 reference for every installation.
+Use the retail ISO alone through M6. Keep captures and game resources local.
+
+| Stage | Required evidence |
+| --- | --- |
+| M2 | Trace [menu actions](../versions/02.09.27.09809_TU1.5/source/interface/screens/screen_main_menu.cpp#L107) and [widget setup](../versions/02.09.27.09809_TU1.5/source/interface/user_interface_widget_window.cpp#L227). Preserve screen definitions, resource ownership, input dispatch and teardown. |
+| M3 | Compare startup media, the interactive menu and animated loading screen. Check layout, fonts, colours, localisation, prompts, highlights, backgrounds, transitions, sounds, music and timing. Replay navigation, focus, back, selection memory, dialogs and attract mode with each input method. |
+| M4 | Follow campaign selection through loading, failure, retry, checkpoint restore and return to menu. Check progress and audio on short and long loads without artificial delays. |
+| M5 | Repeat through split-screen sign-in, guests, System Link, Xbox Live flows via Blam-Network, matchmaking, lobbies, map changes, disconnect and return. Verify player ownership, errors and recovery. |
+| M6 onward | Freeze the stock inputs, state transitions, frame and audio comparisons. Keep a permanent automated run with all OpenH2 UI changes disabled and stock content selected. Repeat on every supported installation combination and after UI changes. Keep security checks and required services active. |
+
+Preserve [loading progress](../versions/02.09.27.09809_TU1.5/source/interface/screens/screen_loading_progress.cpp#L60),
+the [animated draw](../versions/02.09.27.09809_TU1.5/source/rasterizer/xbox/rasterizer_xbox_fog.cpp#L1194)
+and [music transitions](../versions/02.09.27.09809_TU1.5/source/interface/user_interface_main_menu_music.cpp#L156).
+Compare the background, sweep, spinners, logos, ticker and fades at equivalent progress
+and elapsed time. Verify actual rendering and playback alongside automated comparisons.
+
 ## Security throughout Phase 1
 
 Keep the TU 1.5 Debug engine in C++. Preserve its 32-bit guest ABI and all four Xbox
@@ -219,8 +240,8 @@ They run alongside the existing milestones. A schedule target cannot waive a che
 | M3 and M4 | Verify resource loading, audio, rendering, scripts, animation and physics through the menu and mission. Confirm normal play after a rejected load. |
 | M5 | Verify [multiplayer safety](#live-multiplayer-safety) with modified clients and hosts in System Link and online play. Check peer and service authority, session changes and recovery. |
 | M6 | Complete S5 for both stock desktop packages in the release rehearsal. |
-| M7 | Repeat for each data reader, conversion, source transition and desktop option. |
-| M8 | Verify guest address translation, permissions and lifecycle on ARM64 hardware. Repeat S5 on the final packages for all nine platform and data combinations. |
+| M7 | Repeat for each data reader, conversion, source transition, custom map path, UI change and desktop option. |
+| M8 | Verify guest address translation, permissions and lifecycle on ARM64 hardware. Repeat S5 on the final packages for all 21 [platform and installation combinations](#installation-matrix). |
 
 ### Incremental use of safe Rust
 
@@ -564,15 +585,26 @@ test and results. Keep M0 and M1 reviews as historical records. For each case an
 record source, owner, status, first difference and next test. Use **untested**, **blocked**,
 **different** or **verified**. A single successful test cannot clear a whole combination.
 
-| Full game parity | Xbox retail ISO | MCC | Vista |
-| --- | --- | --- | --- |
-| Windows x86 | Blocked · [game link](m2-integration.md#native-game-target) | Untested · M7 | Untested · M7 |
-| Linux x86 | Blocked · [game link](m2-integration.md#native-game-target) and retail testing | Untested · M7 | Untested · M7 |
-| Android ARM64 | Untested · M8 | Untested · M8 | Untested · M8 |
+### Installation matrix
+
+Track each cell separately. The primary column gives the default when the player has
+no saved preference. Test each enabled source as primary as well.
+
+| Enabled sources | Primary | Windows x86 | Linux x86 | Android ARM64 |
+| --- | --- | --- | --- | --- |
+| Xbox retail ISO | Xbox | Blocked · [game link](m2-integration.md#native-game-target) | Blocked · [game link](m2-integration.md#native-game-target) and retail testing | Untested · M8 |
+| MCC | MCC | Untested · M7.1 | Untested · M7.1 | Untested · M8 |
+| Vista | Vista | Untested · M7.2 | Untested · M7.2 | Untested · M8 |
+| Xbox + MCC | Xbox | Untested · M7.3 | Untested · M7.3 | Untested · M8 |
+| Xbox + Vista | Xbox | Untested · M7.3 | Untested · M7.3 | Untested · M8 |
+| MCC + Vista | MCC | Untested · M7.3 | Untested · M7.3 | Untested · M8 |
+| Xbox + MCC + Vista | Xbox | Untested · M7.3 | Untested · M7.3 | Untested · M8 |
+
+### Evidence per combination
 
 | Area | Evidence required |
 | --- | --- |
-| Startup, UI and storage | First run and restart, all front-end and pause flows, languages, fonts, subtitles, display modes, profile and variant persistence, storage selection, missing data, failed saves and recovery. |
+| Startup, UI and storage | First run and restart, [stock UI and loading](#stock-menu-and-loading-screen), all front-end and pause flows, languages, fonts, subtitles, display modes, profile and variant persistence, storage selection, missing data, failed saves and recovery. |
 | Campaign and simulation | Full solo and supported co-op runs. Exercise difficulties, AI, weapons, damage, animation, physics, scripts, cinematics, checkpoints, death, revert, mission transitions, credits and return to menu. Compare tick state and event order. |
 | Local multiplayer | All maps, game types, options, player counts and team layouts. Verify joining, spawning, scoring, respawn, round transitions, results, rematches and profile ownership. |
 | Graphics | Compare moving and still views of HUD, models, BSPs, lightmaps, dynamic lights, shadows, decals, particles, transparency, fog, water, camouflage, exposure and screen effects. Include each supported aspect and split-screen layout. |
@@ -623,33 +655,89 @@ reference change independently before accepting new results.
 
 ### M7 essential desktop enhancements
 
-Start only after M6 sign-off. Verify **MCC first, then Vista**, independently on both
-desktops with empty caches and both other sources absent. Extend the source picker to cover
-the MCC Halo 2 install folder, a Vista ISO and existing Vista or Project Cartographer installs.
-Check each layout independently. Inventory maps, shared resources,
-UI, audio, cinematics and executable data. Keep each reader and conversion separate from the
-Xbox path. Share decoding only where layouts, references and results agree. Isolate caches
-and switch in both directions. Repeat M6 for each source, including mixed-source System Link
-and online play. Resolve every gap before adding options.
+Start only after M6 sign-off. Complete each step on both desktops before the next.
+For each new source, start with empty caches and both other sources absent. Inventory
+maps, shared resources, UI definitions, strings, fonts, artwork, audio, cinematics and
+executable data. Keep each reader and conversion separate from the Xbox path. Share
+decoding only where layouts, references and results agree. Repeat M6 for each source,
+including mixed-source System Link and online play on separate machines.
 
-**Desktop options come last.** Leave retail assets and original menus intact. No menu tag
-injection. Default to the verified stock behaviour.
+Resolve the resources required by the [original TU UI](#stock-menu-and-loading-screen)
+from the player's own data. Convert incompatible representations into isolated local
+caches. An installation's `mainmenu.map` must never dictate a different menu or navigation
+flow. Equivalent resources in MCC and Vista remain unverified. Missing required assets
+or behaviour block sign-off for that source. Never require a second installation.
+
+#### M7.1 MCC
+
+Add the MCC Halo 2 install folder to the picker. Verify the whole game, menu and loading
+sequence with MCC alone. Switch between MCC and the Xbox ISO in both directions and
+recheck the independent retail reader.
+
+#### M7.2 Vista
+
+Repeat independently for a Vista ISO, an existing Vista installation and a Project
+Cartographer installation. Verify each layout and both directions of source switching.
+Keep TU Debug authoritative regardless of the installed executable.
+
+#### M7.3 Simultaneous installations and custom maps
+
+Enable any [combination](#installation-matrix). Remember the player's preferred primary
+source for the menu, fonts, startup media and common presentation. Default to Xbox,
+then MCC, then Vista. Keep the same menu when returning from another source's map.
+Allow a rescan and selection of compatible maps without restarting. If the selected
+source disappears, report it and allow reselection without changing saves.
+
+- Build one catalogue through the original [level system](../versions/02.09.27.09809_TU1.5/source/main/levels.cpp#L172)
+  and [map selection](../versions/02.09.27.09809_TU1.5/source/interface/screens/screen_custom_game_map_select.cpp#L42).
+  Discover stock and compatible custom maps from each enabled source. Validate formats,
+  scripts, metadata, previews, dependencies and engine requirements. Explain unsupported
+  content. A modded map must never replace the stock menu.
+- Collapse only verified equivalent copies, preferring the primary then the default
+  order. Keep distinct variants selectable even with identical names. Test ID collisions,
+  original limits and stable selection after rescans. Keep campaign progress and
+  checkpoints tied to compatible content across source changes.
+- Bind each load to the map's installation, shared files and cache through unload.
+  Exercise interrupted conversions, stale caches, removal, failed loads, retry and
+  switching in both directions. Verify unchanged installations and no stale references.
+- Repeat the full parity review for every combination on both desktops. Verify gameplay
+  content and simulation agreement across sources in both host directions on System Link
+  and Blam-Network. Reject incompatible content before play, even when names or IDs match.
+
+#### M7.4 UI extensions and desktop options
+
+Resolve all earlier gaps first. Use [native C++ definitions](../CODINGSTANDARDS.md#menus-and-game-data)
+with the original TU widgets. First test a new submenu, an existing screen change
+and a localised rename without injection. Keep stock defaults. Document each
+intentional departure, its owner, activation, rollback and tests.
+
+| Change | Example and constraint |
+| --- | --- |
+| Extension | Add Video Settings or a matchmaking population display. Reuse original navigation, prompts, styling, animations and sound. |
+| Override | Change a displayed label or widget action while preserving internal identifiers and the original route in stock mode. |
+| Replacement | Replace an individual screen only when smaller changes cannot meet the requirement. Preserve its callers, return path and original implementation. |
+
+Keep Blam-Network behind the original service flows. UI changes confer no authority
+to alter ranking, matchmaking, simulation or network admission. Prefer existing
+interfaces, programmatic definitions and resource conversion. Runtime tag injection
+requires [explicit team approval](../AGENTS.md#systemic-fixes-and-map-compatibility)
+as a last resort. Never patch game files.
 
 | Area | Implement and verify on Windows and Linux x86 |
 | --- | --- |
 | [Frame presentation](#m7-frame-presentation) | Add interpolation, configurable FPS caps and uncapped rendering. Keep simulation, physics, input, audio and network timing unchanged. |
 | Display | Support native widescreen and ultrawide beyond the original display modes. Check projection, culling, HUD, scopes, cinematics, split-screen views and menu hitboxes. |
 | Controls | Add per-player controller, keyboard and mouse rebinding and mouse settings. Verify dual wielding, zoom, device changes, persistence and restoring defaults. Keep desktop settings separate from Xbox profiles. |
-| Configuration | Expose the options through `config.toml`. If a launcher is included, use the same settings and validation and allow direct game startup. Verify missing and invalid settings recover safely. |
+| Configuration | Integrate in-game controls for video, input, enhancements and installation management backed by `config.toml`. Share settings and validation with any optional launcher. Allow direct game startup. Verify persistence in both directions and safe recovery from missing or invalid settings. |
 
 Test options independently and together. Document settings and rebuild both packages. With
 options off, repeat the full matrix against TU Debug and M6. With options on, verify intended
 differences and identical gameplay for identical inputs. Repeat all five comparisons and the
-rehearsal on both exact candidates with all three sources before M8.
+rehearsal on both exact candidates across all seven installation combinations before M8.
 
 #### M7 frame presentation
 
-Begin after M6 sign-off and the MCC and Vista checks above. Work through the
+Begin in M7.4 after M7.1–M7.3 pass. Work through the
 following steps in order on both desktops. At each step, replay the same Xbox
 frame with zero, one and several extra desktop frames. **Game state must match
 stock at the next Xbox frame and every completed tick** for identical inputs
@@ -736,13 +824,14 @@ lifetimes and round trips with host memory above 4 GiB.
 | Area | Required evidence |
 | --- | --- |
 | Engine and ABI | Use TU 1.5 Debug for code and behaviour. Check guest sizes, offsets and packing. Audit pointer casts, calling conventions and x86 assembly. Compare arithmetic, checksums, Havok and the 30 ticks/s simulation with the verified desktop runs across display refresh rates. |
-| Data and lifecycle | Select a player-supplied ISO or local MCC or Vista game data. Test each alone. Verify read-only access, permissions, cache isolation, saves, low storage, interrupted map copies, process death and restart. |
+| Data and lifecycle | Test all seven installation combinations, including custom maps. Verify read-only access, permissions, cache isolation, saves, low storage, interrupted map copies, process death and restart. |
+| UI | Repeat stock menu and loading comparisons and test native extensions on device. Check settings, selection and focus after suspension and surface recreation. |
 | Devices | Verify SDL3, Vulkan surface recreation, MCPX spatial audio and voice, input and split-screen. Test suspend, resume, focus, device changes, sustained performance and thermal throttling. |
 | Multiplayer | Verify System Link, matchmaking, social features and voice with Android, Windows and Linux peers. Swap host roles and compare simulation and results before and after interruptions. |
 
 Repeat the [parity review](#parity-review), all five comparisons and the [release
-rehearsal](#m6-release-rehearsal) on the final packages. Verify every combination of the
-three platforms and three game data sources. Check for game files in each package and update.
+rehearsal](#m6-release-rehearsal) on the final packages. Verify all 21 cells in the
+[installation matrix](#installation-matrix). Check for game files in each package and update.
 Record device and OS coverage, failures and skipped tests. Any unverified combination blocks
 publication.
 

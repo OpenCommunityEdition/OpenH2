@@ -35,12 +35,13 @@ toolchain, file structure, supported data formats or network protocol.
   Support native mouse and keyboard alongside controllers.
 - Finish every M0–M6 parity check and the [release rehearsal](docs/phase-1.md#m6-release-rehearsal)
   on both desktops before starting [desktop enhancements](docs/phase-1.md#m7-essential-desktop-enhancements).
-  In M7 support player-supplied MCC data first, then Vista, then desktop
-  options. Verify each source independently against TU 1.5 Debug.
-  Keep desktop settings outside the original menus. Do not inject menu tags.
+  Verify MCC alone in M7.1, Vista alone in M7.2 and simultaneous sources
+  and compatible custom maps in M7.3. Add UI extensions and desktop options
+  only in M7.4. Keep the retail ISO path independent throughout.
 - Start [Android ARM64](docs/phase-1.md#m8-android-arm64) only after M7
   passes. Keep 32-bit guest addresses separate from 64-bit host pointers.
-  Require all three sources on all three platforms before publication.
+  Require all [seven installation combinations](docs/phase-1.md#installation-matrix)
+  on each of the three platforms before publication.
 
 ## Native security
 
@@ -146,6 +147,21 @@ differs from what the game expects.
   for another format is requested, isolate its interpretation and extra
   storage in its own module. Check transitions in both directions.
 
+### Menus and game data
+
+- Preserve the [TU menu and loading screen](docs/phase-1.md#stock-menu-and-loading-screen)
+  across sources. Keep a permanent stock UI regression run with all UI
+  extensions off. Never disable safety checks or change online authority
+  to reproduce the original presentation.
+- Follow the [UI and catalogue rules](CODINGSTANDARDS.md#menus-and-game-data).
+  Extend the original widgets in native C++. Document and test each
+  extension, override or replacement separately. Use one settings service
+  backed by `config.toml` for in-game options and any optional launcher.
+- Keep player installations read-only. Resolve menu resources from the
+  selected primary installation and each map's dependencies from its own
+  installation. Keep conversion and caches isolated. Never bundle game data
+  or let another installation conceal a missing required resource.
+
 ### Changes to shared code
 
 These rules cover decompiled game code and shared port code. Establish
@@ -165,8 +181,10 @@ how to check it.
 ## Systemic fixes and map compatibility
 
 - **Tag injection requires explicit approval from the development team.**
-  Before implementing it, explain why the normal loading and resource
-  paths cannot handle the case and what the change would affect.
+  Treat runtime injection as a last resort. Before requesting approval,
+  show why normal loading, native definitions and resource conversion
+  cannot handle the case. Document scope, risks, cleanup and regression
+  tests. Approval never permits modifying a player's game files.
 - Check whether the engine is interpreting authored data correctly.
   If a shader has the wrong authored flag and the engine honours it,
   report the content issue. If the port misreads the flag, fix the reader

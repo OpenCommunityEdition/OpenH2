@@ -45,6 +45,37 @@ which operation first produced the wrong value.
   ticks independently of rendered frames. Measure any difference before
   changing tolerances or compiler options.
 
+### Menus and game data
+
+Follow the [stock UI checks](docs/phase-1.md#stock-menu-and-loading-screen)
+and [M7 sequence](docs/phase-1.md#m7-essential-desktop-enhancements).
+
+- Trace TU screen selection, widget setup and disposal. Keep screen IDs,
+  string IDs, event handling and focus order intact in stock mode. Localise
+  display overrides without renaming engine symbols. Keep native C++ widget
+  definitions and callbacks in their owning port module. Release callbacks
+  before destroying their targets or unloading resources.
+- Prefer an extension, then a narrow override. Justify replacing a screen
+  when neither suffices. Retain its original path and test both paths,
+  including back, cancel, failed entry and re-entry. Route actions through
+  the owning service. A menu change cannot alter gameplay, matchmaking
+  rules, ranking or admission. Follow the [injection rule](AGENTS.md#systemic-fixes-and-map-compatibility).
+- Use the same defaults, validation and persistence for native in-game
+  settings, `config.toml` and any launcher. Keep desktop settings separate
+  from Xbox profiles. Test apply, cancel, reset, restart and failed writes.
+  Preserve the last good configuration on failure.
+- Validate untrusted map metadata, references, previews and converted
+  resources before publishing catalogue entries. Track installation,
+  content identity and conversion version through reads and cache lookup.
+  Invalidate stale entries on changes. Keep shared resources with their
+  source until all users finish. Test cancellation, removal and retry
+  without publishing partial state or reusing another source's cache.
+- Exercise equivalent copies, same-name variants and conflicting IDs.
+  Preserve TU limits and save layouts. Keep extra identity data in the
+  port. Verify selection, load, play, checkpoint restore where supported
+  and return to menu separately. Reject incompatible saves and peers
+  before applying state.
+
 ## Evidence and unsupported data
 
 - Use [TU 1.5 Debug](docs/phase-1.md#establish-the-reference) for native
