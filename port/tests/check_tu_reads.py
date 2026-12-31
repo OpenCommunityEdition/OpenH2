@@ -466,6 +466,42 @@ def check_profile_rename(exe, image):
     print("Verified TU profile rename and campaign transfer across restart")
 
 
+def check_variant_reads(exe, image):
+    types = (("slayer", "Showdown", 2), ("koth", "King of the Hill", 4), ("race", "Race", 5),
+             ("oddball", "Oddball", 3), ("juggernaut", "Juggernaut", 7), ("headhunter", "Headhunter", 6),
+             ("ctf", "Capture the Flag", 1), ("assault", "Assault", 9), ("territories", "Territories", 8))
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+
+        def run(operation):
+            subprocess.run([exe, image, "--profile", temp, operation], check=True, timeout=15)
+
+        run("create")
+        key = (root / "preferences.key").read_bytes()
+        # Share a display name with the profile. Slayer uses the German dashboard prefix.
+        for index, (suffix, prefix, engine) in enumerate(types, 1):
+            slot = root / f"{index:012X}"
+            slot.with_suffix(".name").write_bytes(f"{prefix}: {NAME}\0".encode("utf-16le"))
+            data = bytearray(304)
+            struct.pack_into("<64sI8xI", data, 4, NAME.encode("utf-16le"), engine, index)
+            slot.with_suffix("." + suffix).write_bytes(data + hmac.digest(key, data, "sha256")[:20])
+        run("variants-read")
+        slayer = root / "000000000001.slayer"
+        record = slayer.read_bytes()
+        for damaged in (record[:-1], record + b"\0", bytes(304) + record[304:]):
+            slayer.write_bytes(damaged)
+            run("variants-corrupt")
+            if slayer.read_bytes() != damaged:
+                raise ValueError("variant read modified the damaged record")
+        invalid = bytearray(record[:-20])
+        struct.pack_into("<i", invalid, 76, -1)  # Invalid round setting, valid transfer.
+        slayer.write_bytes(invalid + hmac.digest(key, invalid, "sha256")[:20])
+        run("variants-invalid")
+        slayer.write_bytes(record)
+        run("variants-read")
+        print("Verified TU variant discovery and queued reads across all nine file types")
+
+
 def check_profile_io(exe, image):
     check_profile_rename(exe, image)
     with tempfile.TemporaryDirectory() as temp:
@@ -620,6 +656,7 @@ def main(exe):
             stream.truncate(start * SECTOR + size)
         subprocess.run([exe, image, "--variant-image", "changed"], check=True, timeout=15)
         image.write_bytes(slot_fixture())
+        check_variant_reads(exe, image)
         check_profile_io(exe, image)
         check_interrupted_profile(exe, image)
         check_preferences(exe, image)

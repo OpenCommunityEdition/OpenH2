@@ -100,6 +100,24 @@ static char *profile_path(char const *path)
 	return is_player_profile_path(path) ? save_path(path + 3, "profile") : NULL;
 }
 
+#ifndef OPENH2_VERIFY_SEP27
+/* TU probes each file type by name. Only use the engine's canonical
+   leaf on disk, even for a case-insensitive match on the player drive. */
+static char const *variant_file_name(char const *path)
+{
+	if (!path || SDL_strncasecmp(path, "u:\\", 3) || SDL_strlen(path + 3) <= k_id_length ||
+		path[3 + k_id_length] != '\\' || !valid_id(path + 3))
+		return NULL;
+	for (long i = k_first_game_variant_saved_game_file_type; i <= k_last_game_variant_saved_game_file_type; i++)
+	{
+		char const *name = saved_game_file_get_file_name((e_saved_game_file_type)i);
+		if (!SDL_strcasecmp(path + 3 + k_id_length + 1, name))
+			return name;
+	}
+	return NULL;
+}
+#endif
+
 static bool valid_dashboard_name(wchar_t const *name, size_t bytes)
 {
 	if (bytes < 2 * sizeof(*name) || bytes % sizeof(*name))
@@ -429,6 +447,29 @@ bool player_profile_exists(char const *path)
 }
 
 #ifndef OPENH2_VERIFY_SEP27
+bool player_variant_exists(char const *path)
+{
+	char const *leaf = variant_file_name(path);
+	char *name = leaf ? save_path(path + 3, leaf) : NULL;
+	bool exists = name && private_file_exists(name);
+	SDL_free(name);
+	return exists;
+}
+
+bool is_player_variant_path(char const *path)
+{
+	return variant_file_name(path) != NULL;
+}
+
+FILE *player_variant_open(char const *path)
+{
+	char const *leaf = variant_file_name(path);
+	char *name = leaf ? save_path(path + 3, leaf) : NULL;
+	FILE *file = name ? private_file_open_read(name) : NULL;
+	SDL_free(name);
+	return file;
+}
+
 /* TU keeps the campaign in a companion file in the profile directory.
    Use its spelling on the virtual drive and the same flat ID on disk. */
 static char *auxilary_path(char const *path)

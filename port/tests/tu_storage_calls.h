@@ -39,8 +39,3 @@ void profile_exit_private(profile_section *section)
 
 static bool allow_sound_idle;
 void sound_idle(void) { CHECK(allow_sound_idle && blocking_io); }
-
-/* Opening preferences or the cache must not load a game variant. */
-bool game_variant_get_by_name(wchar_t const *, s_game_variant *, long *) { abort(); }
-s_game_variant *build_default_game_variant(s_game_variant *, e_game_variant_type) { abort(); }
-bool game_engine_variant_is_valid(s_game_variant const *) { abort(); }

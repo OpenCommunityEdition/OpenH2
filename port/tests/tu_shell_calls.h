@@ -8,11 +8,18 @@
 #include "files/utility_drive.h"
 #include "main/game_preferences.h"
 #include "game/campaign.h"
+#include "saved_games/saved_game_files.h"
 #include "text/font_fallback.h"
 #include "xbox/shell_storage.h"
 #include "cache/cache_files.h"
 #include "shell/shell.h"
 #include "tu_storage_calls.h"
+
+/* Opening preferences or the cache must not load a game variant. */
+bool game_variant_get_by_name(wchar_t const *, s_game_variant *, long *) { abort(); }
+s_game_variant *build_default_game_variant(s_game_variant *, e_game_variant_type) { abort(); }
+bool game_engine_variant_is_valid(s_game_variant const *) { abort(); }
+
 #include "tu_paths.inc"
 #include "tu_cache.inc"
 #define game_state_initialize host_game_state_initialize

@@ -12,6 +12,7 @@
 #include "xbox/preferences.h"
 #include "xbox/saved_game_io.h"
 #ifndef OPENH2_VERIFY_SEP27
+#include "saved_games/game_variant.h"
 #include "xbox/saved_game_signature.h"
 #endif
 
@@ -49,22 +50,35 @@ static wchar_t const *saved_game_get_profile_prefix(e_language language)
 
 /* The preference key belongs to this installation. Never replace a
    damaged profile or a record signed by another installation. */
-static bool read_profile(FILE *input, s_profile_record *record)
+static bool read_record(FILE *input, void *data, size_t size)
 {
-	s_secure_signature expected;
-	return fread(record, 1, k_profile_record_size, input) == k_profile_record_size && fgetc(input) == EOF && !ferror(input) &&
-		native_record_signature(sizeof(record->profile), (byte *)&record->profile, &expected) &&
-		!csmemcmp(&record->signature, &expected, sizeof(expected));
+	s_secure_signature signature, expected;
+	return fread(data, 1, size, input) == size && fread(&signature, 1, sizeof(signature), input) == sizeof(signature) &&
+		fgetc(input) == EOF && !ferror(input) && native_record_signature(size, (byte *)data, &expected) &&
+		!csmemcmp(&signature, &expected, sizeof(expected));
+}
+
+static void read_saved_game(FILE *input, void *data, void *record, size_t size, s_mini_saved_game_io_completion *completion)
+{
+	if (!input)
+		return;
+	completion->error = _saved_game_file_error_corrupt;
+	bool valid = read_record(input, record, size);
+	if (fclose(input) || !valid)
+		return;
+	csmemcpy(data, record, size);
+	completion->error = _saved_game_file_error_none;
+	completion->success = true;
 }
 
 /* Only profile edits supply a replacement. Campaign saves and deletion
    still verify the profile and its dashboard name. */
 static bool same_profile(FILE *input, void const *data, wchar_t const *dashboard)
 {
-	s_profile_record previous;
+	s_player_profile previous;
 	s_profile_record const *record = (s_profile_record const *)data;
-	if (!read_profile(input, &previous) ||
-		(record && ustrncmp(previous.profile.name, record->profile.name, k_maximum_player_profile_name_length)))
+	if (!read_record(input, &previous, sizeof(previous)) ||
+		(record && ustrncmp(previous.name, record->profile.name, k_maximum_player_profile_name_length)))
 		return false;
 
 	/* A queued write can outlive the menu. Use the game's localized prefixes
@@ -75,7 +89,7 @@ static bool same_profile(FILE *input, void const *data, wchar_t const *dashboard
 		prefix.append(k_dashboard_separator_string);
 		long length = prefix.length();
 		if (!ustrncmp(dashboard, prefix, length))
-			return !ustrncmp(dashboard + length, previous.profile.name, k_maximum_player_profile_name_length);
+			return !ustrncmp(dashboard + length, previous.name, k_maximum_player_profile_name_length);
 	}
 	return false;
 }
@@ -159,6 +173,16 @@ bool saved_game_delete_profile(s_enumerated_saved_game_file const &file, wchar_t
 		get_saved_game_full_path(file.directory_path, file.type, &path) &&
 		player_profile_delete(path, name, verify_campaign);
 }
+
+void saved_game_read_variant(char const *path, void *data, long size, bool non_roamable,
+	s_mini_saved_game_io_completion *completion)
+{
+	static_assert(sizeof(s_game_variant) == 304);
+	if (!data || size != sizeof(s_game_variant) || non_roamable)
+		return;
+	s_game_variant variant;
+	read_saved_game(player_variant_open(path), data, &variant, sizeof(variant), completion);
+}
 #endif
 
 void saved_game_read_profile(char const *path, void *data, long size,
@@ -166,17 +190,8 @@ void saved_game_read_profile(char const *path, void *data, long size,
 {
 	if (!data || size != sizeof(s_player_profile) || non_roamable)
 		return;
-	FILE *input = player_profile_open(path);
-	if (!input)
-		return;
-	completion->error = _saved_game_file_error_corrupt;
-	s_profile_record record;
-	bool valid = read_profile(input, &record);
-	if (fclose(input) || !valid)
-		return;
-	csmemcpy(data, &record.profile, sizeof(record.profile));
-	completion->error = _saved_game_file_error_none;
-	completion->success = true;
+	s_player_profile profile;
+	read_saved_game(player_profile_open(path), data, &profile, sizeof(profile), completion);
 }
 
 void saved_game_write_profile(char const *path, void const *data, long data_size,

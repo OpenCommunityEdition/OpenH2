@@ -27,6 +27,8 @@
 #include "main/levels.h"
 #include "main/game_preferences.h"
 #include "game/campaign.h"
+#include "game/game_engine.h"
+#include "game/game_engine_oddball.h"
 #include "game/players.h"
 #include "input/input_abstraction.h"
 #include "math/random_math.h"
@@ -1103,7 +1105,16 @@ bool multilingual_unicode_string_list_test_string(long tag, string_id id)
 }
 
 char const *string_id_get_string_const(string_id) { abort(); }
-void error(e_error_category, e_error_priority, char const *, ...) { abort(); }
+void game_engine_get_universal_string(string_id, c_static_wchar_string<256> *) {}
+
+static bool expect_invalid_variant;
+
+void error(e_error_category category, e_error_priority priority, char const *format, ...)
+{
+	CHECK(expect_invalid_variant && category == _error_category_multiplayer && priority == _error_silent);
+	CHECK(!SDL_strcmp(format, "INVALID MULTIPLAYER VARIANT: game_engine_variant_cleanup had to make changes"));
+	expect_invalid_variant = false;
+}
 
 static unsigned long profile_seed;
 unsigned long *get_local_random_seed_address(void) { return &profile_seed; }
@@ -1461,6 +1472,83 @@ static void check_profile_delete(char const *operation)
 	physical_memory_stage_pop(_memory_stage_map_configuration);
 }
 
+static void check_slayer_lookup(long index, wchar_t const *name, s_game_variant const &variant, bool invalid)
+{
+	/* The blocking menu lookup validates settings after the transfer. */
+	allow_sound_idle = true;
+	expect_invalid_variant = invalid;
+	s_game_variant selected = {};
+	CHECK(game_variant_get_blocking(index, &selected) == !invalid);
+	CHECK(!expect_invalid_variant);
+	if (!invalid)
+	{
+		long found;
+		CHECK(game_variant_get_by_name(name, &selected, &found) && found == index);
+		CHECK(!SDL_memcmp(&selected, &variant, sizeof(variant)));
+	}
+	allow_sound_idle = false;
+}
+
+static void check_variant_reads(char const *operation)
+{
+	bool damaged = !SDL_strcmp(operation, "variants-corrupt");
+	bool invalid = !SDL_strcmp(operation, "variants-invalid");
+	physical_memory_stage_push(_memory_stage_map_configuration);
+	saved_game_files_memory_initialize(_map_memory_configuration_multiplayer);
+	saved_game_files_initialize_from_main_menu(1);
+	saved_game_files_make_up_to_date();
+	long indices[2];
+	word count = NUMBEROF(indices);
+	player_profiles_enumerate_available_to_controller(k_any_controller, &count, indices, false);
+	CHECK(count == 1);
+	CHECK(player_variant_exists("U:\\000000000001\\SLAYER"));
+	CHECK(!is_player_variant_path("u:\\000000000001\\slayer.tmp"));
+	CHECK(!is_player_variant_path("u:\\000000000001\\profile"));
+	CHECK(!is_player_variant_path("u:\\000000000001\\slayer\\other"));
+	CHECK(!is_player_variant_path("u:\\00000000000G\\slayer"));
+
+	for (long i = k_first_game_variant_saved_game_file_type; i <= k_last_game_variant_saved_game_file_type; i++)
+	{
+		e_saved_game_file_type type = (e_saved_game_file_type)i;
+		count = NUMBEROF(indices);
+		game_variants_enumerate_available_to_controller(k_any_controller, type, &count, indices);
+		CHECK(count == 1 && type_from_saved_game_file_index(indices[0]) == type);
+		wchar_t name[k_saved_game_file_display_name_length];
+		CHECK(!ustricmp(saved_game_file_get_display_name(indices[0], name), L"Test \u03A9"));
+
+		s_game_variant variant;
+		SDL_memset(&variant, 0xA5, sizeof(variant));
+		byte untouched[sizeof(variant)];
+		SDL_memset(untouched, 0xA5, sizeof(untouched));
+		if (type == _saved_game_file_type_game_variant_slayer)
+		{
+			s_saved_game_io_completion rejected = {};
+			CHECK(saved_game_file_read_nonblocking(indices[0], &variant, sizeof(variant) - 1, &rejected));
+			async_yield_until_done(&rejected.done, false);
+			CHECK(!rejected.success && rejected.error == _saved_game_file_error_unknown);
+			CHECK(!SDL_memcmp(&variant, untouched, sizeof(variant)));
+		}
+		s_saved_game_io_completion read = {};
+		CHECK(game_variant_get(indices[0], &variant, &read));
+		async_yield_until_done(&read.done, false);
+		CHECK(read.done);
+		if (damaged && type == _saved_game_file_type_game_variant_slayer)
+		{
+			CHECK(!read.success && read.error == _saved_game_file_error_corrupt);
+			CHECK(!SDL_memcmp(&variant, untouched, sizeof(variant)));
+		}
+		else
+		{
+			CHECK(read.success && read.error == _saved_game_file_error_none);
+			CHECK(variant.score_to_win_round == i && !ustricmp(variant.name, name));
+			if (type == _saved_game_file_type_game_variant_slayer)
+				check_slayer_lookup(indices[0], name, variant, invalid);
+		}
+	}
+	saved_game_files_memory_dispose();
+	physical_memory_stage_pop(_memory_stage_map_configuration);
+}
+
 static void check_profile(char const *path, char const *operation)
 {
 	CHECK(player_storage_mount(path));
@@ -1468,6 +1556,7 @@ static void check_profile(char const *path, char const *operation)
 	bool save = create || !SDL_strncmp(operation, "save-", 5);
 	bool lookup = !SDL_strncmp(operation, "select", 6);
 	bool deleting = !SDL_strncmp(operation, "delete-", 7);
+	bool variants = !SDL_strncmp(operation, "variants-", 9);
 	if (!create)
 	{
 		CHECK(preferences_key_initialize());
@@ -1475,7 +1564,7 @@ static void check_profile(char const *path, char const *operation)
 	}
 
 	s_player_profile expected = {};
-	if (save || lookup || deleting || check_profile_record(path, operation, expected))
+	if (save || lookup || deleting || variants || check_profile_record(path, operation, expected))
 	{
 		/* input_initialize makes the hard drive available before polling devices. */
 		SET_FLAG(input_globals.memory_unit_flags, _memory_unit_hard_drive, true);
@@ -1483,7 +1572,9 @@ static void check_profile(char const *path, char const *operation)
 		physical_memory_stage_push(_memory_stage_game_initialize);
 		saved_game_files_initialize();
 
-		if (deleting)
+		if (variants)
+			check_variant_reads(operation);
+		else if (deleting)
 			check_profile_delete(operation);
 		else if (save)
 			check_profile_save(operation);

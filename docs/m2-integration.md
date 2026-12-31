@@ -540,7 +540,7 @@ console saves are outside this test.
 The [local replay](../port/tests/check_tu_profiles.py) also calls the TU
 read callback with a simulated open failure and a failed transfer that
 copies four bytes first. TU reports unknown (4) and corrupt (3) respectively.
-The [original reader](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1094-L1141)
+The [original reader](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1094-L1143)
 leaves those four bytes in the temporary buffer. The desktop reader verifies
 the record before copying any data. In both cases `player_profile_read`
 skips the failed copy and fixes up the existing profile as described above.
@@ -659,7 +659,7 @@ Run the desktop checks below for signature round trips, changed data and
 missing or changed resources. Set `OPENH2_TEST_ISO` locally to check the
 image on the reference disc. The test intercepts the TU file calls to
 check the path, order and bytes without writing the image to disk.
-M2.8 still needs variant storage. Create a variant, compare the published
+M2.8 still needs variant writes. Create a variant, compare the published
 image with the TU resource, then check
 failed writes, rollback and reopening on both desktops before claiming
 end-to-end coverage.
@@ -691,15 +691,33 @@ The [disk test](#tu-profile-io-on-disk) links the complete TU queue object
 and runs its metadata updater for saves and renames. Only a virtual
 `U:\<id>\profile` with a twelve-digit hexadecimal directory goes through
 the [desktop profile service](../port/src/saved_games/saved_game_io.cpp).
-The [write callback's file transfer](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1143-L1188)
+The [write callback's file transfer](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1145-L1190)
 publishes the profile and its signature together. The worker checks the
 existing dashboard name using [TU's profile prefix](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2305-L2311)
 without consulting a menu that may have unloaded. A failed transfer returns
 to the queue without retrying through generic file I/O.
 
 The test stops if a profile takes the generic file path. M2.8 still needs
-title and variant transfers and live campaign recovery through their
+title transfers, variant writes and live campaign recovery through their
 own callers. Repeat profile selection and renaming in the live menu.
+
+### TU variant reads
+
+The [player drive](../port/src/files/player_storage.cpp) resolves the nine variant
+filenames from TU's `saved_game_file_get_file_name`. For example, the virtual
+`U:\000000000001\slayer` uses `000000000001.slayer` beside its dashboard name.
+The [menu enumeration](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L1147)
+selects the type and parses the localised prefix. The [queue](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1094)
+checks the 304-byte record and trailing 20-byte desktop signature before copying
+the variant to the caller.
+
+Run the [desktop checks](#native-game-target). The [worker test](../port/tests/tu_reads.cpp)
+uses [generated records](../port/tests/check_tu_reads.py) with the same display name as
+a profile. It checks a German Slayer prefix, incomplete, oversized and changed records,
+an untouched destination on failure and recovery. The [blocking menu lookup](../versions/02.09.27.09809_TU1.5/source/saved_games/game_variant.cpp#L163)
+accepts the valid Slayer entry and rejects a signed record with an invalid round
+setting. The other eight types exercise transfer only. Repeat selection and play
+through the linked menu with supported game types.
 
 ### TU profile renames
 
