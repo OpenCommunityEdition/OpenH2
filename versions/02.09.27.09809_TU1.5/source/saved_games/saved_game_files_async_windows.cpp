@@ -1156,10 +1156,12 @@ void saved_game_write_file_async_internal(
 	match_assert(THIS_FILE, 1156, completion);
 
 #ifdef OPENH2_NATIVE
-	/* port: publish the desktop profile and its signature together. */
+	/* port: publish the desktop record and its signature together. */
 	char path[k_maximum_filename_length];
 	if (is_player_profile_path(file_reference_get_fullpath(file, path)))
 		return saved_game_write_profile(path, data, data_size, non_roamable, completion);
+	if (is_player_variant_path(path))
+		return saved_game_write_variant(path, data, data_size, non_roamable, completion);
 #endif
 
 	if (file_open(file, FLAG(_permission_write_bit), &file_error_code))

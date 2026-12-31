@@ -34,22 +34,29 @@ enum { k_profile_record_size = sizeof(s_player_profile) + sizeof(s_secure_signat
 static_assert(k_profile_record_size == 500);
 static_assert(__builtin_offsetof(s_profile_record, signature) == sizeof(s_player_profile));
 
+#ifndef OPENH2_VERIFY_SEP27
+struct s_variant_record
+{
+	s_game_variant variant;
+	s_secure_signature signature;
+};
+
+enum { k_variant_record_size = sizeof(s_game_variant) + sizeof(s_secure_signature) };
+static_assert(k_variant_record_size == 324);
+static_assert(__builtin_offsetof(s_variant_record, signature) == sizeof(s_game_variant));
+#endif
+
 /* ---------- prototypes */
 
 extern wchar_t const *k_dashboard_separator_string;
 #ifdef OPENH2_VERIFY_SEP27
 static wchar_t const *get_hardcoded_player_profile_display_name_string(e_language language);
-
-static wchar_t const *saved_game_get_profile_prefix(e_language language)
-{
-	return get_hardcoded_player_profile_display_name_string(language);
-}
 #endif
 
 /* ---------- private code */
 
 /* The preference key belongs to this installation. Never replace a
-   damaged profile or a record signed by another installation. */
+   damaged save or a record signed by another installation. */
 static bool read_record(FILE *input, void *data, size_t size)
 {
 	s_secure_signature signature, expected;
@@ -71,30 +78,66 @@ static void read_saved_game(FILE *input, void *data, void *record, size_t size, 
 	completion->success = true;
 }
 
+static void complete_write(e_player_save_result result, s_mini_saved_game_io_completion *completion)
+{
+	switch (result)
+	{
+	case _player_save_unavailable:
+		return;
+	case _player_save_damaged:
+		completion->error = _saved_game_file_error_corrupt;
+		return;
+	case _player_save_write_failed:
+		completion->error = _saved_game_file_error_need_more_space;
+		return;
+	case _player_save_written:
+		completion->error = _saved_game_file_error_none;
+		completion->success = true;
+		return;
+	}
+}
+
+static bool same_dashboard_name(e_saved_game_file_type type, wchar_t const *dashboard, wchar_t const *name, long capacity)
+{
+	/* A queued write can outlive the menu. Use the game's localized prefixes
+	   without consulting a loaded tag or the current menu allocation. */
+	for (long i = 0; i < k_language_count; i++)
+	{
+#ifdef OPENH2_VERIFY_SEP27
+		c_static_wchar_string<128> prefix(get_hardcoded_player_profile_display_name_string((e_language)i));
+#else
+		c_static_wchar_string<256> prefix;
+		saved_game_get_display_prefix(type, (e_language)i, &prefix);
+#endif
+		prefix.append(k_dashboard_separator_string);
+		long length = prefix.length();
+		if (!ustrncmp(dashboard, prefix, length))
+			return !ustrncmp(dashboard + length, name, capacity);
+	}
+	return false;
+}
+
 /* Only profile edits supply a replacement. Campaign saves and deletion
    still verify the profile and its dashboard name. */
 static bool same_profile(FILE *input, void const *data, wchar_t const *dashboard)
 {
 	s_player_profile previous;
 	s_profile_record const *record = (s_profile_record const *)data;
-	if (!read_record(input, &previous, sizeof(previous)) ||
-		(record && ustrncmp(previous.name, record->profile.name, k_maximum_player_profile_name_length)))
-		return false;
-
-	/* A queued write can outlive the menu. Use the game's localized prefixes
-	   without consulting a loaded tag or the current menu allocation. */
-	for (long i = 0; i < k_language_count; i++)
-	{
-		c_static_wchar_string<128> prefix(saved_game_get_profile_prefix((e_language)i));
-		prefix.append(k_dashboard_separator_string);
-		long length = prefix.length();
-		if (!ustrncmp(dashboard, prefix, length))
-			return !ustrncmp(dashboard + length, previous.name, k_maximum_player_profile_name_length);
-	}
-	return false;
+	return read_record(input, &previous, sizeof(previous)) &&
+		(!record || !ustrncmp(previous.name, record->profile.name, k_maximum_player_profile_name_length)) &&
+		same_dashboard_name(_saved_game_file_type_player_profile, dashboard, previous.name, k_maximum_player_profile_name_length);
 }
 
 #ifndef OPENH2_VERIFY_SEP27
+static bool same_variant(FILE *input, void const *data, wchar_t const *dashboard)
+{
+	s_game_variant previous;
+	s_game_variant const &variant = ((s_variant_record const *)data)->variant;
+	return read_record(input, &previous, sizeof(previous)) && previous.game_engine_index == variant.game_engine_index &&
+		!ustrncmp(previous.name, variant.name, k_game_variant_name_length) &&
+		same_dashboard_name(game_variant_get_file_type(&variant), dashboard, variant.name, k_game_variant_name_length);
+}
+
 void c_saved_game_metadata_updater::release_metadata_lock()
 {
 	/* Ordinary saves have no metadata lock. Publish cache changes before
@@ -183,6 +226,24 @@ void saved_game_read_variant(char const *path, void *data, long size, bool non_r
 	s_game_variant variant;
 	read_saved_game(player_variant_open(path), data, &variant, sizeof(variant), completion);
 }
+
+void saved_game_write_variant(char const *path, void const *data, long size, bool non_roamable,
+	s_mini_saved_game_io_completion *completion)
+{
+	if (!data || size != sizeof(s_game_variant) || non_roamable)
+		return;
+	s_variant_record record;
+	csmemcpy(&record.variant, data, sizeof(record.variant));
+	/* TU has nine filenames but maps only seven engines to writable types. */
+	long engine = record.variant.game_engine_index;
+	if (!IN_RANGE(engine, k_first_usable_game_engine_type, k_last_usable_game_engine_type) ||
+		engine == _game_engine_type_race || engine == _game_engine_type_headhunter ||
+		!record.variant.name[0] || ustrnlen(record.variant.name, k_game_variant_name_length) == k_game_variant_name_length ||
+		!native_record_signature(sizeof(record.variant), (byte *)&record.variant, &record.signature))
+		return;
+	char const *leaf = saved_game_file_get_file_name(game_variant_get_file_type(&record.variant));
+	complete_write(player_variant_publish(path, leaf, &record, k_variant_record_size, same_variant), completion);
+}
 #endif
 
 void saved_game_read_profile(char const *path, void *data, long size,
@@ -203,21 +264,7 @@ void saved_game_write_profile(char const *path, void const *data, long data_size
 	csmemcpy(&record.profile, data, sizeof(record.profile));
 	if (!native_record_signature(sizeof(record.profile), (byte *)&record.profile, &record.signature))
 		return;
-	switch (player_profile_publish(path, &record, k_profile_record_size, same_profile))
-	{
-	case _profile_unavailable:
-		return;
-	case _profile_damaged:
-		completion->error = _saved_game_file_error_corrupt;
-		return;
-	case _profile_write_failed:
-		completion->error = _saved_game_file_error_need_more_space;
-		return;
-	case _profile_written:
-		completion->error = _saved_game_file_error_none;
-		completion->success = true;
-		return;
-	}
+	complete_write(player_profile_publish(path, &record, k_profile_record_size, same_profile), completion);
 }
 
 #ifdef OPENH2_VERIFY_SEP27

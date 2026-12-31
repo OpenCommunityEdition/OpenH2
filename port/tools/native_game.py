@@ -388,11 +388,13 @@ def tu_profile_io():
         *functions("game/game_engine_util.cpp", "build_default_game_variant game_engine_variant_is_valid "
                    "game_engine_variant_validate", root=TU_SOURCE),
         tu_section(variants, "#define THIS_FILE", "\n"),
+        tu_section(variants, "class c_game_variant_block\n", "\n};"),
         tu_section(variants, "struct s_game_variant_globals\n", "\n};"),
         tu_section(variants, "static s_game_variant_globals game_variant_globals;", "\n"),
         *functions(variants, "game_variants_initialize game_variants_dispose "
                    "game_variants_enumerate_available_to_controller game_variant_get "
-                   "game_variant_get_blocking game_variant_get_by_name", root=TU_SOURCE),
+                   "game_variant_get_blocking game_variant_get_by_name game_variant_write "
+                   "game_variant_save_blocking game_variant_save_nonblocking", root=TU_SOURCE),
         "#undef THIS_FILE",
         *functions("game/players.cpp", "player_appearance_initialize player_appearance_valid", root=TU_SOURCE),
         *functions("interface/user_interface.cpp", "user_interface_delete_saved_game_file", root=TU_SOURCE),
@@ -434,7 +436,8 @@ def tu_profile_io():
                    "create_enumerated_saved_game_file delete_enumerated_saved_game_file get_saved_game_full_display_name "
                    "saved_game_files_get_certifiable_total_saved_game_files_count count_enumerated_profiles_in_mapfile "
                    "append_cached_saved_game_file_entry remove_cached_saved_game_file_entry saved_game_file_size "
-                   "update_cached_saved_game_file_entry saved_game_get_profile_prefix saved_game_file_fixup_index_post_delete "
+                   "update_cached_saved_game_file_entry saved_game_get_display_prefix saved_game_file_fixup_index_post_delete "
+                   "game_variant_get_file_type "
                    "saved_game_files_compute_storage_block_count saved_game_files_compute_storage_block_count_direct "
                    "saved_game_files_sufficient_storage_block_available saved_game_files_lock_file_for_metadata_update "
                    "must_synchronize_metadata_display_name_with_name saved_game_file_write_nonblocking "

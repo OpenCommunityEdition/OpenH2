@@ -309,7 +309,25 @@ bool player_profile_create(char const *path)
 	return false;
 }
 
-e_player_profile_write_result player_profile_publish(char const *path, void const *data, size_t size,
+static e_player_save_result replace_saved_game(char const *id, char const *name, void const *data, size_t size,
+	bool (*verify)(FILE *, void const *, wchar_t const *))
+{
+	/* Windows needs the destination closed for replacement. Keep
+	   the writer lock across validation, close and rename. */
+	FILE *previous = private_file_open_read(name);
+	if (!previous)
+		return _player_save_unavailable;
+	xbox::XGAME_FIND_DATA save;
+	bool found = read_dashboard_name(id, &save);
+	bool valid = found && verify(previous, data, save.szSaveGameName);
+	if (fclose(previous) || !found)
+		return _player_save_unavailable;
+	if (!valid)
+		return _player_save_damaged;
+	return private_file_publish(name, data, size, true) ? _player_save_written : _player_save_write_failed;
+}
+
+e_player_save_result player_profile_publish(char const *path, void const *data, size_t size,
 	bool (*verify)(FILE *file, void const *data, wchar_t const *dashboard))
 {
 	/* The worker holds the DVD lock for the whole callback. Publish the
@@ -318,9 +336,9 @@ e_player_profile_write_result player_profile_publish(char const *path, void cons
 	if (!name || !lock_player_storage())
 	{
 		SDL_free(name);
-		return _profile_unavailable;
+		return _player_save_unavailable;
 	}
-	e_player_profile_write_result result = _profile_unavailable;
+	e_player_save_result result;
 	if (new_profile.file && !SDL_strcmp(name, new_profile.path))
 	{
 		FILE *file = new_profile.file;
@@ -344,7 +362,7 @@ e_player_profile_write_result player_profile_publish(char const *path, void cons
 #endif
 		char *dashboard = save_path(path + 3, "name");
 		wchar_t const *display = new_profile.save.szSaveGameName;
-		result = _profile_write_failed;
+		result = _player_save_write_failed;
 		if (!fclose(file) && written && dashboard &&
 			private_file_publish(dashboard, display, (ustrlen(display) + 1) * sizeof(*display), false))
 		{
@@ -353,24 +371,12 @@ e_player_profile_write_result player_profile_publish(char const *path, void cons
 #endif
 			SDL_free(new_profile.path);
 			new_profile = {};
-			result = _profile_written;
+			result = _player_save_written;
 		}
 		SDL_free(dashboard);
 	}
-	else if (FILE *previous = private_file_open_read(name))
-	{
-		/* Windows needs the destination closed for replacement. Keep
-		   the writer lock across validation, close and rename. */
-		xbox::XGAME_FIND_DATA save;
-		bool found = read_dashboard_name(path + 3, &save);
-		bool valid = found && verify(previous, data, save.szSaveGameName);
-		if (!fclose(previous) && found)
-		{
-			result = _profile_damaged;
-			if (valid)
-				result = private_file_publish(name, data, size, true) ? _profile_written : _profile_write_failed;
-		}
-	}
+	else
+		result = replace_saved_game(path + 3, name, data, size, verify);
 	SDL_free(name);
 	return result;
 }
@@ -468,6 +474,20 @@ FILE *player_variant_open(char const *path)
 	FILE *file = name ? private_file_open_read(name) : NULL;
 	SDL_free(name);
 	return file;
+}
+
+e_player_save_result player_variant_publish(char const *path, char const *leaf, void const *data, size_t size,
+	bool (*verify)(FILE *, void const *, wchar_t const *))
+{
+	char const *expected = variant_file_name(path);
+	if (!expected || SDL_strcmp(expected, leaf) || !lock_player_storage())
+		return _player_save_unavailable;
+	char *name = save_path(path + 3, expected);
+	if (!name)
+		return _player_save_unavailable;
+	e_player_save_result result = replace_saved_game(path + 3, name, data, size, verify);
+	SDL_free(name);
+	return result;
 }
 
 /* TU keeps the campaign in a companion file in the profile directory.

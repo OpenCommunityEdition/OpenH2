@@ -2052,9 +2052,10 @@ bool saved_game_file_write_nonblocking(long saved_game_file_index, wchar_t const
 	s_enumerated_saved_game_file file;
 
 #ifdef OPENH2_NATIVE
-	/* port: resolve the profile in this menu generation after any earlier rename. */
-	if (g_saved_game_main_menu_globals &&
-		type_from_saved_game_file_index(saved_game_file_index) == _saved_game_file_type_player_profile)
+	/* port: resolve the desktop save in this menu generation after any earlier rename. */
+	e_saved_game_file_type type = type_from_saved_game_file_index(saved_game_file_index);
+	bool variant = IN_RANGE(type, k_first_game_variant_saved_game_file_type, k_last_game_variant_saved_game_file_type);
+	if (g_saved_game_main_menu_globals && (type == _saved_game_file_type_player_profile || variant))
 	{
 		if (memory_unit_from_saved_game_file_index(saved_game_file_index) != _memory_unit_hard_drive ||
 			salt_from_saved_game_file_index(saved_game_file_index) != g_saved_game_main_menu_globals->saved_game_file_index_salt)
@@ -2064,6 +2065,11 @@ bool saved_game_file_write_nonblocking(long saved_game_file_index, wchar_t const
 #endif
 	if (get_cached_saved_game_file_entry(saved_game_file_index, &file))
 	{
+#ifdef OPENH2_NATIVE
+		/* port: indices must still identify the same type. Variant renames need a new dashboard image. */
+		if (file.type != type || (variant && ustrncmp(file.display_name, new_display_name, k_maximum_display_name_length)))
+			return false;
+#endif
 		if (must_synchronize_metadata_display_name_with_name(saved_game_file_index, new_display_name))
 		{
 			if (g_saved_game_main_menu_globals)
@@ -2303,10 +2309,10 @@ static wchar_t const *get_hardcoded_player_profile_display_name_string(e_languag
 }
 
 #ifdef OPENH2_NATIVE
-/* port: the file worker can finish a profile write after the menu unloads. */
-wchar_t const *saved_game_get_profile_prefix(e_language language)
+/* port: the worker can finish a save after the menu and its string list unload. */
+void saved_game_get_display_prefix(e_saved_game_file_type type, e_language language, c_static_wchar_string<256> *prefix)
 {
-	return get_hardcoded_player_profile_display_name_string(language);
+	string_list_get_hardcoded_normal_string_by_language(NONE, saved_game_file_get_display_id(type), language, prefix);
 }
 #endif
 
