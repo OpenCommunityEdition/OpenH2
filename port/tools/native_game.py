@@ -910,7 +910,8 @@ def compile_game(directory, units, files, sdl, vulkan, verify_sep27, *, release=
     if not WINDOWS:
         flags["tiff"] += ["-I", PORT / "include/linux"]
     if verify_sep27:
-        # The verification target uses the earlier signature interface and unmounted cache behaviour.
+        # Compile file references and player storage for the same verification target.
+        flags["queue"].append("-DOPENH2_VERIFY_SEP27")
         flags["storage"].append("-DOPENH2_VERIFY_SEP27")
         flags["saved_io"] = [*flags["startup"], "-DOPENH2_VERIFY_SEP27"]
         flags["storage_host"] = [*native, "-DOPENH2_VERIFY_SEP27"]
