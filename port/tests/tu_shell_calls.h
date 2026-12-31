@@ -8,6 +8,7 @@
 #include "files/utility_drive.h"
 #include "main/game_preferences.h"
 #include "game/campaign.h"
+#include "saved_games/saved_game_files.h"
 #include "text/font_fallback.h"
 #include "xbox/shell_storage.h"
 #include "cache/cache_files.h"
