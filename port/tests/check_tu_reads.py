@@ -466,7 +466,7 @@ def check_profile_rename(exe, image):
     print("Verified TU profile rename and campaign transfer across restart")
 
 
-def check_variant_reads(exe, image):
+def check_variants(exe, image):
     types = (("slayer", "Showdown", 2), ("koth", "King of the Hill", 4), ("race", "Race", 5),
              ("oddball", "Oddball", 3), ("juggernaut", "Juggernaut", 7), ("headhunter", "Headhunter", 6),
              ("ctf", "Capture the Flag", 1), ("assault", "Assault", 9), ("territories", "Territories", 8))
@@ -476,6 +476,12 @@ def check_variant_reads(exe, image):
         def run(operation):
             subprocess.run([exe, image, "--profile", temp, operation], check=True, timeout=15)
 
+        def snapshot():
+            return {path.name: path.read_bytes() for path in root.iterdir()}
+
+        def signed(data):
+            return data + hmac.digest(key, data, "sha256")[:20]
+
         run("create")
         key = (root / "preferences.key").read_bytes()
         # Share a display name with the profile. Slayer uses the German dashboard prefix.
@@ -484,22 +490,59 @@ def check_variant_reads(exe, image):
             slot.with_suffix(".name").write_bytes(f"{prefix}: {NAME}\0".encode("utf-16le"))
             data = bytearray(304)
             struct.pack_into("<64sI8xI", data, 4, NAME.encode("utf-16le"), engine, index)
-            slot.with_suffix("." + suffix).write_bytes(data + hmac.digest(key, data, "sha256")[:20])
+            slot.with_suffix("." + suffix).write_bytes(signed(data))
         run("variants-read")
         slayer = root / "000000000001.slayer"
         record = slayer.read_bytes()
         for damaged in (record[:-1], record + b"\0", bytes(304) + record[304:]):
             slayer.write_bytes(damaged)
+            before = snapshot()
             run("variants-corrupt")
-            if slayer.read_bytes() != damaged:
-                raise ValueError("variant read modified the damaged record")
+            run("variants-reject")
+            if snapshot() != before:
+                raise ValueError("variant transfer modified a damaged save")
         invalid = bytearray(record[:-20])
         struct.pack_into("<i", invalid, 76, -1)  # Invalid round setting, valid transfer.
-        slayer.write_bytes(invalid + hmac.digest(key, invalid, "sha256")[:20])
+        slayer.write_bytes(signed(invalid))
         run("variants-invalid")
         slayer.write_bytes(record)
         run("variants-read")
         print("Verified TU variant discovery and queued reads across all nine file types")
+
+        # A different name or game engine with a valid signature belongs to another save.
+        for offset, value in ((4, ord("B")), (68, 1)):
+            other = bytearray(record[:-20])
+            other[offset] = value
+            slayer.write_bytes(signed(other))
+            before = snapshot()
+            run("variants-reject")
+            if snapshot() != before:
+                raise ValueError("save replaced another variant")
+        slayer.write_bytes(record)
+        before = snapshot()
+        result = subprocess.run([exe, image, "--interrupt-profile", temp, "variants-save"], timeout=15)
+        if result.returncode != 92:
+            raise ValueError("variant save did not stop immediately before replacement")
+        pending, = root.glob("*.slayer.*.tmp")
+        staged = bytearray(record[:-20])
+        struct.pack_into("<i", staged, 80, 25)
+        run("variants-read")
+        if snapshot() != {**before, pending.name: signed(staged)}:
+            raise ValueError("interrupted variant save changed the published record")
+
+        expected = snapshot()
+        for index, (suffix, _, _) in enumerate(types, 1):
+            if suffix in ("race", "headhunter"):
+                continue
+            filename = f"{index:012X}.{suffix}"
+            saved = bytearray(expected[filename][:-20])
+            struct.pack_into("<i", saved, 80, 50)
+            expected[filename] = signed(saved)
+        run("variants-save")
+        if snapshot() != expected:
+            raise ValueError("variant save changed unrelated files or wrote incorrect settings")
+        run("variants-reopen")
+        print("Verified TU blocking and queued variant saves, rejection and restart")
 
 
 def check_profile_io(exe, image):
@@ -656,7 +699,7 @@ def main(exe):
             stream.truncate(start * SECTOR + size)
         subprocess.run([exe, image, "--variant-image", "changed"], check=True, timeout=15)
         image.write_bytes(slot_fixture())
-        check_variant_reads(exe, image)
+        check_variants(exe, image)
         check_profile_io(exe, image)
         check_interrupted_profile(exe, image)
         check_preferences(exe, image)

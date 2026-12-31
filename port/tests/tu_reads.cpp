@@ -1489,7 +1489,49 @@ static void check_slayer_lookup(long index, wchar_t const *name, s_game_variant 
 	allow_sound_idle = false;
 }
 
-static void check_variant_reads(char const *operation)
+static void check_variant_save(bool damaged)
+{
+	long index;
+	word count = 1;
+	game_variants_enumerate_available_to_controller(k_any_controller, _saved_game_file_type_game_variant_slayer, &count, &index);
+	CHECK(count == 1);
+	s_game_variant variant = {};
+	ustrnzcpy(variant.name, L"Test \u03A9", NUMBEROF(variant.name));
+	variant.game_engine_index = _game_engine_type_slayer;
+	variant.score_to_win_round = 25;
+	s_saved_game_io_completion write = {};
+	CHECK(!game_variant_save_nonblocking(index ^ FLAG(_saved_game_file_index_salt_first_bit), &variant, &write));
+	long oddball = index ^ (_saved_game_file_type_game_variant_slayer ^ _saved_game_file_type_game_variant_oddball);
+	CHECK(!game_variant_save_nonblocking(oddball, &variant, &write));
+	CHECK(!saved_game_file_write_nonblocking(index, L"Rename", &variant, sizeof(variant), &write));
+	CHECK(!write.done && !async_tasks_in_queue());
+	CHECK(saved_game_file_write_nonblocking(index, variant.name, &variant, sizeof(variant) - 1, &write));
+	async_yield_until_done(&write.done, false);
+	CHECK(!write.success && write.error == _saved_game_file_error_unknown);
+	variant.game_engine_index = _game_engine_type_ctf;
+	CHECK(saved_game_file_write_nonblocking(index, variant.name, &variant, sizeof(variant), &write));
+	async_yield_until_done(&write.done, false);
+	CHECK(!write.success && write.error == _saved_game_file_error_unknown);
+	variant.game_engine_index = _game_engine_type_slayer;
+
+	allow_sound_idle = true;
+	CHECK(game_variant_save_blocking(index, &variant) == !damaged);
+	if (damaged)
+		CHECK(saved_game_files_get_last_error() == _saved_game_file_error_corrupt);
+	else
+	{
+		s_game_variant saved = {};
+		CHECK(game_variant_get_blocking(index, &saved) && !SDL_memcmp(&saved, &variant, sizeof(saved)));
+		variant.score_to_win_round = 50;
+		CHECK(game_variant_save_nonblocking(index, &variant, &write));
+		async_yield_until_done(&write.done, false);
+		CHECK(write.success && write.error == _saved_game_file_error_none);
+		CHECK(game_variant_get_blocking(index, &saved) && !SDL_memcmp(&saved, &variant, sizeof(saved)));
+	}
+	allow_sound_idle = false;
+}
+
+static void check_variants(char const *operation)
 {
 	bool damaged = !SDL_strcmp(operation, "variants-corrupt");
 	bool invalid = !SDL_strcmp(operation, "variants-invalid");
@@ -1507,7 +1549,12 @@ static void check_variant_reads(char const *operation)
 	CHECK(!is_player_variant_path("u:\\000000000001\\slayer\\other"));
 	CHECK(!is_player_variant_path("u:\\00000000000G\\slayer"));
 
-	for (long i = k_first_game_variant_saved_game_file_type; i <= k_last_game_variant_saved_game_file_type; i++)
+	bool saving = !SDL_strcmp(operation, "variants-save");
+	bool reopen = !SDL_strcmp(operation, "variants-reopen");
+	bool reject = !SDL_strcmp(operation, "variants-reject");
+	if (saving || reject)
+		check_variant_save(reject);
+	for (long i = k_first_game_variant_saved_game_file_type; !reject && i <= k_last_game_variant_saved_game_file_type; i++)
 	{
 		e_saved_game_file_type type = (e_saved_game_file_type)i;
 		count = NUMBEROF(indices);
@@ -1540,9 +1587,22 @@ static void check_variant_reads(char const *operation)
 		else
 		{
 			CHECK(read.success && read.error == _saved_game_file_error_none);
-			CHECK(variant.score_to_win_round == i && !ustricmp(variant.name, name));
-			if (type == _saved_game_file_type_game_variant_slayer)
+			bool slayer = type == _saved_game_file_type_game_variant_slayer;
+			bool writable = type != _saved_game_file_type_game_variant_race && type != _saved_game_file_type_game_variant_headhunter;
+			long score = (reopen && writable) || (saving && slayer) ? 50 : i;
+			CHECK(variant.score_to_win_round == score && !ustricmp(variant.name, name));
+			if (slayer)
 				check_slayer_lookup(indices[0], name, variant, invalid);
+			else if (saving)
+			{
+				/* Check the file type mapping independently of the Slayer menu validator. */
+				s_saved_game_io_completion write = {};
+				variant.score_to_win_round = 50;
+				CHECK(saved_game_file_write_nonblocking(indices[0], name, &variant, sizeof(variant), &write));
+				async_yield_until_done(&write.done, false);
+				CHECK(write.success == writable);
+				CHECK(write.error == (writable ? _saved_game_file_error_none : _saved_game_file_error_unknown));
+			}
 		}
 	}
 	saved_game_files_memory_dispose();
@@ -1573,7 +1633,7 @@ static void check_profile(char const *path, char const *operation)
 		saved_game_files_initialize();
 
 		if (variants)
-			check_variant_reads(operation);
+			check_variants(operation);
 		else if (deleting)
 			check_profile_delete(operation);
 		else if (save)

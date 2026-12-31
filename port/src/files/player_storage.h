@@ -7,12 +7,12 @@
 
 /* ---------- types */
 
-enum e_player_profile_write_result
+enum e_player_save_result
 {
-	_profile_unavailable,
-	_profile_damaged,
-	_profile_write_failed,
-	_profile_written
+	_player_save_unavailable,
+	_player_save_damaged,
+	_player_save_write_failed,
+	_player_save_written
 };
 
 /* ---------- prototypes */
@@ -24,6 +24,8 @@ bool player_profile_create(char const *path);
 #ifndef OPENH2_VERIFY_SEP27
 bool player_variant_exists(char const *path);
 FILE *player_variant_open(char const *path);
+e_player_save_result player_variant_publish(char const *path, char const *leaf, void const *data, size_t size,
+	bool (*verify)(FILE *file, void const *data, wchar_t const *dashboard));
 FILE *player_auxilary_open(char const *path, unsigned long *size);
 xbox::HANDLE player_auxilary_create(char const *path, unsigned long capacity, bool reserve,
 	bool (*verify)(FILE *profile, wchar_t const *name, FILE *previous));
@@ -38,7 +40,7 @@ bool player_profile_begin_rename(char const *path, wchar_t const *name, unsigned
 	xbox::HANDLE *source, xbox::HANDLE *destination, bool (*verify)(FILE *, wchar_t const *, FILE *));
 bool player_profile_delete(char const *path, wchar_t const *name, bool (*verify)(FILE *, wchar_t const *, FILE *));
 #endif
-e_player_profile_write_result player_profile_publish(char const *path, void const *data, size_t size,
+e_player_save_result player_profile_publish(char const *path, void const *data, size_t size,
 	bool (*verify)(FILE *file, void const *data, wchar_t const *dashboard));
 FILE *player_profile_open(char const *path);
 

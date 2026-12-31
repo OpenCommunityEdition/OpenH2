@@ -659,7 +659,7 @@ Run the desktop checks below for signature round trips, changed data and
 missing or changed resources. Set `OPENH2_TEST_ISO` locally to check the
 image on the reference disc. The test intercepts the TU file calls to
 check the path, order and bytes without writing the image to disk.
-M2.8 still needs variant writes. Create a variant, compare the published
+M2.8 still needs variant creation. Create a variant, compare the published
 image with the TU resource, then check
 failed writes, rollback and reopening on both desktops before claiming
 end-to-end coverage.
@@ -691,14 +691,14 @@ The [disk test](#tu-profile-io-on-disk) links the complete TU queue object
 and runs its metadata updater for saves and renames. Only a virtual
 `U:\<id>\profile` with a twelve-digit hexadecimal directory goes through
 the [desktop profile service](../port/src/saved_games/saved_game_io.cpp).
-The [write callback's file transfer](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1145-L1190)
+The [write callback's file transfer](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1145-L1192)
 publishes the profile and its signature together. The worker checks the
-existing dashboard name using [TU's profile prefix](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2305-L2311)
+existing dashboard name using [TU's localised prefixes](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2311-L2317)
 without consulting a menu that may have unloaded. A failed transfer returns
 to the queue without retrying through generic file I/O.
 
 The test stops if a profile takes the generic file path. M2.8 still needs
-title transfers, variant writes and live campaign recovery through their
+title transfers, new variant slots and live campaign recovery through their
 own callers. Repeat profile selection and renaming in the live menu.
 
 ### TU variant reads
@@ -718,6 +718,25 @@ an untouched destination on failure and recovery. The [blocking menu lookup](../
 accepts the valid Slayer entry and rejects a signed record with an invalid round
 setting. The other eight types exercise transfer only. Repeat selection and play
 through the linked menu with supported game types.
+
+### TU variant saves
+
+For an existing variant, [TU's save callers](../versions/02.09.27.09809_TU1.5/source/saved_games/game_variant.cpp#L247-L287)
+validate the settings before submitting the write. The [queue submission](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2043)
+checks the current menu generation and file type. The worker checks the engine,
+previous signature, saved name and dashboard prefix under the player drive lock.
+It replaces the record and signature together, leaving the dashboard untouched.
+
+Run the [desktop checks](#native-game-target). The worker test saves a Slayer
+score of 25 with the blocking caller and 50 with the queued caller, then
+reopens the record after restart. A separate run stops the worker after
+flushing a temporary file. The next process must see the old score and
+retry without touching that temporary file. The other six types mapped by
+[`game_variant_get_file_type`](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L1423)
+use direct queued writes. Race and Headhunter remain read-only. Compare the
+whole save folder after rejected writes and successful replacement.
+Creation, renaming, deletion and playing an edited variant in the linked
+game remain open.
 
 ### TU profile renames
 
