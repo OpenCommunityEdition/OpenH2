@@ -587,8 +587,10 @@ record source, owner, status, first difference and next test. Use **untested**, 
 
 ### Installation matrix
 
-Track each cell separately. The primary column gives the default when the player has
-no saved preference. Test each enabled source as primary as well.
+Track each cell separately. Through M6 use only the Xbox row on both desktops.
+Add the remaining desktop rows in M7 and the Android column in M8. The primary
+column gives the default when the player has no saved preference. Test each
+enabled source as primary as well.
 
 | Enabled sources | Primary | Windows x86 | Linux x86 | Android ARM64 |
 | --- | --- | --- | --- | --- |
@@ -640,10 +642,13 @@ Emulation cannot establish physical NV2A or MCPX behaviour.
 
 Complete these checks on clean stock desktop [Release builds](#native-debug-and-release-builds) before M7.
 Replay the same sessions in Debug and investigate any difference in game behaviour.
+Record the owner and acceptance tests for each additional M7 and M8 launch feature.
+At each later rehearsal require both the stock regression suite and the tests for
+all features introduced through that stage. Every launch feature must pass before publication.
 
 | Rehearsal | Required evidence |
 | --- | --- |
-| Coverage | Trace every launch feature to a passing TU case. Recheck inherited behaviour against TU Debug. Verify 1:1 ranking, matchmaking, every service decision and social feature. Record client, API, migration, network and playlist versions together. |
+| Coverage | Trace every original Xbox feature to a passing TU case. Recheck inherited behaviour against TU Debug. Verify 1:1 ranking, matchmaking, every service decision and social feature. Record client, API, migration, network and playlist versions together. |
 | Player session | Start offline, reach and restore a checkpoint, play split-screen, sign in, invite across platforms, matchmake, use voice, finish, verify results and play again. Interrupt the service and verify recovery, saves and offline play. |
 | Service operations | Set and test launch concurrency with simultaneous parties and games. Review account isolation, privacy, abuse reporting, moderation and rate limits. Assign incident owners. Demonstrate monitoring, backup restoration and rollback without lost profiles or duplicate results. |
 | Distribution | Install, upgrade and uninstall. Start clean offline, reject missing or incompatible input, select a valid source and verify startup, unchanged data and saves across upgrades. Inspect packages and updates for game files, XBEs, extracted assets, populated caches, SDKs, credentials and private data. Reject any inclusion. Check notices, credits, corresponding source, setup, support and recovery instructions. |
