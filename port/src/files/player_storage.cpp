@@ -113,18 +113,39 @@ static bool save_file_missing(char const *id, char const *leaf)
 
 /* TU probes each file type by name. Only use the engine's canonical
    leaf on disk, even for a case-insensitive match on the player drive. */
-static char const *variant_file_name(char const *path)
+static char const *player_file_leaf(char const *path)
 {
 	if (!path || SDL_strncasecmp(path, "u:\\", 3) || SDL_strlen(path + 3) <= k_id_length ||
 		path[3 + k_id_length] != '\\' || !valid_id(path + 3))
 		return NULL;
+	return path + 3 + k_id_length + 1;
+}
+
+static char const *variant_file_name(char const *path)
+{
+	char const *leaf = player_file_leaf(path);
+	if (!leaf)
+		return NULL;
 	for (long i = k_first_game_variant_saved_game_file_type; i <= k_last_game_variant_saved_game_file_type; i++)
 	{
 		char const *name = saved_game_file_get_file_name((e_saved_game_file_type)i);
-		if (!SDL_strcasecmp(path + 3 + k_id_length + 1, name))
+		if (!SDL_strcasecmp(leaf, name))
 			return name;
 	}
 	return NULL;
+}
+
+bool is_player_playlist_path(char const *path)
+{
+	char const *leaf = player_file_leaf(path);
+	return leaf && !SDL_strcasecmp(leaf, saved_game_file_get_file_name(_saved_game_file_type_playlist));
+}
+
+static char *player_game_file_path(char const *path)
+{
+	char const *leaf = is_player_playlist_path(path) ? saved_game_file_get_file_name(_saved_game_file_type_playlist) :
+		variant_file_name(path);
+	return leaf ? save_path(path + 3, leaf) : NULL;
 }
 #endif
 
@@ -510,10 +531,9 @@ bool player_profile_exists(char const *path)
 }
 
 #ifndef OPENH2_VERIFY_SEP27
-bool player_variant_exists(char const *path)
+bool player_game_file_exists(char const *path)
 {
-	char const *leaf = variant_file_name(path);
-	char *name = leaf ? save_path(path + 3, leaf) : NULL;
+	char *name = player_game_file_path(path);
 	bool exists = name && private_file_exists(name);
 	SDL_free(name);
 	return exists;
@@ -524,10 +544,9 @@ bool is_player_variant_path(char const *path)
 	return variant_file_name(path) != NULL;
 }
 
-FILE *player_variant_open(char const *path)
+FILE *player_game_file_open(char const *path)
 {
-	char const *leaf = variant_file_name(path);
-	char *name = leaf ? save_path(path + 3, leaf) : NULL;
+	char *name = player_game_file_path(path);
 	FILE *file = name ? private_file_open_read(name) : NULL;
 	SDL_free(name);
 	return file;

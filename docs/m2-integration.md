@@ -516,8 +516,21 @@ the menu cache under the name of an existing profile. With no destination
 buffer, [playlist_get_by_name](../versions/02.09.27.09809_TU1.5/source/saved_games/playlist.cpp#L74-L116)
 looks up the index without reading the record. The two lookups must return
 different file types. Removing the playlist must leave the profile readable
-on both visits to the menu. The playlist entry exists only in the test cache.
-Reading and writing a local playlist on disk still need verification.
+on both visits to the menu.
+
+The [offline list](../versions/02.09.27.09809_TU1.5/source/interface/screens/screen_playlist_listing.cpp#L225-L245)
+enumerates local playlists and calls [playlist_get](../versions/02.09.27.09809_TU1.5/source/saved_games/playlist.cpp#L67-L72)
+to cache their names. Online matchmaking uses its own hopper loader.
+The desktop worker reads the 89,272-byte local record into temporary heap
+storage and checks the signature, entry count, engine indices and string
+bounds before copying it to the caller. It checks only active entries.
+
+The [disk checks](../port/tests/check_tu_reads.py) pair a profile with
+a same-named playlist using the German dashboard prefix. Read empty and
+100-entry lists. Reject a short destination, damaged files and invalid
+fields in the last entry and language. Leave the destination and files
+unchanged on failure and reopen the restored list. Local writes, linked
+menu selection, map availability and playback remain open.
 
 ### TU profile I/O on disk
 
@@ -540,7 +553,7 @@ console saves are outside this test.
 The [local replay](../port/tests/check_tu_profiles.py) also calls the TU
 read callback with a simulated open failure and a failed transfer that
 copies four bytes first. TU reports unknown (4) and corrupt (3) respectively.
-The [original reader](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1094-L1143)
+The [original reader](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1094-L1145)
 leaves those four bytes in the temporary buffer. The desktop reader verifies
 the record before copying any data. In both cases `player_profile_read`
 skips the failed copy and fixes up the existing profile as described above.
@@ -690,7 +703,7 @@ The [disk test](#tu-profile-io-on-disk) links the complete TU queue object
 and runs its metadata updater for saves and renames. Only a virtual
 `U:\<id>\profile` with a twelve-digit hexadecimal directory goes through
 the [desktop profile service](../port/src/saved_games/saved_game_io.cpp).
-The [write callback's file transfer](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1145-L1192)
+The [write callback's file transfer](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1147-L1194)
 publishes the profile and its signature together. The worker checks the
 existing dashboard name using [TU's localised prefixes](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2340-L2346)
 without consulting a menu that may have unloaded. A failed transfer returns

@@ -1111,6 +1111,8 @@ void saved_game_read_file_async_internal(
 		return saved_game_read_profile(path, data, data_size, non_roamable, completion);
 	if (is_player_variant_path(path))
 		return saved_game_read_variant(path, data, data_size, non_roamable, completion);
+	if (is_player_playlist_path(path))
+		return saved_game_read_playlist(path, data, data_size, non_roamable, completion);
 #endif
 
 	if (file_open(file, FLAG(_permission_read_bit) | FLAG(_file_open_silent_bit), &error))

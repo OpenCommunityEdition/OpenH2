@@ -12,8 +12,10 @@
 #include "xbox/preferences.h"
 #include "xbox/saved_game_io.h"
 #ifndef OPENH2_VERIFY_SEP27
-#include "saved_games/game_variant.h"
+#include "main/levels.h"
+#include "saved_games/playlist.h"
 #include "xbox/saved_game_signature.h"
+#include <new>
 #endif
 
 /* ---------- types */
@@ -65,13 +67,14 @@ static bool read_record(FILE *input, void *data, size_t size)
 		!csmemcmp(&signature, &expected, sizeof(expected));
 }
 
-static void read_saved_game(FILE *input, void *data, void *record, size_t size, s_mini_saved_game_io_completion *completion)
+static void read_saved_game(FILE *input, void *data, void *record, size_t size, s_mini_saved_game_io_completion *completion,
+	bool (*validate)(void const *) = NULL)
 {
 	if (!input)
 		return;
 	completion->error = _saved_game_file_error_corrupt;
 	bool valid = read_record(input, record, size);
-	if (fclose(input) || !valid)
+	if (fclose(input) || !valid || (validate && !validate(record)))
 		return;
 	csmemcpy(data, record, size);
 	completion->error = _saved_game_file_error_none;
@@ -246,7 +249,40 @@ void saved_game_read_variant(char const *path, void *data, long size, bool non_r
 	if (!data || size != sizeof(s_game_variant) || non_roamable)
 		return;
 	s_game_variant variant;
-	read_saved_game(player_variant_open(path), data, &variant, sizeof(variant), completion);
+	read_saved_game(player_game_file_open(path), data, &variant, sizeof(variant), completion);
+}
+
+static bool valid_playlist(void const *record)
+{
+	s_game_variant_playlist const &playlist = *(s_game_variant_playlist const *)record;
+	if (!playlist.name[0] || ustrnlen(playlist.name, k_playlist_name_length) == k_playlist_name_length ||
+		!IN_RANGE(playlist.number_of_entries, 0, k_maximum_playlist_entries))
+		return false;
+	for (long i = 0; i < playlist.number_of_entries; i++)
+	{
+		s_game_variant_playlist_entry const &entry = playlist.entry[i];
+		if (!IN_RANGE(entry.variant.game_engine_index, k_first_usable_game_engine_type, k_last_usable_game_engine_type) ||
+			ustrnlen(entry.variant.name, k_game_variant_name_length) == k_game_variant_name_length)
+			return false;
+		for (long language = 0; language < k_playlist_entry_map_name_count; language++)
+			if (ustrnlen(entry.map_names[language].name, k_playlist_entry_map_name_length) == k_playlist_entry_map_name_length)
+				return false;
+	}
+	return true;
+}
+
+void saved_game_read_playlist(char const *path, void *data, long size, bool non_roamable,
+	s_mini_saved_game_io_completion *completion)
+{
+	static_assert(sizeof(s_game_variant_playlist) == 89272);
+	if (!data || size != sizeof(s_game_variant_playlist) || non_roamable)
+		return;
+	/* Keep the full 100-entry record off the worker stack until verification finishes. */
+	s_game_variant_playlist *playlist = new (std::nothrow) s_game_variant_playlist;
+	if (!playlist)
+		return;
+	read_saved_game(player_game_file_open(path), data, playlist, sizeof(*playlist), completion, valid_playlist);
+	delete playlist;
 }
 
 void saved_game_write_variant(char const *path, void const *data, long size, bool non_roamable,
