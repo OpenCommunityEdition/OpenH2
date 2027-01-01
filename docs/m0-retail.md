@@ -87,6 +87,31 @@ read-only before the harness reset its mappings. Shutdown released the
 physical reservation. The replay did not validate every individual tag or
 resource.
 
+### TU scenario verification
+
+The [startup replay](../port/tests/check_tu_startup.py) reads the two
+scenario tables from the pinned TU executable. Each retail map header
+must supply a distinct tag path in the appropriate table. The shared
+maps supply dependencies and have no entry in either table.
+
+The [TU verifier](../versions/02.09.27.09809_TU1.5/source/cache/cache_file_verification.cpp)
+normally ignores failures in this build. A successful load alone cannot
+establish a match. The replay leaves that setting intact and compares
+the computed bytes directly with the independent TU record. It checks
+the addresses, order and lengths passed to the simulated SHA-1 service
+and checks that failure or unload clears the verification state.
+
+On Windows, all 15 campaign paths matched and TU requested no digest
+for them. For the menu and 12 multiplayer maps TU passed the tag
+header, tag data and single BSP in that order, excluding read padding.
+All 13 digests matched. Both short debug name reads left no active
+verification request. This run used simulated disc and utility services.
+
+The [desktop provider](m2-file-reads.md#tu-scenario-digest) has separate
+synthetic tests. M2.8 still needs to supply both tables from verified
+player data and repeat the comparison through the linked game. Keep
+expected values independent of the data being checked.
+
 ### TU structure BSP switches
 
 A structure BSP holds level geometry. The [startup replay](../port/tests/check_tu_startup.py)
