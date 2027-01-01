@@ -595,13 +595,22 @@ closed the temporary file, just before the rename. Only the isolated test
 build includes this callback. The [driver](../port/tests/check_tu_reads.py)
 checks publication in fresh processes.
 
+The clock used to name temporary files can repeat after a restart.
+`private_file_stage` tries up to 16 consecutive names, starting with the
+current tick count. Each creation is exclusive. The writer skips an occupied
+name only when it can verify an ordinary private file there. If no name
+is available the save fails and the published record stays intact.
+Profiles, variants and campaign records share this rule.
+
 | Interruption | Required result on restart |
 | --- | --- |
 | Before publishing a new dashboard name | TU finds no visible slot and can create the same name in a new directory. |
-| Before replacing a profile | TU reads the previous sensitivity of 7 and can save 8 again. The published bytes match the interrupted replacement. |
+| Twice before replacing a profile | TU reads the previous sensitivity of 7 each time and can save 8 again. The published bytes match the interrupted replacement. |
 
-The driver leaves abandoned files in place until the retries finish, checks
-their contents and removes its temporary directory. These tests cover process
+The isolated worker starts at suffix zero to reproduce a repeated tick.
+The driver checks that retries preserve both abandoned replacements and
+that 16 occupied names prevent campaign reservation. It removes its
+temporary directory after the checks. These tests cover process
 exit. Power loss and recovery through the live menu remain unverified.
 
 ### Deleting a saved profile
