@@ -33,7 +33,9 @@ def font_image(table=TABLE, *, first=None):
         first = font_file(10, 0)
     second = font_file(11, 1)
     image = fixture([(b"font_table.txt", table), (b"one", first), (b"two", second),
-                     (b"font_table_jpn.txt", b"two one two one two one two one two one two")])
+                     (b"font_table_jpn.txt", b"two one two one two one two one two one two"),
+                     (b"font_table_kor.txt", TABLE.replace(b" ", b"  ")),
+                     (b"font_table_cht.txt", TABLE.lower())])
     struct.pack_into("<Q", image, 32 * SECTOR + 28, 0x100000002)
     return image
 
