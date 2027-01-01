@@ -27,17 +27,17 @@ struct s_save_search
 
 #ifndef OPENH2_VERIFY_SEP27
 /* Keep the verified originals open from the first copy through removal. */
-struct s_stored_profile
+struct s_stored_save
 {
 	char *dashboard;
 	char *record;
-	char *auxilary;
+	char *companion;
 	FILE *entry;
 	FILE *input;
-	FILE *checkpoint;
+	FILE *extra;
 };
 
-static s_stored_profile original_profile;
+static s_stored_save original_profile;
 #endif
 
 /* One creation or rename owns the unpublished slot on the mounted drive. */
@@ -218,45 +218,62 @@ static bool lock_player_storage(void)
 }
 
 #ifndef OPENH2_VERIFY_SEP27
-static void close_profile(s_stored_profile &profile)
+static bool valid_variant_image(unsigned char (&image)[4096])
 {
-	if (profile.entry)
-		fclose(profile.entry);
-	if (profile.input)
-		fclose(profile.input);
-	if (profile.checkpoint)
-		fclose(profile.checkpoint);
-	SDL_free(profile.dashboard);
-	SDL_free(profile.record);
-	SDL_free(profile.auxilary);
-	profile = {};
+	/* The retail executable contains one exact copy of the TU dashboard image. */
+	static Uint8 const sha256[32] =
+	{
+		0x84, 0x89, 0xA8, 0x00, 0xCD, 0x9B, 0x7D, 0x9A, 0x40, 0xEC, 0x0B, 0x06, 0x08, 0xCD, 0xDA, 0x62,
+		0xF0, 0x92, 0x11, 0xF8, 0x90, 0x73, 0xD8, 0x83, 0x17, 0xA2, 0xA8, 0x46, 0x1B, 0x9C, 0x87, 0x36
+	};
+	return dvd_resource_matches(image, sizeof(image), sha256);
 }
 
-static bool open_profile_for_delete(s_stored_profile &profile, char const *path, wchar_t const *name,
-	bool (*verify)(FILE *, wchar_t const *, FILE *))
+static void close_save(s_stored_save &save)
 {
-	profile.dashboard = save_path(path + 3, "name");
-	profile.record = profile_path(path);
-	profile.auxilary = save_path(path + 3, "auxilary.bin");
-	profile.entry = profile.dashboard ? private_file_open_for_delete(profile.dashboard) : NULL;
-	profile.input = profile.record ? private_file_open_for_delete(profile.record) : NULL;
-	bool missing = profile.auxilary && private_file_missing(profile.auxilary);
-	if (profile.auxilary && !missing)
-		profile.checkpoint = private_file_open_for_delete(profile.auxilary);
-
-	xbox::XGAME_FIND_DATA save;
-	return profile.entry && profile.input && read_dashboard_name(profile.entry, &save) &&
-		!ustrncmp(name, save.szSaveGameName, SDL_arraysize(save.szSaveGameName)) &&
-		(missing || profile.checkpoint) && verify(profile.input, name, profile.checkpoint);
+	if (save.entry)
+		fclose(save.entry);
+	if (save.input)
+		fclose(save.input);
+	if (save.extra)
+		fclose(save.extra);
+	SDL_free(save.dashboard);
+	SDL_free(save.record);
+	SDL_free(save.companion);
+	save = {};
 }
 
-static bool remove_profile(s_stored_profile &profile)
+static bool open_save_for_delete(s_stored_save &save, char const *path, wchar_t const *name, char const *variant)
+{
+	save.dashboard = save_path(path + 3, "name");
+	save.record = save_path(path + 3, variant ? variant : "profile");
+	save.companion = save_path(path + 3, variant ? "SaveImage.xbx" : "auxilary.bin");
+	save.entry = save.dashboard ? private_file_open_for_delete(save.dashboard) : NULL;
+	save.input = save.record ? private_file_open_for_delete(save.record) : NULL;
+	bool missing = save.companion && private_file_missing(save.companion);
+	if (save.companion && !missing)
+		save.extra = private_file_open_for_delete(save.companion);
+	if (variant && save.extra)
+	{
+		unsigned char image[4096];
+		if (fread(image, 1, sizeof(image), save.extra) != sizeof(image) || fgetc(save.extra) != EOF ||
+			ferror(save.extra) || !valid_variant_image(image))
+			return false;
+	}
+
+	xbox::XGAME_FIND_DATA dashboard;
+	return save.entry && save.input && read_dashboard_name(save.entry, &dashboard) &&
+		!ustrncmp(name, dashboard.szSaveGameName, SDL_arraysize(dashboard.szSaveGameName)) &&
+		(missing || save.extra);
+}
+
+static bool remove_save(s_stored_save &save)
 {
 	/* Hide the name first. An interruption can leave unlisted files,
 	   just as it can before the first save publishes its dashboard name. */
-	return private_file_delete(profile.dashboard, profile.entry) &&
-		(!profile.checkpoint || private_file_delete(profile.auxilary, profile.checkpoint)) &&
-		private_file_delete(profile.record, profile.input);
+	return private_file_delete(save.dashboard, save.entry) &&
+		(!save.extra || private_file_delete(save.companion, save.extra)) &&
+		private_file_delete(save.record, save.input);
 }
 #endif
 
@@ -266,7 +283,7 @@ static void discard_new_save(void)
 	if (new_save.image && !SDL_RemovePath(new_save.image))
 		SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Cannot discard unpublished save image: %s", SDL_GetError());
 	SDL_free(new_save.image);
-	close_profile(original_profile);
+	close_save(original_profile);
 	if (new_save.checkpoint)
 		fclose(new_save.checkpoint);
 	if (new_save.auxilary && !SDL_RemovePath(new_save.auxilary))
@@ -411,25 +428,28 @@ e_player_save_result player_profile_publish(char const *path, void const *data, 
 }
 
 #ifndef OPENH2_VERIFY_SEP27
-bool player_profile_delete(char const *path, wchar_t const *name, bool (*verify)(FILE *, wchar_t const *, FILE *))
+bool player_save_delete(char const *path, wchar_t const *name, bool (*verify)(FILE *, wchar_t const *, FILE *, char const *))
 {
 	c_dvd_lock lock;
-	if (!is_player_profile_path(path) || campaign.file || !lock_player_storage())
+	char const *variant = variant_file_name(path);
+	if ((!variant && !is_player_profile_path(path)) || campaign.file || !lock_player_storage())
 		return false;
 
 	/* A failed first save owns only its unpublished slot. */
 	if (new_save.path)
 	{
-		if (new_save.variant || SDL_strncmp(path + 3, new_save.save.szSaveGameDirectory + 3, k_id_length) ||
+		if (SDL_strcmp(variant ? variant : "profile", new_save.variant ? new_save.variant : "profile") ||
+			SDL_strncmp(path + 3, new_save.save.szSaveGameDirectory + 3, k_id_length) ||
 			ustricmp(name, new_save.save.szSaveGameName))
 			return false;
 		discard_new_save();
 		return true;
 	}
 
-	s_stored_profile profile = {};
-	bool deleted = open_profile_for_delete(profile, path, name, verify) && remove_profile(profile);
-	close_profile(profile);
+	s_stored_save save = {};
+	bool deleted = open_save_for_delete(save, path, name, variant) &&
+		verify(save.input, name, save.extra, variant) && remove_save(save);
+	close_save(save);
 	return deleted;
 }
 
@@ -439,9 +459,9 @@ bool player_profile_begin_rename(char const *path, wchar_t const *name, unsigned
 	/* The TU worker holds the drive lock during each callback. Keep the
 	   files exclusive across retries, including an empty reservation. */
 	if (!is_player_profile_path(path) || !new_save.file || new_save.variant || original_profile.entry || campaign.file ||
-		!open_profile_for_delete(original_profile, path, name, verify))
+		!open_save_for_delete(original_profile, path, name, NULL) || !verify(original_profile.input, name, original_profile.extra))
 		return false;
-	if (!original_profile.checkpoint)
+	if (!original_profile.extra)
 		return true;
 
 	char *copy = save_path(new_save.save.szSaveGameDirectory + 3, "auxilary.bin");
@@ -452,15 +472,15 @@ bool player_profile_begin_rename(char const *path, wchar_t const *name, unsigned
 		return false;
 	}
 	new_save.auxilary = copy;
-	*source = xbox::player_profile_copy_handle(original_profile.checkpoint, size, false);
+	*source = xbox::player_profile_copy_handle(original_profile.extra, size, false);
 	*destination = xbox::player_profile_copy_handle(new_save.checkpoint, size, true);
 	return *source != xbox::INVALID_HANDLE_VALUE && *destination != xbox::INVALID_HANDLE_VALUE;
 }
 
 bool player_profile_finish_rename(void)
 {
-	bool deleted = original_profile.entry && !new_save.path && remove_profile(original_profile);
-	close_profile(original_profile);
+	bool deleted = original_profile.entry && !new_save.path && remove_save(original_profile);
+	close_save(original_profile);
 	return deleted;
 }
 #endif
@@ -664,15 +684,9 @@ unsigned long GetFileAttributes(char const *path)
 
 bool read_game_variant_metadata_image(unsigned char (&image)[4096])
 {
-	/* The retail executable contains one exact copy of the TU dashboard image. */
-	static Uint8 const sha256[32] =
-	{
-		0x84, 0x89, 0xA8, 0x00, 0xCD, 0x9B, 0x7D, 0x9A, 0x40, 0xEC, 0x0B, 0x06, 0x08, 0xCD, 0xDA, 0x62,
-		0xF0, 0x92, 0x11, 0xF8, 0x90, 0x73, 0xD8, 0x83, 0x17, 0xA2, 0xA8, 0x46, 0x1B, 0x9C, 0x87, 0x36
-	};
 	if (!dvd_read("D:\\default.xbe", 0x444B18, image, sizeof(image)))
 		return false;
-	return dvd_resource_matches(image, sizeof(image), sha256) ||
+	return valid_variant_image(image) ||
 		SDL_SetError("Cannot verify the game variant image in default.xbe");
 }
 #endif

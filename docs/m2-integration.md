@@ -494,7 +494,7 @@ names the record Guest. Initialising the default alone leaves the name empty.
 
 | Operation | TU result |
 | --- | --- |
-| Blocking read or write | [Wait for completion](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L1001-L1038) only after the queue accepts the request. Ask to idle sound while waiting. A failed completion sets the last error. A successful retry leaves that error set. |
+| Blocking read or write | [Wait for completion](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L1014-L1051) only after the queue accepts the request. Ask to idle sound while waiting. A failed completion sets the last error. A successful retry leaves that error set. |
 | Nonblocking save | Return with the caller's buffer and completion still pending. Both save paths reject `NONE` without queuing. |
 | Initial write fails | Report the failure, request deletion of the new slot and return `NONE`. |
 | Read fails after filling the temporary buffer | [Skip the copy but still run fixup](../versions/02.09.27.09809_TU1.5/source/saved_games/player_profile.cpp#L391-L425). Terminate the existing name, reset an invalid subtitle setting and [clear invalid appearance](../versions/02.09.27.09809_TU1.5/source/game/players.cpp#L5751-L5769). The old sensitivity of 9 survives. A successful retry loads 8. |
@@ -593,9 +593,11 @@ exit. Power loss and recovery through the live menu remain unverified.
 
 ### Deleting a saved profile
 
-The [TU deletion caller](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L687-L739)
-waits for pending work and removes the cached entry. The native profile
-path checks the memory unit and the current menu's index salt. The
+The [TU deletion caller](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L689-L752)
+waits for pending work and removes the cached entry. The native menu
+waits for any pending rename before reading the slot. It checks the entire
+index against the current hard drive entry before adjusting controllers.
+The storage caller checks it too, including during rollback. The
 [storage service](../port/src/files/player_storage.cpp) uses the enumerated
 directory and exact dashboard name. The [record reader](../port/src/saved_games/saved_game_io.cpp)
 verifies the signed profile and its name before removing anything.
@@ -605,7 +607,7 @@ locally signed record. An inaccessible or damaged companion leaves the
 profile on disk. A new profile cannot publish its name over a leftover
 campaign. A failed first write discards only its own unpublished profile.
 
-The [TU menu caller](../versions/02.09.27.09809_TU1.5/source/interface/user_interface.cpp#L1846-L1866)
+The [TU menu caller](../versions/02.09.27.09809_TU1.5/source/interface/user_interface.cpp#L1850-L1875)
 deletes the first of two generated profiles before checking all four controllers.
 The [test](../port/tests/tu_reads.cpp) supplies controller services. Two slots
 are signed out, the second has a default profile and the third has the surviving
@@ -641,12 +643,12 @@ durability after power loss.
 The desktop build compiles the entire TU saved game file unit. The
 [thread service](../port/include/xbox/tu_system.h) supplies the ID used by
 the metadata lock. Directory searches report unrecognised entries by
-their virtual save directory. The [checksum helpers](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L905)
+their virtual save directory. The [checksum helpers](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L918)
 use the existing installation key for desktop records. They expect the
 20-byte signature before the data. The queued profile format above still
 puts it after the data. Console signatures remain unsupported.
 
-The [metadata writer](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L1751)
+The [metadata writer](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L1764)
 needs an executable resource. A replay of the pinned TU executable with
 simulated file operations requested a 4,096-byte `SaveImage.xbx` for each
 of the nine variant types. Profiles and playlists requested no image.
@@ -690,7 +692,7 @@ and runs its metadata updater for saves and renames. Only a virtual
 the [desktop profile service](../port/src/saved_games/saved_game_io.cpp).
 The [write callback's file transfer](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1145-L1192)
 publishes the profile and its signature together. The worker checks the
-existing dashboard name using [TU's localised prefixes](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2316-L2322)
+existing dashboard name using [TU's localised prefixes](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2329-L2335)
 without consulting a menu that may have unloaded. A failed transfer returns
 to the queue without retrying through generic file I/O.
 
@@ -703,7 +705,7 @@ own callers. Repeat profile selection and renaming in the live menu.
 The [player drive](../port/src/files/player_storage.cpp) resolves the nine variant
 filenames from TU's `saved_game_file_get_file_name`. For example, the virtual
 `U:\000000000001\slayer` uses `000000000001.slayer` beside its dashboard name.
-The [menu enumeration](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L1147)
+The [menu enumeration](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L1160)
 selects the type and parses the localised prefix. The [queue](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1094)
 checks the 304-byte record and trailing 20-byte desktop signature before copying
 the variant to the caller.
@@ -719,7 +721,7 @@ through the linked menu with supported game types.
 ### TU variant saves
 
 For an existing variant, [TU's save callers](../versions/02.09.27.09809_TU1.5/source/saved_games/game_variant.cpp#L247-L287)
-validate the settings before submitting the write. The [queue submission](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2048)
+validate the settings before submitting the write. The [queue submission](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2061)
 checks the current menu generation and file type. The worker checks the engine,
 previous signature, saved name and dashboard prefix under the player drive lock.
 It replaces the record and signature together, leaving the dashboard untouched.
@@ -729,10 +731,10 @@ score of 25 with the blocking caller and 50 with the queued caller, then
 reopens the record after restart. A separate run stops the worker after
 flushing a temporary file. The next process must see the old score and
 retry without touching that temporary file. The other six types mapped by
-[`game_variant_get_file_type`](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L1423)
+[`game_variant_get_file_type`](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L1436)
 use direct queued writes. Race and Headhunter remain read-only. Compare the
 whole save folder after rejected writes and successful replacement.
-Renaming, deletion and playing an edited variant in the linked game remain open.
+Renaming and playing an edited variant in the linked game remain open.
 
 ### TU variant creation
 
@@ -750,6 +752,25 @@ an occupied image path, a failed first write, retry and reopening by name in ano
 process. With the local disc, the same Slayer creation and restart use the
 verified retail resource. Repeat creation for all seven supported game types
 in the linked menu, including failure and retry on each desktop.
+
+### TU variant deletion
+
+The [menu deletion path](#deleting-a-saved-profile) also handles variants.
+For example, deleting a Slayer variant must leave a profile with the same
+display name intact. The player drive holds the enumerated slot open and
+checks the dashboard name, local signature, engine, filename and variant
+name. A missing image is allowed. A present image must match the TU resource
+before the drive removes the dashboard name, image and record in that order.
+If verification fails, TU still removes the cached entry. The files remain
+available for discovery on restart.
+
+The [caller tests](../port/tests/tu_reads.cpp) reject stale, default,
+out-of-range and wrong-type selections before controller updates. The
+[driver](../port/tests/check_tu_reads.py) checks a damaged record, signed
+records with mismatched identities, an unknown image and deletion without
+an image. The local ISO case includes the verified image. Both paths check
+the surviving profile after restart. Repeat deletion and recovery in the
+linked menu on both desktops, including interrupted removal.
 
 ### TU profile renames
 

@@ -38,7 +38,7 @@ namespace xbox
 
 bool player_profile_begin_rename(char const *path, wchar_t const *name, unsigned long size,
 	xbox::HANDLE *source, xbox::HANDLE *destination, bool (*verify)(FILE *, wchar_t const *, FILE *));
-bool player_profile_delete(char const *path, wchar_t const *name, bool (*verify)(FILE *, wchar_t const *, FILE *));
+bool player_save_delete(char const *path, wchar_t const *name, bool (*verify)(FILE *, wchar_t const *, FILE *, char const *));
 #endif
 e_player_save_result player_profile_publish(char const *path, void const *data, size_t size,
 	bool (*verify)(FILE *file, void const *data, wchar_t const *dashboard));

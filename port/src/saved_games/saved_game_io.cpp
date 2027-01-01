@@ -211,12 +211,32 @@ xbox::HANDLE saved_game_open_auxilary_write(char const *path, unsigned long head
 	return player_auxilary_create(path, k_campaign_state_size + sizeof(s_secure_signature), reserve, verify_campaign);
 }
 
-bool saved_game_delete_profile(s_enumerated_saved_game_file const &file, wchar_t const *name)
+static bool valid_variant_identity(s_game_variant const &variant)
+{
+	/* TU has nine filenames but maps only seven engines to writable types. */
+	long engine = variant.game_engine_index;
+	return IN_RANGE(engine, k_first_usable_game_engine_type, k_last_usable_game_engine_type) &&
+		engine != _game_engine_type_race && engine != _game_engine_type_headhunter &&
+		variant.name[0] && ustrnlen(variant.name, k_game_variant_name_length) < k_game_variant_name_length;
+}
+
+static bool verify_save_for_delete(FILE *input, wchar_t const *name, FILE *companion, char const *leaf)
+{
+	if (!leaf)
+		return verify_campaign(input, name, companion);
+	s_game_variant variant;
+	if (!read_record(input, &variant, sizeof(variant)) || !valid_variant_identity(variant))
+		return false;
+	e_saved_game_file_type type = game_variant_get_file_type(&variant);
+	return !csstricmp(leaf, saved_game_file_get_file_name(type)) &&
+		same_dashboard_name(type, name, variant.name, k_game_variant_name_length);
+}
+
+bool saved_game_delete_file(s_enumerated_saved_game_file const &file, wchar_t const *name)
 {
 	c_static_string<256> path;
-	return file.type == _saved_game_file_type_player_profile &&
-		get_saved_game_full_path(file.directory_path, file.type, &path) &&
-		player_profile_delete(path, name, verify_campaign);
+	return get_saved_game_full_path(file.directory_path, file.type, &path) &&
+		player_save_delete(path, name, verify_save_for_delete);
 }
 
 void saved_game_read_variant(char const *path, void *data, long size, bool non_roamable,
@@ -236,11 +256,7 @@ void saved_game_write_variant(char const *path, void const *data, long size, boo
 		return;
 	s_variant_record record;
 	csmemcpy(&record.variant, data, sizeof(record.variant));
-	/* TU has nine filenames but maps only seven engines to writable types. */
-	long engine = record.variant.game_engine_index;
-	if (!IN_RANGE(engine, k_first_usable_game_engine_type, k_last_usable_game_engine_type) ||
-		engine == _game_engine_type_race || engine == _game_engine_type_headhunter ||
-		!record.variant.name[0] || ustrnlen(record.variant.name, k_game_variant_name_length) == k_game_variant_name_length ||
+	if (!valid_variant_identity(record.variant) ||
 		!native_record_signature(sizeof(record.variant), (byte *)&record.variant, &record.signature))
 		return;
 	char const *leaf = saved_game_file_get_file_name(game_variant_get_file_type(&record.variant));

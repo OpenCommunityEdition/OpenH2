@@ -506,6 +506,37 @@ def check_variant_creation(exe, image, retail=False):
         run("variant-load")
         if record.read_bytes() != data or icon.read_bytes() != expected:
             raise ValueError("reopening a variant changed its files")
+        # Sort the profile after the variant so its controller index must move.
+        profile = new_profile(7)
+        other = {root / "FFFFFFFFFFFF.profile": profile + hmac.digest(key, profile, "sha256")[:20],
+                 root / "FFFFFFFFFFFF.name": f"Profile: {NAME}\0".encode("utf-16le")}
+        for path, content in other.items():
+            with path.open("xb") as output:
+                output.write(content)
+        if not retail:
+            # A generated image has the right size but is not the TU resource.
+            run("variant-damaged")
+            if icon.read_bytes() != expected or record.read_bytes() != data:
+                raise ValueError("deletion changed a slot with an unknown image")
+            icon.unlink()
+            for offset, value in ((4, ord("B")), (68, 1), (68, 255)):
+                different = bytearray(data[:304])
+                different[offset] = value
+                signed = different + hmac.digest(key, different, "sha256")[:20]
+                record.write_bytes(signed)
+                run("variant-damaged")
+                if record.read_bytes() != signed:
+                    raise ValueError("deletion changed a different variant")
+            record.write_bytes(data[:-1])
+            run("variant-damaged")
+            if record.read_bytes() != data[:-1]:
+                raise ValueError("deletion changed a damaged record")
+            record.write_bytes(data)
+        run("variant-delete")
+        if {path: path.read_bytes() for path in root.glob("????????????.*")} != other:
+            raise ValueError("deletion failed to remove only the selected variant")
+        run("delete-restart")
+        print("Verified TU variant deletion, controller indices and profile restart")
         print("Verified TU variant creation, image, failed first write and restart", "retail" if retail else "fixture")
 
 
