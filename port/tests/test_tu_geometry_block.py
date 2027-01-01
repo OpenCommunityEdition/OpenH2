@@ -29,7 +29,7 @@ typedef unsigned char byte;
 typedef unsigned short word;
 template<typename T, typename S, long N> struct c_flags { S flags; };
 enum e_geometry_block_info_bit { k_number_of_geometry_block_info_bits };
-struct D3DVertexBuffer { long unused[3]; };
+#include "../include/xbox/vertex_buffer.h"
 static bool pointer_is_aligned(void *p, long bits) { return !((unsigned long)p & ((1UL << bits) - 1)); }
 """,
         section("cseries/cseries.h", "#define LONG_BITS ", "\n"),
@@ -54,8 +54,14 @@ static long registered;
 static void rasterizer_vertex_buffer_register(rasterizer_vertex_buffer *v, void *p, bool)
 {
 	assert(v->base_address == p);
+	assert(v->hardware_format == &v->local_d3d_vertex_buffer);
 	registered++;
 }
+static_assert(offsetof(D3DResource, Common) == 0);
+static_assert(offsetof(D3DResource, Data) == 4);
+static_assert(offsetof(D3DResource, Lock) == 8);
+static_assert(offsetof(rasterizer_vertex_buffer, hardware_format) == 16);
+static_assert(offsetof(rasterizer_vertex_buffer, local_d3d_vertex_buffer) == 20);
 static_assert(sizeof(rasterizer_vertex_buffer) == 32);
 """,
         section(cache, "bool cache_file_tag_contains("),

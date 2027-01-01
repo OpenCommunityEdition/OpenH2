@@ -27,7 +27,12 @@
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
 
+#ifdef OPENH2_NATIVE
+/* port: protect loaded tags through the native physical memory service. */
+#include "xbox/physical_memory.h"
+#else
 #include <xtl.h>
+#endif
 #include <stddef.h>
 
 /* ---------- constants */

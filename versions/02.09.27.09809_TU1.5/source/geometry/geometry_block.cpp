@@ -6,11 +6,12 @@
 #include "rasterizer/rasterizer_vertex_buffers.h"
 #include "tag_files/tag_groups.h"
 
-#include <xtl.h>
 #ifdef OPENH2_NATIVE
 /* port: bound section links by the loaded owner. */
 #include "cache/cache_files.h"
 #include <stdexcept>
+#else
+#include <xtl.h>
 #endif
 
 /* ---------- constants */

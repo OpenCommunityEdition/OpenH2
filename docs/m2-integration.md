@@ -1135,7 +1135,7 @@ glyphs, hardware text and a visible menu still need integration.
 
 Run `python port/build.py game --report-only --check-release`. Between font
 and animation startup the [shell](../versions/02.09.27.09809_TU1.5/source/shell/shell.cpp#L66-L71)
-calls [`tag_files_open`](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L705-L715).
+calls [`tag_files_open`](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L710-L720).
 [`cache_files_initialize`](../versions/02.09.27.09809_TU1.5/source/cache/cache_files_windows.cpp#L265-L286)
 checks the language and build before opening two slots on `Z:` and four
 on `N:`. The [shell test](../port/tests/tu_shell_calls.h) checks their sizes,
@@ -1155,6 +1155,25 @@ after interrupted launches, including caller cleanup after a propagated
 exception. The shell test uses the TU startup routines. Separate
 [slot and copy tests](m2-file-reads.md#tu-persistent-slots) exercise
 the full cache file module. Finding the menu header does not start the menu.
+
+### TU geometry records
+
+The [tag loader](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp)
+uses the native physical memory service to protect loaded tag pages.
+Geometry records carry the Xbox vertex resource inside the map data.
+The [native declaration](../port/include/xbox/vertex_buffer.h) follows
+[TU registration](../versions/02.09.27.09809_TU1.5/source/rasterizer/xbox/rasterizer_xbox_vertex_buffers.cpp#L173-L190).
+In the matching TU executable, `rasterizer_vertex_buffer_new` clears 32
+bytes. [Geometry reconstruction](../versions/02.09.27.09809_TU1.5/source/geometry/geometry_block.cpp)
+sets `hardware_format` at byte 16 to the embedded resource at byte 20.
+Registration writes `Common`, `Data` and `Lock` at successive four-byte
+offsets in that resource. Keep host graphics handles outside this record.
+
+Run `python -m unittest discover -s port/tests -p test_tu_geometry_block.py`
+to check the offsets and the resource address passed to registration.
+This probe records the call. M2.8 still needs linked map loads, BSP changes
+and unloads with real storage. M2.9 must verify resource registration,
+vertex data and the resulting draws through the renderer.
 
 ### TU animation cache startup and shutdown
 
