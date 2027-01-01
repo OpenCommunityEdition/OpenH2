@@ -20,7 +20,12 @@
 #include "scenario/scenario.h"
 #include "sound/sound_definitions.h"
 
+#ifdef OPENH2_NATIVE
+/* port: protect the sound cache through the native physical memory service. */
+#include "xbox/physical_memory.h"
+#else
 #include <xtl.h>
+#endif
 
 /* ---------- constants */
 
@@ -124,6 +129,13 @@ void sound_cache_delete(void)
 	data_dispose(xbox_sound_cache_globals.cache_sounds, THIS_FILE, 122);
 	lruv_delete(xbox_sound_cache_globals.cache, THIS_FILE, 123);
 	lruv_debug_unregister(xbox_sound_cache_globals.cache);
+#ifdef OPENH2_NATIVE
+	/* port: release the journal entry before the shell pops the game stage. */
+	if (xbox_sound_cache_globals.base_address)
+	{
+		physical_memory_free(xbox_sound_cache_globals.base_address);
+	}
+#endif
 	xbox_sound_cache_globals.base_address = NULL;
 }
 
