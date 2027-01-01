@@ -37,7 +37,7 @@ struct s_stored_save
 	FILE *extra;
 };
 
-static s_stored_save original_profile;
+static s_stored_save original_save;
 #endif
 
 /* One creation or rename owns the unpublished slot on the mounted drive. */
@@ -283,7 +283,7 @@ static void discard_new_save(void)
 	if (new_save.image && !SDL_RemovePath(new_save.image))
 		SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Cannot discard unpublished save image: %s", SDL_GetError());
 	SDL_free(new_save.image);
-	close_save(original_profile);
+	close_save(original_save);
 	if (new_save.checkpoint)
 		fclose(new_save.checkpoint);
 	if (new_save.auxilary && !SDL_RemovePath(new_save.auxilary))
@@ -428,6 +428,11 @@ e_player_save_result player_profile_publish(char const *path, void const *data, 
 }
 
 #ifndef OPENH2_VERIFY_SEP27
+static bool pending_save_matches(char const *variant)
+{
+	return !SDL_strcmp(variant ? variant : "profile", new_save.variant ? new_save.variant : "profile");
+}
+
 bool player_save_delete(char const *path, wchar_t const *name, bool (*verify)(FILE *, wchar_t const *, FILE *, char const *))
 {
 	c_dvd_lock lock;
@@ -438,7 +443,7 @@ bool player_save_delete(char const *path, wchar_t const *name, bool (*verify)(FI
 	/* A failed first save owns only its unpublished slot. */
 	if (new_save.path)
 	{
-		if (SDL_strcmp(variant ? variant : "profile", new_save.variant ? new_save.variant : "profile") ||
+		if (!pending_save_matches(variant) ||
 			SDL_strncmp(path + 3, new_save.save.szSaveGameDirectory + 3, k_id_length) ||
 			ustricmp(name, new_save.save.szSaveGameName))
 			return false;
@@ -453,15 +458,18 @@ bool player_save_delete(char const *path, wchar_t const *name, bool (*verify)(FI
 	return deleted;
 }
 
-bool player_profile_begin_rename(char const *path, wchar_t const *name, unsigned long size,
-	xbox::HANDLE *source, xbox::HANDLE *destination, bool (*verify)(FILE *, wchar_t const *, FILE *))
+bool player_save_begin_rename(char const *path, wchar_t const *name, unsigned long size,
+	xbox::HANDLE *source, xbox::HANDLE *destination, bool (*verify)(FILE *, wchar_t const *, FILE *, char const *))
 {
 	/* The TU worker holds the drive lock during each callback. Keep the
 	   files exclusive across retries, including an empty reservation. */
-	if (!is_player_profile_path(path) || !new_save.file || new_save.variant || original_profile.entry || campaign.file ||
-		!open_save_for_delete(original_profile, path, name, NULL) || !verify(original_profile.input, name, original_profile.extra))
+	char const *variant = variant_file_name(path);
+	if ((!variant && !is_player_profile_path(path)) || !new_save.file || !pending_save_matches(variant) ||
+		original_save.entry || campaign.file || !open_save_for_delete(original_save, path, name, variant) ||
+		!verify(original_save.input, name, original_save.extra, variant))
 		return false;
-	if (!original_profile.extra)
+	/* TU has already written the replacement image. Only profiles copy campaign data. */
+	if (variant || !original_save.extra)
 		return true;
 
 	char *copy = save_path(new_save.save.szSaveGameDirectory + 3, "auxilary.bin");
@@ -472,15 +480,15 @@ bool player_profile_begin_rename(char const *path, wchar_t const *name, unsigned
 		return false;
 	}
 	new_save.auxilary = copy;
-	*source = xbox::player_profile_copy_handle(original_profile.extra, size, false);
+	*source = xbox::player_profile_copy_handle(original_save.extra, size, false);
 	*destination = xbox::player_profile_copy_handle(new_save.checkpoint, size, true);
 	return *source != xbox::INVALID_HANDLE_VALUE && *destination != xbox::INVALID_HANDLE_VALUE;
 }
 
-bool player_profile_finish_rename(void)
+bool player_save_finish_rename(void)
 {
-	bool deleted = original_profile.entry && !new_save.path && remove_save(original_profile);
-	close_save(original_profile);
+	bool deleted = original_save.entry && !new_save.path && remove_save(original_save);
+	close_save(original_save);
 	return deleted;
 }
 #endif
@@ -595,7 +603,7 @@ xbox::HANDLE player_auxilary_create(char const *path, unsigned long capacity, bo
 	bool (*verify)(FILE *profile, wchar_t const *name, FILE *previous))
 {
 	c_dvd_lock lock;
-	if (campaign.file || original_profile.entry || !lock_player_storage())
+	if (campaign.file || original_save.entry || !lock_player_storage())
 		return xbox::INVALID_HANDLE_VALUE;
 	bool existing = reserve && xbox::GetFileAttributes(path) != NONE;
 	if (reserve)

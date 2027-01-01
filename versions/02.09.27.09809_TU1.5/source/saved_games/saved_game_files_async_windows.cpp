@@ -231,7 +231,7 @@ static e_async_completion saved_game_write_async_callback(s_async_task *task, vo
 				saved_game_write_file_async_internal(&saved_game_file, context->buffer, context->size, context->non_roamable, context->completion_reference);
 			}
 #ifdef OPENH2_NATIVE
-			/* port: publish the new profile before removing its predecessor. */
+			/* port: publish the new save before removing its predecessor. */
 			metadata_updater->finish_metadata_update(context->completion_reference->success);
 #endif
 		}
@@ -319,7 +319,7 @@ bool c_saved_game_metadata_updater::create_saved_game()
 
 #ifdef OPENH2_NATIVE
 		/* port: only a directory returned by this call belongs to the rename. */
-		if (type == _saved_game_file_type_player_profile)
+		if (type != _saved_game_file_type_playlist)
 			m_save_file.directory_path.clear();
 #endif
 		DEBUG_XBOX_MEMORY_CONSUMER("XCreateSaveGame", 265);
@@ -336,8 +336,8 @@ bool c_saved_game_metadata_updater::create_saved_game()
 
 		get_saved_game_full_path(new_directory_path, type, &new_path);
 #ifdef OPENH2_NATIVE
-		/* port: the private profile writer sets the final size with the signature. */
-		if (type == _saved_game_file_type_player_profile)
+		/* port: the private save writer sets the final size with the signature. */
+		if (type != _saved_game_file_type_playlist)
 		{
 			m_save_file.directory_path = new_directory_path;
 			return file_reference_create_from_path(&new_file, new_path, false) && file_create(&new_file);
@@ -375,9 +375,9 @@ bool c_saved_game_metadata_updater::create_auxilary_data(bool *out_start_auxilar
 	match_assert(THIS_FILE, 314, out_start_auxilary_copy);
 
 #ifdef OPENH2_NATIVE
-	/* port: distinguish a missing campaign from an unreadable one. */
-	if (m_save_file.type == _saved_game_file_type_player_profile)
-		return begin_profile_rename(out_start_auxilary_copy);
+	/* port: verify the old save before publishing a new one. */
+	if (m_save_file.type != _saved_game_file_type_playlist)
+		return begin_save_rename(out_start_auxilary_copy);
 #endif
 
 	bool success = false;
@@ -490,7 +490,7 @@ void c_saved_game_metadata_updater::cleanup_old_save(bool success)
 		DEBUG_XBOX_MEMORY_CONSUMER("XDeleteSaveGame", 424);
 #ifdef OPENH2_NATIVE
 		/* port: remove only the open files verified before copying. */
-		if (type == _saved_game_file_type_player_profile ? !player_profile_finish_rename() :
+		if (type != _saved_game_file_type_playlist ? !player_save_finish_rename() :
 			XDeleteSaveGame(ascii_drive, full_display_name) != ERROR_SUCCESS)
 #else
 		if (XDeleteSaveGame(ascii_drive, full_display_name) != ERROR_SUCCESS)
@@ -512,8 +512,8 @@ void c_saved_game_metadata_updater::cleanup_old_save(bool success)
 
 		DEBUG_XBOX_MEMORY_CONSUMER("XDeleteSaveGame", 445);
 #ifdef OPENH2_NATIVE
-		/* port: a rejected directory request owns no unpublished profile. */
-		if ((type == _saved_game_file_type_player_profile && !m_save_file.directory_path.get_string()[0]) ||
+		/* port: a rejected directory request owns no unpublished save. */
+		if ((type != _saved_game_file_type_playlist && !m_save_file.directory_path.get_string()[0]) ||
 			XDeleteSaveGame(ascii_drive, full_display_name) != ERROR_SUCCESS)
 #else
 		if (XDeleteSaveGame(ascii_drive, full_display_name) != ERROR_SUCCESS)
@@ -636,8 +636,8 @@ bool c_saved_game_metadata_updater::update(e_saved_game_file_error *out_file_err
 
 	case _update_state_cleanup_old_save:
 #ifdef OPENH2_NATIVE
-		/* port: the desktop profile is still private until the next callback. */
-		if (m_save_file.type != _saved_game_file_type_player_profile)
+		/* port: the desktop save is still private until the next callback. */
+		if (m_save_file.type == _saved_game_file_type_playlist)
 #endif
 			cleanup_old_save(true);
 		m_state = _update_state_done;

@@ -1669,6 +1669,56 @@ static void check_variant_delete(wchar_t const *name, bool damaged)
 	selected_index = NONE;
 }
 
+static void check_variant_rename(wchar_t const *name, char const *operation)
+{
+	bool missing = !SDL_strcmp(operation, "variant-rename-missing");
+	bool damaged = !SDL_strcmp(operation, "variant-rename-damaged");
+	bool restart = !SDL_strcmp(operation, "variant-rename-restart");
+	generated_image = damaged || !SDL_strcmp(operation, "variant-rename-fixture");
+	wchar_t const *renamed = L"Renamed";
+	s_game_variant variant = {};
+	long index;
+	CHECK(game_variant_get_by_name(restart ? renamed : name, &variant, &index));
+	CHECK(variant.game_engine_index == _game_engine_type_slayer);
+	if (restart)
+	{
+		CHECK(!game_variant_get_by_name(name, NULL, NULL));
+		CHECK(!ustricmp(variant.name, renamed) && variant.score_to_win_round == 25);
+		return;
+	}
+
+	s_saved_game_io_completion write = {};
+	ustrnzcpy(variant.name, L"12345678901234567", NUMBEROF(variant.name));
+	CHECK(!saved_game_file_write_nonblocking(index, variant.name, &variant, sizeof(variant), &write));
+	ustrnzcpy(variant.name, renamed, NUMBEROF(variant.name));
+	variant.score_to_win_round = 25;
+	long found;
+	if (!missing && !damaged)
+	{
+		/* A mismatched engine fails the final transfer after metadata preparation. */
+		variant.game_engine_index = _game_engine_type_ctf;
+		CHECK(saved_game_file_write_nonblocking(index, renamed, &variant, sizeof(variant), &write));
+		async_yield_until_done(&write.done, false);
+		CHECK(!write.success && write.error == _saved_game_file_error_unknown && retries == 4);
+		CHECK(g_saved_game_files_globals.saved_game_file_metadata_update_done);
+		CHECK(game_variant_get_by_name(name, NULL, &found) && found == index);
+		CHECK(!game_variant_get_by_name(renamed, NULL, NULL));
+		retries = 0;
+		variant.game_engine_index = _game_engine_type_slayer;
+	}
+	CHECK(game_variant_save_nonblocking(index, &variant, &write));
+	async_yield_until_done(&write.done, false);
+	CHECK(write.success == (!missing && !damaged) && write.error == _saved_game_file_error_none);
+	CHECK(retries == (missing ? 1 : damaged ? 2 : 4));
+	retries = 0;
+	CHECK(g_saved_game_files_globals.saved_game_file_metadata_update_done);
+	s_game_variant saved = {};
+	CHECK(game_variant_get_by_name(write.success ? renamed : name, &saved, &found) && found == index);
+	CHECK(!game_variant_get_by_name(write.success ? name : renamed, NULL, NULL));
+	if (write.success)
+		CHECK(!SDL_memcmp(&saved, &variant, sizeof(saved)));
+}
+
 static void check_variant_creation(char const *path, char const *operation)
 {
 	bool collision = !SDL_strcmp(operation, "variant-collision");
@@ -1682,6 +1732,8 @@ static void check_variant_creation(char const *path, char const *operation)
 	long index = NONE;
 	if (collision)
 		check_variant_image_collision(path);
+	else if (!SDL_strncmp(operation, "variant-rename-", 15))
+		check_variant_rename(name, operation);
 	else if (!SDL_strcmp(operation, "variant-delete") || !SDL_strcmp(operation, "variant-damaged"))
 		check_variant_delete(name, !SDL_strcmp(operation, "variant-damaged"));
 	else if (!SDL_strcmp(operation, "variant-missing"))

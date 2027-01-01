@@ -8,7 +8,7 @@
 
 #ifndef OPENH2_VERIFY_SEP27
 xbox::HANDLE saved_game_open_auxilary_write(char const *path, unsigned long header_size, unsigned long data_size, bool reserve);
-bool player_profile_finish_rename(void);
+bool player_save_finish_rename(void);
 bool saved_game_file_can_delete(long index);
 bool saved_game_delete_file(s_enumerated_saved_game_file const &file, wchar_t const *name);
 void saved_game_get_display_prefix(e_saved_game_file_type type, e_language language, c_static_wchar_string<256> *prefix);

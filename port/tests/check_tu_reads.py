@@ -466,6 +466,42 @@ def check_profile_rename(exe, image):
     print("Verified TU profile rename and campaign transfer across restart")
 
 
+def check_variant_rename(exe, image, expected, retail):
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+
+        def run(operation):
+            subprocess.run([exe, image, "--profile", temp, operation], check=True, timeout=15)
+
+        def slots():
+            return {path: path.read_bytes() for path in root.glob("????????????.*")}
+
+        run("variant-retail" if retail else "variant-new")
+        original, = root.glob("*.slayer")
+        if not retail:
+            before = slots()
+            for case in ("variant-rename-missing", "variant-rename-damaged"):
+                run(case)
+                if slots() != before:
+                    raise ValueError("rejected rename changed a variant or left an incomplete slot")
+            # Generated image bytes exercise the writer but cannot verify an existing image.
+            original.with_suffix(".SaveImage.xbx").unlink()
+        run("variant-rename-retail" if retail else "variant-rename-fixture")
+        record, = root.glob("*.slayer")
+        key = (root / "preferences.key").read_bytes()
+        data = record.read_bytes()
+        if record == original or len(data) != 324 or data[304:] != hmac.digest(key, data[:304], "sha256")[:20]:
+            raise ValueError("rename did not publish a new signed variant")
+        renamed = {record: data, record.with_suffix(".name"): "Slayer: Renamed\0".encode("utf-16le"),
+                   record.with_suffix(".SaveImage.xbx"): expected}
+        if slots() != renamed:
+            raise ValueError("incorrect dashboard metadata or leftover variant after rename")
+        run("variant-rename-restart")
+        if slots() != renamed:
+            raise ValueError("restart changed the renamed variant")
+        print("Verified TU variant rename, rollback and restart", "retail" if retail else "fixture")
+
+
 def check_variant_creation(exe, image, retail=False):
     if not retail:
         with tempfile.TemporaryDirectory() as temp:
@@ -537,7 +573,8 @@ def check_variant_creation(exe, image, retail=False):
             raise ValueError("deletion failed to remove only the selected variant")
         run("delete-restart")
         print("Verified TU variant deletion, controller indices and profile restart")
-        print("Verified TU variant creation, image, failed first write and restart", "retail" if retail else "fixture")
+    check_variant_rename(exe, image, expected, retail)
+    print("Verified TU variant creation, image, failed first write and restart", "retail" if retail else "fixture")
 
 
 def check_variants(exe, image):

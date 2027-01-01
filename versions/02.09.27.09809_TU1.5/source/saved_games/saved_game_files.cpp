@@ -2084,9 +2084,19 @@ bool saved_game_file_write_nonblocking(long saved_game_file_index, wchar_t const
 	if (get_cached_saved_game_file_entry(saved_game_file_index, &file))
 	{
 #ifdef OPENH2_NATIVE
-		/* port: indices must still identify the same type. Variant renames need a new dashboard image. */
-		if (file.type != type || (variant && ustrncmp(file.display_name, new_display_name, k_maximum_display_name_length)))
+		/* port: a variant rename needs the menu's metadata buffer and one name that fits both records. */
+		if (file.type != type || (variant && !new_display_name))
 			return false;
+		if (variant && ustrncmp(file.display_name, new_display_name, k_maximum_display_name_length))
+		{
+			if (!g_saved_game_main_menu_globals || !buffer || size != sizeof(s_game_variant) ||
+				!new_display_name[0] || ustrnlen(new_display_name, k_maximum_display_name_length) == k_maximum_display_name_length)
+				return false;
+			s_game_variant requested;
+			csmemcpy(&requested, buffer, sizeof(requested));
+			if (ustrncmp(requested.name, new_display_name, k_maximum_display_name_length))
+				return false;
+		}
 #endif
 		if (must_synchronize_metadata_display_name_with_name(saved_game_file_index, new_display_name))
 		{
