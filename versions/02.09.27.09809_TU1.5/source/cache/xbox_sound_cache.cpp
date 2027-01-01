@@ -119,7 +119,11 @@ void sound_cache_new(void)
 	xbox_sound_cache_globals.base_address = _physical_memory_malloc(_memory_stage_game_initialize, "sound cache", k_sound_cache_size, 0, THIS_FILE, 102);
 	match_assert(THIS_FILE, 106, xbox_sound_cache_globals.base_address);
 
-	status_lines_initialize(sound_cache_lines, &debug_sound_cache, NUMBEROF(sound_cache_lines));
+#ifdef OPENH2_NATIVE
+	/* port: the console keeps the registered lines across sound restarts. */
+	if (!sound_cache_lines[0].in_use)
+#endif
+		status_lines_initialize(sound_cache_lines, &debug_sound_cache, NUMBEROF(sound_cache_lines));
 
 	XPhysicalProtect(xbox_sound_cache_globals.base_address, k_sound_cache_size, PAGE_READONLY);
 }

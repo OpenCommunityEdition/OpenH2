@@ -315,6 +315,12 @@ but leaves its journal entry live. The native path calls `physical_memory_free`
 before clearing it so the [game stage](m2-physical-memory.md) can pop cleanly.
 The stage pop restores the space.
 
+The [TU console](../versions/02.09.27.09809_TU1.5/source/main/console.cpp)
+keeps its status list across restarts. Registering the same four sound
+lines again clears their links before appending them. The native cache
+registers them once. The test adds another line after a failed device
+start, restarts sound and checks both directions of the list.
+
 The test supplies a seed and simulates platform sound calls. The entry test
 still observes sound calls. Check streaming, a live clock and device, and
 restart in the linked game before accepting [audio output](m0-mcpx.md#tu-debug-audio-decisions).

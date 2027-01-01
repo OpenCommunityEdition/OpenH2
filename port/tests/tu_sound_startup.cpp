@@ -24,6 +24,8 @@
 /* ---------- globals */
 
 bool g_catch_exceptions = true;
+static real_rgb_color const white = { 1.0f, 1.0f, 1.0f };
+real_rgb_color const *global_real_rgb_white = &white;
 static bool platform_success;
 static int step;
 static s_sound_preferences const *preferences;
@@ -81,6 +83,7 @@ void status_lines_initialize(s_status_line *lines, bool *flag, long count)
 	CHECK(lines == sound_cache_lines && flag == &debug_sound_cache && count == 4);
 	CHECK(xbox_sound_cache_globals.cache_sounds && xbox_sound_cache_globals.cache);
 	CHECK(XQueryMemoryProtect(xbox_sound_cache_globals.base_address) == PAGE_READWRITE);
+	console_status_lines_initialize(lines, flag, count);
 }
 
 unsigned long generate_random_seed(void)
@@ -117,7 +120,8 @@ void platform_sound_dispose(void)
 static void check_startup(bool success)
 {
 	platform_success = success;
-	step = 0;
+	/* Registration is the first step and survives a manager restart. */
+	step = sound_cache_lines[0].in_use ? 1 : 0;
 #ifdef DEBUG
 	platform_ready = false;
 #endif
@@ -178,7 +182,18 @@ int main(void)
 {
 	read_sound_preferences(&preferences);
 	check_startup(false);
+	static s_status_line following;
+	console_status_lines_initialize(&following, NULL, 1);
 	check_startup(true);
+	CHECK(g_status_line_head == sound_cache_lines && !g_status_line_head->prev);
+	for (long i = 0; i < k_sound_cache_line_count; i++)
+	{
+		s_status_line *line = &sound_cache_lines[i];
+		CHECK(line->in_use == &debug_sound_cache);
+		CHECK(line->next == (i + 1 == k_sound_cache_line_count ? &following : line + 1));
+		CHECK(line->next->prev == line);
+	}
+	CHECK(g_status_line_tail == &following && !following.next);
 	puts("Verified TU sound manager startup, platform failure and last release");
 	return EXIT_SUCCESS;
 }
