@@ -1,6 +1,7 @@
 /* ---------- headers */
 
 #include "cache/physical_memory_map.h"
+#include "cache/animation_cache.h"
 #include "cache/texture_cache.h"
 #include "cseries/cseries_windows.h"
 #include "data_mining/data_mining.h"
@@ -90,6 +91,8 @@ static void check_pool(s_memory_pool *pool, long capacity)
 	}
 }
 
+void check_animation_memory(e_map_memory_configuration mode);
+
 static void check_voice_mode(e_map_memory_configuration mode, e_voice_engine_configuration expected)
 {
 	long remaining = physical_memory_get_remaining();
@@ -98,6 +101,7 @@ static void check_voice_mode(e_map_memory_configuration mode, e_voice_engine_con
 	s_voice_interface_globals &state = g_voice_interface_globals;
 	voice_memory_initialize(mode);
 	CHECK(state.voice_engine_memory_configuration == expected);
+	check_animation_memory(mode);
 	if (expected == _voice_engine_configuration_voice_chat)
 	{
 		CHECK(engine == expected && !state.use_y_menu_memory_pool);
@@ -131,6 +135,8 @@ static void check_voice_mode(e_map_memory_configuration mode, e_voice_engine_con
 	voice_memory_dispose();
 	CHECK(!texture && !g_voice_engine.initialized() && !state.use_y_menu_memory_pool);
 	CHECK(!state.voice_engine_memory_pool && !state.voice_engine_y_menu_memory_pool);
+	animation_cache_memory_dispose();
+	CHECK(!physical_memory_get_next_journal_entry(_memory_stage_map_configuration, NULL));
 	physical_memory_stage_pop(_memory_stage_map_configuration);
 	CHECK(physical_memory_get_remaining() == remaining);
 }
