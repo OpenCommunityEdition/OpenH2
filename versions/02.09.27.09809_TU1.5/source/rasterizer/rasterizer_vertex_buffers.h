@@ -6,7 +6,12 @@
 
 #include "cseries/cseries.h"
 
+#ifdef OPENH2_NATIVE
+/* port: keep the vertex resource embedded in each geometry record. */
+#include "xbox/vertex_buffer.h"
+#else
 #include <xtl.h>
+#endif
 
 /* ---------- types */
 

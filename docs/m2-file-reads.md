@@ -72,7 +72,7 @@ callback through normal and interrupted launches.
 
 ## TU persistent slots
 
-The same command runs [`tag_files_open` and `tag_files_close`](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L705-L715)
+The same command runs [`tag_files_open` and `tag_files_close`](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp#L710-L720)
 with a private utility directory and a fresh x86 process for each launch.
 Allow 1.5 GiB for six fixed-size slots. The driver removes its temporary files
 on exit. Each launch reads [TU preferences](m2-integration.md#tu-global-preferences)
