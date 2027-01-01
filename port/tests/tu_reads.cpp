@@ -823,6 +823,61 @@ static void check_playlist_lookup(wchar_t const *name, long profile_index)
 	CHECK(!playlist_get_by_name(name, NULL, &index) && index == NONE);
 }
 
+static void check_playlist_read(char const *operation)
+{
+	physical_memory_stage_push(_memory_stage_map_configuration);
+	saved_game_files_memory_initialize(_map_memory_configuration_multiplayer);
+	saved_game_files_initialize_from_main_menu(1);
+	saved_game_files_make_up_to_date();
+	CHECK(is_player_playlist_path("U:\\000000000001\\PLAYLIST"));
+	CHECK(!is_player_playlist_path("u:\\000000000001\\playlist.bak"));
+	CHECK(!is_player_variant_path("u:\\000000000001\\playlist"));
+
+	wchar_t const *name = L"Test \u03A9";
+	long profile, index;
+	CHECK(player_profile_get_by_name(name, NULL, &profile));
+	CHECK(playlist_get_by_name(name, NULL, &index) && index != profile);
+	CHECK(type_from_saved_game_file_index(index) == _saved_game_file_type_playlist);
+	static s_game_variant_playlist playlist;
+	static byte untouched[sizeof(playlist)];
+	SDL_memset(&playlist, 0xA5, sizeof(playlist));
+	SDL_memset(untouched, 0xA5, sizeof(untouched));
+	s_saved_game_io_completion read = {};
+	CHECK(saved_game_file_read_nonblocking(index, &playlist, sizeof(playlist) - 1, &read));
+	async_yield_until_done(&read.done, false);
+	CHECK(!read.success && read.error == _saved_game_file_error_unknown);
+	CHECK(!SDL_memcmp(&playlist, untouched, sizeof(playlist)));
+
+	allow_sound_idle = true;
+	long found;
+	if (!SDL_strcmp(operation, "playlist-damaged"))
+	{
+		CHECK(saved_game_file_read_nonblocking(index, &playlist, sizeof(playlist), &read));
+		async_yield_until_done(&read.done, false);
+		CHECK(!read.success && read.error == _saved_game_file_error_corrupt);
+		CHECK(!playlist_get_by_name(name, &playlist, &found) && found == NONE);
+		CHECK(saved_game_files_get_last_error() == _saved_game_file_error_corrupt);
+		CHECK(!SDL_memcmp(&playlist, untouched, sizeof(playlist)));
+	}
+	else
+	{
+		CHECK(playlist_get_by_name(name, &playlist, &found) && found == index);
+		CHECK(!ustricmp(playlist.name, name));
+		long count = !SDL_strcmp(operation, "playlist-empty") ? 0 : k_maximum_playlist_entries;
+		CHECK(playlist.number_of_entries == count);
+		for (long i = 0; i < count; i++)
+		{
+			s_game_variant_playlist_entry const &entry = playlist.entry[i];
+			CHECK(entry.map_id == i + 1 && entry.variant.game_engine_index == _game_engine_type_slayer);
+			CHECK(!ustricmp(entry.map_names[k_playlist_entry_map_name_count - 1].name, L"Map"));
+			CHECK(!ustricmp(entry.variant.name, L"Slayer"));
+		}
+	}
+	allow_sound_idle = false;
+	saved_game_files_memory_dispose();
+	physical_memory_stage_pop(_memory_stage_map_configuration);
+}
+
 static void check_tracked_profile(s_player_profile const &expected)
 {
 	long index = NONE;
@@ -1541,7 +1596,7 @@ static void check_variants(char const *operation)
 	word count = NUMBEROF(indices);
 	player_profiles_enumerate_available_to_controller(k_any_controller, &count, indices, false);
 	CHECK(count == 1);
-	CHECK(player_variant_exists("U:\\000000000001\\SLAYER"));
+	CHECK(player_game_file_exists("U:\\000000000001\\SLAYER"));
 	CHECK(!is_player_variant_path("u:\\000000000001\\slayer.tmp"));
 	CHECK(!is_player_variant_path("u:\\000000000001\\profile"));
 	CHECK(!is_player_variant_path("u:\\000000000001\\slayer\\other"));
@@ -1773,6 +1828,7 @@ static void check_profile(char const *path, char const *operation)
 	bool save = create || !SDL_strncmp(operation, "save-", 5);
 	bool lookup = !SDL_strncmp(operation, "select", 6);
 	bool deleting = !SDL_strncmp(operation, "delete-", 7);
+	bool playlist = !SDL_strncmp(operation, "playlist-", 9);
 	bool variants = !SDL_strncmp(operation, "variants-", 9);
 	bool creation = !SDL_strncmp(operation, "variant-", 8);
 	bool first_write = !SDL_strcmp(operation, "variant-new") || !SDL_strcmp(operation, "variant-retail") ||
@@ -1784,7 +1840,7 @@ static void check_profile(char const *path, char const *operation)
 	}
 
 	s_player_profile expected = {};
-	if (save || lookup || deleting || variants || creation || check_profile_record(path, operation, expected))
+	if (save || lookup || deleting || playlist || variants || creation || check_profile_record(path, operation, expected))
 	{
 		/* input_initialize makes the hard drive available before polling devices. */
 		SET_FLAG(input_globals.memory_unit_flags, _memory_unit_hard_drive, true);
@@ -1792,7 +1848,9 @@ static void check_profile(char const *path, char const *operation)
 		physical_memory_stage_push(_memory_stage_game_initialize);
 		saved_game_files_initialize();
 
-		if (creation)
+		if (playlist)
+			check_playlist_read(operation);
+		else if (creation)
 			check_variant_creation(path, operation);
 		else if (variants)
 			check_variants(operation);

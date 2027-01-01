@@ -22,8 +22,8 @@ void player_storage_unmount(void);
 bool player_profile_exists(char const *path);
 bool player_save_create(char const *path);
 #ifndef OPENH2_VERIFY_SEP27
-bool player_variant_exists(char const *path);
-FILE *player_variant_open(char const *path);
+bool player_game_file_exists(char const *path);
+FILE *player_game_file_open(char const *path);
 e_player_save_result player_variant_publish(char const *path, char const *leaf, void const *data, size_t size,
 	bool (*verify)(FILE *file, void const *data, wchar_t const *dashboard));
 FILE *player_auxilary_open(char const *path, unsigned long *size);

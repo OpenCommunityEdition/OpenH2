@@ -577,6 +577,56 @@ def check_variant_creation(exe, image, retail=False):
     print("Verified TU variant creation, image, failed first write and restart", "retail" if retail else "fixture")
 
 
+def check_playlist_reads(exe, image):
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+
+        def run(operation):
+            subprocess.run([exe, image, "--profile", temp, operation], check=True, timeout=15)
+
+        run("create")
+        key = (root / "preferences.key").read_bytes()
+        playlist = root / "000000000001.playlist"
+        with playlist.with_suffix(".name").open("xb") as dashboard:
+            dashboard.write(f"Spielliste: {NAME}\0".encode("utf-16le"))
+
+        def signed(data):
+            return data + hmac.digest(key, data, "sha256")[:20]
+
+        def check(record, operation="playlist-damaged"):
+            playlist.write_bytes(record)
+            before = {path: path.read_bytes() for path in root.iterdir()}
+            run(operation)
+            if {path: path.read_bytes() for path in root.iterdir()} != before:
+                raise ValueError("playlist lookup changed a save")
+
+        data = bytearray(72 + 100 * 892)
+        struct.pack_into("<64s", data, 4, NAME.encode("utf-16le"))
+        check(signed(data), "playlist-empty")
+        struct.pack_into("<i", data, 68, 100)
+        for index in range(100):
+            entry = 72 + index * 892
+            struct.pack_into("<i", data, entry + 4, index + 1)
+            struct.pack_into("<64s", data, entry + 8 + 8 * 64, "Map".encode("utf-16le"))
+            struct.pack_into("<64si", data, entry + 588 + 4, "Slayer".encode("utf-16le"), 2)
+        record = signed(data)
+        check(record, "playlist-full")
+        for damaged in (record[:-1], record + b"\0", data + bytes(20)):
+            check(damaged)
+        # Exercise the last entry and language with a complete signed record.
+        last = 72 + 99 * 892
+        for offset, value in ((68, -1), (68, 101), (last + 588 + 68, 255)):
+            changed = data.copy()
+            struct.pack_into("<i", changed, offset, value)
+            check(signed(changed))
+        for offset in (4, last + 8 + 8 * 64, last + 588 + 4):
+            changed = data.copy()
+            changed[offset:offset + 64] = b"x" * 64
+            check(signed(changed))
+        check(record, "playlist-full")
+        print("Verified TU local playlist discovery, queued reads, rejection and retry")
+
+
 def check_variants(exe, image):
     types = (("slayer", "Showdown", 2), ("koth", "King of the Hill", 4), ("race", "Race", 5),
              ("oddball", "Oddball", 3), ("juggernaut", "Juggernaut", 7), ("headhunter", "Headhunter", 6),
@@ -812,6 +862,7 @@ def main(exe):
         image.write_bytes(slot_fixture())
         check_variant_creation(exe, image)
         check_variants(exe, image)
+        check_playlist_reads(exe, image)
         check_profile_io(exe, image)
         check_interrupted_profile(exe, image)
         check_preferences(exe, image)

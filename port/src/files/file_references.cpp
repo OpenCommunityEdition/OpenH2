@@ -29,7 +29,7 @@ bool file_exists(s_file_reference const *file)
 	if (!SDL_strncasecmp(path, "u:", 2))
 	{
 #ifndef OPENH2_VERIFY_SEP27
-		return player_profile_exists(path) || player_variant_exists(path);
+		return player_profile_exists(path) || player_game_file_exists(path);
 #else
 		return player_profile_exists(path);
 #endif
