@@ -1221,10 +1221,12 @@ bool private_disk_space(char const *directory, unsigned long *cluster_size, unsi
 
 static void check_campaign_save(long index, char const *operation)
 {
-	if (!SDL_strcmp(operation, "save-campaign-busy"))
+	bool occupied = !SDL_strcmp(operation, "save-campaign-occupied");
+	if (occupied || !SDL_strcmp(operation, "save-campaign-busy"))
 	{
+		/* Occupied staging files stop the open. A busy destination stops publication. */
 		CHECK(!game_state_make_valid_persistent_storage(index));
-		CHECK(retries == 3 && !game_state_persistent_storage_exists(index));
+		CHECK(retries == (occupied ? 0 : 3) && !game_state_persistent_storage_exists(index));
 	}
 	else if (!SDL_strcmp(operation, "save-campaign-reserve"))
 	{

@@ -316,18 +316,27 @@ def check_interrupted_profile(exe, image):
             raise ValueError("same-name retry failed after interruption")
         run("save-blocking")
         before = record_bytes(profile)
-        run("save-queued", 92)
-        pending, = root.glob(profile.name + ".*.tmp")
-        replacement = record_bytes(pending)
-        if before[:480] != new_profile(7) or record_bytes(profile) != before or replacement[:480] != new_profile(8):
-            raise ValueError("interrupted replacement changed the published record")
+        if before[:480] != new_profile(7):
+            raise ValueError("unexpected profile before interrupted replacement")
+
+        # The isolated worker starts with the same temporary name on each launch.
+        pending = {}
+        for suffix in range(2):
+            run("save-queued", 92)
+            staged = root / f"{profile.name}.{suffix}.tmp"
+            replacement = record_bytes(staged)
+            if record_bytes(profile) != before or replacement[:480] != new_profile(8):
+                raise ValueError("interrupted replacement changed the published record")
+            pending[staged] = replacement
 
         # TU must still read sensitivity 7 before queuing the same change.
         run("save-queued")
         if record_bytes(profile) != replacement or record_bytes(name) != display:
             raise ValueError("replacement retry failed after interruption")
-        if record_bytes(orphan) != first or record_bytes(pending_name) != display or record_bytes(pending) != replacement:
+        if record_bytes(orphan) != first or record_bytes(pending_name) != display:
             raise ValueError("retry changed an abandoned file")
+        if {p: record_bytes(p) for p in root.glob(profile.name + ".*.tmp")} != pending:
+            raise ValueError("retry changed the abandoned replacements")
         print("Verified TU restart after interrupted profile creation and replacement")
 
         campaign = profile.with_suffix(".auxilary.bin")
@@ -343,6 +352,18 @@ def check_interrupted_profile(exe, image):
         if list(root.glob(campaign.name + ".*.tmp")):
             raise ValueError("failed reservation left an unpublished record")
         campaign.rmdir()
+
+        # A full set of occupied names must fail without reusing any of them.
+        occupied = [root / f"{campaign.name}.{i}.tmp" for i in range(16)]
+        for path in occupied:
+            with path.open("xb") as stream:
+                stream.write(b"busy")
+        run("save-campaign-occupied")
+        if campaign.exists() or any(record_bytes(path) != b"busy" for path in occupied):
+            raise ValueError("reservation changed an occupied staging file")
+        for path in occupied:
+            path.unlink()
+
         run("save-campaign-reserve", 91)
         if campaign.exists():
             raise ValueError("interrupted campaign reservation became visible")

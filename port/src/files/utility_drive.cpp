@@ -236,15 +236,29 @@ void test_before_profile_publish(bool replace);
 
 FILE *private_file_stage(char const *name, char **temporary)
 {
-	if (SDL_asprintf(temporary, "%s.%llu.tmp", name, (unsigned long long)SDL_GetTicksNS()) < 0)
-		return NULL;
-	FILE *file = private_file_create(*temporary);
-	if (!file)
+#ifdef OPENH2_TEST_PROFILE_PUBLISH
+	/* Repeat the first clock value after each interrupted worker. */
+	unsigned long long suffix = 0;
+#else
+	unsigned long long suffix = SDL_GetTicksNS();
+#endif
+	/* Ticks restart with the process. Skip abandoned files without
+	   opening them for writing or searching the directory indefinitely. */
+	enum { k_maximum_staging_attempts = 16 };
+	for (long attempt = 0; attempt < k_maximum_staging_attempts; attempt++, suffix++)
 	{
+		if (SDL_asprintf(temporary, "%s.%llu.tmp", name, suffix) < 0)
+			return NULL;
+		FILE *file = private_file_create(*temporary);
+		if (file)
+			return file;
+		bool occupied = private_file_exists(*temporary);
 		SDL_free(*temporary);
 		*temporary = NULL;
+		if (!occupied)
+			break;
 	}
-	return file;
+	return NULL;
 }
 
 /* Keep the previous file until the whole replacement has reached disk.
