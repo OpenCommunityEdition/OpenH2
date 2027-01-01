@@ -28,7 +28,12 @@
 #include "tag_files/tag_files.h"
 #include "tag_files/tag_group_tags.h"
 
+#ifdef OPENH2_NATIVE
+/* port: keep the device submission and busy query before flushing geometry. */
+#include "xbox/push_buffer.h"
+#else
 #include <xtl.h>
+#endif
 
 /* ---------- constants */
 
@@ -178,8 +183,16 @@ void geometry_cache_new(void)
 	lruv_debug_register(xbox_geometry_cache_globals.cache);
 	match_assert(THIS_FILE, 211, xbox_geometry_cache_globals.cache);
 
-	status_lines_initialize(geometry_cache_status_lines, &geometry_cache_debug_options.status, k_geometry_cache_status_line_count);
-	status_lines_initialize(geometry_cache_usage_status_lines, &geometry_cache_debug_options.status, k_geometry_cache_usage_count);
+#ifdef OPENH2_NATIVE
+	/* port: the console retains the status lines across rasterizer restarts. */
+	if (!geometry_cache_status_lines[0].in_use)
+#endif
+		status_lines_initialize(geometry_cache_status_lines, &geometry_cache_debug_options.status, k_geometry_cache_status_line_count);
+#ifdef OPENH2_NATIVE
+	/* port: keep the existing usage lines in the same list. */
+	if (!geometry_cache_usage_status_lines[0].in_use)
+#endif
+		status_lines_initialize(geometry_cache_usage_status_lines, &geometry_cache_debug_options.status, k_geometry_cache_usage_count);
 }
 
 void geometry_cache_delete(void)

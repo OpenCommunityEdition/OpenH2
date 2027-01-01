@@ -714,8 +714,8 @@ def tu_voice_memory():
     game = "main/main_game.cpp"
     return "\n".join([
         tu_section(game, "#define THIS_FILE", "\n"),
-        *functions(game, "map_memory_configuration_is_campaign map_memory_configuration_is_online_campaign",
-                   root=TU_SOURCE),
+        *functions(game, "map_memory_configuration_is_campaign map_memory_configuration_is_online_campaign "
+                   "map_memory_configuration_is_coop_campaign", root=TU_SOURCE),
         "#undef THIS_FILE",
         tu_section(voice, "#define THIS_FILE", "\n};"),
         tu_section(voice, "struct s_voice_interface_globals\n", "\n};"),
@@ -871,9 +871,21 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, relea
     (directory / "tu_voice.inc").write_text(tu_voice_memory(), encoding="utf-8")
     subprocess.run([*cpp, "-I", directory, "-c", PORT / "tests/tu_voice.cpp",
                     "-o", directory / "voice.o"], check=True)
+    geometry = "cache/xbox_geometry_cache.cpp"
+    (directory / "tu_geometry.inc").write_text("\n".join([
+        tu_section(geometry, "/* ---------- headers */", "s_status_line geometry_cache_usage_status_lines[k_geometry_cache_usage_count];"),
+        *functions(geometry, "geometry_cache_new geometry_cache_delete geometry_cache_memory_initialize "
+                   "geometry_cache_memory_dispose geometry_cache_open geometry_cache_close geometry_cache_in_use "
+                   "geometry_cache_block_delete geometry_cache_flush geometry_cache_flush_tag "
+                   "geometry_cache_usage_block_proc geometry_cache_locked_block_proc geometry_cache_delete_block_proc",
+                   root=TU_SOURCE),
+        "#undef THIS_FILE",
+    ]), encoding="utf-8")
+    subprocess.run([*cpp, "-I", directory, "-c", PORT / "tests/tu_geometry.cpp",
+                    "-o", directory / "geometry.o"], check=True)
     paths.extend([XMEM, "memory/memory_pool.cpp", "cache/texture_cache.cpp"])
     subprocess.run([*link_command(), *(compiled[p] for p in paths if p != ENTRY),
-                    "voice.o", "restart_entry.o", "restart.o", "shell_threads.o", "entry_maps.o", unicode_object,
+                    "voice.o", "geometry.o", "restart_entry.o", "restart.o", "shell_threads.o", "entry_maps.o", unicode_object,
                     library, "-o", restart], cwd=directory, check=True)
     check_image(restart, sys.platform)
     if release:
@@ -904,6 +916,7 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, relea
     print("Verified TU game state startup, busy file and allocation recovery and shutdown")
     print("Verified TU voice memory and floating-point state across map modes")
     print("Verified TU animation cache pages and level reopen across map modes")
+    print("Verified TU geometry cache pages, tag and level flush order across map modes")
     print("Verified TU worker shutdown and restart after rejection, startup, loop and disposal faults and propagated exception")
 
 
@@ -1048,7 +1061,9 @@ def entry_lruv_cache(root):
         definitions.extend(["#ifdef DEBUG", *functions(lruv, "lruv_cache_verify", root=root), "#endif",
                             *functions(lruv, "lruv_block_get_age", root=root),
                             "#ifdef OPENH2_TEST_RESTART",
-                            *functions(lruv, "lruv_resize lruv_flush lruv_block_delete", root=root), "#endif"])
+                            *functions(lruv, "lruv_resize lruv_flush lruv_block_delete lruv_get_page_count "
+                                       "lruv_idle lruv_wrap_frame_index lruv_block_touched lruv_block_set_age "
+                                       "lruv_block_get_address", root=root), "#endif"])
     return "\n".join([*definitions, "#undef THIS_FILE"])
 
 

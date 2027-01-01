@@ -1227,6 +1227,28 @@ and animation cache must handle interruption after `animation_cache_open`.
 Verify queued reads and eviction, release the map pages and reopen in
 the same process with valid, empty arrays.
 
+### TU geometry cache and device submission
+
+The [geometry cache](../versions/02.09.27.09809_TU1.5/source/cache/xbox_geometry_cache.cpp)
+allocates 4 KiB pages after the animation cache. Solo campaign uses
+6.5 MiB online or offline. Co-op and multiplayer use 7 MiB. The native
+path registers the two sets of console lines once across restarts.
+
+Both `geometry_cache_flush_tag` and `geometry_cache_flush` call
+`D3DDevice_KickPushBuffer` and then `D3DDevice_IsBusy` before removing
+predictions. The TU executable calls both without arguments and discards
+the query result. The [native interface](../port/include/xbox/push_buffer.h)
+keeps these single-device calls. M2.9 must supply both operations and check
+their order against live geometry before accepting GPU resource reuse.
+
+Run `python port/build.py game --report-only --check-release`. The
+[restart test](../port/tests/tu_geometry.cpp) observes the two device calls
+with two predicted owners. A tag flush removes one prediction. Closing
+the level clears the other. The test checks page counts and release with
+the voice and animation allocations. It simulates the device and loads
+no geometry blocks. Streaming, eviction and real rasterizer startup
+and shutdown remain open.
+
 ### TU temporary game state files
 
 [`game_state_create_or_open_file`](../versions/02.09.27.09809_TU1.5/source/saved_games/game_state_xbox.cpp)

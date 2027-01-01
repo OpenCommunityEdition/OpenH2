@@ -1,6 +1,7 @@
 /* ---------- headers */
 
 #include <SDL3/SDL_stdinc.h>
+#include "cache/geometry_cache.h"
 #include "cache/physical_memory_map.h"
 #include "main/main.h"
 #include "networking/online/voice_xbox.h"
@@ -297,9 +298,11 @@ bool input_initialize(void)
 
 #ifdef OPENH2_TEST_RESTART
 void check_voice_memory(void);
+void check_geometry_memory(e_map_memory_configuration mode);
+void check_geometry_flush(void);
 static bool checked_voice;
 
-void check_animation_memory(e_map_memory_configuration mode)
+void check_map_caches(e_map_memory_configuration mode)
 {
 	s_xbox_animation_cache_globals &cache = xbox_animation_cache_globals;
 	long const size = mode == _map_memory_configuration_multiplayer ? 4 * MEG : 3 * MEG;
@@ -313,6 +316,7 @@ void check_animation_memory(e_map_memory_configuration mode)
 	CHECK(cache.animation_cache_page_count == size / 2048);
 	CHECK(cache.cache->page_count == cache.animation_cache_page_count);
 	CHECK(physical_memory_range_writable(base, size));
+	check_geometry_memory(mode);
 
 	/* Reopen on the same map configuration without carrying predictions across levels. */
 	for (long level = 0; level < 2; level++)
@@ -324,6 +328,7 @@ void check_animation_memory(e_map_memory_configuration mode)
 		CHECK(datum_new(cache.predicted_animation) != NONE);
 		animation_cache_open();
 		CHECK(cache.predicted_animation->actual_count == 1);
+		check_geometry_flush();
 		animation_cache_close();
 		CHECK(!animation_cache_in_use() && !cache.animation_blocks->valid && !cache.predicted_animation->valid);
 		physical_memory_stage_pop(_memory_stage_level_initialize);
@@ -336,7 +341,9 @@ void main_loop(void)
 {
 	called("main_loop");
 #ifdef OPENH2_TEST_RESTART
+	geometry_cache_new();
 	check_voice_memory();
+	geometry_cache_delete();
 	checked_voice = true;
 #endif
 }

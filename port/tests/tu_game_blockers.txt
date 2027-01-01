@@ -7,7 +7,6 @@ both animations/codecs/animation_codecs.cpp
 both animations/codecs/uncompressed_animated_data_codec.cpp
 both bink/bink_playback.cpp
 both cache/cache_file_verification.cpp
-both cache/xbox_geometry_cache.cpp
 both cache/xbox_texture_cache.cpp
 both creatures/creatures.cpp
 both cseries/cseries_windows_debug.cpp
