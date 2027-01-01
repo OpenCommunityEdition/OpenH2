@@ -1206,7 +1206,16 @@ joins the worker before releasing the cache. A propagated exception
 leaves cleanup to the caller. The [Debug test](../port/tests/tu_debug_memory.cpp)
 checks the combined font and animation allocations through restart.
 
-These checks end before a map opens. During map integration, the
+The [restart test](../port/tests/tu_entry.cpp) also calls the TU animation
+cache functions alongside [voice memory](#tu-voice-memory). It follows the
+[map configuration order](../versions/02.09.27.09809_TU1.5/source/main/main_game.cpp#L122-L132)
+for those two services. Campaign and co-op use 3 MiB for animation, online
+or offline. Multiplayer uses 4 MiB. Each configuration opens and closes two
+levels on the same pages. A second open of an active cache preserves a
+prediction. The next level starts with empty arrays. The test checks the
+map allocation journal after both services release their pages.
+
+These checks use empty levels without loading a map. During map integration, the
 [map loader](../versions/02.09.27.09809_TU1.5/source/main/main_game.cpp#L586-L639)
 and animation cache must handle interruption after `animation_cache_open`.
 Verify queued reads and eviction, release the map pages and reopen in

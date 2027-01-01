@@ -786,6 +786,11 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, relea
     (directory / "tu_cache.inc").write_text("\n".join([
         entry_font_cache(TU_SOURCE),
         tu_section(animation, "/* ---------- headers */", "c_animation_cache_profile g_animation_cache_profile_data;"),
+        "#ifdef OPENH2_TEST_RESTART",
+        *functions(animation, "animation_cache_memory_initialize animation_cache_memory_dispose "
+                   "animation_cache_open animation_cache_close animation_cache_flush animation_cache_in_use",
+                   root=TU_SOURCE),
+        "#endif",
         *functions(animation, "animation_cache_new animation_cache_delete animation_cache_locked_block_proc "
                    "animation_cache_delete_block_proc wait_for_task_to_complete", root=TU_SOURCE),
         "#undef THIS_FILE",
@@ -891,6 +896,7 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, relea
     print("Verified TU font selection, duplicate IDs, fallback and utility copies across restart")
     print("Verified TU game state startup, busy file and allocation recovery and shutdown")
     print("Verified TU voice memory and floating-point state across map modes")
+    print("Verified TU animation cache pages and level reopen across map modes")
     print("Verified TU worker shutdown and restart after rejection, startup, loop and disposal faults and propagated exception")
 
 
@@ -1033,7 +1039,9 @@ def entry_lruv_cache(root):
     ]
     if root == TU_SOURCE:
         definitions.extend(["#ifdef DEBUG", *functions(lruv, "lruv_cache_verify", root=root), "#endif",
-                            *functions(lruv, "lruv_block_get_age", root=root)])
+                            *functions(lruv, "lruv_block_get_age", root=root),
+                            "#ifdef OPENH2_TEST_RESTART",
+                            *functions(lruv, "lruv_resize lruv_flush lruv_block_delete", root=root), "#endif"])
     return "\n".join([*definitions, "#undef THIS_FILE"])
 
 

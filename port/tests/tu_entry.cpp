@@ -298,6 +298,38 @@ bool input_initialize(void)
 #ifdef OPENH2_TEST_RESTART
 void check_voice_memory(void);
 static bool checked_voice;
+
+void check_animation_memory(e_map_memory_configuration mode)
+{
+	s_xbox_animation_cache_globals &cache = xbox_animation_cache_globals;
+	long const size = mode == _map_memory_configuration_multiplayer ? 4 * MEG : 3 * MEG;
+	long remaining = physical_memory_get_remaining();
+	CHECK(!cache.cache_base_address && !cache.animation_cache_size_bytes && !cache.animation_cache_page_count);
+	CHECK(!cache.cache->page_count && !animation_cache_in_use());
+	animation_cache_memory_initialize(mode);
+	void *base = cache.cache_base_address;
+	CHECK(base && physical_memory_get_journal_entry(base));
+	CHECK(cache.animation_cache_size_bytes == size && physical_memory_get_remaining() == remaining - size);
+	CHECK(cache.animation_cache_page_count == size / 2048);
+	CHECK(cache.cache->page_count == cache.animation_cache_page_count);
+	CHECK(physical_memory_range_writable(base, size));
+
+	/* Reopen on the same map configuration without carrying predictions across levels. */
+	for (long level = 0; level < 2; level++)
+	{
+		physical_memory_stage_push(_memory_stage_level_initialize);
+		animation_cache_open();
+		CHECK(animation_cache_in_use() && cache.animation_blocks->valid && cache.predicted_animation->valid);
+		CHECK(!cache.animation_blocks->actual_count && !cache.predicted_animation->actual_count);
+		CHECK(datum_new(cache.predicted_animation) != NONE);
+		animation_cache_open();
+		CHECK(cache.predicted_animation->actual_count == 1);
+		animation_cache_close();
+		CHECK(!animation_cache_in_use() && !cache.animation_blocks->valid && !cache.predicted_animation->valid);
+		physical_memory_stage_pop(_memory_stage_level_initialize);
+		CHECK(cache.cache_base_address == base && physical_memory_get_journal_entry(base));
+	}
+}
 #endif
 
 void main_loop(void)
