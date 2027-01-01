@@ -1076,6 +1076,31 @@ It compares each utility copy with its source, including the table
 terminator. A warm launch must preserve file timestamps. Changing the copied table or header, or losing
 one file, must restore the set on the next launch.
 
+Run `python port/build.py game --report-only --check-release` for the
+[four language cases](../port/tools/native_game.py). Each case selects
+English, Japanese, Korean or Traditional Chinese through the
+[test console language](../port/tests/tu_entry.cpp) with a fresh utility
+directory. TU starts twice in the same process. After the second exit,
+compare the selected table and every distinct cached file with the disc.
+The [generated tables](../port/tests/font_files.py) differ in order, spacing
+or case so selecting the wrong table fails even when the IDs agree.
+Setting `OPENH2_TEST_ISO` locally repeats the checks with the retail image.
+
+### TU fallback font
+
+The [embedded font](../versions/02.09.27.09809_TU1.5/source/text/font_fallback.cpp)
+and the retail file both use the name `fixedsys-9`. The local TU reference
+has 256 glyphs and the retail file has 273. Comparing by index, the first
+224 agree in metrics and packed pixels after excluding file offsets. For
+the other 32, a local comparison found no equivalent metrics and decoded
+pixels together in the retail font files. This leaves the fallback source
+unresolved. Keep the matching build's generated data private.
+
+Selecting a fallback index does not exercise glyph reads. Before accepting
+a retail solution, compare the character remap, metrics and decoded pixels
+against TU, including the strict end-of-file check in `fallback_read`.
+Then exercise missing IDs, cache disposal and restart in the linked game.
+
 ### TU font cache
 
 The [font cache](../versions/02.09.27.09809_TU1.5/source/text/font_cache.cpp)

@@ -650,6 +650,21 @@ def tu_launch_environment(folder, *, partial=False):
     return env
 
 
+def check_tu_font_startup(restart, suffix, retail=None):
+    from font_files import check_copies
+
+    with tempfile.TemporaryDirectory() as temp:
+        env = tu_launch_environment(Path(temp))
+        if retail is not None:
+            env["OPENH2_TEST_TU_FONTS"] = "retail"
+            env["OPENH2_RETAIL_ISO"] = str(retail)
+        result = subprocess.run([restart, "fonts", suffix], env=env, cwd=restart.parent,
+                                timeout=20, check=True, stdout=subprocess.PIPE, text=True)
+        if result.stdout.splitlines() != ["TU system_exit verified"] * 2:
+            raise ValueError(f"Unexpected TU font startup or restart for {suffix or 'English'}")
+        check_copies(Path(env["OPENH2_RETAIL_ISO"]), Path(temp), "_" + suffix if suffix else "")
+
+
 def check_tu_debug_memory(directory, compiled, cpp, sdl, library, unicode_object):
     paths = ["shell/shell.cpp", "sound/sound_xbox_shell.cpp", TITLE_LAUNCH,
              CSERIES, "cseries/debug_memory.cpp", "cseries/cseries_system_memory.cpp",
@@ -849,6 +864,11 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, relea
                 "initial physical allocation failed" not in failure.stderr):
             raise ValueError(f"Unexpected TU reservation failure: {failure}")
         print("Verified Release termination before shell startup with the occupied page intact")
+    for suffix in ("", "jpn", "kor", "cht"):
+        check_tu_font_startup(restart, suffix)
+        if "OPENH2_TEST_ISO" in os.environ:
+            check_tu_font_startup(restart, suffix, Path(os.environ["OPENH2_TEST_ISO"]).resolve())
+    print("Verified TU four font tables on startup and restart", flush=True)
     with tempfile.TemporaryDirectory() as temp:
         env = tu_launch_environment(Path(temp))
         env["OPENH2_TEST_PARTIAL_ISO"] = str(directory / "normal" / "fixture.iso")

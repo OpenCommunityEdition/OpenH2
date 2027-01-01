@@ -156,7 +156,22 @@ void profile_initialize(void)
 	profile_global_enable = true;
 }
 
-unsigned long XGetLanguage(void) { return XC_LANGUAGE_JAPANESE; }
+static struct s_test_language
+{
+	unsigned long xbox;
+	e_language language;
+	char const *suffix;
+} const test_languages[] =
+{
+	{ XC_LANGUAGE_JAPANESE, _language_japanese, "jpn" },
+	{ XC_LANGUAGE_ENGLISH, _language_english, "" },
+	{ XC_LANGUAGE_KOREAN, _language_korean, "kor" },
+	{ XC_LANGUAGE_TCHINESE, _language_traditional_chinese, "cht" }
+};
+
+static s_test_language const *test_language = &test_languages[0];
+
+unsigned long XGetLanguage(void) { return test_language->xbox; }
 unsigned long XGetGameRegion(void) { return XC_GAME_REGION_JAPAN; }
 
 static int format_string(char *buffer, unsigned int size, char const *format, ...)
@@ -170,7 +185,8 @@ static int format_string(char *buffer, unsigned int size, char const *format, ..
 
 static void check_cseries(void)
 {
-	CHECK(get_current_language() == _language_japanese && !strcmp(get_current_language_suffix(), "jpn"));
+	CHECK(get_current_language() == test_language->language);
+	CHECK(!strcmp(get_current_language_suffix(), test_language->suffix));
 	CHECK(get_current_region() == _region_japan && get_xbox_region_from_e_region(_region_japan) == 2);
 #ifndef DEBUG
 	char untouched = 'x';
@@ -696,6 +712,20 @@ static void check_fatal_exit(void)
 
 int main(int argc, char **argv)
 {
+	if (argc == 3 && !strcmp(argv[1], "fonts"))
+	{
+		for (long i = 0; i < NUMBEROF(test_languages); i++)
+		{
+			if (!strcmp(argv[2], test_languages[i].suffix))
+			{
+				test_language = &test_languages[i];
+				launch("normal", "ordinary");
+				launch("normal", "ordinary");
+				return EXIT_SUCCESS;
+			}
+		}
+		return EXIT_FAILURE;
+	}
 #ifdef DEBUG
 	/* A warning must return without a stack dump or fatal callbacks. */
 	expect_warning = true;
