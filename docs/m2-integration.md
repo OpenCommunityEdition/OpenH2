@@ -653,16 +653,13 @@ of the nine variant types. Profiles and playlists requested no image.
 The [audited retail executable](m0-retail.md) contains one exact copy at
 file offset `0x444B18`. The [reader](../port/src/files/player_storage.cpp)
 reads it from the mounted disc on demand and verifies its SHA-256 against
-the TU image before the caller can create a file. The build includes no image.
+the TU image before the caller can write it. The build includes no image.
 
 Run the desktop checks below for signature round trips, changed data and
 missing or changed resources. Set `OPENH2_TEST_ISO` locally to check the
-image on the reference disc. The test intercepts the TU file calls to
-check the path, order and bytes without writing the image to disk.
-M2.8 still needs variant creation. Create a variant, compare the published
-image with the TU resource, then check
-failed writes, rollback and reopening on both desktops before claiming
-end-to-end coverage.
+image on the reference disc. The isolated metadata check observes the
+path and bytes. The [creation test](#tu-variant-creation) writes the image
+to a temporary player drive and compares it with the disc.
 
 ### TU asynchronous saved game files
 
@@ -693,12 +690,12 @@ and runs its metadata updater for saves and renames. Only a virtual
 the [desktop profile service](../port/src/saved_games/saved_game_io.cpp).
 The [write callback's file transfer](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1145-L1192)
 publishes the profile and its signature together. The worker checks the
-existing dashboard name using [TU's localised prefixes](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2311-L2317)
+existing dashboard name using [TU's localised prefixes](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2316-L2322)
 without consulting a menu that may have unloaded. A failed transfer returns
 to the queue without retrying through generic file I/O.
 
 The test stops if a profile takes the generic file path. M2.8 still needs
-title transfers, new variant slots and live campaign recovery through their
+title transfers, variant renames and live campaign recovery through their
 own callers. Repeat profile selection and renaming in the live menu.
 
 ### TU variant reads
@@ -722,7 +719,7 @@ through the linked menu with supported game types.
 ### TU variant saves
 
 For an existing variant, [TU's save callers](../versions/02.09.27.09809_TU1.5/source/saved_games/game_variant.cpp#L247-L287)
-validate the settings before submitting the write. The [queue submission](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2043)
+validate the settings before submitting the write. The [queue submission](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2048)
 checks the current menu generation and file type. The worker checks the engine,
 previous signature, saved name and dashboard prefix under the player drive lock.
 It replaces the record and signature together, leaving the dashboard untouched.
@@ -735,8 +732,24 @@ retry without touching that temporary file. The other six types mapped by
 [`game_variant_get_file_type`](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L1423)
 use direct queued writes. Race and Headhunter remain read-only. Compare the
 whole save folder after rejected writes and successful replacement.
-Creation, renaming, deletion and playing an edited variant in the linked
-game remain open.
+Renaming, deletion and playing an edited variant in the linked game remain open.
+
+### TU variant creation
+
+[`game_variant_new`](../versions/02.09.27.09809_TU1.5/source/saved_games/game_variant.cpp#L102)
+asks TU to reserve a slot, write the dashboard image and save the default
+settings. The [player drive](../port/src/files/player_storage.cpp) keeps
+the record and image private until the worker publishes the dashboard name.
+For example, a new Slayer variant has `.slayer`, `.SaveImage.xbx` and
+`.name` files with the same twelve-digit ID. Failed creation removes only
+the unpublished files that the request created.
+
+The [worker checks](../port/tests/check_tu_reads.py) use generated image
+bytes only in the isolated test. They cover a missing image, an orphaned name,
+an occupied image path, a failed first write, retry and reopening by name in another
+process. With the local disc, the same Slayer creation and restart use the
+verified retail resource. Repeat creation for all seven supported game types
+in the linked menu, including failure and retry on each desktop.
 
 ### TU profile renames
 

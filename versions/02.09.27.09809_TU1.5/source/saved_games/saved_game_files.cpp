@@ -1785,11 +1785,16 @@ bool saved_game_create_metadata_image(char const *directory_path, e_saved_game_f
 		image_full_path.set(directory_path);
 		image_full_path.append("SaveImage.xbx");
 
+#ifdef OPENH2_NATIVE
+		/* port: tie the image to the pending desktop save and roll both back together. */
+		success = write_game_variant_metadata_image(image_full_path, saved_game_file_type, game_variant_metadata_image);
+#else
 		success = file_reference_create_from_path(&image_file, image_full_path, false) &&
 			file_create(&image_file) &&
 			file_open(&image_file, FLAG(_permission_write_bit), &error_code) &&
 			file_write(&image_file, metadata_image_size, metadata_image) &&
 			file_close(&image_file);
+#endif
 	}
 
 	return success;

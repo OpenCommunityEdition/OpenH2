@@ -20,7 +20,7 @@ enum e_player_save_result
 bool player_storage_mount(char const *directory);
 void player_storage_unmount(void);
 bool player_profile_exists(char const *path);
-bool player_profile_create(char const *path);
+bool player_save_create(char const *path);
 #ifndef OPENH2_VERIFY_SEP27
 bool player_variant_exists(char const *path);
 FILE *player_variant_open(char const *path);

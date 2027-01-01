@@ -41,12 +41,14 @@ static s_stored_profile original_profile;
 #endif
 
 /* One creation or rename owns the unpublished slot on the mounted drive. */
-struct s_new_profile
+struct s_new_save
 {
 	xbox::XGAME_FIND_DATA save;
 	char *path;
 	FILE *file;
 #ifndef OPENH2_VERIFY_SEP27
+	char const *variant;
+	char *image;
 	char *auxilary;
 	FILE *checkpoint;
 #endif
@@ -66,7 +68,7 @@ struct s_campaign_write
 static s_campaign_write campaign;
 #endif
 
-static s_new_profile new_profile;
+static s_new_save new_save;
 static char *player_root;
 static FILE *player_lock;
 
@@ -101,6 +103,14 @@ static char *profile_path(char const *path)
 }
 
 #ifndef OPENH2_VERIFY_SEP27
+static bool save_file_missing(char const *id, char const *leaf)
+{
+	char *path = save_path(id, leaf);
+	bool missing = path && private_file_missing(path);
+	SDL_free(path);
+	return missing;
+}
+
 /* TU probes each file type by name. Only use the engine's canonical
    leaf on disk, even for a case-insensitive match on the player drive. */
 static char const *variant_file_name(char const *path)
@@ -250,22 +260,25 @@ static bool remove_profile(s_stored_profile &profile)
 }
 #endif
 
-static void discard_new_profile(void)
+static void discard_new_save(void)
 {
 #ifndef OPENH2_VERIFY_SEP27
+	if (new_save.image && !SDL_RemovePath(new_save.image))
+		SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Cannot discard unpublished save image: %s", SDL_GetError());
+	SDL_free(new_save.image);
 	close_profile(original_profile);
-	if (new_profile.checkpoint)
-		fclose(new_profile.checkpoint);
-	if (new_profile.auxilary && !SDL_RemovePath(new_profile.auxilary))
+	if (new_save.checkpoint)
+		fclose(new_save.checkpoint);
+	if (new_save.auxilary && !SDL_RemovePath(new_save.auxilary))
 		SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Cannot discard unpublished campaign: %s", SDL_GetError());
-	SDL_free(new_profile.auxilary);
+	SDL_free(new_save.auxilary);
 #endif
-	if (new_profile.file)
-		fclose(new_profile.file);
-	if (new_profile.path && !SDL_RemovePath(new_profile.path))
-		SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Cannot discard unpublished profile: %s", SDL_GetError());
-	SDL_free(new_profile.path);
-	new_profile = {};
+	if (new_save.file)
+		fclose(new_save.file);
+	if (new_save.path && !SDL_RemovePath(new_save.path))
+		SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Cannot discard unpublished save: %s", SDL_GetError());
+	SDL_free(new_save.path);
+	new_save = {};
 }
 
 /* ---------- public code */
@@ -282,7 +295,7 @@ bool player_storage_mount(char const *directory)
 
 void player_storage_unmount(void)
 {
-	discard_new_profile();
+	discard_new_save();
 	if (player_lock)
 		fclose(player_lock);
 	player_lock = NULL;
@@ -290,18 +303,26 @@ void player_storage_unmount(void)
 	player_root = NULL;
 }
 
-bool player_profile_create(char const *path)
+bool player_save_create(char const *path)
 {
 	c_dvd_lock lock;
+#ifndef OPENH2_VERIFY_SEP27
+	char const *variant = variant_file_name(path);
+	char *name = variant ? save_path(path + 3, variant) : profile_path(path);
+#else
 	char *name = profile_path(path);
+#endif
 	if (!name)
 		return false;
-	if (!new_profile.path && !SDL_strncmp(path + 3, new_profile.save.szSaveGameDirectory + 3, k_id_length))
+	if (!new_save.path && !SDL_strncmp(path + 3, new_save.save.szSaveGameDirectory + 3, k_id_length))
 	{
-		new_profile.file = private_file_create(name);
-		if (new_profile.file)
+		new_save.file = private_file_create(name);
+		if (new_save.file)
 		{
-			new_profile.path = name;
+			new_save.path = name;
+#ifndef OPENH2_VERIFY_SEP27
+			new_save.variant = variant;
+#endif
 			return true;
 		}
 	}
@@ -327,58 +348,66 @@ static e_player_save_result replace_saved_game(char const *id, char const *name,
 	return private_file_publish(name, data, size, true) ? _player_save_written : _player_save_write_failed;
 }
 
-e_player_save_result player_profile_publish(char const *path, void const *data, size_t size,
+static e_player_save_result publish_saved_game(char const *id, char const *leaf, void const *data, size_t size,
 	bool (*verify)(FILE *file, void const *data, wchar_t const *dashboard))
 {
 	/* The worker holds the DVD lock for the whole callback. Publish the
-	   dashboard entry last so enumeration cannot see a partial profile. */
-	char *name = profile_path(path);
-	if (!name || !lock_player_storage())
-	{
-		SDL_free(name);
+	   dashboard entry last so enumeration cannot see a partial save. */
+	if (!lock_player_storage())
 		return _player_save_unavailable;
-	}
+	char *name = save_path(id, leaf);
+	if (!name)
+		return _player_save_unavailable;
 	e_player_save_result result;
-	if (new_profile.file && !SDL_strcmp(name, new_profile.path))
+	if (new_save.file && !SDL_strcmp(name, new_save.path))
 	{
-		FILE *file = new_profile.file;
-		new_profile.file = NULL;
+		FILE *file = new_save.file;
+		new_save.file = NULL;
 		bool written = fwrite(data, 1, size, file) == size && utility_file_flush(file);
 #ifndef OPENH2_VERIFY_SEP27
-		if (new_profile.checkpoint)
+		if (new_save.variant)
+			written = written && new_save.image && verify(NULL, data, new_save.save.szSaveGameName);
+		else if (new_save.checkpoint)
 		{
-			bool flushed = utility_file_flush(new_profile.checkpoint);
-			if (fclose(new_profile.checkpoint) || !flushed)
+			bool flushed = utility_file_flush(new_save.checkpoint);
+			if (fclose(new_save.checkpoint) || !flushed)
 				written = false;
-			new_profile.checkpoint = NULL;
+			new_save.checkpoint = NULL;
 		}
 		else
 		{
 			/* A new profile must never inherit a previous campaign. */
-			char *auxilary = save_path(path + 3, "auxilary.bin");
-			written = written && auxilary && private_file_missing(auxilary);
-			SDL_free(auxilary);
+			written = written && save_file_missing(id, "auxilary.bin");
 		}
 #endif
-		char *dashboard = save_path(path + 3, "name");
-		wchar_t const *display = new_profile.save.szSaveGameName;
+		char *dashboard = save_path(id, "name");
+		wchar_t const *display = new_save.save.szSaveGameName;
 		result = _player_save_write_failed;
 		if (!fclose(file) && written && dashboard &&
 			private_file_publish(dashboard, display, (ustrlen(display) + 1) * sizeof(*display), false))
 		{
 #ifndef OPENH2_VERIFY_SEP27
-			SDL_free(new_profile.auxilary);
+			SDL_free(new_save.image);
+			SDL_free(new_save.auxilary);
 #endif
-			SDL_free(new_profile.path);
-			new_profile = {};
+			SDL_free(new_save.path);
+			new_save = {};
 			result = _player_save_written;
 		}
 		SDL_free(dashboard);
 	}
 	else
-		result = replace_saved_game(path + 3, name, data, size, verify);
+		result = replace_saved_game(id, name, data, size, verify);
 	SDL_free(name);
 	return result;
+}
+
+e_player_save_result player_profile_publish(char const *path, void const *data, size_t size,
+	bool (*verify)(FILE *, void const *, wchar_t const *))
+{
+	if (!is_player_profile_path(path))
+		return _player_save_unavailable;
+	return publish_saved_game(path + 3, "profile", data, size, verify);
 }
 
 #ifndef OPENH2_VERIFY_SEP27
@@ -389,12 +418,12 @@ bool player_profile_delete(char const *path, wchar_t const *name, bool (*verify)
 		return false;
 
 	/* A failed first save owns only its unpublished slot. */
-	if (new_profile.path)
+	if (new_save.path)
 	{
-		if (SDL_strncmp(path + 3, new_profile.save.szSaveGameDirectory + 3, k_id_length) ||
-			ustricmp(name, new_profile.save.szSaveGameName))
+		if (new_save.variant || SDL_strncmp(path + 3, new_save.save.szSaveGameDirectory + 3, k_id_length) ||
+			ustricmp(name, new_save.save.szSaveGameName))
 			return false;
-		discard_new_profile();
+		discard_new_save();
 		return true;
 	}
 
@@ -409,28 +438,28 @@ bool player_profile_begin_rename(char const *path, wchar_t const *name, unsigned
 {
 	/* The TU worker holds the drive lock during each callback. Keep the
 	   files exclusive across retries, including an empty reservation. */
-	if (!is_player_profile_path(path) || !new_profile.file || original_profile.entry || campaign.file ||
+	if (!is_player_profile_path(path) || !new_save.file || new_save.variant || original_profile.entry || campaign.file ||
 		!open_profile_for_delete(original_profile, path, name, verify))
 		return false;
 	if (!original_profile.checkpoint)
 		return true;
 
-	char *copy = save_path(new_profile.save.szSaveGameDirectory + 3, "auxilary.bin");
-	new_profile.checkpoint = copy ? private_file_create(copy) : NULL;
-	if (!new_profile.checkpoint)
+	char *copy = save_path(new_save.save.szSaveGameDirectory + 3, "auxilary.bin");
+	new_save.checkpoint = copy ? private_file_create(copy) : NULL;
+	if (!new_save.checkpoint)
 	{
 		SDL_free(copy);
 		return false;
 	}
-	new_profile.auxilary = copy;
+	new_save.auxilary = copy;
 	*source = xbox::player_profile_copy_handle(original_profile.checkpoint, size, false);
-	*destination = xbox::player_profile_copy_handle(new_profile.checkpoint, size, true);
+	*destination = xbox::player_profile_copy_handle(new_save.checkpoint, size, true);
 	return *source != xbox::INVALID_HANDLE_VALUE && *destination != xbox::INVALID_HANDLE_VALUE;
 }
 
 bool player_profile_finish_rename(void)
 {
-	bool deleted = original_profile.entry && !new_profile.path && remove_profile(original_profile);
+	bool deleted = original_profile.entry && !new_save.path && remove_profile(original_profile);
 	close_profile(original_profile);
 	return deleted;
 }
@@ -480,14 +509,29 @@ e_player_save_result player_variant_publish(char const *path, char const *leaf, 
 	bool (*verify)(FILE *, void const *, wchar_t const *))
 {
 	char const *expected = variant_file_name(path);
-	if (!expected || SDL_strcmp(expected, leaf) || !lock_player_storage())
+	if (!expected || SDL_strcmp(expected, leaf))
 		return _player_save_unavailable;
-	char *name = save_path(path + 3, expected);
-	if (!name)
-		return _player_save_unavailable;
-	e_player_save_result result = replace_saved_game(path + 3, name, data, size, verify);
-	SDL_free(name);
-	return result;
+	return publish_saved_game(path + 3, expected, data, size, verify);
+}
+
+bool write_game_variant_metadata_image(char const *path, e_saved_game_file_type type, byte const (&image)[4096])
+{
+	c_dvd_lock lock;
+	if (!path || !new_save.file || !new_save.variant || new_save.image ||
+		SDL_strcmp(new_save.variant, saved_game_file_get_file_name(type)))
+		return false;
+	char expected[sizeof(new_save.save.szSaveGameDirectory) + sizeof("SaveImage.xbx")];
+	SDL_snprintf(expected, sizeof(expected), "%sSaveImage.xbx", new_save.save.szSaveGameDirectory);
+	if (SDL_strcasecmp(path, expected))
+		return false;
+	char *name = save_path(path + 3, "SaveImage.xbx");
+	if (!name || !private_file_publish(name, image, sizeof(image), false))
+	{
+		SDL_free(name);
+		return false;
+	}
+	new_save.image = name;
+	return true;
 }
 
 /* TU keeps the campaign in a companion file in the profile directory.
@@ -636,14 +680,14 @@ bool read_game_variant_metadata_image(unsigned char (&image)[4096])
 DWORD XCreateSaveGame(char const *root, wchar_t const *name, DWORD disposition, DWORD flags, char *directory, DWORD size)
 {
 	c_dvd_lock lock;
-	if (!player_root || SDL_strcasecmp(root, "u:\\") || flags || size < sizeof(new_profile.save.szSaveGameDirectory) ||
+	if (!player_root || SDL_strcasecmp(root, "u:\\") || flags || size < sizeof(new_save.save.szSaveGameDirectory) ||
 		(disposition != CREATE_NEW && disposition != OPEN_EXISTING))
 		return ERROR_INVALID_PARAMETER;
-	size_t length = ustrnlen(name, SDL_arraysize(new_profile.save.szSaveGameName));
-	if (length >= SDL_arraysize(new_profile.save.szSaveGameName) ||
+	size_t length = ustrnlen(name, SDL_arraysize(new_save.save.szSaveGameName));
+	if (length >= SDL_arraysize(new_save.save.szSaveGameName) ||
 		!valid_dashboard_name(name, (length + 1) * sizeof(*name)))
 		return ERROR_INVALID_NAME;
-	if (disposition == CREATE_NEW && (new_profile.save.szSaveGameName[0] || !lock_player_storage()))
+	if (disposition == CREATE_NEW && (new_save.save.szSaveGameName[0] || !lock_player_storage()))
 		return ERROR_ACCESS_DENIED;
 
 	/* Discovery can skip an unreadable entry, but it cannot establish
@@ -668,10 +712,19 @@ DWORD XCreateSaveGame(char const *root, wchar_t const *name, DWORD disposition, 
 	if (disposition == OPEN_EXISTING)
 		return ERROR_FILE_NOT_FOUND;
 
-	/* Neither file may replace an existing ID, even on a collision. */
+	/* A partial slot may contain only the dashboard name. Reusing it
+	   would make a new record visible before its first write. */
 	SDL_snprintf(directory, size, "u:\\%08X%04X\\", SDL_rand_bits(), SDL_rand_bits() & 0xFFFF);
-	SDL_strlcpy(new_profile.save.szSaveGameDirectory, directory, sizeof(new_profile.save.szSaveGameDirectory));
-	SDL_memcpy(new_profile.save.szSaveGameName, name, (length + 1) * sizeof(*name));
+#ifndef OPENH2_VERIFY_SEP27
+	char const *id = directory + 3;
+	if (!save_file_missing(id, "name") || !save_file_missing(id, "SaveImage.xbx") || !save_file_missing(id, "auxilary.bin"))
+		return ERROR_ACCESS_DENIED;
+	for (long i = 0; i < k_number_of_saved_game_file_types; i++)
+		if (!save_file_missing(id, saved_game_file_get_file_name((e_saved_game_file_type)i)))
+			return ERROR_ACCESS_DENIED;
+#endif
+	SDL_strlcpy(new_save.save.szSaveGameDirectory, directory, sizeof(new_save.save.szSaveGameDirectory));
+	SDL_memcpy(new_save.save.szSaveGameName, name, (length + 1) * sizeof(*name));
 	return ERROR_SUCCESS;
 }
 
@@ -680,10 +733,10 @@ DWORD XDeleteSaveGame(char const *root, wchar_t const *name)
 	c_dvd_lock lock;
 	/* Only roll back an incomplete creation. Published saves are never
 	   removed by display name. */
-	if (SDL_strcasecmp(root, "u:\\") || !new_profile.save.szSaveGameName[0] ||
-		ustricmp(new_profile.save.szSaveGameName, name))
+	if (SDL_strcasecmp(root, "u:\\") || !new_save.save.szSaveGameName[0] ||
+		ustricmp(new_save.save.szSaveGameName, name))
 		return ERROR_ACCESS_DENIED;
-	discard_new_profile();
+	discard_new_save();
 	return ERROR_SUCCESS;
 }
 

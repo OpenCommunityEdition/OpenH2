@@ -12,6 +12,7 @@ bool player_profile_finish_rename(void);
 bool saved_game_delete_profile(s_enumerated_saved_game_file const &file, wchar_t const *name);
 void saved_game_get_display_prefix(e_saved_game_file_type type, e_language language, c_static_wchar_string<256> *prefix);
 bool is_player_variant_path(char const *path);
+bool write_game_variant_metadata_image(char const *path, e_saved_game_file_type type, byte const (&image)[4096]);
 void saved_game_read_variant(char const *path, void *data, long size, bool non_roamable,
 	s_mini_saved_game_io_completion *completion);
 void saved_game_write_variant(char const *path, void const *data, long size, bool non_roamable,
