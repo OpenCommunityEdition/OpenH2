@@ -684,23 +684,36 @@ long create_enumerated_saved_game_file(e_saved_game_file_type saved_game_file_ty
 	return saved_game_file_index;
 }
 
+#ifdef OPENH2_NATIVE
+/* port: reject stale desktop selections before removing a save or moving controller indices. */
+bool saved_game_file_can_delete(long index)
+{
+	if (!g_saved_game_main_menu_globals || index == NONE)
+		return false;
+	async_yield_until_done(&g_saved_game_files_globals.saved_game_file_metadata_update_done, false);
+	long slot = (index & SAVED_GAME_FILE_INDEX_MASK(enumerated_index)) >> _saved_game_file_index_enumerated_index_first_bit;
+	s_saved_game_file_memory_unit_map const &drive = g_saved_game_main_menu_globals->memory_unit_maps[_memory_unit_hard_drive];
+	return slot >= 0 && slot < drive.saved_game_files.count() &&
+		index == build_saved_game_file_index(drive.saved_game_files.get(slot)->type, _memory_unit_hard_drive,
+			slot, g_saved_game_main_menu_globals->saved_game_file_index_salt, false);
+}
+#endif
+
 void delete_enumerated_saved_game_file(long saved_game_file_index)
 {
 	if (saved_game_file_index != NONE)
 	{
 		wait_for_async_io_completion();
 
+#ifdef OPENH2_NATIVE
+		/* port: failed first writes can also request deletion without going through the menu. */
+		if (!saved_game_file_can_delete(saved_game_file_index))
+			return;
+#endif
 		e_saved_game_file_type saved_game_file_type = type_from_saved_game_file_index(saved_game_file_index);
 		e_memory_unit memory_unit = memory_unit_from_saved_game_file_index(saved_game_file_index);
 		s_enumerated_saved_game_file file;
 
-#ifdef OPENH2_NATIVE
-		/* port: a desktop profile index belongs to one menu enumeration. */
-		if (saved_game_file_type == _saved_game_file_type_player_profile &&
-			(!g_saved_game_main_menu_globals || memory_unit != _memory_unit_hard_drive ||
-			 salt_from_saved_game_file_index(saved_game_file_index) != g_saved_game_main_menu_globals->saved_game_file_index_salt))
-			return;
-#endif
 		if (get_cached_saved_game_file_entry(saved_game_file_index, &file))
 		{
 			if (!saved_game_is_default_from_saved_game_file_index(saved_game_file_index))
@@ -716,9 +729,9 @@ void delete_enumerated_saved_game_file(long saved_game_file_index)
 
 					DEBUG_XBOX_MEMORY_CONSUMER("XDeleteSaveGame", 776);
 #ifdef OPENH2_NATIVE
-					/* port: a name alone cannot identify a published desktop profile. */
-					if (saved_game_file_type == _saved_game_file_type_player_profile ?
-						saved_game_delete_profile(file, full_display_name) :
+					/* port: a name alone cannot identify a published desktop save. */
+					if (saved_game_file_type != _saved_game_file_type_playlist ?
+						saved_game_delete_file(file, full_display_name) :
 						XDeleteSaveGame(saved_game_files_build_ascii_memory_unit_pathname(memory_unit, root_path, sizeof(root_path)), full_display_name) == ERROR_SUCCESS)
 #else
 					if (XDeleteSaveGame(saved_game_files_build_ascii_memory_unit_pathname(memory_unit, root_path, sizeof(root_path)), full_display_name) == ERROR_SUCCESS)

@@ -4,6 +4,7 @@
 #include "files/player_storage.h"
 #include "xbox/preferences.h"
 #include "xbox/saved_games.h"
+#include "xbox/saved_game_io.h"
 #include "xbox/saved_game_signature.h"
 #include "xbox/shell_storage.h"
 #include "xbox/font_files.h"
@@ -1311,6 +1312,12 @@ static void check_profile_save(char const *operation)
 				saved_game_files_memory_dispose();
 				CHECK(!g_saved_game_main_menu_globals && g_saved_game_files_globals.saved_game_file_metadata_update_done);
 			}
+			else
+			{
+				/* A stale request must wait for the rename before reading the menu slot. */
+				user_interface_delete_saved_game_file(index ^ FLAG(_saved_game_file_index_salt_first_bit));
+				CHECK(g_saved_game_files_globals.saved_game_file_metadata_update_done);
+			}
 			async_yield_until_done(&write.done, false);
 			CHECK(write.success == !reject && g_saved_game_files_globals.saved_game_file_metadata_update_done);
 			/* Creation, image, auxiliary setup and cleanup. Each of the
@@ -1629,6 +1636,39 @@ static void check_variant_image_collision(char const *root)
 	CHECK(XDeleteSaveGame("u:\\", display) == ERROR_SUCCESS);
 }
 
+static void check_variant_delete(wchar_t const *name, bool damaged)
+{
+	long index;
+	CHECK(game_variant_get_by_name(name, NULL, &index));
+	CHECK(type_from_saved_game_file_index(index) == _saved_game_file_type_game_variant_slayer);
+	s_player_profile before = {}, after = {};
+	CHECK(player_profile_get_by_name(name, &before, &selected_index));
+	long slot = enumerated_index_from_saved_game_file_index(index);
+	long salt = salt_from_saved_game_file_index(index);
+	/* Rejected selections must not reach the controller fixups. */
+	user_interface_delete_saved_game_file(index ^ FLAG(_saved_game_file_index_salt_first_bit));
+	user_interface_delete_saved_game_file(build_saved_game_file_index(_saved_game_file_type_player_profile,
+		_memory_unit_hard_drive, slot, salt, false));
+	user_interface_delete_saved_game_file(index | FLAG(_saved_game_file_index_default_bit));
+	user_interface_delete_saved_game_file(build_saved_game_file_index(_saved_game_file_type_game_variant_slayer,
+		_memory_unit_hard_drive, 2, salt, false));
+	delete_enumerated_saved_game_file(index ^ FLAG(_saved_game_file_index_salt_first_bit));
+	CHECK(count_enumerated_profiles_in_mapfile(_memory_unit_hard_drive) == 2);
+
+	if (damaged)
+		expected_storage_error = "XDeleteSaveGame() failed... ghost meta data likely";
+	selected_profile = &before;
+	next_profile_controller = first_controller();
+	user_interface_delete_saved_game_file(index);
+	CHECK(!expected_storage_error && next_profile_controller == k_no_controller);
+	CHECK(selected_index == build_saved_game_file_index(_saved_game_file_type_player_profile,
+		_memory_unit_hard_drive, 0, salt, false));
+	CHECK(player_profile_get(selected_index, &after) && !SDL_memcmp(&before, &after, sizeof(before)));
+	CHECK(!game_variant_get_by_name(name, NULL, &index));
+	selected_profile = NULL;
+	selected_index = NONE;
+}
+
 static void check_variant_creation(char const *path, char const *operation)
 {
 	bool collision = !SDL_strcmp(operation, "variant-collision");
@@ -1642,6 +1682,8 @@ static void check_variant_creation(char const *path, char const *operation)
 	long index = NONE;
 	if (collision)
 		check_variant_image_collision(path);
+	else if (!SDL_strcmp(operation, "variant-delete") || !SDL_strcmp(operation, "variant-damaged"))
+		check_variant_delete(name, !SDL_strcmp(operation, "variant-damaged"));
 	else if (!SDL_strcmp(operation, "variant-missing"))
 	{
 		CHECK(game_variant_new(_controller0, _saved_game_file_type_game_variant_slayer, name) == NONE);
@@ -1681,7 +1723,9 @@ static void check_profile(char const *path, char const *operation)
 	bool deleting = !SDL_strncmp(operation, "delete-", 7);
 	bool variants = !SDL_strncmp(operation, "variants-", 9);
 	bool creation = !SDL_strncmp(operation, "variant-", 8);
-	if (!create && (!creation || !SDL_strcmp(operation, "variant-load")))
+	bool first_write = !SDL_strcmp(operation, "variant-new") || !SDL_strcmp(operation, "variant-retail") ||
+		!SDL_strcmp(operation, "variant-missing") || !SDL_strcmp(operation, "variant-collision");
+	if (!create && !first_write)
 	{
 		CHECK(preferences_key_initialize());
 		check_saved_game_checksum();

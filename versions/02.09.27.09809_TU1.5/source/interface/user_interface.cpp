@@ -73,6 +73,10 @@ USER_INTERFACE.CPP
 #include "saved_games/game_variant.h"
 #include "saved_games/player_profile.h"
 #include "saved_games/saved_game_files.h"
+#ifdef OPENH2_NATIVE
+/* port: check the desktop selection before adjusting controller indices. */
+#include "xbox/saved_game_io.h"
+#endif
 #include "scenario/scenario.h"
 #include "simulation/simulation.h"
 #include "sound/sound_manager.h"
@@ -1845,6 +1849,11 @@ void user_interface_delete_edit_player_profile()
 
 void user_interface_delete_saved_game_file(long index)
 {
+#ifdef OPENH2_NATIVE
+	/* port: a stale selection cannot move an active profile. */
+	if (!saved_game_file_can_delete(index))
+		return;
+#endif
 	delete_enumerated_saved_game_file(index);
 
 	for (e_controller_index controller = first_controller(); controller != k_no_controller; controller = next_controller(controller))
