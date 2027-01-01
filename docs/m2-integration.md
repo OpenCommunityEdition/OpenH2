@@ -307,10 +307,17 @@ give 36 mono, 36 stereo and one codec channel with 51 voices. A failed
 platform start leaves both counts at zero. Both outcomes take a reference.
 After two starts, only the second release tears down the arrays.
 
-The test compares these cases using the original TU initializers and
-native runtime storage. Both runs simulate cache and platform sound calls
-and supply a seed. The entry test still observes sound calls. Repeat
-with the real cache, clock and device before accepting [audio output](m0-mcpx.md#tu-debug-audio-decisions).
+The test runs both cases with the [TU sound cache](../versions/02.09.27.09809_TU1.5/source/cache/xbox_sound_cache.cpp).
+`sound_cache_new` takes 192 pages of 16 KiB from the high end of the game
+stage and makes them read-only. The first release keeps the allocation.
+On the last release, the original `sound_cache_delete` clears the pointer
+but leaves its journal entry live. The native path calls `physical_memory_free`
+before clearing it so the [game stage](m2-physical-memory.md) can pop cleanly.
+The stage pop restores the space.
+
+The test supplies a seed and simulates platform sound calls. The entry test
+still observes sound calls. Check streaming, a live clock and device, and
+restart in the linked game before accepting [audio output](m0-mcpx.md#tu-debug-audio-decisions).
 
 ### TU cseries checks
 

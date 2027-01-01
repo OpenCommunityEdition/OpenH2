@@ -607,6 +607,13 @@ def tu_sound_startup():
     effects = "sound/sound_effect_manager.cpp"
     voices = "sound/sound_voice_manager.cpp"
     return "\n".join([
+        tu_section(CSERIES, "static c_normal_allocation normal_allocation", ";"),
+        tu_section(CSERIES, "c_normal_allocation *g_normal_allocation", ";"),
+        *functions(CSERIES, "memory_set_protection c_normal_allocation::ALLOCATE "
+                   "c_normal_allocation::DEALLOCATE", root=TU_SOURCE),
+        "#undef THIS_FILE",
+        entry_lruv_cache(TU_SOURCE),
+        entry_sound_cache(TU_SOURCE),
         *functions("shell/shell.cpp", "shell_application_type", root=TU_SOURCE),
         tu_section(manager, "#define THIS_FILE", "\n"),
         tu_section(manager, "static long g_sound_manager_reference_count",
@@ -755,9 +762,10 @@ def check_tu_shell(directory, compiled, cpp, sdl, library, unicode_object, relea
     ]), encoding="utf-8")
     (directory / "tu_sound_startup.inc").write_text(tu_sound_startup(), encoding="utf-8")
     sound = directory / ("tu_sound_startup.exe" if WINDOWS else "tu_sound_startup")
+    sound_paths = [*TU_MEMORY, *runtime_paths, "sound/sound_preferences.cpp", "cache/physical_memory_map.cpp",
+                   "cseries/cseries_system_memory.cpp"]
     subprocess.run([*cpp, "-I", directory, PORT / "tests/tu_sound_startup.cpp", "-x", "none",
-                    *(compiled[p] for p in [*TU_MEMORY, *runtime_paths]),
-                    compiled["sound/sound_preferences.cpp"], "-fuse-ld=lld", *options, "-o", sound], check=True)
+                    *(compiled[p] for p in sound_paths), "-fuse-ld=lld", *options, "-o", sound], check=True)
     check_image(sound, sys.platform)
     subprocess.run([sound], cwd=directory, timeout=15, check=True)
 
@@ -1014,9 +1022,8 @@ def link_command():
     return [*compiler(), "-fuse-ld=lld", *options, "-lbcrypt" if WINDOWS else "-lcrypto"]
 
 
-def entry_font_cache(root):
-    # Only the entry tests isolate cache lifetime from map loading and debug drawing.
-    font = "text/font_cache.cpp"
+def entry_lruv_cache(root):
+    # Isolate cache lifetime from map loading and debug drawing.
     lruv = "memory/lruv_cache.cpp"
     extract = tu_section if root == TU_SOURCE else section
     definitions = [
@@ -1027,9 +1034,14 @@ def entry_font_cache(root):
     if root == TU_SOURCE:
         definitions.extend(["#ifdef DEBUG", *functions(lruv, "lruv_cache_verify", root=root), "#endif",
                             *functions(lruv, "lruv_block_get_age", root=root)])
+    return "\n".join([*definitions, "#undef THIS_FILE"])
+
+
+def entry_font_cache(root):
+    font = "text/font_cache.cpp"
+    extract = tu_section if root == TU_SOURCE else section
     return "\n".join([
-        *definitions,
-        "#undef THIS_FILE",
+        entry_lruv_cache(root),
         extract(font, "/* ---------- headers */", "s_font_cache_globals font_cache_globals;"),
         *functions(font, "character_get font_cache_new font_cache_delete character_data_initialize "
                    "character_data_terminate font_character_hash_function font_character_compare_function "
@@ -1049,16 +1061,24 @@ def entry_cache():
     ])
 
 
+def entry_sound_cache(root):
+    cache = "cache/xbox_sound_cache.cpp"
+    extract = tu_section if root == TU_SOURCE else section
+    return "\n".join([
+        extract(cache, "/* ---------- headers */", "static s_xbox_sound_cache_globals xbox_sound_cache_globals;"),
+        *functions(cache, "sound_cache_new sound_cache_delete sound_cache_locked_block_proc "
+                   "sound_cache_delete_block_proc", root=root),
+        "#undef THIS_FILE",
+    ])
+
+
 def entry_sound():
     # Isolate the original startup calls from map loads, rendering and mixing.
-    cache = "cache/xbox_sound_cache.cpp"
     loops = "sound/looping_sound_manager.cpp"
     effects = "sound/sound_effect_manager.cpp"
     voices = "sound/sound_voice_manager.cpp"
     return "\n".join([
-        section(cache, "/* ---------- headers */", "static s_xbox_sound_cache_globals xbox_sound_cache_globals;"),
-        *functions(cache, "sound_cache_new sound_cache_delete sound_cache_locked_block_proc sound_cache_delete_block_proc"),
-        "#undef THIS_FILE",
+        entry_sound_cache(SOURCE),
         section(loops, "/* ---------- headers */", "bool can_play_details() const;\n};"),
         "s_data_array *g_looping_sound_data;",
         *functions(loops, "looping_sound_initialize looping_sound_dispose"),

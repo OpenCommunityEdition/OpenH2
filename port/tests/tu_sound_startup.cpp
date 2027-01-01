@@ -1,7 +1,10 @@
 /* ---------- headers */
 
 #include "tu_runtime_state.h"
+#include "cache/physical_memory_map.h"
 #include "cache/sound_cache.h"
+#include "cseries/cseries_system_memory.h"
+#include "main/console.h"
 #include "shell/shell.h"
 #include "sound/looping_sound_manager.h"
 #include "sound/sound_dsound_xbox.h"
@@ -9,12 +12,13 @@
 #include "sound/sound_manager_internals.h"
 #include "sound/sound_playback_controller.h"
 #include "sound/sound_voice_manager.h"
+#include "xbox/system_pages.h"
+#include <stdexcept>
 #include "tu_memset.inc"
 #include "tu_memcpy.inc"
 #include "tu_strings.inc"
 #include "tu_system.inc"
 #include "tu_data.inc"
-#undef THIS_FILE
 #include "tu_sound_startup.inc"
 
 /* ---------- globals */
@@ -38,6 +42,16 @@ void profile_exit_private(profile_section *) { abort(); }
 bool is_debugger_present(void) { return false; }
 void display_assert(char const *, char const *, long, bool) { CHECK(false); }
 
+void *debug_malloc(unsigned int size, long alignment, char const *, long, char const *, char const *, char const *)
+{
+	CHECK(!alignment);
+	return system_malloc(size);
+}
+
+void debug_free(void *pointer, char const *, long) { system_free(pointer); }
+char const *tag_get_name(long) { abort(); }
+char const *sound_permutation_chunk_get_debug_name(s_sound_permutation_chunk *) { abort(); }
+
 void debug_track_nonheap_alloc(void const *base, unsigned int size, debug_memory_type type,
 	char const *, long, char const *, char const *, char const *)
 {
@@ -58,15 +72,15 @@ void system_debug_memory_internal(char const *, char const *, long line)
 }
 #endif
 
-void memory_set_protection(void *, long, e_memory_protection) { abort(); }
-
 void system_exit(int) { CHECK(false); }
 void error(e_error_priority, char const *, ...) { CHECK(false); }
 
-/* Keep cache storage, the clock and the device outside this test. */
-void sound_cache_new(void)
+void status_lines_initialize(s_status_line *lines, bool *flag, long count)
 {
 	CHECK(++step == 1 && g_sound_manager_globals->active && !g_sound_data && !g_sound_channels);
+	CHECK(lines == sound_cache_lines && flag == &debug_sound_cache && count == 4);
+	CHECK(xbox_sound_cache_globals.cache_sounds && xbox_sound_cache_globals.cache);
+	CHECK(XQueryMemoryProtect(xbox_sound_cache_globals.base_address) == PAGE_READWRITE);
 }
 
 unsigned long generate_random_seed(void)
@@ -93,8 +107,12 @@ bool platform_sound_initialize(s_sound_preferences const *value)
 	return platform_success;
 }
 
-void sound_cache_delete(void) { CHECK(++step == 4 && g_sound_data->valid); }
-void platform_sound_dispose(void) { CHECK(++step == 5 && g_voice_data->valid); }
+void platform_sound_dispose(void)
+{
+	CHECK(++step == 4 && g_sound_data->valid && g_voice_data->valid);
+	CHECK(!xbox_sound_cache_globals.base_address);
+	CHECK(!physical_memory_get_next_journal_entry(_memory_stage_game_initialize, NULL));
+}
 
 static void check_startup(bool success)
 {
@@ -103,13 +121,23 @@ static void check_startup(bool success)
 #ifdef DEBUG
 	platform_ready = false;
 #endif
+	physical_memory_initialize();
+	physical_memory_stage_push(_memory_stage_game_initialize);
+	long remaining = physical_memory_get_remaining();
+	long const cache_size = 192 * 16384;
 	runtime_state_shell_initialize();
 	sound_initialize();
+	byte *sound_pages = (byte *)xbox_sound_cache_globals.base_address;
+	CHECK(sound_pages && physical_memory_get_journal_entry(sound_pages));
+	CHECK(physical_memory_get_remaining() == remaining - cache_size);
+	CHECK(XQueryMemoryProtect(sound_pages) == PAGE_READONLY);
+	CHECK(XQueryMemoryProtect(sound_pages + cache_size - 1) == PAGE_READONLY);
 	s_data_array *sources = g_sound_data;
 	s_data_array *voices = g_voice_data;
 	sound_initialize();
 	sound_dispose();
 	CHECK(step == 3 && g_voice_data == voices && voices->valid);
+	CHECK(xbox_sound_cache_globals.base_address == sound_pages && physical_memory_get_journal_entry(sound_pages));
 	CHECK(g_sound_manager_reference_count == 1 && g_sound_data == sources && sources->valid);
 	long size;
 	byte const *base = (byte const *)runtime_state_get_buffer_address(&size);
@@ -131,11 +159,15 @@ static void check_startup(bool success)
 		CHECK(!channel->paused && !channel->playing_permutation && !channel->queued_permutation);
 	}
 	sound_dispose();
-	CHECK(step == 5 && !g_sound_manager_reference_count && !sources->valid && !voices->valid);
+	CHECK(step == 4 && !g_sound_manager_reference_count && !sources->valid && !voices->valid);
 	CHECK(!g_sound_playback_controller_data && !g_default_playback_controller);
 	CHECK(!g_looping_sound_data && !g_sound_effect_data && !g_voice_data);
 	CHECK(!g_sound_manager_globals && !g_sound_channels && !g_sound_data);
 	runtime_state_shell_dispose();
+	physical_memory_stage_pop(_memory_stage_game_initialize);
+	CHECK(physical_memory_get_remaining() == remaining);
+	physical_memory_dispose();
+	CHECK(!XQueryMemoryProtect(sound_pages));
 	CHECK(!runtime_state_get_buffer_address(&size) && !size);
 #ifdef DEBUG
 	CHECK(!tracked);
