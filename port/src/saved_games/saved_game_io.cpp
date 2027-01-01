@@ -185,25 +185,6 @@ static bool verify_campaign(FILE *profile, wchar_t const *name, FILE *previous)
 		(!csmemcmp(&signature, &expected, sizeof(signature)) || (empty && !csmemcmp(&signature, &zero, sizeof(signature))));
 }
 
-bool c_saved_game_metadata_updater::begin_profile_rename(bool *out_start_auxilary_copy)
-{
-	c_static_string<256> path;
-	c_static_wchar_string<128> display;
-	m_auxilary_file_size = k_campaign_state_size + sizeof(s_secure_signature);
-	if (!get_saved_game_full_path(m_original_directory_path, m_save_file.type, &path) ||
-		!get_saved_game_full_display_name(m_save_file.display_name, m_save_file.type, m_save_file.original_language, &display) ||
-		!player_profile_begin_rename(path, display, m_auxilary_file_size, &m_original_auxilary_file, &m_new_auxilary_file, verify_campaign))
-		return false;
-	*out_start_auxilary_copy = m_original_auxilary_file != xbox::INVALID_HANDLE_VALUE;
-	return true;
-}
-
-void c_saved_game_metadata_updater::finish_metadata_update(bool success)
-{
-	if (m_update_metadata && m_save_file.type == _saved_game_file_type_player_profile)
-		cleanup_old_save(success);
-}
-
 xbox::HANDLE saved_game_open_auxilary_write(char const *path, unsigned long header_size, unsigned long data_size, bool reserve)
 {
 	if (header_size != k_campaign_header_size || data_size != k_campaign_state_size - k_campaign_header_size)
@@ -220,7 +201,7 @@ static bool valid_variant_identity(s_game_variant const &variant)
 		variant.name[0] && ustrnlen(variant.name, k_game_variant_name_length) < k_game_variant_name_length;
 }
 
-static bool verify_save_for_delete(FILE *input, wchar_t const *name, FILE *companion, char const *leaf)
+static bool verify_stored_save(FILE *input, wchar_t const *name, FILE *companion, char const *leaf)
 {
 	if (!leaf)
 		return verify_campaign(input, name, companion);
@@ -232,11 +213,30 @@ static bool verify_save_for_delete(FILE *input, wchar_t const *name, FILE *compa
 		same_dashboard_name(type, name, variant.name, k_game_variant_name_length);
 }
 
+bool c_saved_game_metadata_updater::begin_save_rename(bool *out_start_auxilary_copy)
+{
+	c_static_string<256> path;
+	c_static_wchar_string<128> display;
+	m_auxilary_file_size = k_campaign_state_size + sizeof(s_secure_signature);
+	if (!get_saved_game_full_path(m_original_directory_path, m_save_file.type, &path) ||
+		!get_saved_game_full_display_name(m_save_file.display_name, m_save_file.type, m_save_file.original_language, &display) ||
+		!player_save_begin_rename(path, display, m_auxilary_file_size, &m_original_auxilary_file, &m_new_auxilary_file, verify_stored_save))
+		return false;
+	*out_start_auxilary_copy = m_original_auxilary_file != xbox::INVALID_HANDLE_VALUE;
+	return true;
+}
+
+void c_saved_game_metadata_updater::finish_metadata_update(bool success)
+{
+	if (m_update_metadata && m_save_file.type != _saved_game_file_type_playlist)
+		cleanup_old_save(success);
+}
+
 bool saved_game_delete_file(s_enumerated_saved_game_file const &file, wchar_t const *name)
 {
 	c_static_string<256> path;
 	return get_saved_game_full_path(file.directory_path, file.type, &path) &&
-		player_save_delete(path, name, verify_save_for_delete);
+		player_save_delete(path, name, verify_stored_save);
 }
 
 void saved_game_read_variant(char const *path, void *data, long size, bool non_roamable,

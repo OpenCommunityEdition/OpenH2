@@ -692,13 +692,13 @@ and runs its metadata updater for saves and renames. Only a virtual
 the [desktop profile service](../port/src/saved_games/saved_game_io.cpp).
 The [write callback's file transfer](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L1145-L1192)
 publishes the profile and its signature together. The worker checks the
-existing dashboard name using [TU's localised prefixes](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2329-L2335)
+existing dashboard name using [TU's localised prefixes](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2340-L2346)
 without consulting a menu that may have unloaded. A failed transfer returns
 to the queue without retrying through generic file I/O.
 
 The test stops if a profile takes the generic file path. M2.8 still needs
-title transfers, variant renames and live campaign recovery through their
-own callers. Repeat profile selection and renaming in the live menu.
+title transfers and live campaign recovery through their own callers.
+Repeat profile selection and renaming in the live menu.
 
 ### TU variant reads
 
@@ -720,7 +720,7 @@ through the linked menu with supported game types.
 
 ### TU variant saves
 
-For an existing variant, [TU's save callers](../versions/02.09.27.09809_TU1.5/source/saved_games/game_variant.cpp#L247-L287)
+For a same-name edit, [TU's save callers](../versions/02.09.27.09809_TU1.5/source/saved_games/game_variant.cpp#L247-L287)
 validate the settings before submitting the write. The [queue submission](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2061)
 checks the current menu generation and file type. The worker checks the engine,
 previous signature, saved name and dashboard prefix under the player drive lock.
@@ -752,6 +752,28 @@ an occupied image path, a failed first write, retry and reopening by name in ano
 process. With the local disc, the same Slayer creation and restart use the
 verified retail resource. Repeat creation for all seven supported game types
 in the linked menu, including failure and retry on each desktop.
+
+### TU variant renames
+
+The [queued writer](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files.cpp#L2061)
+requires the new name to match the record and fit the menu field of 17 wide
+characters, including the terminator. The [TU metadata updater](../versions/02.09.27.09809_TU1.5/source/saved_games/saved_game_files_async_windows.cpp#L551)
+creates a new slot and writes its image. The [player drive](../port/src/files/player_storage.cpp)
+verifies the original files as for [deletion](#tu-variant-deletion) and holds
+them open across callbacks. Only profiles need a campaign copy.
+
+The desktop worker publishes the new record and dashboard name before
+removing the original and updating the cached directory at the same index.
+On failure before publication it discards the pending slot and keeps the
+original. An interruption after publication can leave both saves visible.
+
+The [test](../port/tests/check_tu_reads.py) renames a Slayer variant and
+sets its score to 25. Check the name, score, image and signature after
+restart. Reject an oversized name, a missing replacement image, an unknown
+original image and a mismatched engine at the final transfer. The generated
+case starts the successful rename without an old image. The local disc case
+verifies both images. Repeat in the linked menu with all writable types,
+language changes and interruption between publication and removal.
 
 ### TU variant deletion
 
