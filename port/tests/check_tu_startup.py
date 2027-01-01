@@ -17,6 +17,9 @@ CACHE_GLOBALS = 0xD6F408
 SCENARIO_INDEX = 0x9BF018
 GAME_GLOBALS = 0xD69720
 SCENARIO = 0xD69724
+SCENARIO_SIGNATURES = 0x89B6F8
+CAMPAIGN_SCENARIO_NAMES = 0xA010B0
+SCENARIO_VERIFICATION = 0xA00F90
 OPEN_MAP = 0x1415DA0
 NO_BSP = 0xFFFF
 BSP_INDEX = 0x9BF01C
@@ -231,14 +234,19 @@ def replay(stream, worker=None):
 
     # The TU digest service uses an ordinary SHA-1 context during loading.
     digests = {}
+    digest_reads = []
     service("_XMemAlloc@8", lambda size, *_: STACK + 0x4000 if size == 124 else 0)
+
+    def update_digest(addr, data, size, *_):
+        digest_reads.append((data, size))
+        digests[addr].update(cpu.mem_read(data, size))
 
     def free_digest(addr, *_):
         del digests[addr + 8]
 
     service("_XMemFree@8", free_digest)
     service("_XcSHAInit@4", lambda addr, *_: digests.update({addr: hashlib.sha1(usedforsecurity=False)}))
-    service("_XcSHAUpdate@12", lambda addr, data, size, *_: digests[addr].update(cpu.mem_read(data, size)))
+    service("_XcSHAUpdate@12", update_digest)
     service("_XcSHAFinal@8", lambda addr, out, *_: cpu.mem_write(out, digests[addr].digest()))
 
     # Observe game callbacks around the real TU switch, geometry fixup and unload.
@@ -344,6 +352,9 @@ def replay(stream, worker=None):
     def release_level():
         require(not digests and words(GAME_GLOBALS, 2) == (0, 0) and words(TAG_INSTANCES)[0] == 0 and
                 words(SCENARIO_INDEX)[0] == 0xFFFFFFFF and words(OPEN_MAP)[0] == 0xFFFFFFFF, "level cleanup")
+        require(cpu.mem_read(SCENARIO_VERIFICATION, 0x118) == bytes(0x118) and
+                words(SCENARIO_VERIFICATION + 0x118)[0] == 0xFFFFFFFF and
+                cpu.mem_read(SCENARIO_VERIFICATION + 0x11C, 3) == bytes(3), "scenario verification cleanup")
         require(cpu.mem_read(CACHE_GLOBALS, 1) == bytes(1) and words(CACHE_GLOBALS + 4)[0] == 0, "tag cache cleanup")
         run("physical_memory_stage_pop", 3)
         require(all(mode == 2 for mode in protections.values()), "level pages still writable")
@@ -352,10 +363,23 @@ def replay(stream, worker=None):
         cpu.mem_map(PHYSICAL, RESERVATION, uc.UC_PROT_READ)
         protections.clear()
 
-    def check_scenario(path):
+    # Read the expected names and signatures from the pinned TU executable.
+    # The disc supplies the input to the comparison, never its expected result.
+    campaign = {string(pointer) for pointer in words(CAMPAIGN_SCENARIO_NAMES, 15)}
+    signatures = {}
+    for index in range(13):
+        entry = SCENARIO_SIGNATURES + index * 0x118
+        signatures[string(entry)] = bytes(cpu.mem_read(entry + 0x104, 20))
+    require(len(campaign) == 15 and len(signatures) == 13 and campaign.isdisjoint(signatures),
+            "unexpected TU scenario tables")
+
+    def check_scenario(path, kind):
         nonlocal bsp_total
         header = caches[path]
         cpu.mem_write(NAME, header[0x1BC:0x2BC])
+        name = string(NAME)
+        require(name in (campaign if kind == 0 else signatures), f"{path} missing or repeated TU scenario")
+        digest_reads.clear()
         tags, table, data, total = struct.unpack_from("<4I", header, 0x10)
         count, strings, index_offset, string_offset = struct.unpack_from("<4I", header, 0x164)
         names, names_offset, names_size, offsets = struct.unpack_from("<4I", header, 0x2C0)
@@ -379,6 +403,22 @@ def replay(stream, worker=None):
                     words(address)[0] == base and PHYSICAL + total - data <= base < base + size <= PHYSICAL + total,
                     f"{path} incorrect {group!r} instance")
         bsp_total += check_bsps(path, instances, tag_count)
+        # TU Debug normally ignores scenario failures. Check the result directly.
+        require(not digests and string(SCENARIO_VERIFICATION) == name and
+                words(SCENARIO_VERIFICATION + 0x118)[0] == 0xFFFFFFFF and
+                cpu.mem_read(SCENARIO_VERIFICATION + 0x11C, 3) == bytes((kind != 0, 1, 0)),
+                f"{path} unexpected scenario verification state")
+        if kind == 0:
+            campaign.remove(name)
+            require(not digest_reads, f"{path} unexpected campaign digest")
+        else:
+            bsp_count, references = words(words(SCENARIO)[0] + 0x210, 2)
+            _, size, address = words(references, 3)
+            expected = [(dest, length) for _, length, dest in reads[:2]]
+            require(bsp_count == 1 and digest_reads == [*expected, (address, size)],
+                    f"{path} unexpected scenario digest ranges")
+            require(cpu.mem_read(SCENARIO_VERIFICATION + 0x104, 20) == signatures.pop(name),
+                    f"{path} TU scenario digest mismatch")
         run("scenario_unload")
         release_level()
         require(not errors, f"{path} logged {errors}")
@@ -470,13 +510,15 @@ def replay(stream, worker=None):
             run("tag_files_open")
             check_slots()
         counts[kind] += 1
-        entries += check_scenario(path)
+        entries += check_scenario(path, kind)
     run("physical_memory_stage_pop", 2)
     run("shell_dispose")
     run("physical_memory_stage_pop", 1)
     run("physical_memory_dispose")
     require(not allocated, "physical reservation still allocated")
     require(counts == [15, 12, 1] and not errors, "incomplete scenario replay")
+    require(not campaign and not signatures, "unvisited TU scenarios")
+    print("Matched 15 campaign names and 13 menu and multiplayer digests against TU")
     require(bsp_total == 78, "incomplete BSP replay")
     print(bsp_total, "BSPs loaded and unloaded")
     print(sum(counts), "scenarios loaded and unloaded,", entries, "tag entries")
