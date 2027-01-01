@@ -602,6 +602,7 @@ def check_tu_callers(directory, objects, flags, sdl, library, runtime):
 def tu_sound_startup():
     # Keep the TU allocation and release chain together, up to the device call.
     manager = "sound/sound_manager.cpp"
+    console = "main/console.cpp"
     playback = "sound/sound_playback_controller.cpp"
     loops = "sound/looping_sound_manager.cpp"
     effects = "sound/sound_effect_manager.cpp"
@@ -611,6 +612,12 @@ def tu_sound_startup():
         tu_section(CSERIES, "c_normal_allocation *g_normal_allocation", ";"),
         *functions(CSERIES, "memory_set_protection c_normal_allocation::ALLOCATE "
                    "c_normal_allocation::DEALLOCATE", root=TU_SOURCE),
+        "#undef THIS_FILE",
+        tu_section(console, "#define THIS_FILE", "\n"),
+        tu_section(console, "s_status_line *g_status_line_head =", "s_status_line *g_status_line_tail = NULL;"),
+        "#define status_lines_initialize console_status_lines_initialize",
+        *functions(console, "status_line_add_single status_lines_initialize", root=TU_SOURCE),
+        "#undef status_lines_initialize",
         "#undef THIS_FILE",
         entry_lruv_cache(TU_SOURCE),
         entry_sound_cache(TU_SOURCE),
