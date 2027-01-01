@@ -35,6 +35,7 @@
 #include "math/random_math.h"
 #include "memory/secure_signature.h"
 #include "cache/cache_files_windows.h"
+#include "cache/cache_file_verification.h"
 #include "cache/texture_cache.h"
 #include "cseries/async_helpers.h"
 #include "cseries/cseries_errors.h"
@@ -161,6 +162,14 @@ void system_debug_memory_internal(char const *, char const *file, long line)
 {
 	CHECK(line == 323 && SDL_strstr(file, "cache_files_windows.cpp"));
 }
+
+/* One test scenario containing the three bytes "abc" and its standard SHA-1 digest. */
+static s_scenario_signature const k_scenario_signatures[] =
+{
+	{ "test", { { 0xa9, 0x99, 0x3e, 0x36, 0x47, 0x06, 0x81, 0x6a, 0xba, 0x3e,
+		0x25, 0x71, 0x78, 0x50, 0xc2, 0x6c, 0x9c, 0xd0, 0xd8, 0x9d } } }
+};
+static char const *k_campaign_scenario_names[] = { "campaign" };
 
 #include "tu_memset.inc"
 #include "tu_reads.inc"
@@ -677,6 +686,45 @@ static void check_saved_game_signatures(void)
 	CHECK(!SDL_memcmp(&unchanged, &expected, sizeof(expected)));
 }
 
+static void check_scenario_digest(bool persistent)
+{
+	CHECK(XCalculateSignatureGetSize(XCALCSIG_FLAG_DIGEST) == sizeof(s_secure_signature));
+	CHECK(XCalculateSignatureBegin(XCALCSIG_FLAG_DIGEST | XCALCSIG_FLAG_NON_ROAMABLE) == INVALID_HANDLE_VALUE);
+	scenario_ignore_failures_disable();
+	cache_file_verification_initialize("test");
+	cache_file_verification_update("a", 1);
+	if (persistent)
+		check_saved_game_signatures();
+	cache_file_verification_update("bc", 2);
+	cache_file_verification_finish();
+	s_scenario_verification_failure failure;
+	CHECK(cache_file_verify_scenario_signature(&failure));
+	cache_file_verification_dispose();
+
+	cache_file_verification_initialize("test");
+	cache_file_verification_update("abd", 3);
+	cache_file_verification_finish();
+	CHECK(!cache_file_verify_scenario_signature(&failure));
+	CHECK(failure.reason == _scenario_verification_modified && !SDL_strcmp(failure.scenario_name, "test"));
+	cache_file_verification_dispose();
+
+	cache_file_verification_initialize("test");
+	HANDLE cancelled = g_scenario_verification_data.signature_handle;
+	CHECK(cancelled != INVALID_HANDLE_VALUE);
+	cache_file_verification_dispose();
+	CHECK(XCalculateSignatureEnd(cancelled, NULL) == ERROR_INVALID_HANDLE);
+
+	/* Simulate loss of the provider between two reads. */
+	cache_file_verification_initialize("test");
+	cache_file_verification_update("a", 1);
+	CHECK(XCalculateSignatureEnd(g_scenario_verification_data.signature_handle, NULL) == ERROR_SUCCESS);
+	cache_file_verification_update("bc", 2);
+	cache_file_verification_finish();
+	CHECK(!cache_file_verify_scenario_signature(&failure));
+	CHECK(failure.reason == _scenario_verification_secure_api_failure);
+	cache_file_verification_dispose();
+}
+
 static void check_preference_mount(char const *directory, long expected, long difficulty)
 {
 	CHECK(SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "OPENH2_UTILITY_ROOT", directory, true));
@@ -690,8 +738,7 @@ static void check_preference_mount(char const *directory, long expected, long di
 		CHECK(XCalculateSignatureBegin(0) == INVALID_HANDLE_VALUE);
 		check_temporary_slot();
 	}
-	else
-		check_saved_game_signatures();
+	check_scenario_digest(*directory != 0);
 	async_initialize();
 	check_game_state_files(*directory != 0);
 	global_preferences_initialize();
@@ -710,9 +757,13 @@ static void check_preference_mount(char const *directory, long expected, long di
 	/* Let shutdown retire the queued update before releasing the old drive. */
 	HANDLE pending = XCalculateSignatureBegin(0);
 	CHECK((pending != INVALID_HANDLE_VALUE) == (*directory != 0));
+	HANDLE scenario = XCalculateSignatureBegin(XCALCSIG_FLAG_DIGEST);
+	CHECK(scenario != INVALID_HANDLE_VALUE);
 	async_dispose();
 	shell_platform_unmount();
 	CHECK(XCalculateSignatureEnd(pending, NULL) == ERROR_INVALID_HANDLE);
+	CHECK(XCalculateSignatureEnd(scenario, NULL) == ERROR_INVALID_HANDLE);
+	CHECK(XCalculateSignatureBegin(XCALCSIG_FLAG_DIGEST) == INVALID_HANDLE_VALUE);
 	CHECK(!dvd_file_count() && !utility_saved_games_directory("n:\\sgf"));
 }
 

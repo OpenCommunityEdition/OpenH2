@@ -42,19 +42,21 @@ static s_secure_signature result;
    provider for each outstanding request and only a token in the game. */
 namespace xbox
 {
-struct s_saved_game_signature
+struct s_signature
 {
-	s_saved_game_signature *next;
+	s_signature *next;
 	HANDLE handle;
 	bool failed;
 #ifdef _WIN32
 	BCRYPT_ALG_HANDLE algorithm;
 	BCRYPT_HASH_HANDLE hash;
+	unsigned long hash_size;
 #else
 	EVP_MAC_CTX *hash;
+	EVP_MD_CTX *digest;
 #endif
 
-	~s_saved_game_signature()
+	~s_signature()
 	{
 #ifdef _WIN32
 		if (hash)
@@ -64,44 +66,65 @@ struct s_saved_game_signature
 #else
 		if (hash)
 			EVP_MAC_CTX_free(hash);
+		if (digest)
+			EVP_MD_CTX_free(digest);
 #endif
 	}
 };
 
-static s_saved_game_signature *signatures;
+static s_signature *signatures;
 static unsigned long next_signature = 1;
 
-static s_saved_game_signature **find_signature(HANDLE handle)
+static s_signature **find_signature(HANDLE handle)
 {
-	s_saved_game_signature **entry = &signatures;
+	s_signature **entry = &signatures;
 	while (*entry && (*entry)->handle != handle)
 		entry = &(*entry)->next;
 	return entry;
 }
 
+unsigned long XCalculateSignatureGetSize(unsigned long flags)
+{
+	return !flags || flags == XCALCSIG_FLAG_NON_ROAMABLE || flags == XCALCSIG_FLAG_DIGEST
+		? sizeof(XCALCSIG_SIGNATURE) : 0;
+}
+
 HANDLE XCalculateSignatureBegin(unsigned long flags)
 {
 	c_dvd_lock lock;
-	if (!key_loaded || (flags && flags != XCALCSIG_FLAG_NON_ROAMABLE) ||
+	/* Map verification also runs with a temporary utility drive. */
+	bool scenario = flags == XCALCSIG_FLAG_DIGEST;
+	if (!XCalculateSignatureGetSize(flags) || (scenario ? !dvd_file_count() : !key_loaded) ||
 		next_signature == (unsigned long)INVALID_HANDLE_VALUE)
 		return INVALID_HANDLE_VALUE;
 
-	auto *entry = new (std::nothrow) s_saved_game_signature{};
+	auto *entry = new (std::nothrow) s_signature{};
 	if (!entry)
 		return INVALID_HANDLE_VALUE;
 #ifdef _WIN32
-	bool ready = !BCryptOpenAlgorithmProvider(&entry->algorithm, BCRYPT_SHA256_ALGORITHM, NULL, BCRYPT_ALG_HANDLE_HMAC_FLAG) &&
-		!BCryptCreateHash(entry->algorithm, &entry->hash, NULL, 0, key, sizeof(key), 0);
+	entry->hash_size = scenario ? SECURE_SIGNATURE_SIZE : 32;
+	bool ready = !BCryptOpenAlgorithmProvider(&entry->algorithm, scenario ? BCRYPT_SHA1_ALGORITHM : BCRYPT_SHA256_ALGORITHM,
+		NULL, scenario ? 0 : BCRYPT_ALG_HANDLE_HMAC_FLAG) &&
+		!BCryptCreateHash(entry->algorithm, &entry->hash, NULL, 0, scenario ? NULL : key, scenario ? 0 : sizeof(key), 0);
 #else
-	EVP_MAC *mac = EVP_MAC_fetch(NULL, "HMAC", NULL);
-	if (mac)
+	bool ready;
+	if (scenario)
 	{
-		entry->hash = EVP_MAC_CTX_new(mac);
-		EVP_MAC_free(mac);
+		entry->digest = EVP_MD_CTX_new();
+		ready = entry->digest && EVP_DigestInit_ex(entry->digest, EVP_sha1(), NULL) == 1;
 	}
-	char digest[] = "SHA256";
-	OSSL_PARAM parameters[] = { OSSL_PARAM_construct_utf8_string(OSSL_MAC_PARAM_DIGEST, digest, 0), OSSL_PARAM_END };
-	bool ready = entry->hash && EVP_MAC_init(entry->hash, key, sizeof(key), parameters) == 1;
+	else
+	{
+		EVP_MAC *mac = EVP_MAC_fetch(NULL, "HMAC", NULL);
+		if (mac)
+		{
+			entry->hash = EVP_MAC_CTX_new(mac);
+			EVP_MAC_free(mac);
+		}
+		char digest[] = "SHA256";
+		OSSL_PARAM parameters[] = { OSSL_PARAM_construct_utf8_string(OSSL_MAC_PARAM_DIGEST, digest, 0), OSSL_PARAM_END };
+		ready = entry->hash && EVP_MAC_init(entry->hash, key, sizeof(key), parameters) == 1;
+	}
 #endif
 	if (!ready)
 	{
@@ -118,7 +141,7 @@ HANDLE XCalculateSignatureBegin(unsigned long flags)
 unsigned long XCalculateSignatureUpdate(HANDLE handle, unsigned char const *data, unsigned long size)
 {
 	c_dvd_lock lock;
-	s_saved_game_signature *entry = *find_signature(handle);
+	s_signature *entry = *find_signature(handle);
 	if (!entry)
 		return ERROR_INVALID_HANDLE;
 	if (!entry->failed && size)
@@ -126,7 +149,8 @@ unsigned long XCalculateSignatureUpdate(HANDLE handle, unsigned char const *data
 #ifdef _WIN32
 		entry->failed = !data || BCryptHashData(entry->hash, const_cast<unsigned char *>(data), size, 0) != 0;
 #else
-		entry->failed = !data || EVP_MAC_update(entry->hash, data, size) != 1;
+		entry->failed = !data || (entry->digest ? EVP_DigestUpdate(entry->digest, data, size)
+			: EVP_MAC_update(entry->hash, data, size)) != 1;
 #endif
 	}
 	return entry->failed ? ERROR_INVALID_PARAMETER : ERROR_SUCCESS;
@@ -135,8 +159,8 @@ unsigned long XCalculateSignatureUpdate(HANDLE handle, unsigned char const *data
 unsigned long XCalculateSignatureEnd(HANDLE handle, XCALCSIG_SIGNATURE *signature)
 {
 	c_dvd_lock lock;
-	s_saved_game_signature **link = find_signature(handle);
-	s_saved_game_signature *entry = *link;
+	s_signature **link = find_signature(handle);
+	s_signature *entry = *link;
 	if (!entry)
 		return ERROR_INVALID_HANDLE;
 	*link = entry->next;
@@ -147,10 +171,18 @@ unsigned long XCalculateSignatureEnd(HANDLE handle, XCALCSIG_SIGNATURE *signatur
 	{
 		unsigned char digest[32];
 #ifdef _WIN32
-		success = !BCryptFinishHash(entry->hash, digest, sizeof(digest), 0);
+		success = !BCryptFinishHash(entry->hash, digest, entry->hash_size, 0);
 #else
-		size_t size;
-		success = EVP_MAC_final(entry->hash, digest, &size, sizeof(digest)) == 1 && size == sizeof(digest);
+		if (entry->digest)
+		{
+			unsigned int size;
+			success = EVP_DigestFinal_ex(entry->digest, digest, &size) == 1 && size == sizeof(signature->data);
+		}
+		else
+		{
+			size_t size;
+			success = EVP_MAC_final(entry->hash, digest, &size, sizeof(digest)) == 1 && size == sizeof(digest);
+		}
 #endif
 		if (success)
 			SDL_memcpy(signature->data, digest, sizeof(signature->data));

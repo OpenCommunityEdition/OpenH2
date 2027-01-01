@@ -11,6 +11,28 @@ time directly from the disc for comparison with each map lookup. The
 tests also check the secondary drive across remounts and [player profile
 creation](m2-integration.md#tu-profile-io-on-disk).
 
+## TU scenario digest
+
+The [TU cache loader](../versions/02.09.27.09809_TU1.5/source/cache/cache_files.cpp)
+feeds the tag header, tag data and BSP to the [scenario verifier](../versions/02.09.27.09809_TU1.5/source/cache/cache_file_verification.cpp).
+In the matching executable, `cache_file_verification_initialize` passes
+4 to both `XCalculateSignatureBegin` and `XCalculateSignatureGetSize`.
+The [desktop service](../port/src/xbox/secure_signature.cpp) uses BCrypt
+or OpenSSL to produce the same 20-byte SHA-1 digest as the
+[TU replay](../port/tests/check_tu_startup.py). This legacy comparison
+does not authenticate a map or establish trust in its contents.
+It works without a persistent drive. Saved games still need the local
+key and use their own HMAC-SHA256 requests.
+
+Run `python port/build.py game --report-only --check-release`.
+The [worker test](../port/tests/tu_reads.cpp) supplies two synthetic
+tables in place of executable data and turns on TU failure reporting.
+It checks a split update across a save, a changed byte, cancellation
+and outstanding requests at unmount. The full verifier still needs the
+player-supplied tables and a linked map load on each desktop. Check
+known and unknown scenarios, failure reporting and BSP transitions
+there before signing off R3.
+
 ## TU queued map reads
 
 Run `python port/build.py game --report-only` on Windows or Linux x86.
