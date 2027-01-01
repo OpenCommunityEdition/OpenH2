@@ -301,6 +301,7 @@ def check_tu_variants(directory, cpp, unicode_object):
 
 
 def tu_reads():
+    verification = "cache/cache_file_verification.cpp"
     return "\n".join([
         tu_section("shell/shell.h", "#define BUILD_NUMBER", "\n"),
         "#ifdef DEBUG",
@@ -320,6 +321,11 @@ def tu_reads():
         tu_section(ASYNC_HELPERS, "enum e_copy_position_state", "\n};"),
         tu_section(ASYNC_HELPERS, "struct s_copy_position_task", "\n};"),
         tu_tag_files(startup_only=False),
+        # Only the two tables normally extracted from the executable come from the test.
+        "#undef THIS_FILE",
+        tu_section(verification, "#define THIS_FILE", "/* ---------- globals */"),
+        tu_section(verification, "static bool g_ignore_scenario_failures", "\n\treturn campaign;\n}"),
+        "#undef THIS_FILE",
     ])
 
 
